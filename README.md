@@ -16,7 +16,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install conan==2.8.1
 conan remote update conancenter --url=https://center2.conan.io
+```
 
+确认 `ninja --version` 能输出版本。如果没有权限安装系统的 `ninja-build`，可以在已激活的 `.venv` 里运行 `pip install ninja`。安装依赖和后续构建都在能找到 Ninja 的终端执行。
+
+```bash
 conan install . --profile:all=conan/profiles/ubuntu-gcc11 \
   --lockfile=conan/locks/linux-gcc-x64-release-nogrpc-nosqlite.lock \
   --output-folder=build/conan --build=missing -c:a tools.build:jobs=4
@@ -29,6 +33,8 @@ cmake --preset release
 cmake --build --preset release --parallel 4
 ctest --preset release
 ```
+
+如果构建目录由 CLion 配置，请在 CLion 中运行测试，或在终端使用与该 CMake 同目录的 `ctest`。例如，用 CLion 配置 `debug` 后，使用它自带的 CTest 执行 `ctest --preset debug`。混用其他版本的 CTest 可能导致测试发现报错。
 
 用 `ctest --preset release -L smoke` 快速验证进程内业务流程。用 `-L unit`、`-L integration` 或 `-L e2e` 选择其他测试。连接 Redis 的用例使用本机的 `127.0.0.1:6379`。
 
