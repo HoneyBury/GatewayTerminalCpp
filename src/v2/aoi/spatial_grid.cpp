@@ -4,17 +4,12 @@
 
 namespace v2::aoi {
 
-SpatialGrid::SpatialGrid(std::int32_t world_width,
-                         std::int32_t world_height,
+SpatialGrid::SpatialGrid(std::int32_t world_width, std::int32_t world_height,
                          std::int32_t cell_size)
-    : world_width_(world_width)
-    , world_height_(world_height)
-    , cell_size_(cell_size)
-    , grid_width_cells_(std::max(1, (world_width + cell_size - 1) / cell_size))
-    , grid_height_cells_(std::max(1, (world_height + cell_size - 1) / cell_size))
-    , cells_(static_cast<std::size_t>(grid_width_cells_) * grid_height_cells_)
-{
-}
+    : world_width_(world_width), world_height_(world_height), cell_size_(cell_size),
+      grid_width_cells_(std::max(1, (world_width + cell_size - 1) / cell_size)),
+      grid_height_cells_(std::max(1, (world_height + cell_size - 1) / cell_size)),
+      cells_(static_cast<std::size_t>(grid_width_cells_) * grid_height_cells_) {}
 
 std::int32_t SpatialGrid::cell_coord_x(std::int32_t x) const noexcept {
     auto cx = x / cell_size_;
@@ -31,7 +26,8 @@ std::size_t SpatialGrid::cell_index(std::int32_t cell_x, std::int32_t cell_y) co
 }
 
 void SpatialGrid::add(EntityId entity, std::int32_t x, std::int32_t y) {
-    if (entity_positions_.count(entity)) return;
+    if (entity_positions_.count(entity))
+        return;
 
     auto cx = cell_coord_x(x);
     auto cy = cell_coord_y(y);
@@ -43,7 +39,8 @@ void SpatialGrid::add(EntityId entity, std::int32_t x, std::int32_t y) {
 
 void SpatialGrid::remove(EntityId entity) {
     auto it = entity_positions_.find(entity);
-    if (it == entity_positions_.end()) return;
+    if (it == entity_positions_.end())
+        return;
 
     auto [cx, cy] = it->second;
     auto idx = cell_index(cx, cy);
@@ -60,7 +57,8 @@ void SpatialGrid::remove(EntityId entity) {
 
 void SpatialGrid::move(EntityId entity, std::int32_t new_x, std::int32_t new_y) {
     auto it = entity_positions_.find(entity);
-    if (it == entity_positions_.end()) return;
+    if (it == entity_positions_.end())
+        return;
 
     auto new_cx = cell_coord_x(new_x);
     auto new_cy = cell_coord_y(new_y);
@@ -87,12 +85,12 @@ void SpatialGrid::move(EntityId entity, std::int32_t new_x, std::int32_t new_y) 
     it->second = {new_cx, new_cy};
 }
 
-std::vector<EntityId> SpatialGrid::query(std::int32_t x,
-                                          std::int32_t y,
-                                          std::int32_t radius) const {
+std::vector<EntityId> SpatialGrid::query(std::int32_t x, std::int32_t y,
+                                         std::int32_t radius) const {
     std::vector<EntityId> result;
 
-    if (radius < 0) return result;
+    if (radius < 0)
+        return result;
 
     auto min_cx = cell_coord_x(x - radius);
     auto max_cx = cell_coord_x(x + radius);
@@ -121,4 +119,4 @@ std::size_t SpatialGrid::size() const noexcept {
     return entity_positions_.size();
 }
 
-}  // namespace v2::aoi
+} // namespace v2::aoi

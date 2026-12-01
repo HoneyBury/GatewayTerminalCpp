@@ -23,7 +23,7 @@
 // ============================================================================
 
 #if defined(__GNUC__) || defined(__clang__)
-#define BOOST_HOT_PATH  __attribute__((hot))
+#define BOOST_HOT_PATH __attribute__((hot))
 #define BOOST_COLD_PATH __attribute__((cold))
 #else
 #define BOOST_HOT_PATH
@@ -54,7 +54,7 @@ struct PerfSnapshot {
 };
 
 class PerfCounter {
-public:
+  public:
     explicit PerfCounter(const char* name) noexcept;
 
     PerfCounter(const PerfCounter&) = delete;
@@ -77,9 +77,11 @@ public:
     void reset() noexcept;
 
     // Accessors.
-    [[nodiscard]] const char* name() const noexcept { return name_; }
+    [[nodiscard]] const char* name() const noexcept {
+        return name_;
+    }
 
-private:
+  private:
     static constexpr std::size_t kMaxSamples = 4096;
 
     const char* name_;
@@ -110,4 +112,4 @@ std::size_t dump_all_counters() noexcept;
 // Periodically call this from a timer (every 60s recommended).
 void periodic_perf_report() noexcept;
 
-}  // namespace v2::perf
+} // namespace v2::perf

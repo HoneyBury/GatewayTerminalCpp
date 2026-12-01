@@ -19,7 +19,9 @@ struct JwtKeyResolution {
     std::string public_key_pem;
     std::string error;
 
-    [[nodiscard]] bool valid() const noexcept { return !public_key_pem.empty(); }
+    [[nodiscard]] bool valid() const noexcept {
+        return !public_key_pem.empty();
+    }
 };
 
 struct JwtKeyResolverMetrics {
@@ -34,19 +36,19 @@ struct JwtKeyResolverMetrics {
 };
 
 class JwtKeyResolver {
-public:
+  public:
     virtual ~JwtKeyResolver() = default;
     [[nodiscard]] virtual JwtKeyResolution resolve(const std::string& kid) = 0;
     [[nodiscard]] virtual JwtKeyResolverMetrics metrics() const = 0;
 };
 
 class StaticJwtKeyResolver final : public JwtKeyResolver {
-public:
+  public:
     explicit StaticJwtKeyResolver(std::unordered_map<std::string, std::string> keys);
     [[nodiscard]] JwtKeyResolution resolve(const std::string& kid) override;
     [[nodiscard]] JwtKeyResolverMetrics metrics() const override;
 
-private:
+  private:
     std::unordered_map<std::string, std::string> keys_;
 };
 
@@ -62,7 +64,7 @@ struct JwksHttpOptions {
 [[nodiscard]] std::string fetch_jwks_document(const JwksHttpOptions& options);
 
 class JwksKeyResolver final : public JwtKeyResolver {
-public:
+  public:
     using Clock = std::chrono::system_clock;
     using Fetcher = std::function<std::string()>;
     using Now = std::function<Clock::time_point()>;
@@ -88,7 +90,7 @@ public:
     [[nodiscard]] JwtKeyResolution resolve(const std::string& kid) override;
     [[nodiscard]] JwtKeyResolverMetrics metrics() const override;
 
-private:
+  private:
     struct Snapshot {
         std::unordered_map<std::string, std::string> keys;
         Clock::time_point fetched_at;

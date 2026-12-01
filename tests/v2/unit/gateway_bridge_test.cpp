@@ -9,8 +9,8 @@
 TEST(V2GatewayBridgeTest, EchoRequestReturnsEchoResponse) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -31,8 +31,8 @@ TEST(V2GatewayBridgeTest, EchoRequestReturnsEchoResponse) {
 TEST(V2GatewayBridgeTest, LoginRequestReturnsLoginResponse) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -50,8 +50,8 @@ TEST(V2GatewayBridgeTest, LoginRequestReturnsLoginResponse) {
 TEST(V2GatewayBridgeTest, LoginRequestRejectsEmptyUserId) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -70,8 +70,8 @@ TEST(V2GatewayBridgeTest, LoginRequestRejectsEmptyUserId) {
 TEST(V2GatewayBridgeTest, NonWhitelistedMessageIsRejected) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -92,13 +92,10 @@ TEST(V2GatewayBridgeTest, NonWhitelistedMessageIsRejected) {
 TEST(V2GatewayBridgeTest, RateLimitPolicyCanRejectRequest) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(
-            adapter,
-            nullptr,
-            [](const v2::gateway::ClientEnvelope&, v2::gateway::SessionId) {
-                return v2::gateway::RateLimitResult{false, "test_block", 1000};
-            }));
+    auto gateway_actor = actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(
+        adapter, nullptr, [](const v2::gateway::ClientEnvelope&, v2::gateway::SessionId) {
+            return v2::gateway::RateLimitResult{false, "test_block", 1000};
+        }));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -112,15 +109,14 @@ TEST(V2GatewayBridgeTest, RateLimitPolicyCanRejectRequest) {
     EXPECT_EQ(writes.front().envelope.protocol_message_id, net::protocol::kErrorResponse);
     EXPECT_EQ(writes.front().envelope.error_code,
               static_cast<std::int32_t>(net::protocol::ErrorCode::kRateLimited));
-    EXPECT_EQ(writes.front().envelope.body,
-              "rate_limited,retry_after_ms=1000");
+    EXPECT_EQ(writes.front().envelope.body, "rate_limited,retry_after_ms=1000");
 }
 
 TEST(V2GatewayBridgeTest, EchoWithEmptyBodyReturnsEmptyEcho) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -138,8 +134,8 @@ TEST(V2GatewayBridgeTest, EchoWithEmptyBodyReturnsEmptyEcho) {
 TEST(V2GatewayBridgeTest, EchoRequestPreservesRequestId) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     v2::gateway::ClientEnvelope envelope;
@@ -157,8 +153,8 @@ TEST(V2GatewayBridgeTest, EchoRequestPreservesRequestId) {
 TEST(V2GatewayBridgeTest, MultipleLoginReturnsSeparateResponses) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     const auto writes1 = adapter.handle_incoming(v2::gateway::ClientEnvelope{
@@ -183,8 +179,8 @@ TEST(V2GatewayBridgeTest, MultipleLoginReturnsSeparateResponses) {
 TEST(V2GatewayBridgeTest, VerifyLoginUsersCanEcho) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     (void)adapter.handle_incoming(v2::gateway::ClientEnvelope{
@@ -208,8 +204,8 @@ TEST(V2GatewayBridgeTest, VerifyLoginUsersCanEcho) {
 TEST(V2GatewayBridgeTest, HeartbeatReturnsResponse) {
     v2::runtime::ActorSystem actor_system;
     v2::gateway::SessionAdapter adapter(actor_system);
-    auto gateway_actor = actor_system.create_actor(
-        std::make_unique<v2::gateway::GatewayActor>(adapter));
+    auto gateway_actor =
+        actor_system.create_actor(std::make_unique<v2::gateway::GatewayActor>(adapter));
     adapter.bind_gateway(gateway_actor);
 
     const auto writes = adapter.handle_incoming(v2::gateway::ClientEnvelope{

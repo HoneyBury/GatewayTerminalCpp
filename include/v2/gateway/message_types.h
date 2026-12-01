@@ -55,4 +55,4 @@ struct SessionWrite {
     ClientEnvelope envelope;
 };
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

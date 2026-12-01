@@ -23,13 +23,12 @@ tank::InputAction make_stop() {
     return {tank::ActionType::kStop, 0, 0, 0};
 }
 
-tank::PlayerInput player_input(const std::string& user_id,
-                                std::uint64_t seq,
-                                std::vector<tank::InputAction> actions) {
+tank::PlayerInput player_input(const std::string& user_id, std::uint64_t seq,
+                               std::vector<tank::InputAction> actions) {
     return {user_id, seq, std::move(actions)};
 }
 
-}  // namespace
+} // namespace
 
 // ─── World Initialisation ─────────────────────────────────────────--
 
@@ -95,8 +94,7 @@ TEST(TankWorldTest, TankCantMoveThroughAnotherTank) {
     // Verify spawn positions are different
     const auto& tanks = world.tanks();
     ASSERT_GE(tanks.size(), 2);
-    EXPECT_NE(tanks[0].pos, tanks[1].pos)
-        << "tanks spawned at same position";
+    EXPECT_NE(tanks[0].pos, tanks[1].pos) << "tanks spawned at same position";
 
     // Alice at (2,2), Bob at (17,2) on a 20x15 map.
     // Move Alice right toward Bob until she's adjacent.

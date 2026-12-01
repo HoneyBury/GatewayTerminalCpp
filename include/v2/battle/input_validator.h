@@ -11,7 +11,7 @@ namespace v2::battle {
 
 struct InputValidationResult {
     bool valid = false;
-    std::string error;  // reject_reason for invalid input
+    std::string error; // reject_reason for invalid input
 
     // Move coordinates extracted from "move:x,y" format
     std::int32_t target_x = 0;
@@ -45,23 +45,20 @@ struct InputValidatorConfig {
 // ── Validator ────────────────────────────────────────────────────────────
 
 class InputValidator {
-public:
-    explicit InputValidator(InputValidatorConfig config = {})
-        : config_(config) {}
+  public:
+    explicit InputValidator(InputValidatorConfig config = {}) : config_(config) {}
 
     /// Validate a battle input data string.
     /// Supported formats:
     ///   "move:123,456"  — move to position (x,y)
     ///   "attack:target" — attack a player
     ///   "finish:surrender" / "finish:timeout" — end battle
-    [[nodiscard]] InputValidationResult validate(
-        std::string_view input_data,
-        std::int32_t current_x, std::int32_t current_y) const;
+    [[nodiscard]] InputValidationResult
+    validate(std::string_view input_data, std::int32_t current_x, std::int32_t current_y) const;
 
     /// Check if a move is within speed limits.
-    [[nodiscard]] bool is_move_within_bounds(
-        std::int32_t from_x, std::int32_t from_y,
-        std::int32_t to_x, std::int32_t to_y) const;
+    [[nodiscard]] bool is_move_within_bounds(std::int32_t from_x, std::int32_t from_y,
+                                             std::int32_t to_x, std::int32_t to_y) const;
 
     /// Check if damage is within allowed range.
     [[nodiscard]] bool is_damage_valid(std::int32_t damage) const {
@@ -69,22 +66,24 @@ public:
     }
 
     /// Check if enough frames have passed since last attack.
-    [[nodiscard]] bool is_attack_allowed(
-        std::uint32_t current_frame, std::uint32_t last_attack_frame) const {
+    [[nodiscard]] bool is_attack_allowed(std::uint32_t current_frame,
+                                         std::uint32_t last_attack_frame) const {
         return (current_frame - last_attack_frame) >= config_.attack_cooldown_frames;
     }
 
-    [[nodiscard]] const InputValidatorConfig& config() const { return config_; }
+    [[nodiscard]] const InputValidatorConfig& config() const {
+        return config_;
+    }
 
-private:
+  private:
     InputValidatorConfig config_;
 };
 
 // ── Implementation ───────────────────────────────────────────────────────
 
-inline InputValidationResult InputValidator::validate(
-    std::string_view input_data,
-    std::int32_t current_x, std::int32_t current_y) const {
+inline InputValidationResult InputValidator::validate(std::string_view input_data,
+                                                      std::int32_t current_x,
+                                                      std::int32_t current_y) const {
 
     InputValidationResult result;
 
@@ -97,8 +96,7 @@ inline InputValidationResult InputValidator::validate(
     if (input_data.starts_with("move:")) {
         auto coords = input_data.substr(5);
         auto comma = coords.find(',');
-        if (comma == std::string_view::npos || comma == 0 ||
-            comma == coords.size() - 1) {
+        if (comma == std::string_view::npos || comma == 0 || comma == coords.size() - 1) {
             result.error = "invalid_move_format";
             return result;
         }
@@ -118,16 +116,15 @@ inline InputValidationResult InputValidator::validate(
         }
 
         // Position bounds
-        if (x < config_.min_pos || x > config_.max_pos ||
-            y < config_.min_pos || y > config_.max_pos) {
+        if (x < config_.min_pos || x > config_.max_pos || y < config_.min_pos ||
+            y > config_.max_pos) {
             result.error = "move_out_of_bounds";
             return result;
         }
 
         // Speed check (teleport detection)
-        if (!is_move_within_bounds(current_x, current_y,
-                                    static_cast<std::int32_t>(x),
-                                    static_cast<std::int32_t>(y))) {
+        if (!is_move_within_bounds(current_x, current_y, static_cast<std::int32_t>(x),
+                                   static_cast<std::int32_t>(y))) {
             result.error = "move_too_fast";
             return result;
         }
@@ -166,13 +163,12 @@ inline InputValidationResult InputValidator::validate(
     return result;
 }
 
-inline bool InputValidator::is_move_within_bounds(
-    std::int32_t from_x, std::int32_t from_y,
-    std::int32_t to_x, std::int32_t to_y) const {
+inline bool InputValidator::is_move_within_bounds(std::int32_t from_x, std::int32_t from_y,
+                                                  std::int32_t to_x, std::int32_t to_y) const {
     auto dx = to_x > from_x ? to_x - from_x : from_x - to_x;
     auto dy = to_y > from_y ? to_y - from_y : from_y - to_y;
     // Manhattan distance check (fast, conservative)
     return (dx + dy) <= config_.max_move_delta;
 }
 
-}  // namespace v2::battle
+} // namespace v2::battle

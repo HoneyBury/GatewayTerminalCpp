@@ -17,8 +17,7 @@ struct StallWatchdogState {
     bool progress_changed = false;
 };
 
-constexpr StallWatchdogAction stall_watchdog_action(
-    const StallWatchdogState& state) noexcept {
+constexpr StallWatchdogAction stall_watchdog_action(const StallWatchdogState& state) noexcept {
     if (state.lifecycle_finished) {
         return StallWatchdogAction::kStopMonitoring;
     }
@@ -37,4 +36,4 @@ constexpr StallWatchdogAction stall_watchdog_action(
                                   : StallWatchdogAction::kStopForStall;
 }
 
-}  // namespace v2::gateway_pressure
+} // namespace v2::gateway_pressure

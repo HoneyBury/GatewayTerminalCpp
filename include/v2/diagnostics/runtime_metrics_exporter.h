@@ -1,7 +1,7 @@
 #pragma once
 
-#include <filesystem>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -72,4 +72,4 @@ struct RuntimeMetricsExportOptions {
 bool write_metrics_files(const RuntimeMetricsSnapshot& snapshot,
                          const RuntimeMetricsExportOptions& options);
 
-}  // namespace v2::diagnostics
+} // namespace v2::diagnostics

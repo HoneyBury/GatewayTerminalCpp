@@ -15,10 +15,9 @@ namespace v2::data {
 class WriteBehindDataStore;
 
 class CachedBattleDataStore final : public v2::gateway::BattleArchiveSink {
-public:
-    explicit CachedBattleDataStore(
-        std::shared_ptr<v2::gateway::BattleArchiveSink> delegate,
-        std::size_t cache_size = 1000);
+  public:
+    explicit CachedBattleDataStore(std::shared_ptr<v2::gateway::BattleArchiveSink> delegate,
+                                   std::size_t cache_size = 1000);
     ~CachedBattleDataStore() override;
 
     // BattleArchiveSink
@@ -35,7 +34,7 @@ public:
 
     void flush();
 
-private:
+  private:
     std::shared_ptr<v2::gateway::BattleArchiveSink> delegate_;
     std::unique_ptr<WriteBehindDataStore> write_behind_;
     LruCache<std::string, std::string> replay_cache_;
@@ -43,4 +42,4 @@ private:
     LruCache<std::string, std::string> snapshot_cache_;
 };
 
-}  // namespace v2::data
+} // namespace v2::data

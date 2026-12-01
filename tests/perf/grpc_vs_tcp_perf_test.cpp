@@ -53,10 +53,11 @@ std::int64_t elapsed_us(const Clock::time_point& start, const Clock::time_point&
 }
 
 std::int64_t compute_p99(std::vector<std::int64_t>& latencies) {
-    if (latencies.empty()) return 0;
+    if (latencies.empty())
+        return 0;
     std::sort(latencies.begin(), latencies.end());
-    const size_t idx = static_cast<size_t>(
-        std::ceil(0.99 * static_cast<double>(latencies.size())) - 1);
+    const size_t idx =
+        static_cast<size_t>(std::ceil(0.99 * static_cast<double>(latencies.size())) - 1);
     return latencies[std::min(idx, latencies.size() - 1)];
 }
 
@@ -85,22 +86,22 @@ v2::service::BackendServer make_login_backend() {
         }
 
         resp.kind = v2::service::MessageKind::kResponse;
-        resp.payload = nlohmann::json{
-            {"status", "ok"},
-            {"user_id", doc.value("user_id", "")},
-            {"display_name", doc.value("display_name", doc.value("user_id", ""))},
-            {"role", "player"},
-        }.dump();
+        resp.payload =
+            nlohmann::json{
+                {"status", "ok"},
+                {"user_id", doc.value("user_id", "")},
+                {"display_name", doc.value("display_name", doc.value("user_id", ""))},
+                {"role", "player"},
+            }
+                .dump();
         return resp;
     };
     return v2::service::BackendServer(0, std::move(handlers));
 }
 
-void run_tcp_benchmark(std::uint16_t port,
-                       int concurrency,
+void run_tcp_benchmark(std::uint16_t port, int concurrency,
                        std::vector<TimestampedResult>& results) {
-    const int iterations_per_worker =
-        std::max(1, kBenchmarkIterations / std::max(1, concurrency));
+    const int iterations_per_worker = std::max(1, kBenchmarkIterations / std::max(1, concurrency));
 
     results.clear();
     results.reserve(static_cast<size_t>(concurrency * iterations_per_worker));
@@ -142,11 +143,13 @@ void run_tcp_benchmark(std::uint16_t port,
                     req.target_service = v2::service::ServiceId::kLogin;
                     req.kind = v2::service::MessageKind::kRequest;
                     req.message_type = "login_request";
-                    req.payload = nlohmann::json{
-                        {"user_id", make_user_id(worker)},
-                        {"token", make_token_payload(worker, i)},
-                        {"display_name", make_user_id(worker)},
-                    }.dump();
+                    req.payload =
+                        nlohmann::json{
+                            {"user_id", make_user_id(worker)},
+                            {"token", make_token_payload(worker, i)},
+                            {"display_name", make_user_id(worker)},
+                        }
+                            .dump();
                     auto resp = conn.send_request(req);
                     const auto end_tp = Clock::now();
                     local_results.push_back(
@@ -172,7 +175,7 @@ void run_tcp_benchmark(std::uint16_t port,
 
 #ifdef BOOST_BUILD_GRPC
 class GrpcServerRunner {
-public:
+  public:
     explicit GrpcServerRunner(std::uint16_t port)
         : server_(std::make_unique<v2::grpc::GatewayGrpcServer>(
               port,
@@ -223,23 +226,23 @@ public:
         }
     }
 
-    ~GrpcServerRunner() { stop(); }
+    ~GrpcServerRunner() {
+        stop();
+    }
 
     std::uint16_t port() const {
         return server_ ? server_->port() : 0;
     }
 
-private:
+  private:
     std::unique_ptr<v2::grpc::GatewayGrpcServer> server_;
     std::thread cq_thread_;
     std::atomic<bool> running_{false};
 };
 
-void run_grpc_benchmark(std::uint16_t port,
-                        int concurrency,
+void run_grpc_benchmark(std::uint16_t port, int concurrency,
                         std::vector<TimestampedResult>& results) {
-    const int iterations_per_worker =
-        std::max(1, kBenchmarkIterations / std::max(1, concurrency));
+    const int iterations_per_worker = std::max(1, kBenchmarkIterations / std::max(1, concurrency));
 
     results.clear();
     results.reserve(static_cast<size_t>(concurrency * iterations_per_worker));
@@ -276,8 +279,7 @@ void run_grpc_benchmark(std::uint16_t port,
                 const auto end_tp = Clock::now();
 
                 local_results.push_back(
-                    {elapsed_us(start_tp, end_tp),
-                     status.ok() && resp.error_code() == 0});
+                    {elapsed_us(start_tp, end_tp), status.ok() && resp.error_code() == 0});
             }
 
             std::scoped_lock lock(results_mutex);
@@ -296,9 +298,9 @@ void run_grpc_benchmark(std::uint16_t port,
 }
 #endif
 
-BenchmarkOutput run_single_benchmark(const std::string& protocol,
-                                     int concurrency,
-                                     const std::function<void(int, std::vector<TimestampedResult>&)>& bench_fn) {
+BenchmarkOutput
+run_single_benchmark(const std::string& protocol, int concurrency,
+                     const std::function<void(int, std::vector<TimestampedResult>&)>& bench_fn) {
     std::vector<TimestampedResult> warmup_results;
     for (int i = 0; i < 3; ++i) {
         bench_fn(std::min(concurrency, 10), warmup_results);
@@ -325,8 +327,8 @@ BenchmarkOutput run_single_benchmark(const std::string& protocol,
         return {protocol, concurrency, 0.0, 0, 0.0, success_count, failure_count};
     }
 
-    const double avg = static_cast<double>(
-        std::accumulate(latencies.begin(), latencies.end(), std::int64_t{0})) /
+    const double avg =
+        static_cast<double>(std::accumulate(latencies.begin(), latencies.end(), std::int64_t{0})) /
         static_cast<double>(latencies.size());
     const auto p99 = compute_p99(latencies);
     const auto total_duration_us = std::max<std::int64_t>(1, elapsed_us(bench_start, bench_end));
@@ -336,7 +338,7 @@ BenchmarkOutput run_single_benchmark(const std::string& protocol,
     return {protocol, concurrency, avg, p99, throughput, success_count, failure_count};
 }
 
-}  // namespace
+} // namespace
 
 int main() {
     // Per-request server INFO logs dominate this small local microbenchmark.
@@ -359,39 +361,30 @@ int main() {
     }
 #endif
 
-    std::cout << "protocol,concurrency,avg_latency_us,p99_latency_us,throughput_req_s,success_count,failure_count"
+    std::cout << "protocol,concurrency,avg_latency_us,p99_latency_us,throughput_req_s,success_"
+                 "count,failure_count"
               << std::endl;
 
     for (const int concurrency : kConcurrencyLevels) {
         const auto tcp_result = run_single_benchmark(
-            "tcp",
-            concurrency,
-            [tcp_port](int c, std::vector<TimestampedResult>& results) {
+            "tcp", concurrency, [tcp_port](int c, std::vector<TimestampedResult>& results) {
                 run_tcp_benchmark(tcp_port, c, results);
             });
-        std::cout << tcp_result.protocol << ","
-                  << tcp_result.concurrency << ","
-                  << tcp_result.avg_latency_us << ","
-                  << tcp_result.p99_latency_us << ","
-                  << tcp_result.throughput_req_s << ","
-                  << tcp_result.success_count << ","
+        std::cout << tcp_result.protocol << "," << tcp_result.concurrency << ","
+                  << tcp_result.avg_latency_us << "," << tcp_result.p99_latency_us << ","
+                  << tcp_result.throughput_req_s << "," << tcp_result.success_count << ","
                   << tcp_result.failure_count << std::endl;
     }
 
 #ifdef BOOST_BUILD_GRPC
     for (const int concurrency : kConcurrencyLevels) {
         const auto grpc_result = run_single_benchmark(
-            "grpc",
-            concurrency,
-            [&grpc_server](int c, std::vector<TimestampedResult>& results) {
+            "grpc", concurrency, [&grpc_server](int c, std::vector<TimestampedResult>& results) {
                 run_grpc_benchmark(grpc_server.port(), c, results);
             });
-        std::cout << grpc_result.protocol << ","
-                  << grpc_result.concurrency << ","
-                  << grpc_result.avg_latency_us << ","
-                  << grpc_result.p99_latency_us << ","
-                  << grpc_result.throughput_req_s << ","
-                  << grpc_result.success_count << ","
+        std::cout << grpc_result.protocol << "," << grpc_result.concurrency << ","
+                  << grpc_result.avg_latency_us << "," << grpc_result.p99_latency_us << ","
+                  << grpc_result.throughput_req_s << "," << grpc_result.success_count << ","
                   << grpc_result.failure_count << std::endl;
     }
     grpc_server.stop();

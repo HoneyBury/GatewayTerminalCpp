@@ -24,7 +24,7 @@ struct BattleBackendResourceStats {
 };
 
 class BattleBackendService {
-public:
+  public:
     explicit BattleBackendService(std::uint16_t port);
     ~BattleBackendService();
 
@@ -53,9 +53,9 @@ public:
     /// finish when this is set.
     void set_replay_storage_dir(const std::string& path);
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::battle
+} // namespace v2::battle

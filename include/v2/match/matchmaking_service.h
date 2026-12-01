@@ -25,18 +25,24 @@ enum class MatchMode : std::uint8_t {
 
 inline constexpr int players_for_mode(MatchMode mode) {
     switch (mode) {
-        case MatchMode::k1v1: return 2;
-        case MatchMode::k2v2: return 4;
-        case MatchMode::k4v4: return 8;
+    case MatchMode::k1v1:
+        return 2;
+    case MatchMode::k2v2:
+        return 4;
+    case MatchMode::k4v4:
+        return 8;
     }
     return 2;
 }
 
 inline constexpr const char* to_string(MatchMode mode) {
     switch (mode) {
-        case MatchMode::k1v1: return "1v1";
-        case MatchMode::k2v2: return "2v2";
-        case MatchMode::k4v4: return "4v4";
+    case MatchMode::k1v1:
+        return "1v1";
+    case MatchMode::k2v2:
+        return "2v2";
+    case MatchMode::k4v4:
+        return "4v4";
     }
     return "unknown";
 }
@@ -57,14 +63,14 @@ struct MatchResult {
 
 struct MatchmakingConfig {
     MatchMode mode = MatchMode::k1v1;
-    std::int64_t mmr_range_initial = 100;       // initial MMR search range
-    std::int64_t mmr_range_expand_per_sec = 50; // expand range per second
-    std::uint64_t max_wait_ms = 30'000;         // max queue time (30s)
+    std::int64_t mmr_range_initial = 100;         // initial MMR search range
+    std::int64_t mmr_range_expand_per_sec = 50;   // expand range per second
+    std::uint64_t max_wait_ms = 30'000;           // max queue time (30s)
     std::uint64_t match_check_interval_ms = 1000; // check every 1s
 };
 
 class MatchmakingService {
-public:
+  public:
     explicit MatchmakingService(std::uint16_t port);
     ~MatchmakingService();
 
@@ -86,9 +92,9 @@ public:
     [[nodiscard]] bool is_raft_leader() const;
     void set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config);
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::match
+} // namespace v2::match

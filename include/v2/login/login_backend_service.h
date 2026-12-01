@@ -45,7 +45,7 @@ struct LoginBackendOptions {
 };
 
 class LoginBackendService {
-public:
+  public:
     explicit LoginBackendService(std::uint16_t port);
     explicit LoginBackendService(LoginBackendOptions options);
     ~LoginBackendService();
@@ -56,9 +56,9 @@ public:
     [[nodiscard]] v2::auth::JwtKeyResolverMetrics identity_key_metrics() const;
     [[nodiscard]] LoginBackendResourceStats resource_stats() const;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::login
+} // namespace v2::login

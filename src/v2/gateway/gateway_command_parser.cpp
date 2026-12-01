@@ -43,7 +43,7 @@ std::optional<std::size_t> parse_size(std::string_view raw) noexcept {
     return value;
 }
 
-}  // namespace
+} // namespace
 
 std::optional<ParsedLoginCommandBody> parse_login_command_body(std::string_view body) {
     const auto parts = split(body, '|');
@@ -107,7 +107,8 @@ std::optional<ParsedBattleInputCommandBody> parse_battle_input_command_body(std:
         return std::nullopt;
     }
 
-    if (const auto finish_reason = parse_battle_finish_request(std::string(body)); finish_reason.has_value()) {
+    if (const auto finish_reason = parse_battle_finish_request(std::string(body));
+        finish_reason.has_value()) {
         parsed.is_finish_request = true;
         parsed.finish_reason = *finish_reason;
         parsed.input_data = std::string(body);
@@ -207,4 +208,4 @@ std::optional<std::string> parse_leaderboard_rank_command_body(std::string_view 
     return std::string(body);
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

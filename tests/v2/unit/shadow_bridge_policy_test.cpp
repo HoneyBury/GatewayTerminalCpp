@@ -38,32 +38,40 @@ TEST(V2ShadowBridgePolicyTest, EmitsConfiguredBattleResponseKindsOnly) {
     emit_policy.battle_state_finished = false;
 
     v2::gateway::GatewayServerShadowBridge bridge({}, emit_policy, true);
-    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleInputPush, "battle_input:user_id=owner:seq=1:input=move"));
+    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleInputPush,
+                                    "battle_input:user_id=owner:seq=1:input=move"));
+    EXPECT_TRUE(
+        bridge.should_emit(net::protocol::kBattleStatePush,
+                           "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001"));
+    EXPECT_FALSE(bridge.should_emit(
+        net::protocol::kBattleStatePush,
+        "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=1:trigger=input"));
     EXPECT_TRUE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                   "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001"));
+                                   "battle_state:kind=settlement:room_id=room_alpha:battle_id="
+                                   "battle_0001:reason=surrender:user_id=owner"));
     EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=1:trigger=input"));
-    EXPECT_TRUE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                   "battle_state:kind=settlement:room_id=room_alpha:battle_id=battle_0001:reason=surrender:user_id=owner"));
-    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=finished:room_id=room_alpha:battle_id=battle_0001:reason=surrender:user_id=owner"));
+                                    "battle_state:kind=finished:room_id=room_alpha:battle_id="
+                                    "battle_0001:reason=surrender:user_id=owner"));
 }
 
 TEST(V2ShadowBridgePolicyTest, EmitPolicyCanIndependentlyGateEveryBattleStateKind) {
-    v2::gateway::GatewayServerShadowBridge::EmitPolicy emit_policy(
-        true, false, true, false, true);
+    v2::gateway::GatewayServerShadowBridge::EmitPolicy emit_policy(true, false, true, false, true);
     v2::gateway::GatewayServerShadowBridge bridge({}, emit_policy, true);
 
     EXPECT_TRUE(bridge.should_emit(net::protocol::kBattleInputPush,
                                    "battle_input:user_id=owner:seq=3:input=move"));
+    EXPECT_FALSE(
+        bridge.should_emit(net::protocol::kBattleStatePush,
+                           "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001"));
+    EXPECT_TRUE(bridge.should_emit(
+        net::protocol::kBattleStatePush,
+        "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=3:trigger=input"));
     EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001"));
+                                    "battle_state:kind=settlement:room_id=room_alpha:battle_id="
+                                    "battle_0001:reason=timeout:user_id=owner"));
     EXPECT_TRUE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                   "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=3:trigger=input"));
-    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=settlement:room_id=room_alpha:battle_id=battle_0001:reason=timeout:user_id=owner"));
-    EXPECT_TRUE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                   "battle_state:kind=finished:room_id=room_alpha:battle_id=battle_0001:reason=timeout:user_id=owner"));
+                                   "battle_state:kind=finished:room_id=room_alpha:battle_id=battle_"
+                                   "0001:reason=timeout:user_id=owner"));
 }
 
 TEST(V2ShadowBridgePolicyTest, BuildsMirrorPolicyFromGatewayConfig) {
@@ -155,19 +163,21 @@ TEST(V2ShadowBridgePolicyTest, EmitPolicyAllBitsCanBeToggledIndependently) {
                                     "battle_input:user_id=u:seq=1:input=data"));
     EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
                                     "battle_state:kind=started:room_id=r:battle_id=b"));
-    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=frame:room_id=r:battle_id=b:frame=1:trigger=input"));
-    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=settlement:room_id=r:battle_id=b:reason=surrender:user_id=u"));
-    EXPECT_FALSE(bridge.should_emit(net::protocol::kBattleStatePush,
-                                    "battle_state:kind=finished:room_id=r:battle_id=b:reason=surrender:user_id=u"));
+    EXPECT_FALSE(
+        bridge.should_emit(net::protocol::kBattleStatePush,
+                           "battle_state:kind=frame:room_id=r:battle_id=b:frame=1:trigger=input"));
+    EXPECT_FALSE(bridge.should_emit(
+        net::protocol::kBattleStatePush,
+        "battle_state:kind=settlement:room_id=r:battle_id=b:reason=surrender:user_id=u"));
+    EXPECT_FALSE(bridge.should_emit(
+        net::protocol::kBattleStatePush,
+        "battle_state:kind=finished:room_id=r:battle_id=b:reason=surrender:user_id=u"));
 }
 
 TEST(V2ShadowBridgePolicyTest, DiagnosticsJsonReportsPoliciesAndDispatchStats) {
     v2::gateway::GatewayServerShadowBridge bridge(
         v2::gateway::GatewayServerShadowBridge::MirrorPolicy(false, true, false, true),
-        v2::gateway::GatewayServerShadowBridge::EmitPolicy(true, false, true, false, true),
-        true);
+        v2::gateway::GatewayServerShadowBridge::EmitPolicy(true, false, true, false, true), true);
 
     const auto diagnostics = nlohmann::json::parse(bridge.diagnostics_json());
     EXPECT_EQ(diagnostics["emit_responses"], true);

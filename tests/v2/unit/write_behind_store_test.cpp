@@ -13,19 +13,17 @@ namespace {
 // ─── In-memory delegate for testing ──────────────────────────────
 
 class InMemoryStore final : public v2::gateway::BattleArchiveSink {
-public:
+  public:
     bool persist(const v2::gateway::Runtime::BattleArchive&) override {
         return true;
     }
 
-    bool save_replay(const std::string& battle_id,
-                     std::string_view replay_json) override {
+    bool save_replay(const std::string& battle_id, std::string_view replay_json) override {
         replays[battle_id] = replay_json;
         return true;
     }
 
-    std::optional<std::string> load_replay(
-        const std::string& battle_id) override {
+    std::optional<std::string> load_replay(const std::string& battle_id) override {
         auto it = replays.find(battle_id);
         if (it != replays.end()) {
             return it->second;
@@ -33,14 +31,12 @@ public:
         return std::nullopt;
     }
 
-    bool save_result(const std::string& battle_id,
-                     std::string_view result_json) override {
+    bool save_result(const std::string& battle_id, std::string_view result_json) override {
         results[battle_id] = result_json;
         return true;
     }
 
-    std::optional<std::string> load_result(
-        const std::string& battle_id) override {
+    std::optional<std::string> load_result(const std::string& battle_id) override {
         auto it = results.find(battle_id);
         if (it != results.end()) {
             return it->second;
@@ -48,14 +44,12 @@ public:
         return std::nullopt;
     }
 
-    bool save_snapshot(const std::string& battle_id,
-                       std::string_view snapshot_json) override {
+    bool save_snapshot(const std::string& battle_id, std::string_view snapshot_json) override {
         snapshots[battle_id] = snapshot_json;
         return true;
     }
 
-    std::optional<std::string> load_snapshot(
-        const std::string& battle_id) override {
+    std::optional<std::string> load_snapshot(const std::string& battle_id) override {
         auto it = snapshots.find(battle_id);
         if (it != snapshots.end()) {
             return it->second;
@@ -69,7 +63,7 @@ public:
 };
 
 class FailingStore final : public v2::gateway::BattleArchiveSink {
-public:
+  public:
     bool persist(const v2::gateway::Runtime::BattleArchive&) override {
         return false;
     }
@@ -99,7 +93,7 @@ public:
     }
 };
 
-}  // namespace
+} // namespace
 
 // ─── Tests ───────────────────────────────────────────────────────
 

@@ -17,7 +17,7 @@ namespace boost_gateway {
 namespace sdk {
 
 class SdkClient {
-public:
+  public:
     SdkClient();
     ~SdkClient();
 
@@ -42,8 +42,7 @@ public:
     LoginResult login(const std::string& user_id, const std::string& token,
                       std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    RegisterResult register_account(const std::string& user_id,
-                                    const std::string& credential,
+    RegisterResult register_account(const std::string& user_id, const std::string& credential,
                                     const std::string& display_name = "",
                                     std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
@@ -58,11 +57,9 @@ public:
     RoomResult leave_room(const std::string& room_id,
                           std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    RoomResult set_ready(bool ready,
-                         std::chrono::milliseconds timeout = std::chrono::seconds(5));
+    RoomResult set_ready(bool ready, std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    RoomQueryResult room_list(std::size_t page = 1,
-                              std::size_t page_size = 20,
+    RoomQueryResult room_list(std::size_t page = 1, std::size_t page_size = 20,
                               const std::string& status = "",
                               std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
@@ -72,16 +69,18 @@ public:
     RoomQueryResult room_kick(const std::string& target_user_id,
                               std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    RoomQueryResult room_transfer_owner(const std::string& new_owner_id,
-                                        std::chrono::milliseconds timeout = std::chrono::seconds(5));
+    RoomQueryResult
+    room_transfer_owner(const std::string& new_owner_id,
+                        std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     // ── Battle ──────────────────────────────────────────────────────
 
     BattleStartResult start_battle(const std::string& room_id,
-                                    std::chrono::milliseconds timeout = std::chrono::seconds(5));
+                                   std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    BattleInputResult send_battle_input(const std::string& input_data,
-                                         std::chrono::milliseconds timeout = std::chrono::seconds(5));
+    BattleInputResult
+    send_battle_input(const std::string& input_data,
+                      std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     BattleStateResult battle_state(const std::string& battle_id,
                                    std::chrono::milliseconds timeout = std::chrono::seconds(5));
@@ -91,31 +90,30 @@ public:
 
     // ── Matchmaking ─────────────────────────────────────────────────
 
-    MatchResult match_join(const std::string& user_id,
-                           std::int64_t mmr = 1000,
+    MatchResult match_join(const std::string& user_id, std::int64_t mmr = 1000,
                            const std::string& mode = "1v1",
                            std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    MatchResult match_leave(const std::string& user_id,
-                            const std::string& mode = "1v1",
+    MatchResult match_leave(const std::string& user_id, const std::string& mode = "1v1",
                             std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    MatchResult match_status(const std::string& user_id,
-                             const std::string& mode = "1v1",
+    MatchResult match_status(const std::string& user_id, const std::string& mode = "1v1",
                              std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     // ── Leaderboard ─────────────────────────────────────────────────
 
-    LeaderboardSubmitResult leaderboard_submit(const std::string& user_id,
-                                               const std::string& display_name,
-                                               std::int64_t score,
-                                               std::chrono::milliseconds timeout = std::chrono::seconds(5));
+    LeaderboardSubmitResult
+    leaderboard_submit(const std::string& user_id, const std::string& display_name,
+                       std::int64_t score,
+                       std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    LeaderboardQueryResult leaderboard_top(std::size_t k = 10,
-                                           std::chrono::milliseconds timeout = std::chrono::seconds(5));
+    LeaderboardQueryResult
+    leaderboard_top(std::size_t k = 10,
+                    std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    LeaderboardQueryResult leaderboard_rank(const std::string& user_id,
-                                            std::chrono::milliseconds timeout = std::chrono::seconds(5));
+    LeaderboardQueryResult
+    leaderboard_rank(const std::string& user_id,
+                     std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     // ── Echo (test) ─────────────────────────────────────────────────
 
@@ -135,13 +133,11 @@ public:
                      std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     /// Async create_room.
-    void async_create_room(const std::string& room_id,
-                           std::function<void(RoomResult)> callback,
+    void async_create_room(const std::string& room_id, std::function<void(RoomResult)> callback,
                            std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     /// Async join_room.
-    void async_join_room(const std::string& room_id,
-                         std::function<void(RoomResult)> callback,
+    void async_join_room(const std::string& room_id, std::function<void(RoomResult)> callback,
                          std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
     /// Async battle input.
@@ -170,10 +166,10 @@ public:
 
     void stop_heartbeat();
 
-private:
+  private:
     class Impl;
     std::shared_ptr<Impl> impl_;
 };
 
-}  // namespace sdk
-}  // namespace boost_gateway
+} // namespace sdk
+} // namespace boost_gateway

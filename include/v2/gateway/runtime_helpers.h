@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -29,7 +29,7 @@ struct BridgeRouteResult {
 // used by every command handler in Runtime::handle().
 
 class SessionLookup {
-public:
+  public:
     using SessionId = std::uint64_t;
 
     struct Context {
@@ -98,7 +98,8 @@ public:
 
     [[nodiscard]] std::optional<SessionId> session_for_user(const std::string& user_id) const {
         for (const auto& [sid, uid] : users_by_session_id_) {
-            if (uid == user_id) return sid;
+            if (uid == user_id)
+                return sid;
         }
         return std::nullopt;
     }
@@ -115,33 +116,45 @@ public:
 
     [[nodiscard]] std::optional<Context> resolve(SessionId session_id) const {
         auto user_it = users_by_session_id_.find(session_id);
-        if (user_it == users_by_session_id_.end()) return std::nullopt;
+        if (user_it == users_by_session_id_.end())
+            return std::nullopt;
 
         Context ctx;
         ctx.user_id = user_it->second;
 
         auto room_it = rooms_by_session_id_.find(session_id);
-        if (room_it != rooms_by_session_id_.end()) ctx.room_id = room_it->second;
+        if (room_it != rooms_by_session_id_.end())
+            ctx.room_id = room_it->second;
 
         auto player_it = players_by_user_id_.find(ctx.user_id);
-        if (player_it != players_by_user_id_.end()) ctx.player_ref = player_it->second;
+        if (player_it != players_by_user_id_.end())
+            ctx.player_ref = player_it->second;
 
         auto room_by_id_it = rooms_by_room_id_.find(ctx.room_id);
-        if (room_by_id_it != rooms_by_room_id_.end()) ctx.room_ref = room_by_id_it->second;
+        if (room_by_id_it != rooms_by_room_id_.end())
+            ctx.room_ref = room_by_id_it->second;
 
         return ctx;
     }
 
-    [[nodiscard]] const auto& session_users() const { return users_by_session_id_; }
-    [[nodiscard]] const auto& session_rooms() const { return rooms_by_session_id_; }
+    [[nodiscard]] const auto& session_users() const {
+        return users_by_session_id_;
+    }
+    [[nodiscard]] const auto& session_rooms() const {
+        return rooms_by_session_id_;
+    }
     [[nodiscard]] std::vector<SessionId> sessions_in_room(const std::string& room_id) const {
         auto it = sessions_by_room_id_.find(room_id);
         return it != sessions_by_room_id_.end() ? it->second : std::vector<SessionId>{};
     }
-    [[nodiscard]] const auto& players() const { return players_by_user_id_; }
-    [[nodiscard]] const auto& rooms() const { return rooms_by_room_id_; }
+    [[nodiscard]] const auto& players() const {
+        return players_by_user_id_;
+    }
+    [[nodiscard]] const auto& rooms() const {
+        return rooms_by_room_id_;
+    }
 
-private:
+  private:
     std::unordered_map<SessionId, std::string> users_by_session_id_;
     std::unordered_map<SessionId, std::string> rooms_by_session_id_;
     std::unordered_map<std::string, std::vector<SessionId>> sessions_by_room_id_;
@@ -153,9 +166,8 @@ private:
 // RAII helper that automatically clears a pending response entry from a
 // map on scope exit when the response was NOT explicitly handled.
 
-template <typename Map>
-class PendingResponseGuard {
-public:
+template <typename Map> class PendingResponseGuard {
+  public:
     PendingResponseGuard(Map& map, const typename Map::key_type& key, PendingResponse* out)
         : map_(map), key_(key), out_(out) {}
 
@@ -165,12 +177,14 @@ public:
         }
     }
 
-    void release() { released_ = true; }
+    void release() {
+        released_ = true;
+    }
 
     PendingResponseGuard(const PendingResponseGuard&) = delete;
     PendingResponseGuard& operator=(const PendingResponseGuard&) = delete;
 
-private:
+  private:
     Map& map_;
     typename Map::key_type key_;
     PendingResponse* out_;
@@ -184,13 +198,11 @@ private:
 // Returns true if the bridge handled the request (success or not).
 
 template <typename OnOk, typename OnError>
-bool bridge_route(GatewayServiceBridge* bridge,
-                  v2::service::ServiceId service,
-                  const std::string& handler_name,
-                  const std::string& payload,
-                  OnOk&& on_ok,
+bool bridge_route(GatewayServiceBridge* bridge, v2::service::ServiceId service,
+                  const std::string& handler_name, const std::string& payload, OnOk&& on_ok,
                   OnError&& on_error) {
-    if (bridge == nullptr) return false;
+    if (bridge == nullptr)
+        return false;
 
     auto result = bridge->route(service, handler_name, payload);
     if (result.success) {
@@ -200,7 +212,7 @@ bool bridge_route(GatewayServiceBridge* bridge,
             return true;
         }
         std::string reason = resp.is_discarded() ? handler_name + "_failed"
-            : resp.value("reason", handler_name + "_failed");
+                                                 : resp.value("reason", handler_name + "_failed");
         on_error(reason);
         return true;
     }
@@ -217,4 +229,4 @@ bool bridge_route(GatewayServiceBridge* bridge,
     return true;
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

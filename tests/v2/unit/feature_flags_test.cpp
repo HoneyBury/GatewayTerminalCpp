@@ -14,15 +14,13 @@ namespace {
 
 void set_test_env(const char* name, const char* value) {
     setenv(name, value, 1);
-
 }
 
 void unset_test_env(const char* name) {
     unsetenv(name);
-
 }
 
-}  // namespace
+} // namespace
 
 // ─── Unregistered Flag Returns False ─────────────────────────────
 
@@ -98,10 +96,8 @@ TEST(V2FeatureFlagsTest, ConsistentHashForSameUser) {
 
     // 多次重复验证
     for (int i = 0; i < 100; ++i) {
-        EXPECT_EQ(
-            flags.is_enabled("consistent", "stable_user"),
-            flags.is_enabled("consistent", "stable_user")
-        );
+        EXPECT_EQ(flags.is_enabled("consistent", "stable_user"),
+                  flags.is_enabled("consistent", "stable_user"));
     }
 }
 
@@ -179,13 +175,10 @@ TEST(V2FeatureFlagsTest, ThreadSafetySmoke) {
                 // 调不同 flag 和不同 user_id 组合
                 (void)flags.is_enabled("thread_flag_a", uid);
                 (void)flags.is_enabled("thread_flag_b", uid);
-                (void)flags.is_enabled("thread_flag_c",
-                                       static_cast<std::uint64_t>(t));
-                (void)flags.is_enabled("thread_flag_d",
-                                       static_cast<std::uint64_t>(t + 1000));
+                (void)flags.is_enabled("thread_flag_c", static_cast<std::uint64_t>(t));
+                (void)flags.is_enabled("thread_flag_d", static_cast<std::uint64_t>(t + 1000));
                 // 读不存在的 flag
-                (void)flags.is_enabled("nonexistent_" + std::to_string(t),
-                                       uid);
+                (void)flags.is_enabled("nonexistent_" + std::to_string(t), uid);
             }
         });
     }
@@ -202,7 +195,8 @@ TEST(V2FeatureFlagsTest, ThreadSafetySmoke) {
                 flags.unregister_flag("thread_flag_c");
                 flags.register_flag("thread_flag_c", 100, true);
                 ++iter;
-                if (iter > 100) break;
+                if (iter > 100)
+                    break;
             }
         });
     }

@@ -16,8 +16,7 @@ using namespace v2::gateway;
 
 TEST(HealthCheckTest, AllPassWhenBackendsHealthy) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
     registry->register_instance(ServiceId::kRoom, "127.0.0.1", 9002);
@@ -32,7 +31,8 @@ TEST(HealthCheckTest, AllPassWhenBackendsHealthy) {
     auto result = hc.check();
     EXPECT_EQ(result.status, "pass");
     EXPECT_TRUE(result.is_healthy());
-    ASSERT_EQ(result.checks.size(), 6U);  // login + room + battle + matchmaking + leaderboard + registry
+    ASSERT_EQ(result.checks.size(),
+              6U); // login + room + battle + matchmaking + leaderboard + registry
 
     // All per-backend checks should pass
     for (const auto& c : result.checks) {
@@ -44,8 +44,7 @@ TEST(HealthCheckTest, AllPassWhenBackendsHealthy) {
 
 TEST(HealthCheckTest, FailWhenBackendHasNoHealthyInstances) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     // Register but mark unhealthy
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
@@ -76,8 +75,7 @@ TEST(HealthCheckTest, FailWhenBackendHasNoHealthyInstances) {
 
 TEST(HealthCheckTest, BackendHeartbeatRestoresReadinessAfterUnhealthyMark) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
     registry->mark_unhealthy(ServiceId::kLogin, "127.0.0.1", 9001);
@@ -106,8 +104,7 @@ TEST(HealthCheckTest, BackendHeartbeatRestoresReadinessAfterUnhealthyMark) {
 
 TEST(HealthCheckTest, WarnWhenNoBackendRegistered) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     // Don't register any backends at all
     HealthCheck hc;
@@ -122,10 +119,8 @@ TEST(HealthCheckTest, WarnWhenNoBackendRegistered) {
     for (const auto& c : result.checks) {
         if (c.name.find("backend:") == 0) {
             EXPECT_EQ(c.status, "warn")
-                << "Backend check '" << c.name
-                << "' should be warn when nothing is registered";
-            EXPECT_TRUE(c.message.find("No backends registered") !=
-                        std::string::npos);
+                << "Backend check '" << c.name << "' should be warn when nothing is registered";
+            EXPECT_TRUE(c.message.find("No backends registered") != std::string::npos);
         }
     }
 }
@@ -134,18 +129,17 @@ TEST(HealthCheckTest, WarnWhenNoBackendRegistered) {
 
 TEST(HealthCheckTest, WarnWhenErrorRateHigh) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
 
     // Record a majority of failures
-    metrics->record_request(ServiceId::kLogin);  // first request
+    metrics->record_request(ServiceId::kLogin); // first request
     metrics->record_timeout(ServiceId::kLogin);
-    metrics->record_request(ServiceId::kLogin);  // second request
+    metrics->record_request(ServiceId::kLogin); // second request
     metrics->record_timeout(ServiceId::kLogin);
-    metrics->record_request(ServiceId::kLogin);  // third request
-    metrics->record_success(ServiceId::kLogin);  // one success
+    metrics->record_request(ServiceId::kLogin); // third request
+    metrics->record_success(ServiceId::kLogin); // one success
     // error rate = 2/3 = 66% > 50% threshold
 
     HealthCheck hc(HealthCheckConfig{
@@ -177,8 +171,7 @@ TEST(HealthCheckTest, WarnWhenErrorRateHigh) {
 
 TEST(HealthCheckTest, HealthStatusToJsonIsValid) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
     registry->register_instance(ServiceId::kRoom, "127.0.0.1", 9002);
@@ -231,23 +224,21 @@ TEST(HealthCheckTest, DefaultHealthProviderReturnsOk) {
     // Simulate HttpManager's fallback: when no provider is set,
     // the handler returns {"status":"ok"}
     net::HttpManager::HealthProvider empty_provider;
-    std::string body =
-        empty_provider ? empty_provider() : R"({"status":"ok"})";
+    std::string body = empty_provider ? empty_provider() : R"({"status":"ok"})";
     EXPECT_EQ(body, R"({"status":"ok"})");
 
     // Also verify a set provider returns what it should
-    net::HttpManager::HealthProvider custom_provider =
-        []() -> std::string { return R"({"status":"pass","message":"all good"})"; };
-    EXPECT_EQ(custom_provider(),
-              R"({"status":"pass","message":"all good"})");
+    net::HttpManager::HealthProvider custom_provider = []() -> std::string {
+        return R"({"status":"pass","message":"all good"})";
+    };
+    EXPECT_EQ(custom_provider(), R"({"status":"pass","message":"all good"})");
 }
 
 // ── Additional: verify failure takes priority over warn ──
 
 TEST(HealthCheckTest, FailTakesPriorityOverWarn) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     // One healthy, one missing (warn), one with unhealthy (fail)
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
@@ -268,13 +259,12 @@ TEST(HealthCheckTest, FailTakesPriorityOverWarn) {
 
 TEST(HealthCheckTest, RegistryMinTotalInstancesFail) {
     auto metrics = std::make_shared<BackendMetrics>();
-    auto registry = std::make_shared<ServiceRegistry>(
-        std::chrono::milliseconds(100));
+    auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
 
     HealthCheckConfig cfg;
-    cfg.min_total_instances = 5;  // Require at least 5 total instances
+    cfg.min_total_instances = 5; // Require at least 5 total instances
     HealthCheck hc(cfg);
     hc.set_backend_metrics(metrics);
     hc.set_service_registry(registry);

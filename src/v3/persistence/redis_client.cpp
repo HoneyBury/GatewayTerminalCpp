@@ -13,11 +13,12 @@
 namespace v3::persistence {
 
 class RedisClient::Impl {
-public:
+  public:
     explicit Impl(Config cfg) : config_(std::move(cfg)) {}
 
     ~Impl() {
-        if (ctx_) redisFree(ctx_);
+        if (ctx_)
+            redisFree(ctx_);
     }
 
     bool is_connected() const {
@@ -30,18 +31,20 @@ public:
             ctx_ = nullptr;
         }
 
-        struct timeval tv{};
+        struct timeval tv {};
         tv.tv_sec = config_.timeout.count() / 1000;
         tv.tv_usec = (config_.timeout.count() % 1000) * 1000;
 
         ctx_ = redisConnectWithTimeout(config_.host.c_str(), config_.port, tv);
-        if (!ctx_ || ctx_->err) return false;
+        if (!ctx_ || ctx_->err)
+            return false;
 
         if (!config_.password.empty()) {
-            auto* reply = static_cast<redisReply*>(
-                redisCommand(ctx_, "AUTH %s", config_.password.c_str()));
+            auto* reply =
+                static_cast<redisReply*>(redisCommand(ctx_, "AUTH %s", config_.password.c_str()));
             if (!reply || reply->type == REDIS_REPLY_ERROR) {
-                if (reply) freeReplyObject(reply);
+                if (reply)
+                    freeReplyObject(reply);
                 redisFree(ctx_);
                 ctx_ = nullptr;
                 return false;
@@ -52,7 +55,8 @@ public:
     }
 
     std::optional<std::string> get(const std::string& key) {
-        if (!ensure_connected()) return std::nullopt;
+        if (!ensure_connected())
+            return std::nullopt;
         auto* reply = cmd("GET %s", key.c_str());
         if (!reply || reply->type == REDIS_REPLY_NIL) {
             free_if(reply);
@@ -68,16 +72,17 @@ public:
     }
 
     bool set(const std::string& key, const std::string& value) {
-        if (!ensure_connected()) return false;
-        auto* reply = cmd("SET %s %b", key.c_str(),
-                          value.data(), value.size());
+        if (!ensure_connected())
+            return false;
+        auto* reply = cmd("SET %s %b", key.c_str(), value.data(), value.size());
         bool ok = reply && reply->type == REDIS_REPLY_STATUS;
         free_if(reply);
         return ok;
     }
 
     bool del(const std::string& key) {
-        if (!ensure_connected()) return false;
+        if (!ensure_connected())
+            return false;
         auto* reply = cmd("DEL %s", key.c_str());
         // DEL returns integer count; 0 = key didn't exist (not an error)
         bool ok = reply && reply->type == REDIS_REPLY_INTEGER;
@@ -86,16 +91,17 @@ public:
     }
 
     bool exists(const std::string& key) {
-        if (!ensure_connected()) return false;
+        if (!ensure_connected())
+            return false;
         auto* reply = cmd("EXISTS %s", key.c_str());
-        bool ok = reply && reply->type == REDIS_REPLY_INTEGER &&
-                  reply->integer > 0;
+        bool ok = reply && reply->type == REDIS_REPLY_INTEGER && reply->integer > 0;
         free_if(reply);
         return ok;
     }
 
     std::int64_t incr(const std::string& key) {
-        if (!ensure_connected()) return -1;
+        if (!ensure_connected())
+            return -1;
         auto* reply = cmd("INCR %s", key.c_str());
         if (!reply || reply->type != REDIS_REPLY_INTEGER) {
             free_if(reply);
@@ -107,20 +113,19 @@ public:
     }
 
     bool lpush(const std::string& key, const std::string& value) {
-        if (!ensure_connected()) return false;
-        auto* reply = cmd("LPUSH %s %b", key.c_str(),
-                          value.data(), value.size());
+        if (!ensure_connected())
+            return false;
+        auto* reply = cmd("LPUSH %s %b", key.c_str(), value.data(), value.size());
         bool ok = reply && reply->type == REDIS_REPLY_INTEGER;
         free_if(reply);
         return ok;
     }
 
-    std::vector<std::string> lrange(const std::string& key,
-                                     std::int64_t start, std::int64_t stop) {
+    std::vector<std::string> lrange(const std::string& key, std::int64_t start, std::int64_t stop) {
         std::vector<std::string> result;
-        if (!ensure_connected()) return result;
-        auto* reply = cmd("LRANGE %s %lld %lld", key.c_str(),
-                          static_cast<long long>(start),
+        if (!ensure_connected())
+            return result;
+        auto* reply = cmd("LRANGE %s %lld %lld", key.c_str(), static_cast<long long>(start),
                           static_cast<long long>(stop));
         if (!reply || reply->type != REDIS_REPLY_ARRAY) {
             free_if(reply);
@@ -136,7 +141,8 @@ public:
     }
 
     std::int64_t llen(const std::string& key) {
-        if (!ensure_connected()) return -1;
+        if (!ensure_connected())
+            return -1;
         auto* reply = cmd("LLEN %s", key.c_str());
         if (!reply || reply->type != REDIS_REPLY_INTEGER) {
             free_if(reply);
@@ -147,24 +153,19 @@ public:
         return val;
     }
 
-    bool hset(const std::string& key, const std::string& field,
-              const std::string& value) {
-        if (!ensure_connected()) return false;
-        auto* reply = cmd("HSET %s %s %s",
-                          key.c_str(),
-                          field.c_str(),
-                          value.c_str());
+    bool hset(const std::string& key, const std::string& field, const std::string& value) {
+        if (!ensure_connected())
+            return false;
+        auto* reply = cmd("HSET %s %s %s", key.c_str(), field.c_str(), value.c_str());
         bool ok = reply && reply->type == REDIS_REPLY_INTEGER;
         free_if(reply);
         return ok;
     }
 
-    std::optional<std::string> hget(const std::string& key,
-                                    const std::string& field) {
-        if (!ensure_connected()) return std::nullopt;
-        auto* reply = cmd("HGET %s %s",
-                          key.c_str(),
-                          field.c_str());
+    std::optional<std::string> hget(const std::string& key, const std::string& field) {
+        if (!ensure_connected())
+            return std::nullopt;
+        auto* reply = cmd("HGET %s %s", key.c_str(), field.c_str());
         if (!reply || reply->type == REDIS_REPLY_NIL) {
             free_if(reply);
             return std::nullopt;
@@ -179,33 +180,28 @@ public:
     }
 
     bool zadd(const std::string& key, double score, const std::string& member) {
-        if (!ensure_connected()) return false;
-        auto* reply = cmd("ZADD %s %f %s",
-                          key.c_str(),
-                          score,
-                          member.c_str());
+        if (!ensure_connected())
+            return false;
+        auto* reply = cmd("ZADD %s %f %s", key.c_str(), score, member.c_str());
         bool ok = reply && reply->type == REDIS_REPLY_INTEGER;
         free_if(reply);
         return ok;
     }
 
     std::vector<std::pair<std::string, double>>
-    zrange_with_scores(const std::string& key,
-                        std::int64_t start, std::int64_t stop) {
+    zrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop) {
         std::vector<std::pair<std::string, double>> result;
-        if (!ensure_connected()) return result;
-        auto* reply = cmd("ZRANGE %s %lld %lld WITHSCORES",
-                          key.c_str(),
-                          static_cast<long long>(start),
-                          static_cast<long long>(stop));
+        if (!ensure_connected())
+            return result;
+        auto* reply = cmd("ZRANGE %s %lld %lld WITHSCORES", key.c_str(),
+                          static_cast<long long>(start), static_cast<long long>(stop));
         if (!reply || reply->type != REDIS_REPLY_ARRAY) {
             free_if(reply);
             return result;
         }
         // Elements come in pairs: member, score, member, score...
         for (std::size_t i = 0; i + 1 < reply->elements; i += 2) {
-            std::string member(reply->element[i]->str,
-                               reply->element[i]->len);
+            std::string member(reply->element[i]->str, reply->element[i]->len);
             double score = std::strtod(reply->element[i + 1]->str, nullptr);
             result.emplace_back(std::move(member), score);
         }
@@ -214,7 +210,8 @@ public:
     }
 
     std::int64_t zcard(const std::string& key) {
-        if (!ensure_connected()) return -1;
+        if (!ensure_connected())
+            return -1;
         auto* reply = cmd("ZCARD %s", key.c_str());
         if (!reply || reply->type != REDIS_REPLY_INTEGER) {
             free_if(reply);
@@ -226,21 +223,18 @@ public:
     }
 
     std::vector<std::pair<std::string, double>>
-    zrevrange_with_scores(const std::string& key,
-                          std::int64_t start, std::int64_t stop) {
+    zrevrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop) {
         std::vector<std::pair<std::string, double>> result;
-        if (!ensure_connected()) return result;
-        auto* reply = cmd("ZREVRANGE %s %lld %lld WITHSCORES",
-                          key.c_str(),
-                          static_cast<long long>(start),
-                          static_cast<long long>(stop));
+        if (!ensure_connected())
+            return result;
+        auto* reply = cmd("ZREVRANGE %s %lld %lld WITHSCORES", key.c_str(),
+                          static_cast<long long>(start), static_cast<long long>(stop));
         if (!reply || reply->type != REDIS_REPLY_ARRAY) {
             free_if(reply);
             return result;
         }
         for (std::size_t i = 0; i + 1 < reply->elements; i += 2) {
-            std::string member(reply->element[i]->str,
-                               reply->element[i]->len);
+            std::string member(reply->element[i]->str, reply->element[i]->len);
             double score = std::strtod(reply->element[i + 1]->str, nullptr);
             result.emplace_back(std::move(member), score);
         }
@@ -248,12 +242,10 @@ public:
         return result;
     }
 
-    std::optional<std::int64_t> zrevrank(const std::string& key,
-                                         const std::string& member) {
-        if (!ensure_connected()) return std::nullopt;
-        auto* reply = cmd("ZREVRANK %s %s",
-                          key.c_str(),
-                          member.c_str());
+    std::optional<std::int64_t> zrevrank(const std::string& key, const std::string& member) {
+        if (!ensure_connected())
+            return std::nullopt;
+        auto* reply = cmd("ZREVRANK %s %s", key.c_str(), member.c_str());
         if (!reply || reply->type != REDIS_REPLY_INTEGER) {
             free_if(reply);
             return std::nullopt;
@@ -263,12 +255,10 @@ public:
         return rank;
     }
 
-    std::optional<double> zscore(const std::string& key,
-                                 const std::string& member) {
-        if (!ensure_connected()) return std::nullopt;
-        auto* reply = cmd("ZSCORE %s %s",
-                          key.c_str(),
-                          member.c_str());
+    std::optional<double> zscore(const std::string& key, const std::string& member) {
+        if (!ensure_connected())
+            return std::nullopt;
+        auto* reply = cmd("ZSCORE %s %s", key.c_str(), member.c_str());
         if (!reply || reply->type == REDIS_REPLY_NIL) {
             free_if(reply);
             return std::nullopt;
@@ -282,23 +272,24 @@ public:
         return score;
     }
 
-private:
+  private:
     bool ensure_connected() {
-        if (is_connected()) return true;
+        if (is_connected())
+            return true;
         return reconnect();
     }
 
     redisReply* cmd(const char* format, ...) {
         va_list ap;
         va_start(ap, format);
-        auto* reply = static_cast<redisReply*>(
-            redisvCommand(ctx_, format, ap));
+        auto* reply = static_cast<redisReply*>(redisvCommand(ctx_, format, ap));
         va_end(ap);
         return reply;
     }
 
     static void free_if(redisReply* reply) {
-        if (reply) freeReplyObject(reply);
+        if (reply)
+            freeReplyObject(reply);
     }
 
     Config config_;
@@ -307,16 +298,19 @@ private:
 
 // ── PIMPL forwarding ──────────────────────────────────────────────────────
 
-RedisClient::RedisClient(Config config)
-    : impl_(std::make_unique<Impl>(std::move(config))) {}
+RedisClient::RedisClient(Config config) : impl_(std::make_unique<Impl>(std::move(config))) {}
 
 RedisClient::~RedisClient() = default;
 
 RedisClient::RedisClient(RedisClient&&) noexcept = default;
 RedisClient& RedisClient::operator=(RedisClient&&) noexcept = default;
 
-bool RedisClient::is_connected() const { return impl_->is_connected(); }
-bool RedisClient::reconnect() { return impl_->reconnect(); }
+bool RedisClient::is_connected() const {
+    return impl_->is_connected();
+}
+bool RedisClient::reconnect() {
+    return impl_->reconnect();
+}
 
 std::optional<std::string> RedisClient::get(const std::string& key) {
     return impl_->get(key);
@@ -326,17 +320,22 @@ bool RedisClient::set(const std::string& key, const std::string& value) {
     return impl_->set(key, value);
 }
 
-bool RedisClient::del(const std::string& key) { return impl_->del(key); }
-bool RedisClient::exists(const std::string& key) { return impl_->exists(key); }
-std::int64_t RedisClient::incr(const std::string& key) { return impl_->incr(key); }
+bool RedisClient::del(const std::string& key) {
+    return impl_->del(key);
+}
+bool RedisClient::exists(const std::string& key) {
+    return impl_->exists(key);
+}
+std::int64_t RedisClient::incr(const std::string& key) {
+    return impl_->incr(key);
+}
 
 bool RedisClient::lpush(const std::string& key, const std::string& value) {
     return impl_->lpush(key, value);
 }
 
-std::vector<std::string> RedisClient::lrange(const std::string& key,
-                                              std::int64_t start,
-                                              std::int64_t stop) {
+std::vector<std::string> RedisClient::lrange(const std::string& key, std::int64_t start,
+                                             std::int64_t stop) {
     return impl_->lrange(key, start, stop);
 }
 
@@ -344,14 +343,12 @@ std::int64_t RedisClient::llen(const std::string& key) {
     return impl_->llen(key);
 }
 
-bool RedisClient::zadd(const std::string& key, double score,
-                        const std::string& member) {
+bool RedisClient::zadd(const std::string& key, double score, const std::string& member) {
     return impl_->zadd(key, score, member);
 }
 
 std::vector<std::pair<std::string, double>>
-RedisClient::zrange_with_scores(const std::string& key,
-                                 std::int64_t start, std::int64_t stop) {
+RedisClient::zrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop) {
     return impl_->zrange_with_scores(key, start, stop);
 }
 
@@ -359,30 +356,26 @@ std::int64_t RedisClient::zcard(const std::string& key) {
     return impl_->zcard(key);
 }
 
-bool RedisClient::hset(const std::string& key, const std::string& field,
-                        const std::string& value) {
+bool RedisClient::hset(const std::string& key, const std::string& field, const std::string& value) {
     return impl_->hset(key, field, value);
 }
 
-std::optional<std::string> RedisClient::hget(const std::string& key,
-                                              const std::string& field) {
+std::optional<std::string> RedisClient::hget(const std::string& key, const std::string& field) {
     return impl_->hget(key, field);
 }
 
 std::vector<std::pair<std::string, double>>
-RedisClient::zrevrange_with_scores(const std::string& key,
-                                   std::int64_t start, std::int64_t stop) {
+RedisClient::zrevrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop) {
     return impl_->zrevrange_with_scores(key, start, stop);
 }
 
 std::optional<std::int64_t> RedisClient::zrevrank(const std::string& key,
-                                                   const std::string& member) {
+                                                  const std::string& member) {
     return impl_->zrevrank(key, member);
 }
 
-std::optional<double> RedisClient::zscore(const std::string& key,
-                                           const std::string& member) {
+std::optional<double> RedisClient::zscore(const std::string& key, const std::string& member) {
     return impl_->zscore(key, member);
 }
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

@@ -10,7 +10,7 @@
 namespace {
 
 class RecordingBattleSink final : public v2::battle::BattleEventSink {
-public:
+  public:
     void push(v2::battle::BattleEvent event) override {
         events.push_back(std::move(event));
     }
@@ -18,7 +18,7 @@ public:
     std::vector<v2::battle::BattleEvent> events;
 };
 
-}  // namespace
+} // namespace
 
 TEST(V2BattleActorTest, CreateBattleMarksStartedAndEmitsCreatedEvent) {
     v2::runtime::ActorSystem actor_system;

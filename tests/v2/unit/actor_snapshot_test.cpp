@@ -14,14 +14,14 @@ namespace {
 // Minimal actor subclass that does nothing — used to verify default
 // Snapshotable no-op implementations inherited through Actor.
 class MinimalActor final : public v2::actor::Actor {
-public:
+  public:
     void on_message(v2::actor::Message&& /*message*/) override {
         // no-op
     }
 };
 
 class RecordingBattleSink final : public v2::battle::BattleEventSink {
-public:
+  public:
     void push(v2::battle::BattleEvent event) override {
         events.push_back(std::move(event));
     }
@@ -29,7 +29,7 @@ public:
     std::vector<v2::battle::BattleEvent> events;
 };
 
-}  // namespace
+} // namespace
 
 // ── Default (no-op) snapshot behaviour ───────────────────────────────
 

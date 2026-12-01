@@ -41,8 +41,20 @@ ctest --preset release -R '^V2GatewayCommandParserTest[.]'
 
 ## 提交 PR
 
-1. 用 `git diff` 检查改动，按周围代码的风格提交相关文件。
+1. 用 `git diff` 检查改动，用仓库的 `.clang-format` 格式化改动过的 C++ 文件。
 2. 如果 `origin` 指向自己的 Fork 或有写权限的主仓库，运行 `git push -u origin HEAD`。随后在 GitHub 上向 `HoneyBury/GatewayTerminalCpp` 的 `main` 提交 Pull Request。
 3. 在 PR 中写清变更目的、影响范围以及实际运行的测试命令和结果。改动涉及 Gateway 与后端交互时，运行相关集成测试。涉及完整业务流程时，再运行端到端测试。 [测试命令](README.md#构建和测试)
 
 仓库会在 PR 上运行 Ubuntu 22.04 和 24.04 的构建及 CTest。 [CI 配置](.github/workflows/ci.yml)
+
+
+## 代码检查
+
+使用 clang-format 14。在 Ubuntu 上可安装 `clang-format-14`，然后从仓库根目录检查 C++ 文件。
+
+```bash
+git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.cc' '*.cxx' '*.hh' '*.ipp' |
+  xargs -0 -r clang-format-14 --style=file --dry-run --Werror
+```
+
+默认构建包含协议测试，可用 `ctest --preset release -L security` 单独运行。CI 在 Ubuntu 22.04 上检查格式，在 Ubuntu 24.04 上用 Cppcheck 2.13.0 分析 Release 编译数据库并输出诊断，诊断用于人工核对。

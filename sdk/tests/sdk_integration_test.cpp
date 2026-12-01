@@ -2,8 +2,8 @@
 // Tests complete business flows: login, reconnect, room lifecycle,
 // battle start/move/finish, service split data consistency.
 
-#include "boost_gateway/sdk/client.h"
 #include "app/logging.h"
+#include "boost_gateway/sdk/client.h"
 #include "v2/battle/battle_backend_service.h"
 #include "v2/gateway/demo_server.h"
 #include "v2/leaderboard/leaderboard_service.h"
@@ -13,8 +13,8 @@
 
 #include <boost/asio.hpp>
 
-#include <chrono>
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -129,10 +129,9 @@ struct GatewayFixture : public ::testing::Test {
             .connect_timeout = std::chrono::milliseconds(1000),
         };
 
-        server_ = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
-        server_thread_ = std::make_unique<std::thread>([this]() {
-            server_->start();
-        });
+        server_ =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server_thread_ = std::make_unique<std::thread>([this]() { server_->start(); });
         // Give the server thread time to set up the acceptor before polling
         std::this_thread::sleep_for(500ms);
         for (int i = 0; i < 100; ++i) {
@@ -154,13 +153,20 @@ struct GatewayFixture : public ::testing::Test {
     }
 
     void TearDown() override {
-        if (server_) server_->stop();
-        if (server_thread_ && server_thread_->joinable()) server_thread_->join();
-        if (leaderboard_backend_) leaderboard_backend_->stop();
-        if (matchmaking_backend_) matchmaking_backend_->stop();
-        if (battle_backend_) battle_backend_->stop();
-        if (room_backend_) room_backend_->stop();
-        if (login_backend_) login_backend_->stop();
+        if (server_)
+            server_->stop();
+        if (server_thread_ && server_thread_->joinable())
+            server_thread_->join();
+        if (leaderboard_backend_)
+            leaderboard_backend_->stop();
+        if (matchmaking_backend_)
+            matchmaking_backend_->stop();
+        if (battle_backend_)
+            battle_backend_->stop();
+        if (room_backend_)
+            room_backend_->stop();
+        if (login_backend_)
+            login_backend_->stop();
         unset_test_env("BOOST_DISABLE_REDIS_AUTO_CONNECT");
         unset_test_env("V2_BACKEND_CONNECTION_POOL_SIZE");
         unset_test_env("CONFIG_PATH");
@@ -168,7 +174,9 @@ struct GatewayFixture : public ::testing::Test {
         std::filesystem::remove(test_config_path_, remove_ec);
     }
 
-    sdk::SdkClient make_client() { return sdk::SdkClient(); }
+    sdk::SdkClient make_client() {
+        return sdk::SdkClient();
+    }
 };
 
 // ─── Login ─────────────────────────────────────────────────────────────
@@ -294,8 +302,7 @@ TEST_F(GatewayFixture, SdkLeaderboardRoundTripThroughBackend) {
                                  << " body=" << alice_submit.response_body;
 
     auto bob_submit = bob.leaderboard_submit("lb_bob", "Bob", 9100, 5s);
-    ASSERT_TRUE(bob_submit.ok) << bob_submit.error_message
-                               << " body=" << bob_submit.response_body;
+    ASSERT_TRUE(bob_submit.ok) << bob_submit.error_message << " body=" << bob_submit.response_body;
 
     auto top = alice.leaderboard_top(2, 5s);
     ASSERT_TRUE(top.ok) << top.error_message << " body=" << top.response_body;
@@ -448,13 +455,15 @@ TEST_F(GatewayFixture, SdkMultipleConcurrentConnections) {
             EXPECT_TRUE(login.ok);
         });
     }
-    for (auto& t : threads) t.join();
+    for (auto& t : threads)
+        t.join();
 
-    for (auto& c : clients) c.disconnect();
+    for (auto& c : clients)
+        c.disconnect();
     SUCCEED();
 }
 
-}  // namespace
+} // namespace
 
 // ── Async API tests (v3.4.0) ────────────────────────────────────────────
 
@@ -467,13 +476,11 @@ TEST(SdkAsyncTest, AsyncConnectCallback) {
     std::promise<bool> promise;
     auto future = promise.get_future();
 
-    client.async_connect("127.0.0.1", 9201,
-        [&promise](bool ok) { promise.set_value(ok); });
+    client.async_connect("127.0.0.1", 9201, [&promise](bool ok) { promise.set_value(ok); });
 
     // Timeout after 2 seconds (no server expected in unit test)
     auto status = future.wait_for(std::chrono::seconds(2));
-    EXPECT_EQ(status, std::future_status::timeout)
-        << "Expected timeout since no server is running";
+    EXPECT_EQ(status, std::future_status::timeout) << "Expected timeout since no server is running";
 }
 
 TEST(SdkAsyncTest, AsyncLoginNoServer) {
@@ -483,7 +490,7 @@ TEST(SdkAsyncTest, AsyncLoginNoServer) {
 
     // Don't connect first - should fail gracefully
     client.async_login("test_user", "test_token",
-        [&promise](LoginResult result) { promise.set_value(result); });
+                       [&promise](LoginResult result) { promise.set_value(result); });
 
     auto status = future.wait_for(std::chrono::seconds(2));
     ASSERT_EQ(status, std::future_status::ready);
@@ -494,9 +501,7 @@ TEST(SdkAsyncTest, AsyncPushCallbackRegistration) {
     SdkClient client;
     bool callback_called = false;
 
-    client.on_async_push([&callback_called](const std::string&) {
-        callback_called = true;
-    });
+    client.on_async_push([&callback_called](const std::string&) { callback_called = true; });
 
     // Just verify registration doesn't crash - actual push needs server
     SUCCEED();
@@ -519,4 +524,4 @@ TEST(SdkAsyncTest, MultipleAsyncOperations) {
     EXPECT_GT(completed.load(), 0);
 }
 
-}  // namespace
+} // namespace

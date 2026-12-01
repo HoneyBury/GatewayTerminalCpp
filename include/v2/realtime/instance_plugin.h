@@ -39,7 +39,7 @@ namespace v2::realtime {
 // methods handle all error conditions internally.
 
 class InstancePlugin {
-public:
+  public:
     virtual ~InstancePlugin() = default;
 
     // ── Lifecycle hooks ────────────────────────────────────────────
@@ -95,8 +95,7 @@ public:
     //   - Exception is caught by the runtime and logged. The player
     //     join is still recorded by the runtime, but the plugin's
     //     internal state may be inconsistent.
-    virtual void on_player_join(InstanceContext& instance_ctx,
-                                const PlayerContext& player) = 0;
+    virtual void on_player_join(InstanceContext& instance_ctx, const PlayerContext& player) = 0;
 
     // Called when a player leaves or disconnects.
     //
@@ -112,8 +111,7 @@ public:
     // Error behavior:
     //   - Exception is caught and logged. The player leave is still
     //     processed by the runtime.
-    virtual void on_player_leave(InstanceContext& instance_ctx,
-                                 const PlayerContext& player) = 0;
+    virtual void on_player_leave(InstanceContext& instance_ctx, const PlayerContext& player) = 0;
 
     // ── Input processing ───────────────────────────────────────────
     //
@@ -139,8 +137,7 @@ public:
     //   - Exception is caught by the runtime. The input is treated
     //     as rejected (not added to frame_ctx.inputs_this_tick).
     //   - AUDIT_LOG records the failure.
-    virtual InputResult on_input(InstanceContext& instance_ctx,
-                                 const InputEnvelope& input) = 0;
+    virtual InputResult on_input(InstanceContext& instance_ctx, const InputEnvelope& input) = 0;
 
     // ── Tick / simulation ──────────────────────────────────────────
     //
@@ -253,6 +250,6 @@ public:
 
 // ─── Factory type ───────────────────────────────────────────────────
 
-using InstancePluginFactory = std::unique_ptr<InstancePlugin>(*)();
+using InstancePluginFactory = std::unique_ptr<InstancePlugin> (*)();
 
-}  // namespace v2::realtime
+} // namespace v2::realtime

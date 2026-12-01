@@ -13,13 +13,7 @@ TEST(ServiceRegistrarTest, StopDoesNotWaitForFullHeartbeatInterval) {
     app::logging::init("service_registrar_test");
 
     v3::cluster::ClusterRouter router;
-    v2::service::ServiceRegistrar registrar(
-        router,
-        "login",
-        "127.0.0.1",
-        19001,
-        "",
-        5s);
+    v2::service::ServiceRegistrar registrar(router, "login", "127.0.0.1", 19001, "", 5s);
 
     registrar.start();
 
@@ -31,4 +25,4 @@ TEST(ServiceRegistrarTest, StopDoesNotWaitForFullHeartbeatInterval) {
     EXPECT_FALSE(registrar.is_registered());
 }
 
-}  // namespace
+} // namespace

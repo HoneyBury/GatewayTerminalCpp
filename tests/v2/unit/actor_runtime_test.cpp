@@ -15,23 +15,25 @@
 namespace {
 
 class LifecycleProbeActor final : public v2::actor::Actor {
-public:
-    LifecycleProbeActor(bool& started, bool& stopped)
-        : started_(started), stopped_(stopped) {}
+  public:
+    LifecycleProbeActor(bool& started, bool& stopped) : started_(started), stopped_(stopped) {}
 
-    void on_start() override { started_ = true; }
-    void on_stop() override { stopped_ = true; }
+    void on_start() override {
+        started_ = true;
+    }
+    void on_stop() override {
+        stopped_ = true;
+    }
     void on_message(v2::actor::Message&&) override {}
 
-private:
+  private:
     bool& started_;
     bool& stopped_;
 };
 
 class RecordingActor final : public v2::actor::Actor {
-public:
-    explicit RecordingActor(std::vector<std::string>& received)
-        : received_(received) {}
+  public:
+    explicit RecordingActor(std::vector<std::string>& received) : received_(received) {}
 
     void on_message(v2::actor::Message&& message) override {
         if (const auto* text = std::get_if<std::string>(&message.payload)) {
@@ -39,12 +41,12 @@ public:
         }
     }
 
-private:
+  private:
     std::vector<std::string>& received_;
 };
 
 class SequencingActor final : public v2::actor::Actor {
-public:
+  public:
     SequencingActor(std::string name, std::vector<std::string>& sequence)
         : name_(std::move(name)), sequence_(sequence) {}
 
@@ -54,61 +56,62 @@ public:
         }
     }
 
-private:
+  private:
     std::string name_;
     std::vector<std::string>& sequence_;
 };
 
 class ForwardingActor final : public v2::actor::Actor {
-public:
-    explicit ForwardingActor(v2::actor::ActorRef target)
-        : target_(target) {}
+  public:
+    explicit ForwardingActor(v2::actor::ActorRef target) : target_(target) {}
 
     void on_message(v2::actor::Message&& message) override {
         tell(target_, std::move(message));
     }
 
-private:
+  private:
     v2::actor::ActorRef target_;
 };
 
 class DelayedForwardingActor final : public v2::actor::Actor {
-public:
-    explicit DelayedForwardingActor(v2::actor::ActorRef target)
-        : target_(target) {}
+  public:
+    explicit DelayedForwardingActor(v2::actor::ActorRef target) : target_(target) {}
 
     void on_message(v2::actor::Message&& message) override {
         tell_after(target_, std::move(message), 1);
     }
 
-private:
+  private:
     v2::actor::ActorRef target_;
 };
 
 class TimedForwardingActor final : public v2::actor::Actor {
-public:
-    explicit TimedForwardingActor(v2::actor::ActorRef target)
-        : target_(target) {}
+  public:
+    explicit TimedForwardingActor(v2::actor::ActorRef target) : target_(target) {}
 
     void on_message(v2::actor::Message&& message) override {
         tell_after(target_, std::move(message), std::chrono::milliseconds(20));
     }
 
-private:
+  private:
     v2::actor::ActorRef target_;
 };
 
 class CountingActor final : public v2::actor::Actor {
-public:
-    void on_message(v2::actor::Message&&) override { ++count_; }
-    int count() const noexcept { return count_; }
+  public:
+    void on_message(v2::actor::Message&&) override {
+        ++count_;
+    }
+    int count() const noexcept {
+        return count_;
+    }
 
-private:
+  private:
     int count_ = 0;
 };
 
 class SelfSchedulingActor final : public v2::actor::Actor {
-public:
+  public:
     void on_message(v2::actor::Message&&) override {
         ++count_;
         if (count_ == 1) {
@@ -118,28 +121,39 @@ public:
             handle_ = schedule_owned(self(), std::move(msg), std::chrono::milliseconds(10));
         }
     }
-    int count() const noexcept { return count_; }
+    int count() const noexcept {
+        return count_;
+    }
 
-private:
+  private:
     int count_ = 0;
     v2::runtime::ScheduleHandle handle_;
 };
 
 class InspectingIoEngine final : public v2::io::IoEngine {
-public:
-    [[nodiscard]] std::uint32_t num_io_cores() const noexcept override { return 2; }
+  public:
+    [[nodiscard]] std::uint32_t num_io_cores() const noexcept override {
+        return 2;
+    }
     void dispatch_to_core(std::uint32_t, std::function<void()>) override {}
     void dispatch_to_all_cores(std::function<void(std::uint32_t)>) override {}
-    [[nodiscard]] std::optional<std::uint32_t> current_core_id() const noexcept override { return current_core_id_; }
-    std::unique_ptr<v2::io::IoAcceptor> listen(const char*, std::uint16_t, net::SessionOptions, v2::io::IoListenOptions) override {
+    [[nodiscard]] std::optional<std::uint32_t> current_core_id() const noexcept override {
+        return current_core_id_;
+    }
+    std::unique_ptr<v2::io::IoAcceptor> listen(const char*, std::uint16_t, net::SessionOptions,
+                                               v2::io::IoListenOptions) override {
         return {};
     }
     void run() override {}
     void stop() override {}
     void register_session(std::uint32_t) override {}
     void unregister_session(std::uint32_t) override {}
-    [[nodiscard]] std::uint32_t session_count(std::uint32_t) const noexcept override { return 0; }
-    [[nodiscard]] std::uint32_t total_session_count() const noexcept override { return 0; }
+    [[nodiscard]] std::uint32_t session_count(std::uint32_t) const noexcept override {
+        return 0;
+    }
+    [[nodiscard]] std::uint32_t total_session_count() const noexcept override {
+        return 0;
+    }
     bool post_mailbox(std::uint32_t core_id, v2::actor::Message&& message) override {
         if (core_id >= mailboxes_.size()) {
             return false;
@@ -162,7 +176,7 @@ public:
 };
 
 class OwnerInspectingActor final : public v2::actor::Actor {
-public:
+  public:
     OwnerInspectingActor(v2::runtime::ActorSystem& system, std::vector<std::string>& observed)
         : system_(system), observed_(observed) {}
 
@@ -171,34 +185,36 @@ public:
         observed_.push_back(core.has_value() ? std::to_string(*core) : "none");
     }
 
-private:
+  private:
     v2::runtime::ActorSystem& system_;
     std::vector<std::string>& observed_;
 };
 
 class ShutdownOnMessageActor final : public v2::actor::Actor {
-public:
-    explicit ShutdownOnMessageActor(v2::runtime::ActorSystem& system)
-        : system_(system) {}
+  public:
+    explicit ShutdownOnMessageActor(v2::runtime::ActorSystem& system) : system_(system) {}
 
-    void on_message(v2::actor::Message&&) override { system_.shutdown(); }
+    void on_message(v2::actor::Message&&) override {
+        system_.shutdown();
+    }
 
-private:
+  private:
     v2::runtime::ActorSystem& system_;
 };
 
 class ExternalCountingActor final : public v2::actor::Actor {
-public:
-    explicit ExternalCountingActor(std::size_t& count)
-        : count_(count) {}
+  public:
+    explicit ExternalCountingActor(std::size_t& count) : count_(count) {}
 
-    void on_message(v2::actor::Message&&) override { ++count_; }
+    void on_message(v2::actor::Message&&) override {
+        ++count_;
+    }
 
-private:
+  private:
     std::size_t& count_;
 };
 
-}  // namespace
+} // namespace
 
 TEST(V2ActorRuntimeTest, CreateActorStartsAndShutdownStops) {
     bool started = false;
@@ -220,10 +236,8 @@ TEST(V2ActorRuntimeTest, DispatchAllDeliversMessagesBetweenActors) {
     std::vector<std::string> received;
 
     v2::runtime::ActorSystem actor_system;
-    auto receiver = actor_system.create_actor(
-        std::make_unique<RecordingActor>(received));
-    auto forwarder = actor_system.create_actor(
-        std::make_unique<ForwardingActor>(receiver));
+    auto receiver = actor_system.create_actor(std::make_unique<RecordingActor>(received));
+    auto forwarder = actor_system.create_actor(std::make_unique<ForwardingActor>(receiver));
 
     v2::actor::Message message;
     message.header.kind = v2::actor::MessageKind::kUser;
@@ -286,7 +300,8 @@ TEST(V2ActorRuntimeTest, CancelSchedulePreventsWallClockDelivery) {
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("cancelled-v2");
 
-    const auto schedule_id = actor_system.schedule_after(std::move(message), std::chrono::milliseconds(20));
+    const auto schedule_id =
+        actor_system.schedule_after(std::move(message), std::chrono::milliseconds(20));
     ASSERT_NE(schedule_id, 0U);
     EXPECT_TRUE(actor_system.cancel_schedule(schedule_id));
 
@@ -402,8 +417,8 @@ TEST(V2ActorRuntimeTest, ScheduleHandleReleaseDisarmsAutoCancel) {
     message.header.target_actor = actor.actor_id();
     message.payload = std::string("released");
 
-    const auto schedule_id = actor_system.schedule_after(
-        std::move(message), std::chrono::milliseconds(10));
+    const auto schedule_id =
+        actor_system.schedule_after(std::move(message), std::chrono::milliseconds(10));
     ASSERT_NE(schedule_id, 0U);
 
     {
@@ -501,8 +516,8 @@ TEST(V2ActorRuntimeTest, ScheduleAfterZeroDurationReturnsZeroAndSendsImmediately
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("zero-sched");
 
-    const auto schedule_id = actor_system.schedule_after(
-        std::move(message), v2::runtime::ActorSystem::Duration::zero());
+    const auto schedule_id =
+        actor_system.schedule_after(std::move(message), v2::runtime::ActorSystem::Duration::zero());
     EXPECT_EQ(schedule_id, 0U);
     EXPECT_EQ(actor_system.dispatch_all(), 1U);
     ASSERT_EQ(received.size(), 1U);
@@ -520,8 +535,8 @@ TEST(V2ActorRuntimeTest, ScheduleAtNowTimePointSendsImmediately) {
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("at-now");
 
-    const auto schedule_id = actor_system.schedule_after(
-        std::move(message), v2::runtime::ActorSystem::Clock::now());
+    const auto schedule_id =
+        actor_system.schedule_after(std::move(message), v2::runtime::ActorSystem::Clock::now());
     EXPECT_EQ(schedule_id, 0U);
     EXPECT_EQ(actor_system.dispatch_all(), 1U);
     ASSERT_EQ(received.size(), 1U);
@@ -539,8 +554,9 @@ TEST(V2ActorRuntimeTest, ScheduleEveryWithZeroInitialDelayUsesInterval) {
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("zero-init");
 
-    const auto schedule_id = actor_system.schedule_every(
-        std::move(message), v2::runtime::ActorSystem::Duration::zero(), std::chrono::milliseconds(10));
+    const auto schedule_id =
+        actor_system.schedule_every(std::move(message), v2::runtime::ActorSystem::Duration::zero(),
+                                    std::chrono::milliseconds(10));
     ASSERT_NE(schedule_id, 0U);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
@@ -559,8 +575,9 @@ TEST(V2ActorRuntimeTest, ScheduleEveryWithZeroIntervalReturnsZero) {
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("zero-int");
 
-    const auto schedule_id = actor_system.schedule_every(
-        std::move(message), std::chrono::milliseconds(10), v2::runtime::ActorSystem::Duration::zero());
+    const auto schedule_id =
+        actor_system.schedule_every(std::move(message), std::chrono::milliseconds(10),
+                                    v2::runtime::ActorSystem::Duration::zero());
     EXPECT_EQ(schedule_id, 0U);
 }
 
@@ -592,8 +609,8 @@ TEST(V2ActorRuntimeTest, CancelScheduleTwiceSecondCallReturnsFalse) {
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("double-cancel");
 
-    const auto schedule_id = actor_system.schedule_after(
-        std::move(message), std::chrono::milliseconds(500));
+    const auto schedule_id =
+        actor_system.schedule_after(std::move(message), std::chrono::milliseconds(500));
     ASSERT_NE(schedule_id, 0U);
     EXPECT_TRUE(actor_system.cancel_schedule(schedule_id));
     EXPECT_FALSE(actor_system.cancel_schedule(schedule_id));
@@ -630,8 +647,8 @@ TEST(V2ActorRuntimeTest, ShutdownClearsPendingWallClockSchedules) {
     message.header.target_actor = receiver.actor_id();
     message.payload = std::string("shutdown-clear");
 
-    const auto schedule_id = actor_system.schedule_after(
-        std::move(message), std::chrono::milliseconds(10));
+    const auto schedule_id =
+        actor_system.schedule_after(std::move(message), std::chrono::milliseconds(10));
     ASSERT_NE(schedule_id, 0U);
 
     actor_system.shutdown();
@@ -685,7 +702,8 @@ TEST(V2ActorRuntimeTest, DispatchOwnerCoreReflectsCurrentIoCoreDuringDispatch) {
     actor_system.set_io_engine(&io_engine);
 
     std::vector<std::string> observed;
-    auto actor = actor_system.create_actor(std::make_unique<OwnerInspectingActor>(actor_system, observed));
+    auto actor =
+        actor_system.create_actor(std::make_unique<OwnerInspectingActor>(actor_system, observed));
     v2::actor::Message message;
     message.header.kind = v2::actor::MessageKind::kUser;
     message.payload = std::string("owner-core");
@@ -705,9 +723,7 @@ TEST(V2ActorRuntimeTest, DrainMailboxDispatchUsesDrainedCoreAsOwner) {
 
     std::vector<std::string> observed;
     auto actor = actor_system.create_actor(
-        std::make_unique<OwnerInspectingActor>(actor_system, observed),
-        {},
-        1U);
+        std::make_unique<OwnerInspectingActor>(actor_system, observed), {}, 1U);
 
     v2::actor::Message message;
     message.header.kind = v2::actor::MessageKind::kUser;
@@ -725,8 +741,8 @@ TEST(V2ActorRuntimeTest, DrainMailboxDispatchUsesDrainedCoreAsOwner) {
 
 TEST(V2ActorRuntimeTest, ShutdownDuringDispatchStopsWithoutDeliveringQueuedTail) {
     v2::runtime::ActorSystem actor_system;
-    auto shutdown_actor = actor_system.create_actor(
-        std::make_unique<ShutdownOnMessageActor>(actor_system));
+    auto shutdown_actor =
+        actor_system.create_actor(std::make_unique<ShutdownOnMessageActor>(actor_system));
 
     v2::actor::Message first;
     first.header.kind = v2::actor::MessageKind::kUser;
@@ -747,10 +763,8 @@ TEST(V2ActorRuntimeTest, DispatchAllInterleavesReadyActorsFairly) {
     std::vector<std::string> sequence;
 
     v2::runtime::ActorSystem actor_system;
-    auto first = actor_system.create_actor(
-        std::make_unique<SequencingActor>("first", sequence));
-    auto second = actor_system.create_actor(
-        std::make_unique<SequencingActor>("second", sequence));
+    auto first = actor_system.create_actor(std::make_unique<SequencingActor>("first", sequence));
+    auto second = actor_system.create_actor(std::make_unique<SequencingActor>("second", sequence));
 
     for (int i = 0; i < 3; ++i) {
         v2::actor::Message message;
@@ -776,10 +790,9 @@ TEST(V2ActorRuntimeTest, ShutdownDuringFairDispatchStopsOtherReadyActors) {
     std::vector<std::string> received;
 
     v2::runtime::ActorSystem actor_system;
-    auto shutdown_actor = actor_system.create_actor(
-        std::make_unique<ShutdownOnMessageActor>(actor_system));
-    auto recording_actor = actor_system.create_actor(
-        std::make_unique<RecordingActor>(received));
+    auto shutdown_actor =
+        actor_system.create_actor(std::make_unique<ShutdownOnMessageActor>(actor_system));
+    auto recording_actor = actor_system.create_actor(std::make_unique<RecordingActor>(received));
 
     v2::actor::Message shutdown_message;
     shutdown_message.header.kind = v2::actor::MessageKind::kUser;
@@ -803,7 +816,8 @@ TEST(V2ActorRuntimeTest, CrossCoreMailboxStressDoesNotDropMessages) {
     actor_system.set_io_engine(&io_engine);
 
     std::size_t delivered = 0;
-    auto actor = actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
+    auto actor =
+        actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
 
     constexpr std::size_t kMessages = 10000;
     for (std::size_t i = 0; i < kMessages; ++i) {
@@ -826,7 +840,8 @@ TEST(V2ActorRuntimeTest, ShutdownDropsQueuedCrossCoreMailboxMessagesSafely) {
     actor_system.set_io_engine(&io_engine);
 
     std::size_t delivered = 0;
-    auto actor = actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
+    auto actor =
+        actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
 
     for (std::size_t i = 0; i < 128; ++i) {
         v2::actor::Message message;
@@ -857,10 +872,9 @@ TEST(V2ActorRuntimeTest, CrossCoreMultiActorStress) {
     actors.reserve(kNumActors);
 
     for (std::size_t i = 0; i < kNumActors; ++i) {
-        auto actor = actor_system.create_actor(
-            std::make_unique<ExternalCountingActor>(delivered[i]),
-            {},
-            static_cast<std::uint32_t>(i % kNumCores));
+        auto actor =
+            actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered[i]), {},
+                                      static_cast<std::uint32_t>(i % kNumCores));
         ASSERT_TRUE(actor.is_valid());
         actors.push_back(actor);
     }
@@ -901,8 +915,8 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithPendingSchedules) {
     actor_system.set_io_engine(&io_engine);
 
     std::size_t delivered = 0;
-    auto actor = actor_system.create_actor(
-        std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
+    auto actor =
+        actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
 
     // Schedule many wall-clock timers.
     for (int i = 0; i < 100; ++i) {
@@ -927,8 +941,8 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithConcurrentCreateAndSend) {
     actor_system.set_io_engine(&io_engine);
 
     std::size_t delivered = 0;
-    auto actor = actor_system.create_actor(
-        std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
+    auto actor =
+        actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
 
     // Queue a direct message and a scheduled message.
     {

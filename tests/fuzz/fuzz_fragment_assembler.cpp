@@ -58,17 +58,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         for (std::uint8_t i = 0; i < total; ++i) {
             const auto offset = static_cast<std::size_t>(i) * per_fragment;
             const auto len = (i == total - 1) ? (fragment_size - offset) : per_fragment;
-            const auto body = std::string(
-                reinterpret_cast<const char*>(fragment_data + offset),
-                len);
+            const auto body =
+                std::string(reinterpret_cast<const char*>(fragment_data + offset), len);
 
             std::uint8_t flags = net::packet::fragment_flags::kFragment | (total << 4) | (i & 0x03);
             if (i == total - 1) {
                 flags |= net::packet::fragment_flags::kLastFragment;
             }
 
-            net::packet::DecodedPacket fragment{
-                0, kMessageId, kRequestId, 0, kErrorCode, flags, body};
+            net::packet::DecodedPacket fragment{0,          kMessageId, kRequestId, 0,
+                                                kErrorCode, flags,      body};
 
             try {
                 const auto result = assembler.feed(fragment);
@@ -86,8 +85,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
         // 验证 assembler 内部状态已清理
         // 再次 feed 一个非 fragment 包应正常工作
-        net::packet::DecodedPacket non_fragment{
-            0, kMessageId, kRequestId + 1, 0, kErrorCode, 0, "non-fragment"};
+        net::packet::DecodedPacket non_fragment{0,          kMessageId, kRequestId + 1, 0,
+                                                kErrorCode, 0,          "non-fragment"};
         try {
             const auto result = assembler.feed(non_fragment);
             // 应返回完整的包
@@ -114,19 +113,21 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
         // 创建然后打乱顺序
         std::vector<std::uint8_t> indices(total);
-        for (std::uint8_t i = 0; i < total; ++i) indices[i] = i;
+        for (std::uint8_t i = 0; i < total; ++i)
+            indices[i] = i;
         std::shuffle(indices.begin(), indices.end(), rng);
 
         for (const auto idx : indices) {
-            const std::string body(static_cast<std::size_t>(data[2] % 64) + 1, static_cast<char>(idx + 'A'));
+            const std::string body(static_cast<std::size_t>(data[2] % 64) + 1,
+                                   static_cast<char>(idx + 'A'));
 
-            std::uint8_t flags = net::packet::fragment_flags::kFragment | (total << 4) | (idx & 0x03);
+            std::uint8_t flags =
+                net::packet::fragment_flags::kFragment | (total << 4) | (idx & 0x03);
             if (idx == total - 1) {
                 flags |= net::packet::fragment_flags::kLastFragment;
             }
 
-            net::packet::DecodedPacket fragment{
-                0, kMessageId, kRequestId, 0, 0, flags, body};
+            net::packet::DecodedPacket fragment{0, kMessageId, kRequestId, 0, 0, flags, body};
 
             try {
                 const auto result = assembler.feed(fragment);
@@ -156,10 +157,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         for (std::uint8_t i = 0; i < total; ++i) {
             const std::string body(10, static_cast<char>('A' + i));
             std::uint8_t flags = net::packet::fragment_flags::kFragment | (total << 4) | (i & 0x03);
-            if (i == total - 1) flags |= net::packet::fragment_flags::kLastFragment;
+            if (i == total - 1)
+                flags |= net::packet::fragment_flags::kLastFragment;
 
-            net::packet::DecodedPacket fragment{
-                0, kMessageId, kRequestId, 0, 0, flags, body};
+            net::packet::DecodedPacket fragment{0, kMessageId, kRequestId, 0, 0, flags, body};
             assembler.feed(fragment);
         }
 
@@ -167,8 +168,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         {
             const std::string body(10, 'A');
             std::uint8_t flags = net::packet::fragment_flags::kFragment | (total << 4) | 0;
-            net::packet::DecodedPacket fragment{
-                0, kMessageId, kRequestId, 0, 0, flags, body};
+            net::packet::DecodedPacket fragment{0, kMessageId, kRequestId, 0, 0, flags, body};
             try {
                 // 第 0 个 fragment 的重复应该重置 assembly
                 const auto result = assembler.feed(fragment);
@@ -191,18 +191,15 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         // 发送第 0 个
         {
             std::uint8_t flags = net::packet::fragment_flags::kFragment | (total << 4) | 0;
-            net::packet::DecodedPacket frag{
-                0, kMessageId, kRequestId, 0, 0, flags, "first"};
+            net::packet::DecodedPacket frag{0, kMessageId, kRequestId, 0, 0, flags, "first"};
             assembler.feed(frag);
         }
 
         // 发送最后一个（没有中间的）
         {
             std::uint8_t flags = net::packet::fragment_flags::kFragment |
-                                 net::packet::fragment_flags::kLastFragment |
-                                 (total << 4) | 2;
-            net::packet::DecodedPacket frag{
-                0, kMessageId, kRequestId, 0, 0, flags, "last"};
+                                 net::packet::fragment_flags::kLastFragment | (total << 4) | 2;
+            net::packet::DecodedPacket frag{0, kMessageId, kRequestId, 0, 0, flags, "last"};
             try {
                 // 缺失 fragment 到达 lastFragment 应触发组装（尽管不完整）
                 const auto result = assembler.feed(frag);
@@ -222,11 +219,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             const auto total = 2;
 
             for (std::uint8_t i = 0; i < total; ++i) {
-                std::uint8_t flags = net::packet::fragment_flags::kFragment | (total << 4) | (i & 0x03);
-                if (i == total - 1) flags |= net::packet::fragment_flags::kLastFragment;
+                std::uint8_t flags =
+                    net::packet::fragment_flags::kFragment | (total << 4) | (i & 0x03);
+                if (i == total - 1)
+                    flags |= net::packet::fragment_flags::kLastFragment;
 
-                net::packet::DecodedPacket frag{
-                    0, 46, req_id, 0, 0, flags, std::string(5, 'X')};
+                net::packet::DecodedPacket frag{0, 46, req_id, 0, 0, flags, std::string(5, 'X')};
                 try {
                     const auto result = assembler.feed(frag);
                     (void)result;

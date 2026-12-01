@@ -5,11 +5,11 @@
 // skipped with GTEST_SKIP. Graceful-degradation tests exercise the no-Redis
 // code paths unconditionally.
 
-#include <gtest/gtest.h>
 #include "v3/persistence/redis_client.h"
 #include "v3/persistence/redis_connection_pool.h"
 #include "v3/persistence/redis_event_store.h"
 #include "v3/persistence/redis_leaderboard.h"
+#include <gtest/gtest.h>
 
 #include <chrono>
 #include <string>
@@ -31,8 +31,8 @@ static bool redis_available = is_redis_running();
 // Unique key prefix per test run to avoid collisions.
 static std::string unique_prefix(const std::string& label) {
     static int counter = 0;
-    static const auto run_id = std::to_string(
-        std::chrono::steady_clock::now().time_since_epoch().count());
+    static const auto run_id =
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     return "test:" + label + ":" + run_id + ":" + std::to_string(++counter);
 }
 
@@ -55,7 +55,7 @@ static RedisClient make_connected_client() {
 TEST(RedisClientTest, ConnectFailsGracefully) {
     RedisClient::Config cfg;
     cfg.host = "127.0.0.1";
-    cfg.port = 1;  // unreachable
+    cfg.port = 1; // unreachable
     cfg.timeout = std::chrono::milliseconds(200);
     RedisClient client(cfg);
     EXPECT_FALSE(client.reconnect());
@@ -91,7 +91,8 @@ TEST(RedisClientTest, DisconnectedOperationsReturnEmpty) {
 // ── String operations ────────────────────────────────────────────────────
 
 TEST(RedisClientTest, SetAndGet) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("str");
 
@@ -104,7 +105,8 @@ TEST(RedisClientTest, SetAndGet) {
 }
 
 TEST(RedisClientTest, SetOverwritesExisting) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("over");
 
@@ -118,7 +120,8 @@ TEST(RedisClientTest, SetOverwritesExisting) {
 }
 
 TEST(RedisClientTest, GetNonExistent) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("nonex");
 
@@ -126,7 +129,8 @@ TEST(RedisClientTest, GetNonExistent) {
 }
 
 TEST(RedisClientTest, DelRemovesKey) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("del");
 
@@ -138,7 +142,8 @@ TEST(RedisClientTest, DelRemovesKey) {
 }
 
 TEST(RedisClientTest, DelNonExistentReturnsTrue) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("delne");
 
@@ -147,7 +152,8 @@ TEST(RedisClientTest, DelNonExistentReturnsTrue) {
 }
 
 TEST(RedisClientTest, ExistsReturnsTrue) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("ext");
 
@@ -157,7 +163,8 @@ TEST(RedisClientTest, ExistsReturnsTrue) {
 }
 
 TEST(RedisClientTest, ExistsReturnsFalse) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("exf");
 
@@ -165,7 +172,8 @@ TEST(RedisClientTest, ExistsReturnsFalse) {
 }
 
 TEST(RedisClientTest, IncrIncrements) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("incr");
 
@@ -177,7 +185,8 @@ TEST(RedisClientTest, IncrIncrements) {
 }
 
 TEST(RedisClientTest, IncrNewKeyStartsAtOne) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("incrnew");
 
@@ -189,7 +198,8 @@ TEST(RedisClientTest, IncrNewKeyStartsAtOne) {
 // ── List operations ──────────────────────────────────────────────────────
 
 TEST(RedisClientTest, LPushAndLRange) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("list");
 
@@ -208,7 +218,8 @@ TEST(RedisClientTest, LPushAndLRange) {
 }
 
 TEST(RedisClientTest, LRangePartial) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("lpart");
 
@@ -226,7 +237,8 @@ TEST(RedisClientTest, LRangePartial) {
 }
 
 TEST(RedisClientTest, LRangeEmptyReturnsEmpty) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("lempty");
 
@@ -234,7 +246,8 @@ TEST(RedisClientTest, LRangeEmptyReturnsEmpty) {
 }
 
 TEST(RedisClientTest, LLenReturnsCount) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("llen");
 
@@ -249,7 +262,8 @@ TEST(RedisClientTest, LLenReturnsCount) {
 // ── Hash operations ──────────────────────────────────────────────────────
 
 TEST(RedisClientTest, HSetAndHGet) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("hash");
 
@@ -262,7 +276,8 @@ TEST(RedisClientTest, HSetAndHGet) {
 }
 
 TEST(RedisClientTest, HGetNonExistentField) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("hmiss");
 
@@ -272,7 +287,8 @@ TEST(RedisClientTest, HGetNonExistentField) {
 }
 
 TEST(RedisClientTest, HSetMultipleFields) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("hmulti");
 
@@ -294,7 +310,8 @@ TEST(RedisClientTest, HSetMultipleFields) {
 // ── Sorted set operations ────────────────────────────────────────────────
 
 TEST(RedisClientTest, ZAddAndZRangeWithScores) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("zrange");
 
@@ -316,7 +333,8 @@ TEST(RedisClientTest, ZAddAndZRangeWithScores) {
 }
 
 TEST(RedisClientTest, ZRevRangeWithScores) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("zrev");
 
@@ -338,7 +356,8 @@ TEST(RedisClientTest, ZRevRangeWithScores) {
 }
 
 TEST(RedisClientTest, ZRevRank) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("zrank");
 
@@ -367,7 +386,8 @@ TEST(RedisClientTest, ZRevRank) {
 }
 
 TEST(RedisClientTest, ZScore) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("zsc");
 
@@ -384,7 +404,8 @@ TEST(RedisClientTest, ZScore) {
 }
 
 TEST(RedisClientTest, ZCard) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("zcard");
 
@@ -402,7 +423,8 @@ TEST(RedisClientTest, ZCard) {
 // ── Reconnect ────────────────────────────────────────────────────────────
 
 TEST(RedisClientTest, ReconnectAfterConnected) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("recon");
 
@@ -421,7 +443,8 @@ TEST(RedisClientTest, ReconnectAfterConnected) {
 }
 
 TEST(RedisClientTest, DoubleReconnect) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("dblrecon");
 
@@ -436,7 +459,8 @@ TEST(RedisClientTest, DoubleReconnect) {
 // ── Move semantics ───────────────────────────────────────────────────────
 
 TEST(RedisClientTest, MoveSemantics) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("move");
 
@@ -451,7 +475,8 @@ TEST(RedisClientTest, MoveSemantics) {
 }
 
 TEST(RedisClientTest, MoveAssign) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto client = make_connected_client();
     auto key = unique_prefix("moveas");
 
@@ -489,7 +514,8 @@ TEST(RedisConnectionPoolTest, AcquireWhenRedisDownReturnsEmpty) {
 // ── Live redis needed ────────────────────────────────────────────────────
 
 TEST(RedisConnectionPoolTest, AcquireReturnsValidConnection) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 2;
@@ -503,7 +529,8 @@ TEST(RedisConnectionPoolTest, AcquireReturnsValidConnection) {
 }
 
 TEST(RedisConnectionPoolTest, ReleaseReturnsToPool) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 2;
@@ -518,7 +545,8 @@ TEST(RedisConnectionPoolTest, ReleaseReturnsToPool) {
 }
 
 TEST(RedisConnectionPoolTest, AcquireAfterReleaseReusesConnection) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 2;
@@ -534,7 +562,7 @@ TEST(RedisConnectionPoolTest, AcquireAfterReleaseReusesConnection) {
 
     auto c2 = pool.acquire();
     ASSERT_TRUE(c2);
-    EXPECT_EQ(pool.size(), 1U);  // reused, not created
+    EXPECT_EQ(pool.size(), 1U); // reused, not created
     auto val = c2->get(key);
     ASSERT_TRUE(val.has_value());
     EXPECT_EQ(*val, "reused_value");
@@ -542,7 +570,8 @@ TEST(RedisConnectionPoolTest, AcquireAfterReleaseReusesConnection) {
 }
 
 TEST(RedisConnectionPoolTest, MaxSizeEnforced) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 1;
@@ -553,11 +582,12 @@ TEST(RedisConnectionPoolTest, MaxSizeEnforced) {
     ASSERT_TRUE(c1);
 
     auto c2 = pool.acquire();
-    EXPECT_FALSE(c2);  // timeout — pool exhausted
+    EXPECT_FALSE(c2); // timeout — pool exhausted
 }
 
 TEST(RedisConnectionPoolTest, MultipleConnections) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 3;
@@ -572,7 +602,8 @@ TEST(RedisConnectionPoolTest, MultipleConnections) {
 }
 
 TEST(RedisConnectionPoolTest, MoveSemantics) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     RedisConnectionPool pool(cfg);
@@ -583,7 +614,7 @@ TEST(RedisConnectionPoolTest, MoveSemantics) {
     c1->set(key, "moved_val");
 
     auto c2 = std::move(c1);
-    EXPECT_FALSE(c1);  // moved-from is empty
+    EXPECT_FALSE(c1); // moved-from is empty
     ASSERT_TRUE(c2);
     auto val = c2->get(key);
     ASSERT_TRUE(val.has_value());
@@ -592,7 +623,8 @@ TEST(RedisConnectionPoolTest, MoveSemantics) {
 }
 
 TEST(RedisConnectionPoolTest, ReleaseViaMoveAssignment) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 2;
@@ -609,7 +641,8 @@ TEST(RedisConnectionPoolTest, ReleaseViaMoveAssignment) {
 }
 
 TEST(RedisConnectionPoolTest, DeadConnectionRevivedOnAcquire) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     RedisConnectionPool::Config cfg;
     cfg.redis.timeout = std::chrono::milliseconds(500);
     cfg.max_size = 2;
@@ -672,7 +705,8 @@ TEST(RedisEventStoreTest, NoRedisReadReturnsEmpty) {
 // ── Live redis needed ────────────────────────────────────────────────────
 
 TEST(RedisEventStoreTest, AppendAndRead) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -697,7 +731,8 @@ TEST(RedisEventStoreTest, AppendAndRead) {
 }
 
 TEST(RedisEventStoreTest, AppendMultipleAggregates) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_multi");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -725,7 +760,8 @@ TEST(RedisEventStoreTest, AppendMultipleAggregates) {
 }
 
 TEST(RedisEventStoreTest, LatestSequence) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_seq");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -744,7 +780,8 @@ TEST(RedisEventStoreTest, LatestSequence) {
 }
 
 TEST(RedisEventStoreTest, ReadByType) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_type");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -772,7 +809,8 @@ TEST(RedisEventStoreTest, ReadByType) {
 }
 
 TEST(RedisEventStoreTest, TotalEvents) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_total");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -790,7 +828,8 @@ TEST(RedisEventStoreTest, TotalEvents) {
 }
 
 TEST(RedisEventStoreTest, FromSequenceFilter) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_from");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -817,7 +856,8 @@ TEST(RedisEventStoreTest, FromSequenceFilter) {
 }
 
 TEST(RedisEventStoreTest, MaxCountLimit) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_max");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -836,7 +876,8 @@ TEST(RedisEventStoreTest, MaxCountLimit) {
 }
 
 TEST(RedisEventStoreTest, ClientAccess) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_client");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -848,7 +889,8 @@ TEST(RedisEventStoreTest, ClientAccess) {
 }
 
 TEST(RedisEventStoreTest, TimestampAutoFill) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto prefix = unique_prefix("es_ts");
     RedisEventStore::Config cfg;
     cfg.key_prefix = prefix;
@@ -858,7 +900,7 @@ TEST(RedisEventStoreTest, TimestampAutoFill) {
     e.event_type = "auto_ts";
     e.aggregate_id = "ts_agg";
     e.payload = "{}";
-    e.timestamp_ms = 0;  // should be auto-filled
+    e.timestamp_ms = 0; // should be auto-filled
     EXPECT_TRUE(store.append(e));
 
     auto events = store.read("ts_agg");
@@ -920,7 +962,8 @@ TEST(RedisLeaderboardTest, NoRedisSizeReturnsZero) {
 // ── Live redis needed ────────────────────────────────────────────────────
 
 TEST(RedisLeaderboardTest, SubmitReturnsRank) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_submit");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -929,11 +972,11 @@ TEST(RedisLeaderboardTest, SubmitReturnsRank) {
 
     auto rank1 = lb.submit("player1", "Player One", 100);
     ASSERT_TRUE(rank1.has_value());
-    EXPECT_EQ(*rank1, 1);  // first entry, rank 1
+    EXPECT_EQ(*rank1, 1); // first entry, rank 1
 
     auto rank2 = lb.submit("player2", "Player Two", 200);
     ASSERT_TRUE(rank2.has_value());
-    EXPECT_EQ(*rank2, 1);  // higher score, rank 1
+    EXPECT_EQ(*rank2, 1); // higher score, rank 1
 
     // player1 is now rank 2
     auto rp = lb.rank_of("player1");
@@ -942,7 +985,8 @@ TEST(RedisLeaderboardTest, SubmitReturnsRank) {
 }
 
 TEST(RedisLeaderboardTest, TopK) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_topk");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -955,16 +999,17 @@ TEST(RedisLeaderboardTest, TopK) {
 
     auto top = lb.top_k(2);
     ASSERT_EQ(top.size(), 2U);
-    EXPECT_EQ(top[0].user_id, "b");     // Bob rank 1
+    EXPECT_EQ(top[0].user_id, "b"); // Bob rank 1
     EXPECT_EQ(top[0].score, 200);
     EXPECT_EQ(top[0].rank, 1);
-    EXPECT_EQ(top[1].user_id, "c");     // Carol rank 2
+    EXPECT_EQ(top[1].user_id, "c"); // Carol rank 2
     EXPECT_EQ(top[1].score, 100);
     EXPECT_EQ(top[1].rank, 2);
 }
 
 TEST(RedisLeaderboardTest, TopKAll) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_topk_all");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -983,7 +1028,8 @@ TEST(RedisLeaderboardTest, TopKAll) {
 }
 
 TEST(RedisLeaderboardTest, TopKWithEmptyLeaderboard) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_topk_empty");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -995,7 +1041,8 @@ TEST(RedisLeaderboardTest, TopKWithEmptyLeaderboard) {
 }
 
 TEST(RedisLeaderboardTest, RankOf) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_rankof");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -1019,7 +1066,8 @@ TEST(RedisLeaderboardTest, RankOf) {
 }
 
 TEST(RedisLeaderboardTest, RankOfNonExistent) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_rankne");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -1030,7 +1078,8 @@ TEST(RedisLeaderboardTest, RankOfNonExistent) {
 }
 
 TEST(RedisLeaderboardTest, ScoreUpdateReorders) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_update");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -1043,7 +1092,7 @@ TEST(RedisLeaderboardTest, ScoreUpdateReorders) {
     // Update player_a to have a higher score than player_b
     auto new_rank = lb.submit("player_a", "A", 300);
     ASSERT_TRUE(new_rank.has_value());
-    EXPECT_EQ(*new_rank, 1);  // now rank 1
+    EXPECT_EQ(*new_rank, 1); // now rank 1
 
     auto r = lb.rank_of("player_a");
     ASSERT_TRUE(r.has_value());
@@ -1056,7 +1105,8 @@ TEST(RedisLeaderboardTest, ScoreUpdateReorders) {
 }
 
 TEST(RedisLeaderboardTest, Size) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_size");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -1074,7 +1124,8 @@ TEST(RedisLeaderboardTest, Size) {
 }
 
 TEST(RedisLeaderboardTest, DisplayNameResolved) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_dname");
     RedisLeaderboard::Config cfg;
     cfg.key = key;
@@ -1095,7 +1146,8 @@ TEST(RedisLeaderboardTest, DisplayNameResolved) {
 }
 
 TEST(RedisLeaderboardTest, Available) {
-    if (!redis_available) GTEST_SKIP() << "Redis not running";
+    if (!redis_available)
+        GTEST_SKIP() << "Redis not running";
     auto key = unique_prefix("lb_avail");
     RedisLeaderboard::Config cfg;
     cfg.key = key;

@@ -18,11 +18,10 @@ namespace v2::persistence {
 ///
 /// File layout (default):  runtime/data/replays/<instance_id>.json
 class ReplayStorage {
-public:
+  public:
     /// @param storage_dir  Root directory for replay files.
     ///                     Created on first write if it does not exist.
-    explicit ReplayStorage(
-        std::filesystem::path storage_dir = "runtime/data/replays");
+    explicit ReplayStorage(std::filesystem::path storage_dir = "runtime/data/replays");
 
     ~ReplayStorage();
 
@@ -30,15 +29,13 @@ public:
 
     /// Enqueue a replay for async persistence.  Returns false if the
     /// write-behind engine is under backpressure.
-    bool store_replay(const std::string& instance_id,
-                      const nlohmann::json& frames_json);
+    bool store_replay(const std::string& instance_id, const nlohmann::json& frames_json);
 
     // -- Read ----------------------------------------------------------------
 
     /// Synchronously read a previously persisted replay from disk.
     /// Returns std::nullopt if the file does not exist or is corrupt.
-    std::optional<nlohmann::json> get_replay(
-        const std::string& instance_id) const;
+    std::optional<nlohmann::json> get_replay(const std::string& instance_id) const;
 
     // -- Lifecycle -----------------------------------------------------------
 
@@ -49,11 +46,11 @@ public:
 
     WriteBehindMetrics metrics() const;
 
-private:
+  private:
     std::filesystem::path storage_dir_;
     std::unique_ptr<WriteBehindEngine> engine_;
 
     std::filesystem::path replay_path(const std::string& instance_id) const;
 };
 
-}  // namespace v2::persistence
+} // namespace v2::persistence

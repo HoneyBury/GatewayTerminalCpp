@@ -9,9 +9,8 @@
 
 namespace net {
 
-template <typename T, std::size_t PoolSize = 64>
-class ObjectPool {
-public:
+template <typename T, std::size_t PoolSize = 64> class ObjectPool {
+  public:
     ObjectPool() {
         for (auto& slot : pool_) {
             slot = std::make_unique<T>();
@@ -31,7 +30,8 @@ public:
     }
 
     void release(std::unique_ptr<T> obj) {
-        if (!obj) return;
+        if (!obj)
+            return;
         std::lock_guard lock(mutex_);
         for (auto& slot : pool_) {
             if (!slot) {
@@ -41,13 +41,13 @@ public:
         }
     }
 
-private:
+  private:
     std::array<std::unique_ptr<T>, PoolSize> pool_;
     std::mutex mutex_;
 };
 
 class BufferPool {
-public:
+  public:
     [[nodiscard]] std::string acquire_string() {
         std::lock_guard lock(mutex_);
         if (!string_pool_.empty()) {
@@ -98,7 +98,7 @@ public:
         return pool;
     }
 
-private:
+  private:
     static constexpr std::size_t kMaxStrings = 128;
     static constexpr std::size_t kMaxVectors = 64;
     std::vector<std::string> string_pool_;
@@ -106,4 +106,4 @@ private:
     std::mutex mutex_;
 };
 
-}  // namespace net
+} // namespace net

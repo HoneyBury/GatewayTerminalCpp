@@ -175,8 +175,7 @@ wire_proto::WireEnvelope parse_protobuf_envelope(const std::string& data) {
     return envelope;
 }
 
-template <typename Message>
-void fill_request_vote(Message* output, const RequestVoteArgs& args) {
+template <typename Message> void fill_request_vote(Message* output, const RequestVoteArgs& args) {
     output->set_term(args.term);
     output->set_candidate_id(args.candidate_id);
     output->set_last_log_term(args.last_log_term);
@@ -207,9 +206,8 @@ RaftWireFormat detect_raft_wire_format(const std::string& data) {
         std::string_view(data.data(), kProtobufMagic.size()) == kProtobufMagic) {
         return RaftWireFormat::kProtobufV1;
     }
-    const auto first = std::find_if_not(data.begin(), data.end(), [](unsigned char value) {
-        return std::isspace(value) != 0;
-    });
+    const auto first = std::find_if_not(
+        data.begin(), data.end(), [](unsigned char value) { return std::isspace(value) != 0; });
     if (first != data.end() && *first == '{') {
         return RaftWireFormat::kLegacyJson;
     }
@@ -232,20 +230,20 @@ RaftRpcKind detect_raft_rpc_kind(const std::string& data) {
 #ifdef BOOST_BUILD_RAFT_PROTOBUF
     const auto envelope = parse_protobuf_envelope(data);
     switch (envelope.payload_case()) {
-        case wire_proto::WireEnvelope::kRequestVote:
-            return RaftRpcKind::kRequestVote;
-        case wire_proto::WireEnvelope::kRequestVoteReply:
-            return RaftRpcKind::kRequestVoteReply;
-        case wire_proto::WireEnvelope::kAppendEntries:
-            return RaftRpcKind::kAppendEntries;
-        case wire_proto::WireEnvelope::kAppendEntriesReply:
-            return RaftRpcKind::kAppendEntriesReply;
-        case wire_proto::WireEnvelope::kCapabilityRequest:
-            return RaftRpcKind::kCapabilityRequest;
-        case wire_proto::WireEnvelope::kCapabilityReply:
-            return RaftRpcKind::kCapabilityReply;
-        case wire_proto::WireEnvelope::PAYLOAD_NOT_SET:
-            break;
+    case wire_proto::WireEnvelope::kRequestVote:
+        return RaftRpcKind::kRequestVote;
+    case wire_proto::WireEnvelope::kRequestVoteReply:
+        return RaftRpcKind::kRequestVoteReply;
+    case wire_proto::WireEnvelope::kAppendEntries:
+        return RaftRpcKind::kAppendEntries;
+    case wire_proto::WireEnvelope::kAppendEntriesReply:
+        return RaftRpcKind::kAppendEntriesReply;
+    case wire_proto::WireEnvelope::kCapabilityRequest:
+        return RaftRpcKind::kCapabilityRequest;
+    case wire_proto::WireEnvelope::kCapabilityReply:
+        return RaftRpcKind::kCapabilityReply;
+    case wire_proto::WireEnvelope::PAYLOAD_NOT_SET:
+        break;
     }
 #endif
     wire_error("protobuf support is not available");
@@ -253,16 +251,16 @@ RaftRpcKind detect_raft_rpc_kind(const std::string& data) {
 
 const char* raft_rpc_message_type(RaftRpcKind kind) {
     switch (kind) {
-        case RaftRpcKind::kRequestVote:
-            return "raft_request_vote";
-        case RaftRpcKind::kAppendEntries:
-            return "raft_append_entries";
-        case RaftRpcKind::kCapabilityRequest:
-            return "raft_capabilities";
-        case RaftRpcKind::kRequestVoteReply:
-        case RaftRpcKind::kAppendEntriesReply:
-        case RaftRpcKind::kCapabilityReply:
-            break;
+    case RaftRpcKind::kRequestVote:
+        return "raft_request_vote";
+    case RaftRpcKind::kAppendEntries:
+        return "raft_append_entries";
+    case RaftRpcKind::kCapabilityRequest:
+        return "raft_capabilities";
+    case RaftRpcKind::kRequestVoteReply:
+    case RaftRpcKind::kAppendEntriesReply:
+    case RaftRpcKind::kCapabilityReply:
+        break;
     }
     wire_error("only Raft request payloads have backend message types");
 }
@@ -291,8 +289,8 @@ RequestVoteArgs parse_request_vote(const std::string& data) {
     RequestVoteArgs args;
     if (detect_raft_wire_format(data) == RaftWireFormat::kLegacyJson) {
         const auto document = parse_legacy_json(data);
-        constexpr std::array<std::string_view, 5> keys{
-            "type", "term", "candidate_id", "last_log_term", "last_log_index"};
+        constexpr std::array<std::string_view, 5> keys{"type", "term", "candidate_id",
+                                                       "last_log_term", "last_log_index"};
         require_exact_keys(document, keys, "RequestVote");
         require_legacy_type(document, "request_vote");
         args = RequestVoteArgs{.term = require_unsigned(document, "term"),
@@ -389,8 +387,8 @@ AppendEntriesArgs parse_append_entries(const std::string& data) {
     if (detect_raft_wire_format(data) == RaftWireFormat::kLegacyJson) {
         const auto document = parse_legacy_json(data);
         constexpr std::array<std::string_view, 7> keys{
-            "type", "term", "leader_id", "prev_log_index", "prev_log_term", "entries",
-            "leader_commit"};
+            "type",          "term",    "leader_id",    "prev_log_index",
+            "prev_log_term", "entries", "leader_commit"};
         require_exact_keys(document, keys, "AppendEntries");
         require_legacy_type(document, "append_entries");
         const auto& entries = document.at("entries");
@@ -433,8 +431,7 @@ AppendEntriesArgs parse_append_entries(const std::string& data) {
     return args;
 }
 
-std::string serialize_append_entries_reply(const AppendEntriesReply& reply,
-                                           RaftWireFormat format) {
+std::string serialize_append_entries_reply(const AppendEntriesReply& reply, RaftWireFormat format) {
     if (format == RaftWireFormat::kLegacyJson) {
         return Json{{"type", "append_entries_reply"},
                     {"term", reply.term},
@@ -471,9 +468,8 @@ AppendEntriesReply parse_append_entries_reply(const std::string& data) {
         wire_error("protobuf payload is not AppendEntriesReply");
     }
     const auto& input = envelope.append_entries_reply();
-    return AppendEntriesReply{.term = input.term(),
-                              .success = input.success(),
-                              .match_index = input.match_index()};
+    return AppendEntriesReply{
+        .term = input.term(), .success = input.success(), .match_index = input.match_index()};
 #else
     wire_error("protobuf support is not available");
 #endif
@@ -546,11 +542,10 @@ RaftCapabilityReply parse_raft_capability_reply(const std::string& data) {
     if (envelope.payload_case() != wire_proto::WireEnvelope::kCapabilityReply) {
         wire_error("protobuf payload is not CapabilityReply");
     }
-    RaftCapabilityReply reply{.node_id = envelope.capability_reply().node_id(),
-                              .selected_protocol_version =
-                                  envelope.capability_reply().selected_protocol_version(),
-                              .protobuf_supported =
-                                  envelope.capability_reply().protobuf_supported()};
+    RaftCapabilityReply reply{
+        .node_id = envelope.capability_reply().node_id(),
+        .selected_protocol_version = envelope.capability_reply().selected_protocol_version(),
+        .protobuf_supported = envelope.capability_reply().protobuf_supported()};
     validate_node_id(reply.node_id);
     if ((reply.protobuf_supported && reply.selected_protocol_version != kProtocolVersion) ||
         (!reply.protobuf_supported && reply.selected_protocol_version != 0)) {

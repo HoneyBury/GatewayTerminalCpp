@@ -17,7 +17,7 @@ std::vector<std::string> split(std::string_view body, char delimiter) {
     return parts;
 }
 
-}  // namespace
+} // namespace
 
 std::optional<ParsedLoginResponseBody> parse_login_response_body(std::string_view body) {
     constexpr std::string_view prefix = "login_ok:";
@@ -151,7 +151,8 @@ std::optional<ParsedRoomStatePushBody> parse_room_state_push_body_alt(std::strin
         parsed.owner_user_id = std::string(rest.substr(owner_value_start));
         return parsed;
     }
-    parsed.owner_user_id = std::string(rest.substr(owner_value_start, members_pos - owner_value_start));
+    parsed.owner_user_id =
+        std::string(rest.substr(owner_value_start, members_pos - owner_value_start));
 
     const auto ready_pos = rest.find(":ready=", members_pos);
     const auto members_value_start = members_pos + std::string_view(":members=").size();
@@ -161,7 +162,8 @@ std::optional<ParsedRoomStatePushBody> parse_room_state_push_body_alt(std::strin
     }
 
     if (members_value_start < ready_pos) {
-        parsed.member_ids = split(rest.substr(members_value_start, ready_pos - members_value_start), ',');
+        parsed.member_ids =
+            split(rest.substr(members_value_start, ready_pos - members_value_start), ',');
     }
 
     const auto battle_pos = rest.find(":in_battle=", ready_pos);
@@ -172,7 +174,8 @@ std::optional<ParsedRoomStatePushBody> parse_room_state_push_body_alt(std::strin
     }
 
     if (ready_value_start < battle_pos) {
-        parsed.ready_ids = split(rest.substr(ready_value_start, battle_pos - ready_value_start), ',');
+        parsed.ready_ids =
+            split(rest.substr(ready_value_start, battle_pos - ready_value_start), ',');
     }
 
     const auto battle_value = rest.substr(battle_pos + std::string_view(":in_battle=").size());
@@ -188,4 +191,4 @@ std::optional<ParsedErrorResponseBody> parse_error_response_body(std::string_vie
     return ParsedErrorResponseBody{.reason = std::string(body)};
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

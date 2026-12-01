@@ -24,7 +24,7 @@ spdlog::level::level_enum default_level() {
 #endif
 }
 
-}  // namespace
+} // namespace
 
 void init(std::string_view app_name, const std::filesystem::path& log_directory) {
     std::call_once(g_logging_once, [app_name, log_directory]() {
@@ -38,8 +38,8 @@ void init(std::string_view app_name, const std::filesystem::path& log_directory)
         sinks.push_back(console_sink);
         sinks.push_back(file_sink);
 
-        g_logger = std::make_shared<spdlog::logger>(
-            std::string(app_name), sinks.begin(), sinks.end());
+        g_logger =
+            std::make_shared<spdlog::logger>(std::string(app_name), sinks.begin(), sinks.end());
 
         g_logger->set_level(default_level());
         g_logger->flush_on(spdlog::level::warn);
@@ -59,4 +59,4 @@ std::shared_ptr<spdlog::logger> get_logger() {
     return g_logger;
 }
 
-}  // namespace app::logging
+} // namespace app::logging

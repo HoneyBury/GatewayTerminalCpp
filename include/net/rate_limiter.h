@@ -10,16 +10,16 @@
 namespace net {
 
 struct RateLimitConfig {
-    std::size_t max_per_second = 32;          // normal rate limit
-    std::size_t warmup_max_per_second = 8;    // reduced limit during warmup
-    std::chrono::seconds warmup_duration{10}; // ramp-up period
-    std::size_t login_max_attempts = 5;       // max failed logins before block
+    std::size_t max_per_second = 32;             // normal rate limit
+    std::size_t warmup_max_per_second = 8;       // reduced limit during warmup
+    std::chrono::seconds warmup_duration{10};    // ramp-up period
+    std::size_t login_max_attempts = 5;          // max failed logins before block
     std::chrono::seconds login_block_window{60}; // block duration after excess failures
-    std::size_t guest_max_per_second = 16;    // guest rate limit
+    std::size_t guest_max_per_second = 16;       // guest rate limit
 };
 
 class RateLimiter {
-public:
+  public:
     explicit RateLimiter(RateLimitConfig config = {}) : config_(config) {}
 
     // Check if a connection is allowed to send a message.
@@ -30,7 +30,8 @@ public:
         std::scoped_lock lock(mutex_);
 
         auto& state = connection_states_[session_id];
-        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
 
         // Reset window if expired
         if (elapsed >= std::chrono::seconds(1)) {
@@ -50,7 +51,8 @@ public:
                     (config_.max_per_second - config_.warmup_max_per_second) * age_sec / warmup_sec;
         }
 
-        if (state.count >= limit) return false;
+        if (state.count >= limit)
+            return false;
         ++state.count;
         return true;
     }
@@ -61,7 +63,8 @@ public:
         std::scoped_lock lock(mutex_);
 
         auto& state = user_states_[user_id];
-        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
 
         if (elapsed >= std::chrono::seconds(1)) {
             state.window_start = now;
@@ -70,7 +73,8 @@ public:
 
         // Per-user limit is 2x the per-connection limit (multiple tabs etc)
         const std::size_t limit = config_.max_per_second * 2;
-        if (state.count >= limit) return false;
+        if (state.count >= limit)
+            return false;
         ++state.count;
         return true;
     }
@@ -82,7 +86,8 @@ public:
 
         // Check IP block
         auto& ip_state = login_ip_states_[ip];
-        if (ip_state.blocked_until > now) return false;
+        if (ip_state.blocked_until > now)
+            return false;
         if (std::chrono::duration_cast<std::chrono::seconds>(now - ip_state.window_start) >=
             config_.login_block_window) {
             ip_state.window_start = now;
@@ -91,7 +96,8 @@ public:
 
         // Check per-user block
         auto& user_state = login_user_states_[user_id];
-        if (user_state.blocked_until > now) return false;
+        if (user_state.blocked_until > now)
+            return false;
         if (std::chrono::duration_cast<std::chrono::seconds>(now - user_state.window_start) >=
             config_.login_block_window) {
             user_state.window_start = now;
@@ -124,7 +130,7 @@ public:
         connection_states_.erase(session_id);
     }
 
-private:
+  private:
     struct WindowState {
         std::chrono::steady_clock::time_point window_start{};
         std::size_t count = 0;
@@ -140,18 +146,21 @@ private:
     bool check_message_type(std::uint64_t session_id, std::uint16_t message_id,
                             std::chrono::steady_clock::duration age) {
         // System messages (kicks, errors) bypass rate limit
-        if (is_system_message(message_id)) return true;
+        if (is_system_message(message_id))
+            return true;
 
         std::size_t limit = config_.max_per_second;
-        if (is_login_message(message_id)) limit = std::min<std::size_t>(5, limit);
-        else if (is_battle_message(message_id)) limit = std::max<std::size_t>(limit, 100);
+        if (is_login_message(message_id))
+            limit = std::min<std::size_t>(5, limit);
+        else if (is_battle_message(message_id))
+            limit = std::max<std::size_t>(limit, 100);
 
         return check_connection(session_id, age) && check_message_window(session_id, limit);
     }
 
-private:
+  private:
     static bool is_system_message(std::uint16_t msg_id) {
-        return msg_id >= 1003 && msg_id <= 1004;  // kSessionKickedPush, kSessionResumedPush
+        return msg_id >= 1003 && msg_id <= 1004; // kSessionKickedPush, kSessionResumedPush
     }
 
     static bool is_login_message(std::uint16_t msg_id) {
@@ -165,12 +174,14 @@ private:
     bool check_message_window(std::uint64_t session_id, std::size_t limit) {
         const auto now = std::chrono::steady_clock::now();
         auto& state = msg_type_states_[session_id];
-        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
         if (elapsed >= std::chrono::seconds(1)) {
             state.window_start = now;
             state.count = 0;
         }
-        if (state.count >= limit) return false;
+        if (state.count >= limit)
+            return false;
         ++state.count;
         return true;
     }
@@ -184,4 +195,4 @@ private:
     std::unordered_map<std::string, LoginState> login_user_states_;
 };
 
-}  // namespace net
+} // namespace net

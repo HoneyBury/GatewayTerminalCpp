@@ -16,4 +16,4 @@ struct FrameContext {
     std::chrono::milliseconds tick_interval{33};
 };
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

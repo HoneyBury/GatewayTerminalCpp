@@ -16,9 +16,7 @@ inline std::string& audit_log_path() {
 inline std::ofstream& audit_file() {
     static std::ofstream file(audit_log_path(), std::ios::app);
     static std::once_flag init_flag;
-    std::call_once(init_flag, [] {
-        std::filesystem::create_directories("logs");
-    });
+    std::call_once(init_flag, [] { std::filesystem::create_directories("logs"); });
     return file;
 }
 
@@ -33,9 +31,8 @@ inline std::string now_iso() {
     std::tm tm_buf{};
     localtime_r(&time, &tm_buf);
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d",
-                  tm_buf.tm_year + 1900, tm_buf.tm_mon + 1, tm_buf.tm_mday,
-                  tm_buf.tm_hour, tm_buf.tm_min, tm_buf.tm_sec);
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d", tm_buf.tm_year + 1900,
+                  tm_buf.tm_mon + 1, tm_buf.tm_mday, tm_buf.tm_hour, tm_buf.tm_min, tm_buf.tm_sec);
     return buf;
 }
 
@@ -55,7 +52,8 @@ inline void rotate_audit_log() {
     auto old_path = audit_log_path();
     auto ts = now_iso();
     for (auto& c : ts) {
-        if (c == ':') c = '-';
+        if (c == ':')
+            c = '-';
     }
     auto new_path = old_path + "." + ts;
     std::filesystem::rename(old_path, new_path);
@@ -81,7 +79,8 @@ inline void log(const std::string& event_type, const std::string& details) {
             auto old_path = audit_log_path();
             auto ts = now_iso();
             for (auto& c : ts) {
-                if (c == ':') c = '-';
+                if (c == ':')
+                    c = '-';
             }
             auto new_path = old_path + "." + ts;
             std::filesystem::rename(old_path, new_path);
@@ -95,6 +94,6 @@ inline void log(const std::string& event_type, const std::string& details) {
     }
 }
 
-}  // namespace app::audit
+} // namespace app::audit
 
 #define AUDIT_LOG(event, details) ::app::audit::log(event, details)

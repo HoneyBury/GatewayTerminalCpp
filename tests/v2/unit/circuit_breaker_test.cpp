@@ -39,8 +39,7 @@ TEST(V2CircuitBreakerTest, OpensAfterConsecutiveFailures) {
 // ─── OPEN rejects requests ──────────────────────────────────────────
 
 TEST(V2CircuitBreakerTest, OpenRejectsRequests) {
-    CircuitBreakerOptions opts{.failure_threshold = 1,
-                                .timeout = std::chrono::milliseconds(1000)};
+    CircuitBreakerOptions opts{.failure_threshold = 1, .timeout = std::chrono::milliseconds(1000)};
     CircuitBreaker cb(opts);
 
     cb.on_failure();
@@ -52,8 +51,7 @@ TEST(V2CircuitBreakerTest, OpenRejectsRequests) {
 // ─── OPEN transitions to HALF_OPEN after timeout ────────────────────
 
 TEST(V2CircuitBreakerTest, TransitionsToHalfOpenAfterTimeout) {
-    CircuitBreakerOptions opts{.failure_threshold = 1,
-                                .timeout = std::chrono::milliseconds(50)};
+    CircuitBreakerOptions opts{.failure_threshold = 1, .timeout = std::chrono::milliseconds(50)};
     CircuitBreaker cb(opts);
 
     cb.on_failure();
@@ -70,8 +68,8 @@ TEST(V2CircuitBreakerTest, TransitionsToHalfOpenAfterTimeout) {
 
 TEST(V2CircuitBreakerTest, HalfOpenSuccessReturnsToClosed) {
     CircuitBreakerOptions opts{.failure_threshold = 2,
-                                .timeout = std::chrono::milliseconds(50),
-                                .half_open_max_requests = 2};
+                               .timeout = std::chrono::milliseconds(50),
+                               .half_open_max_requests = 2};
     CircuitBreaker cb(opts);
 
     // Trip breaker
@@ -94,8 +92,7 @@ TEST(V2CircuitBreakerTest, HalfOpenSuccessReturnsToClosed) {
 // ─── HALF_OPEN failure goes back to OPEN ────────────────────────────
 
 TEST(V2CircuitBreakerTest, HalfOpenFailureGoesBackToOpen) {
-    CircuitBreakerOptions opts{.failure_threshold = 2,
-                                .timeout = std::chrono::milliseconds(50)};
+    CircuitBreakerOptions opts{.failure_threshold = 2, .timeout = std::chrono::milliseconds(50)};
     CircuitBreaker cb(opts);
 
     // Trip to OPEN

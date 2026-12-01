@@ -35,7 +35,7 @@ TEST(V2ObjectPoolTest, AcquireReusesReleasedObjects) {
     Widget* b = pool.acquire();
     // Same pointer reused, but placement-new reconstructs the object
     EXPECT_EQ(b, a);
-    EXPECT_EQ(b->x, 0);  // default-constructed
+    EXPECT_EQ(b->x, 0); // default-constructed
     EXPECT_TRUE(b->name.empty());
     pool.release(b);
 }
@@ -52,16 +52,16 @@ TEST(V2ObjectPoolTest, TotalAllocatedGrowsInBlocks) {
     ObjectPool<std::uint64_t, 8> pool;
     EXPECT_EQ(pool.total_allocated(), 0U);
 
-    (void)pool.acquire();  // First acquire triggers block allocation
-    EXPECT_EQ(pool.total_allocated(), 8U);  // BlockSize=8
+    (void)pool.acquire();                  // First acquire triggers block allocation
+    EXPECT_EQ(pool.total_allocated(), 8U); // BlockSize=8
 
     (void)pool.acquire();
-    EXPECT_EQ(pool.total_allocated(), 8U);  // Still same block
+    EXPECT_EQ(pool.total_allocated(), 8U); // Still same block
 }
 
 TEST(V2ObjectPoolTest, ReleaseNullIsNoOp) {
     ObjectPool<std::uint64_t, 8> pool;
-    pool.release(nullptr);  // Should not crash
+    pool.release(nullptr); // Should not crash
     EXPECT_EQ(pool.available(), 0U);
 }
 
@@ -80,7 +80,7 @@ TEST(V2ObjectPoolTest, MultipleAcquireReleaseCycles) {
         }
     }
     // Total allocated should stay small (just 1-2 blocks)
-    EXPECT_LE(pool.total_allocated(), 12U);  // 3 blocks max with BlockSize=4
+    EXPECT_LE(pool.total_allocated(), 12U); // 3 blocks max with BlockSize=4
     SUCCEED();
 }
 

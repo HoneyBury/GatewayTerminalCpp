@@ -7,8 +7,7 @@ TEST(V2BattleAuthoritativeTest, ProcessInputRejectsWhenBattleNotRunning) {
     auto world = v2::battle::create_battle_world("auth_01", "r1", {"alice", "bob"}, 3);
     v2::battle::battle_world_set_lifecycle(*world, v2::battle::BattleLifecycleState::kFinished);
 
-    auto result = v2::battle::battle_world_process_input(
-        *world, "alice", "move:1,2", 0, 1);
+    auto result = v2::battle::battle_world_process_input(*world, "alice", "move:1,2", 0, 1);
     EXPECT_FALSE(result.accepted);
     EXPECT_EQ(result.reject_reason, "battle_not_running");
 }
@@ -16,12 +15,11 @@ TEST(V2BattleAuthoritativeTest, ProcessInputRejectsWhenBattleNotRunning) {
 TEST(V2BattleAuthoritativeTest, ProcessInputRejectsDuplicateFrame) {
     auto world = v2::battle::create_battle_world("auth_02", "r2", {"alice"}, 3);
 
-    auto r1 = v2::battle::battle_world_process_input(
-        *world, "alice", "move:1,2", 0, 1);
+    auto r1 = v2::battle::battle_world_process_input(*world, "alice", "move:1,2", 0, 1);
     EXPECT_TRUE(r1.accepted);
 
-    auto r2 = v2::battle::battle_world_process_input(
-        *world, "alice", "move:3,4", 0, 1);  // same frame
+    auto r2 =
+        v2::battle::battle_world_process_input(*world, "alice", "move:3,4", 0, 1); // same frame
     EXPECT_FALSE(r2.accepted);
     EXPECT_EQ(r2.reject_reason, "duplicate_frame");
 }
@@ -29,12 +27,10 @@ TEST(V2BattleAuthoritativeTest, ProcessInputRejectsDuplicateFrame) {
 TEST(V2BattleAuthoritativeTest, ProcessInputAcceptsNewerFrame) {
     auto world = v2::battle::create_battle_world("auth_03", "r3", {"alice"}, 5);
 
-    auto r1 = v2::battle::battle_world_process_input(
-        *world, "alice", "move:1,2", 10, 1);
+    auto r1 = v2::battle::battle_world_process_input(*world, "alice", "move:1,2", 10, 1);
     EXPECT_TRUE(r1.accepted);
 
-    auto r2 = v2::battle::battle_world_process_input(
-        *world, "alice", "move:3,4", 20, 2);
+    auto r2 = v2::battle::battle_world_process_input(*world, "alice", "move:3,4", 20, 2);
     EXPECT_TRUE(r2.accepted);
 }
 
@@ -99,8 +95,8 @@ TEST(V2BattleAuthoritativeTest, BuildResultSummaryFindsWinner) {
 
     auto participants = v2::battle::battle_world_participants(*world);
     auto summary = v2::battle::battle_world_build_result_summary(
-        *world, "auth_05", "r5", participants,
-        v2::battle::BattleFinishReason::kFrameLimitReached, 3);
+        *world, "auth_05", "r5", participants, v2::battle::BattleFinishReason::kFrameLimitReached,
+        3);
 
     EXPECT_EQ(summary.battle_id, "auth_05");
     EXPECT_EQ(summary.total_frames, 3U);
@@ -117,7 +113,7 @@ TEST(V2BattleAuthoritativeTest, MarkOfflineReturnsCorrectStatus) {
     auto world = v2::battle::create_battle_world("auth_06", "r6", {"alice", "bob"}, 5);
 
     EXPECT_TRUE(v2::battle::battle_world_mark_offline(*world, "alice"));
-    EXPECT_FALSE(v2::battle::battle_world_mark_offline(*world, "alice"));  // already offline
+    EXPECT_FALSE(v2::battle::battle_world_mark_offline(*world, "alice")); // already offline
     EXPECT_FALSE(v2::battle::battle_world_mark_offline(*world, "nobody"));
 }
 
@@ -148,9 +144,8 @@ TEST(V2BattleAuthoritativeTest, InputFromOfflinePlayerNotProcessed) {
 
     (void)v2::battle::battle_world_mark_offline(*world, "alice");
 
-    auto result = v2::battle::battle_world_process_input(
-        *world, "alice", "move:1,2", 0, 1);
-    EXPECT_TRUE(result.accepted);  // frame validation passes
+    auto result = v2::battle::battle_world_process_input(*world, "alice", "move:1,2", 0, 1);
+    EXPECT_TRUE(result.accepted); // frame validation passes
 
     (void)v2::battle::battle_world_advance_frame(*world, 1, "tick");
 

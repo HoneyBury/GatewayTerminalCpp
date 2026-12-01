@@ -29,9 +29,9 @@ inline std::uint32_t fnv1a_hash(const std::string& key) {
 // ── Consistent Hash Ring ───────────────────────────────────────────────
 
 class ConsistentHashRing {
-public:
+  public:
     struct Config {
-        std::uint32_t virtual_nodes = 150;  // virtual nodes per physical node
+        std::uint32_t virtual_nodes = 150; // virtual nodes per physical node
     };
 
     ConsistentHashRing() : config_{} {}
@@ -64,29 +64,31 @@ public:
     /// Look up which node owns a key.
     [[nodiscard]] std::string lookup(const std::string& key) const {
         std::lock_guard lock(mutex_);
-        if (ring_.empty()) return {};
+        if (ring_.empty())
+            return {};
 
         auto hash = fnv1a_hash(key);
         auto it = ring_.lower_bound(hash);
         if (it == ring_.end()) {
-            return ring_.begin()->second;  // wrap around
+            return ring_.begin()->second; // wrap around
         }
         return it->second;
     }
 
     /// Get N successor nodes for a key (for replication).
-    [[nodiscard]] std::vector<std::string> lookup_n(const std::string& key,
-                                                      std::size_t n) const {
+    [[nodiscard]] std::vector<std::string> lookup_n(const std::string& key, std::size_t n) const {
         std::lock_guard lock(mutex_);
         std::vector<std::string> result;
-        if (ring_.empty() || n == 0) return result;
+        if (ring_.empty() || n == 0)
+            return result;
 
         auto hash = fnv1a_hash(key);
         auto it = ring_.lower_bound(hash);
 
         std::vector<std::string> seen;
         for (std::size_t i = 0; i < ring_.size() && result.size() < n; ++i) {
-            if (it == ring_.end()) it = ring_.begin();
+            if (it == ring_.end())
+                it = ring_.begin();
             const auto& node = it->second;
             if (std::find(seen.begin(), seen.end(), node) == seen.end()) {
                 result.push_back(node);
@@ -114,14 +116,15 @@ public:
     [[nodiscard]] double remap_fraction() const {
         std::lock_guard lock(mutex_);
         auto n = physical_nodes_.size();
-        if (n <= 1) return 1.0;
+        if (n <= 1)
+            return 1.0;
         return 1.0 / static_cast<double>(n);
     }
 
-private:
+  private:
     Config config_;
     mutable std::mutex mutex_;
-    std::map<std::uint32_t, std::string> ring_;     // hash → node_name
+    std::map<std::uint32_t, std::string> ring_; // hash → node_name
     std::vector<std::string> physical_nodes_;
 };
 
@@ -129,7 +132,7 @@ private:
 
 /// Routes room_id and battle_id to backend nodes using consistent hashing.
 class ShardRouter {
-public:
+  public:
     ShardRouter()
         : room_ring_(ConsistentHashRing::Config{.virtual_nodes = 150}),
           battle_ring_(ConsistentHashRing::Config{.virtual_nodes = 100}) {}
@@ -156,12 +159,16 @@ public:
     }
 
     /// Get the room ring (for diagnostics).
-    [[nodiscard]] const ConsistentHashRing& room_ring() const { return room_ring_; }
-    [[nodiscard]] const ConsistentHashRing& battle_ring() const { return battle_ring_; }
+    [[nodiscard]] const ConsistentHashRing& room_ring() const {
+        return room_ring_;
+    }
+    [[nodiscard]] const ConsistentHashRing& battle_ring() const {
+        return battle_ring_;
+    }
 
-private:
+  private:
     ConsistentHashRing room_ring_;
     ConsistentHashRing battle_ring_;
 };
 
-}  // namespace v3::cluster
+} // namespace v3::cluster

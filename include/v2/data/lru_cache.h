@@ -11,11 +11,9 @@
 
 namespace v2::data {
 
-template <typename K, typename V>
-class LruCache {
-public:
-    explicit LruCache(std::size_t max_size = 10000)
-        : max_size_(max_size) {}
+template <typename K, typename V> class LruCache {
+  public:
+    explicit LruCache(std::size_t max_size = 10000) : max_size_(max_size) {}
 
     [[nodiscard]] std::shared_ptr<const V> get(const K& key) const {
         std::shared_lock lock(mutex_);
@@ -89,8 +87,7 @@ public:
     }
 
     /// Iterate over all entries (read-only).
-    template <typename F>
-    void for_each(F&& func) const {
+    template <typename F> void for_each(F&& func) const {
         std::shared_lock lock(mutex_);
         for (const auto& [key, value] : list_) {
             func(key, value);
@@ -110,7 +107,7 @@ public:
         return result;
     }
 
-private:
+  private:
     using ListType = std::list<std::pair<K, V>>;
     using ListIterator = typename ListType::iterator;
 
@@ -120,4 +117,4 @@ private:
     std::unordered_map<K, ListIterator> map_;
 };
 
-}  // namespace v2::data
+} // namespace v2::data

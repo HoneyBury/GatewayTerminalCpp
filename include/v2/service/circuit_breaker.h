@@ -19,7 +19,7 @@ enum class CircuitBreakerState {
 };
 
 class CircuitBreaker {
-public:
+  public:
     CircuitBreaker();
     explicit CircuitBreaker(CircuitBreakerOptions options);
 
@@ -39,7 +39,7 @@ public:
     void configure(CircuitBreakerOptions options);
     void reset();
 
-private:
+  private:
     void transition_to(CircuitBreakerState new_state);
     [[nodiscard]] bool is_timeout_expired() const;
 
@@ -51,4 +51,4 @@ private:
     std::chrono::steady_clock::time_point opened_at_;
 };
 
-}  // namespace v2::service
+} // namespace v2::service

@@ -1,7 +1,7 @@
 #include "v2/battle/battle_instance_plugin.h"
 
-#include "v2/battle/runtime_world.h"
 #include "v2/battle/game_systems.h"
+#include "v2/battle/runtime_world.h"
 #include "v2/ecs/parallel_system_executor.h"
 
 #include <nlohmann/json.hpp>
@@ -17,12 +17,18 @@ v2::realtime::FinishReason map_to_realtime(v2::battle::BattleFinishReason r) {
     using BF = v2::battle::BattleFinishReason;
     using RF = v2::realtime::FinishReason;
     switch (r) {
-        case BF::kFinished:           return RF::kNormal;
-        case BF::kSurrender:          return RF::kAllPlayersDone;
-        case BF::kTimeout:            return RF::kTimeout;
-        case BF::kFrameLimitReached:  return RF::kFrameLimit;
-        case BF::kPlayerDisconnected: return RF::kPlayerDisconnected;
-        case BF::kUserRequested:      return RF::kUserRequested;
+    case BF::kFinished:
+        return RF::kNormal;
+    case BF::kSurrender:
+        return RF::kAllPlayersDone;
+    case BF::kTimeout:
+        return RF::kTimeout;
+    case BF::kFrameLimitReached:
+        return RF::kFrameLimit;
+    case BF::kPlayerDisconnected:
+        return RF::kPlayerDisconnected;
+    case BF::kUserRequested:
+        return RF::kUserRequested;
     }
     return RF::kNormal;
 }
@@ -31,39 +37,45 @@ v2::battle::BattleFinishReason map_to_battle(v2::realtime::FinishReason r) {
     using BF = v2::battle::BattleFinishReason;
     using RF = v2::realtime::FinishReason;
     switch (r) {
-        case RF::kNormal:              return BF::kFinished;
-        case RF::kAllPlayersDone:      return BF::kFinished;
-        case RF::kTimeout:             return BF::kTimeout;
-        case RF::kFrameLimit:          return BF::kFrameLimitReached;
-        case RF::kPlayerDisconnected:  return BF::kPlayerDisconnected;
-        case RF::kUserRequested:       return BF::kUserRequested;
-        case RF::kError:               return BF::kFinished;
+    case RF::kNormal:
+        return BF::kFinished;
+    case RF::kAllPlayersDone:
+        return BF::kFinished;
+    case RF::kTimeout:
+        return BF::kTimeout;
+    case RF::kFrameLimit:
+        return BF::kFrameLimitReached;
+    case RF::kPlayerDisconnected:
+        return BF::kPlayerDisconnected;
+    case RF::kUserRequested:
+        return BF::kUserRequested;
+    case RF::kError:
+        return BF::kFinished;
     }
     return BF::kFinished;
 }
 
-}  // namespace
+} // namespace
 
 namespace v2::battle {
 
 // ─── State accessors ─────────────────────────────────────────────────────
 
-BattleInstancePlugin::State& BattleInstancePlugin::get_state(
-    v2::realtime::InstanceContext& instance_ctx) {
+BattleInstancePlugin::State&
+BattleInstancePlugin::get_state(v2::realtime::InstanceContext& instance_ctx) {
     auto* state = static_cast<State*>(instance_ctx.plugin_state);
     return *state;
 }
 
-const BattleInstancePlugin::State& BattleInstancePlugin::get_state(
-    const v2::realtime::InstanceContext& instance_ctx) {
+const BattleInstancePlugin::State&
+BattleInstancePlugin::get_state(const v2::realtime::InstanceContext& instance_ctx) {
     auto* state = static_cast<const State*>(instance_ctx.plugin_state);
     return *state;
 }
 
 // ─── Lifecycle hooks ────────────────────────────────────────────────────
 
-void BattleInstancePlugin::on_instance_created(
-    v2::realtime::InstanceContext& instance_ctx) {
+void BattleInstancePlugin::on_instance_created(v2::realtime::InstanceContext& instance_ctx) {
     // Extract player_ids from the instance context
     std::vector<std::string> player_ids;
     for (const auto& p : instance_ctx.players) {
@@ -75,11 +87,8 @@ void BattleInstancePlugin::on_instance_created(
     // Create full battle world via the authoritative factory function.
     // This sets up all 7 systems (BattleClock, BattleInput, Movement,
     // Combat, Aoi, BattleLifecycle, BattleReplay) + ParallelSystemExecutor.
-    state->world = create_battle_world(
-        instance_ctx.instance_id,
-        instance_ctx.room_id,
-        player_ids,
-        instance_ctx.max_frames);
+    state->world = create_battle_world(instance_ctx.instance_id, instance_ctx.room_id, player_ids,
+                                       instance_ctx.max_frames);
 
     // Build the input routing index in one ECS traversal.
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(state->world.get());
@@ -100,20 +109,19 @@ void BattleInstancePlugin::on_instance_destroyed(
     instance_ctx.plugin_state = nullptr;
 }
 
-void BattleInstancePlugin::on_player_join(
-    v2::realtime::InstanceContext& instance_ctx,
-    const v2::realtime::PlayerContext& player) {
+void BattleInstancePlugin::on_player_join(v2::realtime::InstanceContext& instance_ctx,
+                                          const v2::realtime::PlayerContext& player) {
     auto& state = get_state(instance_ctx);
 
     // Do nothing if player already exists
-    if (state.player_entities.find(player.user_id) !=
-        state.player_entities.end()) {
+    if (state.player_entities.find(player.user_id) != state.player_entities.end()) {
         return;
     }
 
     // Create a new entity for the joining player with standard battle components
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(state.world.get());
-    if (simple_world == nullptr) return;
+    if (simple_world == nullptr)
+        return;
 
     auto entity = simple_world->create_entity();
     auto& participant = simple_world->add_component<BattleParticipantComponent>(entity);
@@ -128,9 +136,8 @@ void BattleInstancePlugin::on_player_join(
     state.player_entities[player.user_id] = entity;
 }
 
-void BattleInstancePlugin::on_player_leave(
-    v2::realtime::InstanceContext& instance_ctx,
-    const v2::realtime::PlayerContext& player) {
+void BattleInstancePlugin::on_player_leave(v2::realtime::InstanceContext& instance_ctx,
+                                           const v2::realtime::PlayerContext& player) {
     auto& state = get_state(instance_ctx);
 
     // Use the authoritative disconnect handler which marks the participant
@@ -142,18 +149,18 @@ void BattleInstancePlugin::on_player_leave(
 
 // ─── Input processing ───────────────────────────────────────────────────
 
-v2::realtime::InputResult BattleInstancePlugin::on_input(
-    v2::realtime::InstanceContext& instance_ctx,
-    const v2::realtime::InputEnvelope& input) {
+v2::realtime::InputResult
+BattleInstancePlugin::on_input(v2::realtime::InstanceContext& instance_ctx,
+                               const v2::realtime::InputEnvelope& input) {
     auto& state = get_state(instance_ctx);
 
     const auto entity = state.player_entities.find(input.user_id);
-    auto result = entity != state.player_entities.end()
-        ? battle_world_process_input(*state.world, entity->second, input.user_id,
-                                     input.payload, input.score,
-                                     input.submitted_frame)
-        : battle_world_process_input(*state.world, input.user_id, input.payload,
-                                     input.score, input.submitted_frame);
+    auto result =
+        entity != state.player_entities.end()
+            ? battle_world_process_input(*state.world, entity->second, input.user_id, input.payload,
+                                         input.score, input.submitted_frame)
+            : battle_world_process_input(*state.world, input.user_id, input.payload, input.score,
+                                         input.submitted_frame);
 
     if (!result.accepted) {
         return v2::realtime::InputResult{
@@ -170,9 +177,9 @@ v2::realtime::InputResult BattleInstancePlugin::on_input(
 
 // ─── Tick / simulation ──────────────────────────────────────────────────
 
-v2::realtime::TickStats BattleInstancePlugin::on_tick(
-    v2::realtime::InstanceContext& instance_ctx,
-    const v2::realtime::FrameContext& frame_ctx) noexcept {
+v2::realtime::TickStats
+BattleInstancePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
+                              const v2::realtime::FrameContext& frame_ctx) noexcept {
     auto& state = get_state(instance_ctx);
 
     try {
@@ -187,8 +194,8 @@ v2::realtime::TickStats BattleInstancePlugin::on_tick(
         // (BattleClockSystem, BattleInputSystem, MovementSystem,
         // CombatSystem, AoiSystem, BattleLifecycleSystem,
         // BattleReplaySystem) via the ParallelSystemExecutor.
-        auto frame_result = battle_world_advance_frame(
-            *state.world, frame_ctx.frame_number, trigger);
+        auto frame_result =
+            battle_world_advance_frame(*state.world, frame_ctx.frame_number, trigger);
 
         // After the tick, check if the BattleLifecycleSystem has set the
         // lifecycle to kFinished (e.g. idle timeout, all players offline).
@@ -201,8 +208,7 @@ v2::realtime::TickStats BattleInstancePlugin::on_tick(
 
         v2::realtime::TickStats stats;
         stats.frame_number = frame_result.frame_number;
-        stats.inputs_processed = static_cast<std::uint32_t>(
-            frame_ctx.inputs_this_tick.size());
+        stats.inputs_processed = static_cast<std::uint32_t>(frame_ctx.inputs_this_tick.size());
         stats.pushes_sent = 0;
         stats.tick_duration_ms = 0.5;
 
@@ -221,8 +227,7 @@ v2::realtime::TickStats BattleInstancePlugin::on_tick(
             // Ensure the underlying world lifecycle is set so subsequent
             // operations see a finished state
             if (!lifecycle_finished) {
-                battle_world_set_lifecycle(
-                    *state.world, BattleLifecycleState::kFinished);
+                battle_world_set_lifecycle(*state.world, BattleLifecycleState::kFinished);
             }
         }
 
@@ -240,9 +245,9 @@ v2::realtime::TickStats BattleInstancePlugin::on_tick(
 
 // ─── Snapshot / settlement ──────────────────────────────────────────────
 
-v2::realtime::Snapshot BattleInstancePlugin::build_snapshot(
-    v2::realtime::InstanceContext& instance_ctx,
-    bool is_resume) noexcept {
+v2::realtime::Snapshot
+BattleInstancePlugin::build_snapshot(v2::realtime::InstanceContext& instance_ctx,
+                                     bool is_resume) noexcept {
     auto& state = get_state(instance_ctx);
 
     try {
@@ -306,12 +311,8 @@ std::string BattleInstancePlugin::build_settlement(
     try {
         auto participants = battle_world_participants(*state.world);
         auto summary = battle_world_build_result_summary(
-            *state.world,
-            instance_ctx.instance_id,
-            instance_ctx.room_id,
-            participants,
-            map_to_battle(settlement_ctx.reason),
-            settlement_ctx.total_frames);
+            *state.world, instance_ctx.instance_id, instance_ctx.room_id, participants,
+            map_to_battle(settlement_ctx.reason), settlement_ctx.total_frames);
 
         nlohmann::json j;
         j["type"] = "battle.settlement";
@@ -346,4 +347,4 @@ v2::realtime::Snapshot BattleInstancePlugin::build_resume_snapshot(
     return build_snapshot(instance_ctx, true);
 }
 
-}  // namespace v2::battle
+} // namespace v2::battle

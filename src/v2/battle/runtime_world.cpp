@@ -37,8 +37,7 @@ std::pair<std::int32_t, std::int32_t> spawn_position_for(const std::string& batt
     return {50, 50};
 }
 
-std::pair<std::int32_t, std::int32_t> normalize_direction(std::int32_t dx,
-                                                          std::int32_t dy) {
+std::pair<std::int32_t, std::int32_t> normalize_direction(std::int32_t dx, std::int32_t dy) {
     if (std::abs(dx) >= std::abs(dy) && dx != 0) {
         return {dx > 0 ? 1 : -1, 0};
     }
@@ -54,7 +53,7 @@ std::int32_t parse_int32(std::string_view value) noexcept {
     return result.ptr == value.data() ? 0 : parsed;
 }
 
-}  // namespace
+} // namespace
 
 void BattleClockSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(&world);
@@ -75,12 +74,14 @@ void BattleClockSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& 
 void BattleInputSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
     (void)ctx;
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(&world);
-    if (simple_world == nullptr) return;
+    if (simple_world == nullptr)
+        return;
 
     // Apply pending input to game components during tick
     simple_world->for_each<BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle, BattleParticipantComponent& participant) {
-            if (!participant.online || participant.pending_input_data.empty()) return;
+            if (!participant.online || participant.pending_input_data.empty())
+                return;
 
             const std::string_view input = participant.pending_input_data;
             if (input.starts_with("attack:")) {
@@ -97,9 +98,9 @@ void BattleInputSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& 
             if (input.starts_with("fire:")) {
                 const auto comma = input.find(',', 5);
                 if (comma != std::string_view::npos) {
-                    const auto [dx, dy] = normalize_direction(
-                        parse_int32(input.substr(5, comma - 5)),
-                        parse_int32(input.substr(comma + 1)));
+                    const auto [dx, dy] =
+                        normalize_direction(parse_int32(input.substr(5, comma - 5)),
+                                            parse_int32(input.substr(comma + 1)));
                     participant.pending_fire_dx = dx;
                     participant.pending_fire_dy = dy;
                     participant.has_pending_fire = true;
@@ -109,12 +110,9 @@ void BattleInputSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& 
         });
 }
 
-BattleLifecycleSystem::BattleLifecycleSystem(
-    std::uint32_t max_idle_frames,
-    std::uint32_t max_offline_frames)
-    : max_idle_frames_(max_idle_frames)
-    , max_offline_frames_(max_offline_frames) {
-}
+BattleLifecycleSystem::BattleLifecycleSystem(std::uint32_t max_idle_frames,
+                                             std::uint32_t max_offline_frames)
+    : max_idle_frames_(max_idle_frames), max_offline_frames_(max_offline_frames) {}
 
 void BattleLifecycleSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
     (void)ctx;
@@ -125,9 +123,7 @@ void BattleLifecycleSystem::run(v2::ecs::World& world, const v2::ecs::FrameConte
 
     BattleMetadataComponent* metadata = nullptr;
     simple_world->for_each<BattleMetadataComponent>(
-        [&](v2::ecs::EntityHandle, BattleMetadataComponent& m) {
-            metadata = &m;
-        });
+        [&](v2::ecs::EntityHandle, BattleMetadataComponent& m) { metadata = &m; });
     if (metadata == nullptr) {
         return;
     }
@@ -217,17 +213,15 @@ void BattleReplaySystem::run(v2::ecs::World& world, const v2::ecs::FrameContext&
 
     BattleMetadataComponent* metadata = nullptr;
     simple_world->for_each<BattleMetadataComponent>(
-        [&](v2::ecs::EntityHandle, BattleMetadataComponent& m) {
-            metadata = &m;
-        });
-    if (metadata == nullptr) return;
+        [&](v2::ecs::EntityHandle, BattleMetadataComponent& m) { metadata = &m; });
+    if (metadata == nullptr)
+        return;
 
     BattleReplayLogComponent* replay_log = nullptr;
     simple_world->for_each<BattleReplayLogComponent>(
-        [&](v2::ecs::EntityHandle, BattleReplayLogComponent& rl) {
-            replay_log = &rl;
-        });
-    if (replay_log == nullptr) return;
+        [&](v2::ecs::EntityHandle, BattleReplayLogComponent& rl) { replay_log = &rl; });
+    if (replay_log == nullptr)
+        return;
 
     BattleReplayFrameRecord record;
     record.frame_number = ctx.frame_number;
@@ -267,30 +261,38 @@ std::unique_ptr<v2::ecs::World> create_battle_world(const std::string& battle_id
 
     // Stage 0: no dependencies
     executor->add_system(std::make_unique<BattleClockSystem>(),
-        v2::ecs::SystemMetadata{.name = "BattleClockSystem"});
+                         v2::ecs::SystemMetadata{.name = "BattleClockSystem"});
     executor->add_system(std::make_unique<BattleInputSystem>(),
-        v2::ecs::SystemMetadata{.name = "BattleInputSystem"});
+                         v2::ecs::SystemMetadata{.name = "BattleInputSystem"});
 
     // Stage 1: depend on stage 0 systems
-    executor->add_system(std::make_unique<MovementSystem>(),
+    executor->add_system(
+        std::make_unique<MovementSystem>(),
         v2::ecs::SystemMetadata{.name = "MovementSystem", .dependencies = {"BattleInputSystem"}});
     executor->add_system(std::make_unique<BattleLifecycleSystem>(),
-        v2::ecs::SystemMetadata{.name = "BattleLifecycleSystem", .dependencies = {"BattleClockSystem"}});
+                         v2::ecs::SystemMetadata{.name = "BattleLifecycleSystem",
+                                                 .dependencies = {"BattleClockSystem"}});
 
     // Stage 2: depend on stage 1 systems
-    executor->add_system(std::make_unique<CombatSystem>(),
-        v2::ecs::SystemMetadata{.name = "CombatSystem", .dependencies = {"MovementSystem", "BattleInputSystem"}});
+    executor->add_system(
+        std::make_unique<CombatSystem>(),
+        v2::ecs::SystemMetadata{.name = "CombatSystem",
+                                .dependencies = {"MovementSystem", "BattleInputSystem"}});
     executor->add_system(std::make_unique<v2::aoi::AoiSystem>(),
-        v2::ecs::SystemMetadata{
-            .name = "AoiSystem",
-            .dependencies = {"MovementSystem", "CombatSystem", "ProjectileSystem"},
-        });
-    executor->add_system(std::make_unique<ProjectileSystem>(),
+                         v2::ecs::SystemMetadata{
+                             .name = "AoiSystem",
+                             .dependencies = {"MovementSystem", "CombatSystem", "ProjectileSystem"},
+                         });
+    executor->add_system(
+        std::make_unique<ProjectileSystem>(),
         v2::ecs::SystemMetadata{.name = "ProjectileSystem", .dependencies = {"CombatSystem"}});
 
     // Stage 3: depends on stage 2 systems
-    executor->add_system(std::make_unique<BattleReplaySystem>(),
-        v2::ecs::SystemMetadata{.name = "BattleReplaySystem", .dependencies = {"BattleLifecycleSystem", "CombatSystem", "AoiSystem", "ProjectileSystem"}});
+    executor->add_system(
+        std::make_unique<BattleReplaySystem>(),
+        v2::ecs::SystemMetadata{.name = "BattleReplaySystem",
+                                .dependencies = {"BattleLifecycleSystem", "CombatSystem",
+                                                 "AoiSystem", "ProjectileSystem"}});
 
     world->set_executor(std::move(executor));
 
@@ -323,8 +325,7 @@ std::unique_ptr<v2::ecs::World> create_battle_world(const std::string& battle_id
     return world;
 }
 
-void battle_world_set_lifecycle(v2::ecs::World& world,
-                                BattleLifecycleState lifecycle) {
+void battle_world_set_lifecycle(v2::ecs::World& world, BattleLifecycleState lifecycle) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return;
@@ -402,15 +403,12 @@ std::vector<BattleParticipantState> battle_world_participants(v2::ecs::World& wo
     simple_world->for_each<BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle handle, BattleParticipantComponent& participant) {
             participants_with_ids.push_back({handle.id, BattleParticipantState{
-                .user_id = participant.user_id,
-                .online = participant.online,
-            }});
+                                                            .user_id = participant.user_id,
+                                                            .online = participant.online,
+                                                        }});
         });
-    std::sort(participants_with_ids.begin(),
-              participants_with_ids.end(),
-              [](const auto& lhs, const auto& rhs) {
-                  return lhs.first < rhs.first;
-              });
+    std::sort(participants_with_ids.begin(), participants_with_ids.end(),
+              [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
 
     std::vector<BattleParticipantState> participants;
     participants.reserve(participants_with_ids.size());
@@ -421,8 +419,7 @@ std::vector<BattleParticipantState> battle_world_participants(v2::ecs::World& wo
     return participants;
 }
 
-void battle_world_apply_input_score(v2::ecs::World& world,
-                                    const std::string& user_id,
+void battle_world_apply_input_score(v2::ecs::World& world, const std::string& user_id,
                                     std::int64_t score) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
@@ -436,8 +433,7 @@ void battle_world_apply_input_score(v2::ecs::World& world,
         });
 }
 
-bool battle_world_mark_offline(v2::ecs::World& world,
-                               const std::string& user_id) {
+bool battle_world_mark_offline(v2::ecs::World& world, const std::string& user_id) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return false;
@@ -453,8 +449,7 @@ bool battle_world_mark_offline(v2::ecs::World& world,
     return changed;
 }
 
-void battle_world_set_online(v2::ecs::World& world,
-                             const std::string& user_id) {
+void battle_world_set_online(v2::ecs::World& world, const std::string& user_id) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return;
@@ -467,8 +462,7 @@ void battle_world_set_online(v2::ecs::World& world,
         });
 }
 
-bool battle_world_should_accept_input(v2::ecs::World& world,
-                                      const std::string& user_id,
+bool battle_world_should_accept_input(v2::ecs::World& world, const std::string& user_id,
                                       std::uint32_t submitted_frame) {
     if (submitted_frame == 0) {
         return true;
@@ -482,15 +476,15 @@ bool battle_world_should_accept_input(v2::ecs::World& world,
     bool accepted = true;
     simple_world->for_each<BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle, BattleParticipantComponent& participant) {
-            if (participant.user_id == user_id && participant.last_submitted_frame >= submitted_frame) {
+            if (participant.user_id == user_id &&
+                participant.last_submitted_frame >= submitted_frame) {
                 accepted = false;
             }
         });
     return accepted;
 }
 
-void battle_world_record_submitted_frame(v2::ecs::World& world,
-                                         const std::string& user_id,
+void battle_world_record_submitted_frame(v2::ecs::World& world, const std::string& user_id,
                                          std::uint32_t submitted_frame) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
@@ -505,8 +499,7 @@ void battle_world_record_submitted_frame(v2::ecs::World& world,
         });
 }
 
-void battle_world_record_frame_ack(v2::ecs::World& world,
-                                   const std::string& user_id,
+void battle_world_record_frame_ack(v2::ecs::World& world, const std::string& user_id,
                                    std::uint32_t frame_number) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
@@ -521,8 +514,7 @@ void battle_world_record_frame_ack(v2::ecs::World& world,
         });
 }
 
-std::uint32_t battle_world_tick(v2::ecs::World& world,
-                                const v2::ecs::FrameContext& ctx) {
+std::uint32_t battle_world_tick(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return 0;
@@ -536,11 +528,9 @@ std::uint32_t battle_world_tick(v2::ecs::World& world,
     return frame_number;
 }
 
-std::uint64_t battle_world_append_replay_input(v2::ecs::World& world,
-                                               std::uint32_t frame_number,
+std::uint64_t battle_world_append_replay_input(v2::ecs::World& world, std::uint32_t frame_number,
                                                const std::string& user_id,
-                                               const std::string& input_data,
-                                               std::int64_t score) {
+                                               const std::string& input_data, std::int64_t score) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return 0;
@@ -565,8 +555,7 @@ std::uint64_t battle_world_append_replay_input(v2::ecs::World& world,
     return input_seq;
 }
 
-void battle_world_apply_trigger_to_frame(v2::ecs::World& world,
-                                         std::uint32_t frame_number,
+void battle_world_apply_trigger_to_frame(v2::ecs::World& world, std::uint32_t frame_number,
                                          const std::string& trigger) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
@@ -611,9 +600,9 @@ std::vector<BattleReplayFrameRecord> battle_world_collect_frame_snapshots(v2::ec
     return snapshots;
 }
 
-std::vector<BattleScore> battle_world_collect_scores(
-    v2::ecs::World& world,
-    const std::vector<BattleParticipantState>& participants) {
+std::vector<BattleScore>
+battle_world_collect_scores(v2::ecs::World& world,
+                            const std::vector<BattleParticipantState>& participants) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return {};
@@ -636,13 +625,11 @@ std::vector<BattleScore> battle_world_collect_scores(
     return scores;
 }
 
-BattleResultSummary battle_world_build_result_summary(
-    v2::ecs::World& world,
-    const std::string& battle_id,
-    const std::string& room_id,
-    const std::vector<BattleParticipantState>& participants,
-    BattleFinishReason reason,
-    std::uint32_t total_frames) {
+BattleResultSummary
+battle_world_build_result_summary(v2::ecs::World& world, const std::string& battle_id,
+                                  const std::string& room_id,
+                                  const std::vector<BattleParticipantState>& participants,
+                                  BattleFinishReason reason, std::uint32_t total_frames) {
     auto scores = battle_world_collect_scores(world, participants);
 
     std::optional<std::string> winner_user_id;
@@ -666,8 +653,7 @@ BattleResultSummary battle_world_build_result_summary(
     };
 }
 
-bool battle_world_should_finish_for_frame_limit(v2::ecs::World& world,
-                                                std::uint32_t frame_number) {
+bool battle_world_should_finish_for_frame_limit(v2::ecs::World& world, std::uint32_t frame_number) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return false;
@@ -721,11 +707,8 @@ BattleWorldSnapshot battle_world_snapshot(v2::ecs::World& world) {
             }
             participants_with_ids.push_back({handle.id, std::move(state)});
         });
-    std::sort(participants_with_ids.begin(),
-              participants_with_ids.end(),
-              [](const auto& lhs, const auto& rhs) {
-                  return lhs.first < rhs.first;
-              });
+    std::sort(participants_with_ids.begin(), participants_with_ids.end(),
+              [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
     snapshot.participants.reserve(participants_with_ids.size());
     for (auto& [entity_id, participant] : participants_with_ids) {
         (void)entity_id;
@@ -751,11 +734,8 @@ BattleWorldSnapshot battle_world_snapshot(v2::ecs::World& world) {
             }
             projectiles_with_ids.push_back({handle.id, std::move(state)});
         });
-    std::sort(projectiles_with_ids.begin(),
-              projectiles_with_ids.end(),
-              [](const auto& lhs, const auto& rhs) {
-                  return lhs.first < rhs.first;
-              });
+    std::sort(projectiles_with_ids.begin(), projectiles_with_ids.end(),
+              [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
     snapshot.projectiles.reserve(projectiles_with_ids.size());
     for (auto& [entity_id, projectile] : projectiles_with_ids) {
         (void)entity_id;
@@ -780,13 +760,10 @@ BattleRuntimeState battle_world_runtime_state(v2::ecs::World& world) {
 
 namespace {
 
-BattleWorldInputResult process_input_for_participant(
-    v2::ecs::World& world,
-    BattleParticipantComponent* participant,
-    const std::string& user_id,
-    const std::string& input_data,
-    std::int64_t score,
-    std::uint32_t submitted_frame) {
+BattleWorldInputResult
+process_input_for_participant(v2::ecs::World& world, BattleParticipantComponent* participant,
+                              const std::string& user_id, const std::string& input_data,
+                              std::int64_t score, std::uint32_t submitted_frame) {
     BattleWorldInputResult result;
 
     if (battle_world_lifecycle(world) != BattleLifecycleState::kRunning) {
@@ -811,14 +788,13 @@ BattleWorldInputResult process_input_for_participant(
     }
 
     const auto next_frame_number = battle_world_frame_number(world) + 1;
-    result.input_seq = battle_world_append_replay_input(
-        world, next_frame_number, user_id, input_data, score);
+    result.input_seq =
+        battle_world_append_replay_input(world, next_frame_number, user_id, input_data, score);
 
     return result;
 }
 
-BattleParticipantComponent* find_participant(v2::ecs::World& world,
-                                             const std::string& user_id) {
+BattleParticipantComponent* find_participant(v2::ecs::World& world, const std::string& user_id) {
     auto* simple_world = as_simple_world(world);
     if (simple_world == nullptr) {
         return nullptr;
@@ -833,43 +809,34 @@ BattleParticipantComponent* find_participant(v2::ecs::World& world,
     return found;
 }
 
-}  // namespace
+} // namespace
 
-BattleWorldInputResult battle_world_process_input(
-    v2::ecs::World& world,
-    const std::string& user_id,
-    const std::string& input_data,
-    std::int64_t score,
-    std::uint32_t submitted_frame) {
-    return process_input_for_participant(
-        world, find_participant(world, user_id), user_id, input_data, score,
-        submitted_frame);
+BattleWorldInputResult battle_world_process_input(v2::ecs::World& world, const std::string& user_id,
+                                                  const std::string& input_data, std::int64_t score,
+                                                  std::uint32_t submitted_frame) {
+    return process_input_for_participant(world, find_participant(world, user_id), user_id,
+                                         input_data, score, submitted_frame);
 }
 
-BattleWorldInputResult battle_world_process_input(
-    v2::ecs::World& world,
-    v2::ecs::EntityHandle player_entity,
-    const std::string& user_id,
-    const std::string& input_data,
-    std::int64_t score,
-    std::uint32_t submitted_frame) {
+BattleWorldInputResult battle_world_process_input(v2::ecs::World& world,
+                                                  v2::ecs::EntityHandle player_entity,
+                                                  const std::string& user_id,
+                                                  const std::string& input_data, std::int64_t score,
+                                                  std::uint32_t submitted_frame) {
     auto* simple_world = as_simple_world(world);
     if (simple_world != nullptr && simple_world->exists(player_entity)) {
-        auto* participant =
-            simple_world->get_component<BattleParticipantComponent>(player_entity);
+        auto* participant = simple_world->get_component<BattleParticipantComponent>(player_entity);
         if (participant != nullptr && participant->user_id == user_id) {
-            return process_input_for_participant(
-                world, participant, user_id, input_data, score, submitted_frame);
+            return process_input_for_participant(world, participant, user_id, input_data, score,
+                                                 submitted_frame);
         }
     }
-    return battle_world_process_input(
-        world, user_id, input_data, score, submitted_frame);
+    return battle_world_process_input(world, user_id, input_data, score, submitted_frame);
 }
 
-BOOST_HOT_PATH BattleWorldFrameResult battle_world_advance_frame(
-    v2::ecs::World& world,
-    std::uint32_t next_frame,
-    const std::string& trigger) {
+BOOST_HOT_PATH BattleWorldFrameResult battle_world_advance_frame(v2::ecs::World& world,
+                                                                 std::uint32_t next_frame,
+                                                                 const std::string& trigger) {
     BattleWorldFrameResult result;
     result.trigger = trigger;
 
@@ -919,9 +886,8 @@ BOOST_HOT_PATH BattleWorldFrameResult battle_world_advance_frame(
     return result;
 }
 
-BattleWorldDisconnectResult battle_world_handle_disconnect(
-    v2::ecs::World& world,
-    const std::string& user_id) {
+BattleWorldDisconnectResult battle_world_handle_disconnect(v2::ecs::World& world,
+                                                           const std::string& user_id) {
     BattleWorldDisconnectResult result;
 
     if (battle_world_lifecycle(world) != BattleLifecycleState::kRunning) {
@@ -934,4 +900,4 @@ BattleWorldDisconnectResult battle_world_handle_disconnect(
     return result;
 }
 
-}  // namespace v2::battle
+} // namespace v2::battle

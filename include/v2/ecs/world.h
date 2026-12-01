@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "v2/ecs/entity.h"
 #include "v2/ecs/component.h"
+#include "v2/ecs/entity.h"
 #include "v2/ecs/system.h"
 #include "v2/memory/arena.h"
 #include "v2/memory/object_pool.h"
@@ -20,7 +20,7 @@ namespace v2::ecs {
 class SystemExecutor;
 
 class World {
-public:
+  public:
     World() = default;
     virtual ~World() = default;
 
@@ -31,35 +31,28 @@ public:
     virtual void destroy_entity(EntityHandle entity) = 0;
     [[nodiscard]] virtual bool exists(EntityHandle entity) const = 0;
 
-    template <typename T, typename... Args>
-    T& add_component(EntityHandle entity, Args&&... args) {
-        static_assert(std::is_base_of_v<Component, T>,
-                      "T must derive from v2::ecs::Component");
+    template <typename T, typename... Args> T& add_component(EntityHandle entity, Args&&... args) {
+        static_assert(std::is_base_of_v<Component, T>, "T must derive from v2::ecs::Component");
         auto component = std::make_unique<T>(std::forward<Args>(args)...);
         auto* stored = add_component_erased(entity, component_type_id<T>(), std::move(component));
         return static_cast<T&>(*stored);
     }
 
-    template <typename T>
-    [[nodiscard]] T* get_component(EntityHandle entity) {
-        static_assert(std::is_base_of_v<Component, T>,
-                      "T must derive from v2::ecs::Component");
+    template <typename T> [[nodiscard]] T* get_component(EntityHandle entity) {
+        static_assert(std::is_base_of_v<Component, T>, "T must derive from v2::ecs::Component");
         return static_cast<T*>(get_component_erased(entity, component_type_id<T>()));
     }
 
-    template <typename T>
-    bool remove_component(EntityHandle entity) {
-        static_assert(std::is_base_of_v<Component, T>,
-                      "T must derive from v2::ecs::Component");
+    template <typename T> bool remove_component(EntityHandle entity) {
+        static_assert(std::is_base_of_v<Component, T>, "T must derive from v2::ecs::Component");
         return remove_component_erased(entity, component_type_id<T>());
     }
 
     virtual void tick(const FrameContext& ctx) = 0;
     virtual void set_executor(std::unique_ptr<SystemExecutor> executor) = 0;
 
-protected:
-    virtual Component* add_component_erased(EntityHandle entity,
-                                            ComponentTypeId type_id,
+  protected:
+    virtual Component* add_component_erased(EntityHandle entity, ComponentTypeId type_id,
                                             std::unique_ptr<Component> component) = 0;
     [[nodiscard]] virtual Component* get_component_erased(EntityHandle entity,
                                                           ComponentTypeId type_id) = 0;
@@ -67,7 +60,7 @@ protected:
 };
 
 class SimpleWorld final : public World {
-public:
+  public:
     SimpleWorld();
     ~SimpleWorld() override;
 
@@ -81,10 +74,8 @@ public:
 
     void set_allocator(std::unique_ptr<v2::memory::BumpArena> arena);
 
-    template <typename T, typename Fn>
-    void for_each(Fn&& fn) {
-        static_assert(std::is_base_of_v<Component, T>,
-                      "T must derive from v2::ecs::Component");
+    template <typename T, typename Fn> void for_each(Fn&& fn) {
+        static_assert(std::is_base_of_v<Component, T>, "T must derive from v2::ecs::Component");
         auto* store = find_store(component_type_id<T>());
         if (store == nullptr) {
             return;
@@ -99,7 +90,7 @@ public:
         }
     }
 
-private:
+  private:
     using ComponentEntityKey = std::uint64_t;
 
     struct ComponentStore {
@@ -108,8 +99,7 @@ private:
             std::unique_ptr<Component> component;
         };
 
-        Component* insert(ComponentEntityKey key,
-                          std::unique_ptr<Component> component);
+        Component* insert(ComponentEntityKey key, std::unique_ptr<Component> component);
         [[nodiscard]] Component* find(ComponentEntityKey key) noexcept;
         [[nodiscard]] const Component* find(ComponentEntityKey key) const noexcept;
         bool erase(ComponentEntityKey key) noexcept;
@@ -118,14 +108,13 @@ private:
         std::unordered_map<ComponentEntityKey, std::size_t> index_by_entity;
     };
 
-    [[nodiscard]] static constexpr ComponentEntityKey component_entity_key(
-        EntityHandle entity) noexcept {
+    [[nodiscard]] static constexpr ComponentEntityKey
+    component_entity_key(EntityHandle entity) noexcept {
         return (static_cast<ComponentEntityKey>(entity.generation) << 32U) |
                static_cast<ComponentEntityKey>(entity.id);
     }
 
-    Component* add_component_erased(EntityHandle entity,
-                                    ComponentTypeId type_id,
+    Component* add_component_erased(EntityHandle entity, ComponentTypeId type_id,
                                     std::unique_ptr<Component> component) override;
     [[nodiscard]] Component* get_component_erased(EntityHandle entity,
                                                   ComponentTypeId type_id) override;
@@ -150,4 +139,4 @@ private:
     v2::memory::ObjectPool<EntityHandle> handle_pool_;
 };
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

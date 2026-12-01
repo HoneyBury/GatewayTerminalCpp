@@ -16,23 +16,17 @@ using boost::system::error_code;
 using tcp = asio::ip::tcp;
 
 class EchoClient : public std::enable_shared_from_this<EchoClient> {
-public:
-    EchoClient(asio::io_context& io_context,
-               std::string host,
-               std::string port,
+  public:
+    EchoClient(asio::io_context& io_context, std::string host, std::string port,
                std::string message)
-        : resolver_(io_context),
-          socket_(io_context),
-          host_(std::move(host)),
-          port_(std::move(port)),
-          message_(std::move(message)) {}
+        : resolver_(io_context), socket_(io_context), host_(std::move(host)),
+          port_(std::move(port)), message_(std::move(message)) {}
 
     void start() {
         auto self = shared_from_this();
 
         resolver_.async_resolve(
-            host_,
-            port_,
+            host_, port_,
             [self](const error_code& ec, const tcp::resolver::results_type& endpoints) {
                 if (ec) {
                     LOG_ERROR("Resolve failed: {}", ec.message());
@@ -43,14 +37,12 @@ public:
             });
     }
 
-private:
+  private:
     void do_connect(const tcp::resolver::results_type& endpoints) {
         auto self = shared_from_this();
 
         asio::async_connect(
-            socket_,
-            endpoints,
-            [self](const error_code& ec, const tcp::endpoint& endpoint) {
+            socket_, endpoints, [self](const error_code& ec, const tcp::endpoint& endpoint) {
                 if (ec) {
                     LOG_ERROR("Connect failed: {}", ec.message());
                     return;
@@ -68,60 +60,53 @@ private:
         outbound_packet_ =
             net::packet::encode(net::protocol::kEchoRequest, request_id_, 0, message_);
 
-        asio::async_write(
-            socket_,
-            asio::buffer(outbound_packet_),
-            [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
-                if (ec) {
-                    LOG_ERROR("Write failed: {}", ec.message());
-                    return;
-                }
+        asio::async_write(socket_, asio::buffer(outbound_packet_),
+                          [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
+                              if (ec) {
+                                  LOG_ERROR("Write failed: {}", ec.message());
+                                  return;
+                              }
 
-                self->do_read_header();
-            });
+                              self->do_read_header();
+                          });
     }
 
     void do_read_header() {
         auto self = shared_from_this();
 
-        asio::async_read(
-            socket_,
-            asio::buffer(read_header_),
-            [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
-                if (ec) {
-                    LOG_ERROR("Read header failed: {}", ec.message());
-                    return;
-                }
+        asio::async_read(socket_, asio::buffer(read_header_),
+                         [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
+                             if (ec) {
+                                 LOG_ERROR("Read header failed: {}", ec.message());
+                                 return;
+                             }
 
-                self->expected_body_length_ = net::packet::decode_length(self->read_header_);
-                self->read_body_.assign(self->expected_body_length_, '\0');
-                self->do_read_body();
-            });
+                             self->expected_body_length_ =
+                                 net::packet::decode_length(self->read_header_);
+                             self->read_body_.assign(self->expected_body_length_, '\0');
+                             self->do_read_body();
+                         });
     }
 
     void do_read_body() {
         auto self = shared_from_this();
 
-        asio::async_read(
-            socket_,
-            asio::buffer(read_body_),
-            [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
-                if (ec) {
-                    LOG_ERROR("Read body failed: {}", ec.message());
-                    return;
-                }
+        asio::async_read(socket_, asio::buffer(read_body_),
+                         [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
+                             if (ec) {
+                                 LOG_ERROR("Read body failed: {}", ec.message());
+                                 return;
+                             }
 
-                auto packet = net::packet::decode_payload(self->read_body_);
-                LOG_INFO("Received message {} request_id={} error_code={} body={}",
-                         packet.message_id,
-                         packet.request_id,
-                         packet.error_code,
-                         packet.body);
+                             auto packet = net::packet::decode_payload(self->read_body_);
+                             LOG_INFO("Received message {} request_id={} error_code={} body={}",
+                                      packet.message_id, packet.request_id, packet.error_code,
+                                      packet.body);
 
-                error_code ignored_ec;
-                self->socket_.shutdown(tcp::socket::shutdown_both, ignored_ec);
-                self->socket_.close(ignored_ec);
-            });
+                             error_code ignored_ec;
+                             self->socket_.shutdown(tcp::socket::shutdown_both, ignored_ec);
+                             self->socket_.close(ignored_ec);
+                         });
     }
 
     tcp::resolver resolver_;

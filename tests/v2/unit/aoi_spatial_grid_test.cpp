@@ -24,7 +24,7 @@ TEST(V2AoiSpatialGridTest, AddDuplicateIsNoOp) {
     SpatialGrid grid(1000, 1000, 100);
     grid.add(1, 100, 200);
     EXPECT_EQ(grid.size(), 1U);
-    grid.add(1, 999, 999);  // different position, same entity — ignored
+    grid.add(1, 999, 999); // different position, same entity — ignored
     EXPECT_EQ(grid.size(), 1U);
 }
 
@@ -43,7 +43,7 @@ TEST(V2AoiSpatialGridTest, RemoveExisting) {
 
 TEST(V2AoiSpatialGridTest, RemoveMissingIsNoOp) {
     SpatialGrid grid(1000, 1000, 100);
-    grid.remove(999);  // not present
+    grid.remove(999); // not present
     EXPECT_EQ(grid.size(), 0U);
 }
 
@@ -61,10 +61,10 @@ TEST(V2AoiSpatialGridTest, ClearEmptiesAll) {
 
 TEST(V2AoiSpatialGridTest, QueryReturnsEntitiesInRadius) {
     SpatialGrid grid(1000, 1000, 100);
-    grid.add(1, 100, 100);   // center
-    grid.add(2, 120, 100);   // 20 units away → visible
-    grid.add(3, 100, 120);   // 20 units away → visible
-    grid.add(4, 300, 300);   // 200 units away → not visible with radius=50
+    grid.add(1, 100, 100); // center
+    grid.add(2, 120, 100); // 20 units away → visible
+    grid.add(3, 100, 120); // 20 units away → visible
+    grid.add(4, 300, 300); // 200 units away → not visible with radius=50
 
     auto result = grid.query(100, 100, 50);
     // Should contain 1, 2, 3 but not 4
@@ -83,8 +83,8 @@ TEST(V2AoiSpatialGridTest, QueryNegativeRadiusReturnsEmpty) {
 
 TEST(V2AoiSpatialGridTest, QueryAtWorldBoundary) {
     SpatialGrid grid(1000, 1000, 100);
-    grid.add(1, 10, 10);        // near origin
-    grid.add(2, 990, 990);      // near far corner
+    grid.add(1, 10, 10);   // near origin
+    grid.add(2, 990, 990); // near far corner
 
     // Query from origin — should see entity 1
     auto result = grid.query(0, 0, 50);
@@ -118,7 +118,7 @@ TEST(V2AoiSpatialGridTest, MoveUpdatesPosition) {
 
 TEST(V2AoiSpatialGridTest, MoveMissingIsNoOp) {
     SpatialGrid grid(1000, 1000, 100);
-    grid.move(999, 500, 500);  // not present
+    grid.move(999, 500, 500); // not present
     EXPECT_EQ(grid.size(), 0U);
 }
 
@@ -126,10 +126,10 @@ TEST(V2AoiSpatialGridTest, MoveMissingIsNoOp) {
 
 TEST(V2AoiSpatialGridTest, QueryReturnsAllInBoundingCells) {
     SpatialGrid grid(1000, 1000, 100);
-    grid.add(1, 100, 100);    // cell (1,1)
-    grid.add(2, 160, 100);    // cell (1,1) — dx=60 but same cell
-    grid.add(3, 100, 160);    // cell (1,1) — dy=60 but same cell
-    grid.add(4, 500, 500);    // cell (5,5) — far away, different cell
+    grid.add(1, 100, 100); // cell (1,1)
+    grid.add(2, 160, 100); // cell (1,1) — dx=60 but same cell
+    grid.add(3, 100, 160); // cell (1,1) — dy=60 but same cell
+    grid.add(4, 500, 500); // cell (5,5) — far away, different cell
 
     auto result = grid.query(100, 100, 50);
     // Grid query is cell-conservative: returns 1, 2, 3 from cell (1,1)
@@ -145,7 +145,7 @@ TEST(V2AoiSpatialGridTest, QueryReturnsAllInBoundingCells) {
 TEST(V2AoiSpatialGridTest, MultipleEntitiesInSameCell) {
     SpatialGrid grid(1000, 1000, 100);
     for (int i = 1; i <= 20; ++i) {
-        grid.add(i, 10 + i, 10 + i);  // all in cell (0,0) or (0,0)/(1,1) area
+        grid.add(i, 10 + i, 10 + i); // all in cell (0,0) or (0,0)/(1,1) area
     }
     EXPECT_EQ(grid.size(), 20U);
 

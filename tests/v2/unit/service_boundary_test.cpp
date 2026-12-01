@@ -72,8 +72,7 @@ TEST(V2ServiceBoundaryTest, BackendEnvelopeMessageTypeRoundTrip) {
 TEST(V2ServiceBoundaryTest, FromJsonMessageTypeDefaultsToEmpty) {
     // JSON without message_type (old format) still parses, message_type is ""
     const auto parsed = v2::service::from_json(
-        R"({"correlation_id":1,"source_service":"gateway","target_service":"login","kind":"request","payload":"{}"})"
-    );
+        R"({"correlation_id":1,"source_service":"gateway","target_service":"login","kind":"request","payload":"{}"})");
     ASSERT_TRUE(parsed.has_value());
     EXPECT_TRUE(parsed->message_type.empty());
 }
@@ -182,22 +181,21 @@ TEST(V2ServiceBoundaryTest, BackendEnvelopeToTypedEnvelopeCopiesMetaPayloadAndKi
 
 TEST(V2ServiceBoundaryTest, TypedEnvelopeToBackendEnvelopePreservesMetaAndPayload) {
     v3::proto::TypedEnvelope typed{
-        .meta = {
-            .correlation_id = 321,
-            .source_service = "leaderboard",
-            .target_service = "gateway",
-            .timeout_ms = 0,
-            .error_code = -2004,
-            .trace_id = 654,
-            .span_id = 987,
-        },
+        .meta =
+            {
+                .correlation_id = 321,
+                .source_service = "leaderboard",
+                .target_service = "gateway",
+                .timeout_ms = 0,
+                .error_code = -2004,
+                .trace_id = 654,
+                .span_id = 987,
+            },
         .message_kind = v3::proto::EnvelopeMessageKind::kLeaderboardRankResponse,
         .payload = {{"rank", 7}, {"user_id", "bob"}},
     };
 
-    const auto backend = v2::service::to_backend_envelope(
-        typed,
-        v2::service::MessageKind::kError);
+    const auto backend = v2::service::to_backend_envelope(typed, v2::service::MessageKind::kError);
 
     EXPECT_EQ(backend.correlation_id, 321U);
     EXPECT_EQ(backend.source_service, v2::service::ServiceId::kLeaderboard);
@@ -240,15 +238,17 @@ TEST(V2ServiceBoundaryTest, EnvelopeAdapterSupportsNewTypedKinds) {
     EXPECT_EQ(typed->message_kind, v3::proto::EnvelopeMessageKind::kRoomLeaveRequest);
 
     v3::proto::TypedEnvelope response{
-        .meta = {
-            .correlation_id = 1,
-            .source_service = "room",
-            .target_service = "gateway",
-        },
+        .meta =
+            {
+                .correlation_id = 1,
+                .source_service = "room",
+                .target_service = "gateway",
+            },
         .message_kind = v3::proto::EnvelopeMessageKind::kRoomLeaveResponse,
         .payload = {{"room_id", "room_1"}, {"was_owner", true}, {"new_owner_id", "bob"}},
     };
-    const auto backend_response = v2::service::to_backend_envelope(response, v2::service::MessageKind::kResponse);
+    const auto backend_response =
+        v2::service::to_backend_envelope(response, v2::service::MessageKind::kResponse);
     EXPECT_EQ(backend_response.message_type, "room_leave_response");
 }
 
@@ -266,15 +266,17 @@ TEST(V2ServiceBoundaryTest, EnvelopeAdapterSupportsTokenRefreshAndReplayLoadKind
     EXPECT_EQ(typed_refresh->message_kind, v3::proto::EnvelopeMessageKind::kTokenRefreshRequest);
 
     v3::proto::TypedEnvelope replay_response{
-        .meta = {
-            .correlation_id = 3,
-            .source_service = "battle",
-            .target_service = "gateway",
-        },
+        .meta =
+            {
+                .correlation_id = 3,
+                .source_service = "battle",
+                .target_service = "gateway",
+            },
         .message_kind = v3::proto::EnvelopeMessageKind::kReplayLoadResponse,
         .payload = {{"battle_id", "battle_1"}, {"replay", nlohmann::json::object()}},
     };
-    const auto backend_response = v2::service::to_backend_envelope(replay_response, v2::service::MessageKind::kResponse);
+    const auto backend_response =
+        v2::service::to_backend_envelope(replay_response, v2::service::MessageKind::kResponse);
     EXPECT_EQ(backend_response.message_type, "replay_load_response");
 }
 
@@ -293,22 +295,23 @@ TEST(V2ServiceBoundaryTest, EnvelopeAdapterSupportsRegisterAndGuestLoginKinds) {
               v3::proto::EnvelopeMessageKind::kRegisterAccountRequest);
 
     v3::proto::TypedEnvelope guest_response{
-        .meta = {
-            .correlation_id = 7,
-            .source_service = "login",
-            .target_service = "gateway",
-        },
+        .meta =
+            {
+                .correlation_id = 7,
+                .source_service = "login",
+                .target_service = "gateway",
+            },
         .message_kind = v3::proto::EnvelopeMessageKind::kGuestLoginResponse,
-        .payload = {
-            {"status", "ok"},
-            {"user_id", "guest_001"},
-            {"display_name", "Guest_001"},
-            {"token", "guest_token:guest_001"},
-        },
+        .payload =
+            {
+                {"status", "ok"},
+                {"user_id", "guest_001"},
+                {"display_name", "Guest_001"},
+                {"token", "guest_token:guest_001"},
+            },
     };
-    const auto backend_response = v2::service::to_backend_envelope(
-        guest_response,
-        v2::service::MessageKind::kResponse);
+    const auto backend_response =
+        v2::service::to_backend_envelope(guest_response, v2::service::MessageKind::kResponse);
     EXPECT_EQ(backend_response.message_type, "guest_login_response");
 }
 
@@ -326,15 +329,17 @@ TEST(V2ServiceBoundaryTest, EnvelopeAdapterSupportsRoomGovernanceKinds) {
     EXPECT_EQ(typed_list->message_kind, v3::proto::EnvelopeMessageKind::kRoomListRequest);
 
     v3::proto::TypedEnvelope kick_response{
-        .meta = {
-            .correlation_id = 5,
-            .source_service = "room",
-            .target_service = "gateway",
-        },
+        .meta =
+            {
+                .correlation_id = 5,
+                .source_service = "room",
+                .target_service = "gateway",
+            },
         .message_kind = v3::proto::EnvelopeMessageKind::kRoomKickResponse,
         .payload = {{"room_id", "room_1"}, {"kicked_user_id", "bob"}, {"member_count", 1}},
     };
-    const auto backend_response = v2::service::to_backend_envelope(kick_response, v2::service::MessageKind::kResponse);
+    const auto backend_response =
+        v2::service::to_backend_envelope(kick_response, v2::service::MessageKind::kResponse);
     EXPECT_EQ(backend_response.message_type, "room_kick_response");
 }
 
@@ -364,10 +369,9 @@ TEST(V2ServiceBoundaryTest, DecodeHandlerPayloadExtractsTypedPayload) {
         .source_service = v2::service::ServiceId::kGateway,
         .target_service = v2::service::ServiceId::kLogin,
         .kind = v2::service::MessageKind::kRequest,
-        .payload = v3::proto::encode_typed_envelope(
-            meta,
-            v3::proto::EnvelopeMessageKind::kLoginRequest,
-            {{"user_id", "alice"}, {"token", "token:alice"}}),
+        .payload =
+            v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kLoginRequest,
+                                             {{"user_id", "alice"}, {"token", "token:alice"}}),
         .message_type = "login_request",
     };
 
@@ -376,8 +380,7 @@ TEST(V2ServiceBoundaryTest, DecodeHandlerPayloadExtractsTypedPayload) {
     ASSERT_TRUE(decoded.has_value());
     ASSERT_TRUE(decoded->typed_request.has_value());
     EXPECT_EQ(decoded->encoding, v2::service::HandlerPayloadEncoding::kTypedEnvelope);
-    EXPECT_EQ(decoded->typed_request->message_kind,
-              v3::proto::EnvelopeMessageKind::kLoginRequest);
+    EXPECT_EQ(decoded->typed_request->message_kind, v3::proto::EnvelopeMessageKind::kLoginRequest);
     EXPECT_EQ(decoded->payload.value("user_id", std::string{}), "alice");
 }
 
@@ -412,9 +415,7 @@ TEST(V2ServiceBoundaryTest, WrapTypedResponseLeavesLegacyPayloadRaw) {
     };
 
     const auto wrapped = v2::service::wrap_typed_response_if_needed(
-        std::nullopt,
-        response,
-        v3::proto::EnvelopeMessageKind::kLoginResponse);
+        std::nullopt, response, v3::proto::EnvelopeMessageKind::kLoginResponse);
 
     EXPECT_EQ(wrapped.payload, response.payload);
     EXPECT_FALSE(v3::proto::decode_typed_envelope(wrapped.payload).has_value());
@@ -426,11 +427,9 @@ TEST(V2ServiceBoundaryTest, WrapTypedResponseUsesRegisterAccountResponseKind) {
         .source_service = "gateway",
         .target_service = "login",
     };
-    const auto request = v3::proto::decode_typed_envelope(
-        v3::proto::encode_typed_envelope(
-            meta,
-            v3::proto::EnvelopeMessageKind::kRegisterAccountRequest,
-            {{"user_id", "alice"}, {"credential", "secret"}}));
+    const auto request = v3::proto::decode_typed_envelope(v3::proto::encode_typed_envelope(
+        meta, v3::proto::EnvelopeMessageKind::kRegisterAccountRequest,
+        {{"user_id", "alice"}, {"credential", "secret"}}));
     ASSERT_TRUE(request.has_value());
 
     v2::service::BackendEnvelope response{
@@ -442,13 +441,10 @@ TEST(V2ServiceBoundaryTest, WrapTypedResponseUsesRegisterAccountResponseKind) {
     };
 
     const auto wrapped = v2::service::wrap_typed_response_if_needed(
-        request,
-        response,
-        v3::proto::EnvelopeMessageKind::kRegisterAccountResponse);
+        request, response, v3::proto::EnvelopeMessageKind::kRegisterAccountResponse);
     const auto decoded = v3::proto::decode_typed_envelope(wrapped.payload);
     ASSERT_TRUE(decoded.has_value());
-    EXPECT_EQ(decoded->message_kind,
-              v3::proto::EnvelopeMessageKind::kRegisterAccountResponse);
+    EXPECT_EQ(decoded->message_kind, v3::proto::EnvelopeMessageKind::kRegisterAccountResponse);
     EXPECT_EQ(decoded->payload.value("status", std::string{}), "ok");
 }
 
@@ -493,9 +489,10 @@ TEST(V2ServiceBoundaryTest, FromJsonRejectsMissingFields) {
 }
 
 TEST(V2ServiceBoundaryTest, FromJsonRejectsUnknownService) {
-    EXPECT_FALSE(v2::service::from_json(
-        R"({"correlation_id":1,"source_service":"unknown","target_service":"gateway","kind":"request","payload":"{}"})"
-    ).has_value());
+    EXPECT_FALSE(
+        v2::service::from_json(
+            R"({"correlation_id":1,"source_service":"unknown","target_service":"gateway","kind":"request","payload":"{}"})")
+            .has_value());
 }
 
 // ─── CorrelationId Generation ──────────────────────────────────
@@ -514,7 +511,8 @@ TEST(V2ServiceBoundaryTest, GatewayManifestOwnsSessions) {
 
     bool owns_session = false;
     for (const auto& state : manifest.owned_state) {
-        if (state == "session") owns_session = true;
+        if (state == "session")
+            owns_session = true;
     }
     EXPECT_TRUE(owns_session);
 }
@@ -525,7 +523,8 @@ TEST(V2ServiceBoundaryTest, LoginManifestOwnsPlayerAuth) {
 
     bool owns_auth = false;
     for (const auto& state : manifest.owned_state) {
-        if (state == "player_auth") owns_auth = true;
+        if (state == "player_auth")
+            owns_auth = true;
     }
     EXPECT_TRUE(owns_auth);
 }
@@ -536,7 +535,8 @@ TEST(V2ServiceBoundaryTest, RoomManifestOwnsRooms) {
 
     bool owns_room = false;
     for (const auto& state : manifest.owned_state) {
-        if (state == "room") owns_room = true;
+        if (state == "room")
+            owns_room = true;
     }
     EXPECT_TRUE(owns_room);
 }
@@ -548,8 +548,10 @@ TEST(V2ServiceBoundaryTest, BattleManifestOwnsFrames) {
     bool owns_frame = false;
     bool owns_replay = false;
     for (const auto& state : manifest.owned_state) {
-        if (state == "frame") owns_frame = true;
-        if (state == "replay") owns_replay = true;
+        if (state == "frame")
+            owns_frame = true;
+        if (state == "replay")
+            owns_replay = true;
     }
     EXPECT_TRUE(owns_frame);
     EXPECT_TRUE(owns_replay);
@@ -580,7 +582,8 @@ TEST(V2ServiceBoundaryTest, OwnerLookupUnknownReturnsGateway) {
 TEST(V2ServiceBoundaryTest, ErrorCodeToString) {
     EXPECT_STREQ(v2::service::to_string(v2::service::ServiceErrorCode::kOk), "ok");
     EXPECT_STREQ(v2::service::to_string(v2::service::ServiceErrorCode::kTimeout), "timeout");
-    EXPECT_STREQ(v2::service::to_string(v2::service::ServiceErrorCode::kUnavailable), "unavailable");
+    EXPECT_STREQ(v2::service::to_string(v2::service::ServiceErrorCode::kUnavailable),
+                 "unavailable");
     EXPECT_STREQ(v2::service::to_string(v2::service::ServiceErrorCode::kRejected), "rejected");
 }
 

@@ -1,8 +1,8 @@
 // v2.5.0 T3: Skill cooldowns and combat system integration tests
-#include <gtest/gtest.h>
 #include "v2/battle/battle_actor.h"
 #include "v2/battle/input_validator.h"
 #include "v2/runtime/actor_system.h"
+#include <gtest/gtest.h>
 #include <memory>
 
 // ─── Combat cooldown ────────────────────────────────────────────────────
@@ -50,7 +50,9 @@ TEST(BattleSystemsTest, DamageNegativeValues) {
 TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
     v2::runtime::ActorSystem actor_system;
     struct TestSink : v2::battle::BattleEventSink {
-        void push(v2::battle::BattleEvent e) override { events.push_back(std::move(e)); }
+        void push(v2::battle::BattleEvent e) override {
+            events.push_back(std::move(e));
+        }
         std::vector<v2::battle::BattleEvent> events;
     };
     TestSink sink;
@@ -60,8 +62,10 @@ TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
 
     v2::actor::Message create;
     create.header.kind = v2::actor::MessageKind::kUser;
-    create.payload = v2::battle::CreateBattleMsg{
-        .battle_id = "lifecycle_test", .room_id = "room", .player_ids = {"a","b"}, .max_frames = 5};
+    create.payload = v2::battle::CreateBattleMsg{.battle_id = "lifecycle_test",
+                                                 .room_id = "room",
+                                                 .player_ids = {"a", "b"},
+                                                 .max_frames = 5};
     ref.tell(std::move(create));
 
     EXPECT_EQ(actor_system.dispatch_all(), 1U);
@@ -76,7 +80,7 @@ TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
     }
     actor_system.dispatch_all();
     EXPECT_EQ(ptr->state().lifecycle, v2::battle::BattleLifecycleState::kFinished);
-    EXPECT_GE(sink.events.size(), 3U);  // created + settlement + finished
+    EXPECT_GE(sink.events.size(), 3U); // created + settlement + finished
 }
 
 // ─── Input rejection ────────────────────────────────────────────────────
@@ -84,7 +88,9 @@ TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
 TEST(BattleSystemsTest, InputRejectedAfterBattleFinished) {
     v2::runtime::ActorSystem actor_system;
     struct TestSink : v2::battle::BattleEventSink {
-        void push(v2::battle::BattleEvent e) override { events.push_back(std::move(e)); }
+        void push(v2::battle::BattleEvent e) override {
+            events.push_back(std::move(e));
+        }
         std::vector<v2::battle::BattleEvent> events;
     };
     TestSink sink;

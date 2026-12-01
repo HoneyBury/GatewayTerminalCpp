@@ -9,7 +9,7 @@
 namespace {
 
 class RecordingPlayerSink final : public v2::player::PlayerEventSink {
-public:
+  public:
     void push(v2::player::PlayerEvent event) override {
         events.push_back(std::move(event));
     }
@@ -66,7 +66,7 @@ v2::actor::Message make_message(v2::player::SessionClosedMsg payload) {
     return message;
 }
 
-}  // namespace
+} // namespace
 
 TEST(V2PlayerActorTest, LoginAcceptsAndTransitionsToOnlineIdle) {
     v2::runtime::ActorSystem actor_system;
@@ -75,7 +75,8 @@ TEST(V2PlayerActorTest, LoginAcceptsAndTransitionsToOnlineIdle) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "player_01",
@@ -100,14 +101,16 @@ TEST(V2PlayerActorTest, DuplicateLoginKicksOldSessionAndRebinds) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "player_01",
         .token = "token:player_01",
         .display_name = std::string("PlayerOne"),
     }));
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 200,
         .user_id = "player_01",
@@ -132,7 +135,8 @@ TEST(V2PlayerActorTest, SessionCloseAndReloginResumeAssignedRoom) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "player_resume",
@@ -144,7 +148,8 @@ TEST(V2PlayerActorTest, SessionCloseAndReloginResumeAssignedRoom) {
         .room_id = "room_resume",
     }));
     actor_ref.tell(make_message(v2::player::SessionClosedMsg{.session_id = 100}));
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 200,
         .user_id = "player_resume",
@@ -174,7 +179,8 @@ TEST(V2PlayerActorTest, BattleAssignedAndEndedTransitionsBackToRoom) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "fighter",
@@ -219,7 +225,8 @@ TEST(V2PlayerActorTest, RoomAssignedTransitionsToInRoom) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "player_room",
@@ -250,7 +257,8 @@ TEST(V2PlayerActorTest, BattleAssignedTransitionsToInBattle) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "fighter",
@@ -282,7 +290,8 @@ TEST(V2PlayerActorTest, SessionClosedWhileInRoomSetsSuspended) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "suspend_me",
@@ -312,7 +321,8 @@ TEST(V2PlayerActorTest, BattleEndedTransitionsToOnlineIdleWhenNoRoom) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "lonely_fighter",
@@ -343,7 +353,8 @@ TEST(V2PlayerActorTest, SessionCloseWithoutRoomTransitionsToOffline) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "no_room_user",
@@ -366,7 +377,8 @@ TEST(V2PlayerActorTest, ReconnectWithinWindowRestoresRoomState) {
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
     // Initial login
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "reconnect_me",
@@ -386,7 +398,8 @@ TEST(V2PlayerActorTest, ReconnectWithinWindowRestoresRoomState) {
     EXPECT_EQ(actor_ptr->state().lifecycle, v2::player::PlayerLifecycleState::kSuspended);
 
     // Reconnect before timer expires
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 200,
         .user_id = "reconnect_me",
@@ -408,7 +421,8 @@ TEST(V2PlayerActorTest, LoginPopulatesTokenMetaAndClearsResumeMeta) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    actor_ref.tell(make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
+    actor_ref.tell(
+        make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
         .session_id = 100,
         .user_id = "token_user",

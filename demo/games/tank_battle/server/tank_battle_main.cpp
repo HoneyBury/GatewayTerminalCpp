@@ -29,9 +29,9 @@
 #include "v2/grpc/grpc_adapter.h"
 #endif
 
-#include <nlohmann/json.hpp>
 #include "app/audit_log.h"
 #include "app/logging.h"
+#include <nlohmann/json.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -61,7 +61,7 @@ v2::grpc::GrpcGatewayAdapter* g_grpc_adapter = nullptr;
 
 void handle_signal(int) {
     if (!g_running.exchange(false)) {
-        return;  // already stopping
+        return; // already stopping
     }
     std::cout << "\n=== tank_battle_demo: shutting down... ===" << std::endl;
 }
@@ -81,19 +81,15 @@ DemoArgs parse_args(int argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg.substr(0, 7) == "--port=") {
-            args.port = static_cast<std::uint16_t>(
-                std::stoi(arg.substr(7)));
+            args.port = static_cast<std::uint16_t>(std::stoi(arg.substr(7)));
         } else if (arg.substr(0, 12) == "--room-port=") {
-            args.room_port = static_cast<std::uint16_t>(
-                std::stoi(arg.substr(12)));
+            args.room_port = static_cast<std::uint16_t>(std::stoi(arg.substr(12)));
         } else if (arg.substr(0, 19) == "--leaderboard-port=") {
-            args.leaderboard_port = static_cast<std::uint16_t>(
-                std::stoi(arg.substr(19)));
+            args.leaderboard_port = static_cast<std::uint16_t>(std::stoi(arg.substr(19)));
         } else if (arg == "--grpc") {
             args.grpc_mode = true;
         } else if (arg.substr(0, 12) == "--grpc-port=") {
-            args.grpc_port = static_cast<std::uint16_t>(
-                std::stoi(arg.substr(12)));
+            args.grpc_port = static_cast<std::uint16_t>(std::stoi(arg.substr(12)));
             args.grpc_mode = true;
         } else if (arg.substr(0, 7) == "--help") {
             std::cout << "Usage: tank_battle_demo [options]\n"
@@ -117,9 +113,8 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_tank_plugin() {
 
 // ─── tank_create handler ────────────────────────────────────────────────
 
-v2::service::BackendEnvelope handle_tank_create(
-    v2::realtime::InstanceRuntime& runtime,
-    const v2::service::BackendEnvelope& request) {
+v2::service::BackendEnvelope handle_tank_create(v2::realtime::InstanceRuntime& runtime,
+                                                const v2::service::BackendEnvelope& request) {
 
     auto doc = nlohmann::json::parse(request.payload, nullptr, false);
     if (doc.is_discarded() || !doc.contains("room_id") || !doc.contains("player_ids")) {
@@ -142,9 +137,8 @@ v2::service::BackendEnvelope handle_tank_create(
         players.push_back(std::move(pc));
     }
 
-    auto result = runtime.create_instance(
-        instance_id, room_id, "tank_battle", players,
-        tick_interval, max_frames);
+    auto result = runtime.create_instance(instance_id, room_id, "tank_battle", players,
+                                          tick_interval, max_frames);
 
     if (result.empty()) {
         v2::service::BackendEnvelope err;
@@ -154,8 +148,7 @@ v2::service::BackendEnvelope handle_tank_create(
         return err;
     }
 
-    std::cout << "[tank_battle_demo] instance created: " << result
-              << " room=" << room_id
+    std::cout << "[tank_battle_demo] instance created: " << result << " room=" << room_id
               << " players=" << players.size() << std::endl;
 
     v2::service::BackendEnvelope resp;
@@ -174,13 +167,12 @@ v2::service::BackendEnvelope handle_tank_create(
 // Called when a battle finishes. Submits each player's score to the
 // leaderboard with an idempotency key to prevent double-counting.
 
-void submit_battle_to_leaderboard(const std::string& instance_id,
-                                   const std::string& room_id,
-                                   const std::string& settlement_json) {
+void submit_battle_to_leaderboard(const std::string& instance_id, const std::string& room_id,
+                                  const std::string& settlement_json) {
     auto settlement = nlohmann::json::parse(settlement_json, nullptr, false);
     if (settlement.is_discarded() || !settlement.contains("players")) {
-        std::cerr << "[leaderboard] invalid settlement payload for instance="
-                  << instance_id << std::endl;
+        std::cerr << "[leaderboard] invalid settlement payload for instance=" << instance_id
+                  << std::endl;
         return;
     }
 
@@ -192,14 +184,15 @@ void submit_battle_to_leaderboard(const std::string& instance_id,
     });
 
     if (!conn.connect()) {
-        std::cerr << "[leaderboard] cannot connect to leaderboard service on "
-                  << g_leaderboard_host << ":" << g_leaderboard_port << std::endl;
+        std::cerr << "[leaderboard] cannot connect to leaderboard service on " << g_leaderboard_host
+                  << ":" << g_leaderboard_port << std::endl;
         return;
     }
 
     for (const auto& player : settlement["players"]) {
         std::string user_id = player.value("user_id", "");
-        if (user_id.empty()) continue;
+        if (user_id.empty())
+            continue;
 
         std::int64_t score = player.value("score", 0);
         std::string display_name = player.value("display_name", user_id);
@@ -213,14 +206,15 @@ void submit_battle_to_leaderboard(const std::string& instance_id,
             {"display_name", display_name},
             {"score", score},
             {"idempotency_key", idempotency_key},
-            {"metadata", {
-                {"battle_id", instance_id},
-                {"room_id", room_id},
-                {"win", win},
-                {"kills", player.value("kills", 0)},
-                {"deaths", player.value("deaths", 0)},
-                {"damage", player.value("damage", 0)},
-            }},
+            {"metadata",
+             {
+                 {"battle_id", instance_id},
+                 {"room_id", room_id},
+                 {"win", win},
+                 {"kills", player.value("kills", 0)},
+                 {"deaths", player.value("deaths", 0)},
+                 {"damage", player.value("damage", 0)},
+             }},
         };
 
         v2::service::BackendEnvelope req;
@@ -231,18 +225,16 @@ void submit_battle_to_leaderboard(const std::string& instance_id,
 
         auto response = conn.send_request(std::move(req));
         if (response && response->kind == v2::service::MessageKind::kResponse) {
-            std::cout << "[leaderboard] submitted score for user=" << user_id
-                      << " score=" << score
+            std::cout << "[leaderboard] submitted score for user=" << user_id << " score=" << score
                       << " battle=" << instance_id << std::endl;
         } else {
-            std::cerr << "[leaderboard] submit failed for user=" << user_id
-                      << " score=" << score
+            std::cerr << "[leaderboard] submit failed for user=" << user_id << " score=" << score
                       << " error_code=" << (response ? response->error_code : -1) << std::endl;
         }
     }
 }
 
-}  // namespace
+} // namespace
 
 // ─── Main ───────────────────────────────────────────────────────────────
 
@@ -271,35 +263,34 @@ int main(int argc, char* argv[]) {
         // Set up event callback with settlement → leaderboard bridge
         (void)runtime.set_event_callback([&runtime](const v2::realtime::InstanceEvent& event) {
             switch (event.type) {
-                case v2::realtime::InstanceEvent::Type::kInstanceCreated:
-                    std::cout << "[runtime] instance created: " << event.instance_id << std::endl;
-                    break;
+            case v2::realtime::InstanceEvent::Type::kInstanceCreated:
+                std::cout << "[runtime] instance created: " << event.instance_id << std::endl;
+                break;
 
-                case v2::realtime::InstanceEvent::Type::kInstanceFinished: {
-                    std::cout << "[runtime] instance finished: " << event.instance_id << std::endl;
+            case v2::realtime::InstanceEvent::Type::kInstanceFinished: {
+                std::cout << "[runtime] instance finished: " << event.instance_id << std::endl;
 
-                    // ── Task 2: Settlement → Leaderboard auto-submit ──
-                    if (!event.settlement.result_payload.empty()) {
-                        submit_battle_to_leaderboard(
-                            event.settlement.instance_id,
-                            event.settlement.room_id,
-                            event.settlement.result_payload);
-                    }
-                    break;
+                // ── Task 2: Settlement → Leaderboard auto-submit ──
+                if (!event.settlement.result_payload.empty()) {
+                    submit_battle_to_leaderboard(event.settlement.instance_id,
+                                                 event.settlement.room_id,
+                                                 event.settlement.result_payload);
                 }
+                break;
+            }
 
-                case v2::realtime::InstanceEvent::Type::kPlayerJoined:
-                    std::cout << "[runtime] player joined: " << event.user_id
-                              << " instance=" << event.instance_id << std::endl;
-                    break;
+            case v2::realtime::InstanceEvent::Type::kPlayerJoined:
+                std::cout << "[runtime] player joined: " << event.user_id
+                          << " instance=" << event.instance_id << std::endl;
+                break;
 
-                case v2::realtime::InstanceEvent::Type::kPlayerLeft:
-                    std::cout << "[runtime] player left: " << event.user_id
-                              << " instance=" << event.instance_id << std::endl;
-                    break;
+            case v2::realtime::InstanceEvent::Type::kPlayerLeft:
+                std::cout << "[runtime] player left: " << event.user_id
+                          << " instance=" << event.instance_id << std::endl;
+                break;
 
-                default:
-                    break;
+            default:
+                break;
             }
         });
 
@@ -313,8 +304,8 @@ int main(int argc, char* argv[]) {
         v2::leaderboard::LeaderboardService leaderboard_service(args.leaderboard_port);
         g_leaderboard = &leaderboard_service;
         leaderboard_service.start();
-        std::cout << "[leaderboard] listening on port "
-                  << leaderboard_service.local_port() << std::endl;
+        std::cout << "[leaderboard] listening on port " << leaderboard_service.local_port()
+                  << std::endl;
 
         // ── 4. Tank command server ───────────────────────────────────
         v2::service::BackendServer::HandlerMap handlers;
@@ -328,8 +319,8 @@ int main(int argc, char* argv[]) {
             return resp;
         };
 
-        v2::service::BackendServer server(
-            v2::service::BackendServerOptions{.port = args.port}, std::move(handlers));
+        v2::service::BackendServer server(v2::service::BackendServerOptions{.port = args.port},
+                                          std::move(handlers));
         g_server = &server;
         server.start();
 
@@ -339,27 +330,27 @@ int main(int argc, char* argv[]) {
         if (args.grpc_mode) {
             if (grpc_adapter.start()) {
                 g_grpc_adapter = &grpc_adapter;
-                std::cout << "[grpc] gateway listening on port "
-                          << grpc_adapter.port() << std::endl;
+                std::cout << "[grpc] gateway listening on port " << grpc_adapter.port()
+                          << std::endl;
             } else {
-                std::cerr << "[grpc] failed to start gRPC gateway on port "
-                          << args.grpc_port << std::endl;
+                std::cerr << "[grpc] failed to start gRPC gateway on port " << args.grpc_port
+                          << std::endl;
             }
         }
 #endif
 
         std::cout << std::endl;
         std::cout << "=== All services started ===" << std::endl;
-        std::cout << "  tank_battle_demo: command server on port "
-                  << server.local_port() << std::endl;
-        std::cout << "  tank_battle_demo: room service on port "
-                  << room_service.local_port() << std::endl;
-        std::cout << "  tank_battle_demo: leaderboard on port "
-                  << leaderboard_service.local_port() << std::endl;
+        std::cout << "  tank_battle_demo: command server on port " << server.local_port()
+                  << std::endl;
+        std::cout << "  tank_battle_demo: room service on port " << room_service.local_port()
+                  << std::endl;
+        std::cout << "  tank_battle_demo: leaderboard on port " << leaderboard_service.local_port()
+                  << std::endl;
 #ifdef BOOST_BUILD_GRPC
         if (args.grpc_mode) {
-            std::cout << "  tank_battle_demo: gRPC gateway on port "
-                      << grpc_adapter.port() << std::endl;
+            std::cout << "  tank_battle_demo: gRPC gateway on port " << grpc_adapter.port()
+                      << std::endl;
         }
 #endif
         std::cout << "=== Running (Ctrl+C to stop) ===" << std::endl;
@@ -372,7 +363,8 @@ int main(int argc, char* argv[]) {
             auto now = std::chrono::steady_clock::now();
             if (now >= next_tick) {
                 auto tick_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now().time_since_epoch()).count();
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count();
                 runtime.tick_all(tick_ms);
                 next_tick = now + tick_interval;
             }

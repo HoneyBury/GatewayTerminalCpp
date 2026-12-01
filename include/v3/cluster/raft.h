@@ -29,8 +29,12 @@ struct RaftNodeId {
     std::string host;
     std::uint16_t port = 0;
 
-    bool operator==(const RaftNodeId& o) const { return id == o.id; }
-    bool operator<(const RaftNodeId& o) const { return id < o.id; }
+    bool operator==(const RaftNodeId& o) const {
+        return id == o.id;
+    }
+    bool operator<(const RaftNodeId& o) const {
+        return id < o.id;
+    }
 };
 
 struct LogEntry {
@@ -100,20 +104,23 @@ struct RaftCapabilityReply {
     bool protobuf_supported = false;
 };
 
-[[nodiscard]] std::string serialize_request_vote(
-    const RequestVoteArgs& args, RaftWireFormat format = RaftWireFormat::kLegacyJson);
+[[nodiscard]] std::string
+serialize_request_vote(const RequestVoteArgs& args,
+                       RaftWireFormat format = RaftWireFormat::kLegacyJson);
 [[nodiscard]] RequestVoteArgs parse_request_vote(const std::string& data);
-[[nodiscard]] std::string serialize_request_vote_reply(
-    const RequestVoteReply& reply, RaftWireFormat format = RaftWireFormat::kLegacyJson);
+[[nodiscard]] std::string
+serialize_request_vote_reply(const RequestVoteReply& reply,
+                             RaftWireFormat format = RaftWireFormat::kLegacyJson);
 [[nodiscard]] RequestVoteReply parse_request_vote_reply(const std::string& data);
-[[nodiscard]] std::string serialize_append_entries(
-    const AppendEntriesArgs& args, RaftWireFormat format = RaftWireFormat::kLegacyJson);
+[[nodiscard]] std::string
+serialize_append_entries(const AppendEntriesArgs& args,
+                         RaftWireFormat format = RaftWireFormat::kLegacyJson);
 [[nodiscard]] AppendEntriesArgs parse_append_entries(const std::string& data);
-[[nodiscard]] std::string serialize_append_entries_reply(
-    const AppendEntriesReply& reply, RaftWireFormat format = RaftWireFormat::kLegacyJson);
+[[nodiscard]] std::string
+serialize_append_entries_reply(const AppendEntriesReply& reply,
+                               RaftWireFormat format = RaftWireFormat::kLegacyJson);
 [[nodiscard]] AppendEntriesReply parse_append_entries_reply(const std::string& data);
-[[nodiscard]] std::string serialize_raft_capability_request(
-    const RaftCapabilityRequest& request);
+[[nodiscard]] std::string serialize_raft_capability_request(const RaftCapabilityRequest& request);
 [[nodiscard]] RaftCapabilityRequest parse_raft_capability_request(const std::string& data);
 [[nodiscard]] std::string serialize_raft_capability_reply(const RaftCapabilityReply& reply);
 [[nodiscard]] RaftCapabilityReply parse_raft_capability_reply(const std::string& data);
@@ -121,23 +128,21 @@ struct RaftCapabilityReply {
 [[nodiscard]] RaftRpcKind detect_raft_rpc_kind(const std::string& data);
 [[nodiscard]] const char* raft_rpc_message_type(RaftRpcKind kind);
 
-RequestVoteReply handle_request_vote_internal(
-    const RaftNodeId& peer, const RequestVoteArgs& args);
+RequestVoteReply handle_request_vote_internal(const RaftNodeId& peer, const RequestVoteArgs& args);
 
 class StateMachine {
-public:
+  public:
     virtual ~StateMachine() = default;
     virtual bool apply(std::uint64_t index, const LogEntry& entry) = 0;
 };
 
 class RaftNode {
-public:
+  public:
     using LeaderCallback = std::function<void()>;
     using StepDownCallback = std::function<void()>;
-    using ApplyCallback = std::function<bool(std::uint64_t index,
-                                             const LogEntry& entry)>;
-    using RpcSender = std::function<std::string(const RaftNodeId& target,
-                                                const std::string& rpc_data)>;
+    using ApplyCallback = std::function<bool(std::uint64_t index, const LogEntry& entry)>;
+    using RpcSender =
+        std::function<std::string(const RaftNodeId& target, const std::string& rpc_data)>;
 
     explicit RaftNode(RaftConfig config);
     ~RaftNode();
@@ -149,7 +154,9 @@ public:
     void stop();
 
     [[nodiscard]] RaftState state() const;
-    [[nodiscard]] bool is_leader() const { return state() == RaftState::kLeader; }
+    [[nodiscard]] bool is_leader() const {
+        return state() == RaftState::kLeader;
+    }
     [[nodiscard]] std::uint64_t current_term() const;
     [[nodiscard]] std::string leader_id() const;
     [[nodiscard]] std::uint64_t last_log_index() const;
@@ -162,15 +169,21 @@ public:
     [[nodiscard]] std::string last_error() const;
     [[nodiscard]] std::optional<std::uint64_t> failed_apply_index() const;
 
-    void on_become_leader(LeaderCallback cb) { leader_cb_ = std::move(cb); }
-    void on_step_down(StepDownCallback cb) { step_down_cb_ = std::move(cb); }
+    void on_become_leader(LeaderCallback cb) {
+        leader_cb_ = std::move(cb);
+    }
+    void on_step_down(StepDownCallback cb) {
+        step_down_cb_ = std::move(cb);
+    }
     void on_apply(ApplyCallback cb);
     void set_state_machine(StateMachine* sm);
 
     RequestVoteReply handle_request_vote(const RequestVoteArgs& args);
     AppendEntriesReply handle_append_entries(const AppendEntriesArgs& args);
     RaftCapabilityReply handle_capability_request(const RaftCapabilityRequest& request);
-    void set_rpc_sender(RpcSender sender) { rpc_sender_ = std::move(sender); }
+    void set_rpc_sender(RpcSender sender) {
+        rpc_sender_ = std::move(sender);
+    }
     void refresh_peer_capabilities();
     [[nodiscard]] bool peer_supports_protobuf(const std::string& peer_id) const;
     [[nodiscard]] bool all_voting_peers_support_protobuf() const;
@@ -178,10 +191,14 @@ public:
 
     [[nodiscard]] bool append_command(const std::string& command);
 
-    [[nodiscard]] std::size_t quorum_size() const { return (peers_.size() / 2) + 1; }
-    [[nodiscard]] std::size_t peer_count() const { return peers_.size(); }
+    [[nodiscard]] std::size_t quorum_size() const {
+        return (peers_.size() / 2) + 1;
+    }
+    [[nodiscard]] std::size_t peer_count() const {
+        return peers_.size();
+    }
 
-private:
+  private:
     void run();
     void reset_election_timeout();
     void start_election();
@@ -190,13 +207,11 @@ private:
     [[nodiscard]] bool become_leader();
     [[nodiscard]] bool is_log_up_to_date(std::uint64_t last_log_term,
                                          std::uint64_t last_log_index) const;
-    [[nodiscard]] AppendEntriesArgs make_append_entries_for(
-        const std::string& peer_id) const;
+    [[nodiscard]] AppendEntriesArgs make_append_entries_for(const std::string& peer_id) const;
     void update_commit_index_locked();
-    void drain_committed_entries_locked(
-        std::vector<std::pair<std::uint64_t, LogEntry>>& applied);
-    [[nodiscard]] bool deliver_applied_entries(
-        const std::vector<std::pair<std::uint64_t, LogEntry>>& applied);
+    void drain_committed_entries_locked(std::vector<std::pair<std::uint64_t, LogEntry>>& applied);
+    [[nodiscard]] bool
+    deliver_applied_entries(const std::vector<std::pair<std::uint64_t, LogEntry>>& applied);
     [[nodiscard]] RaftWireFormat active_writer_format_locked() const;
     void load_persistent_state();
     [[nodiscard]] bool persist_state_locked();
@@ -235,4 +250,4 @@ private:
     StateMachine* state_machine_ = nullptr;
 };
 
-}  // namespace v3::cluster
+} // namespace v3::cluster

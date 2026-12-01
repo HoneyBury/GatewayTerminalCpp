@@ -22,8 +22,7 @@ int main(int argc, char* argv[]) {
 
     // Register push callback
     client.on_push([](const boost_gateway::sdk::PushMessage& push) {
-        std::cout << "[PUSH] msg_id=" << push.message_id
-                  << " body=" << push.body << std::endl;
+        std::cout << "[PUSH] msg_id=" << push.message_id << " body=" << push.body << std::endl;
     });
 
     // Connect

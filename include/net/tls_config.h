@@ -11,4 +11,4 @@ struct TlsConfig {
     std::string dh_params_path;
 };
 
-}  // namespace net
+} // namespace net

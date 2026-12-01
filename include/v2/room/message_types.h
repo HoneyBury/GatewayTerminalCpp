@@ -103,11 +103,8 @@ struct RoomOwnerTransferredMsg {
     std::string new_owner_user_id;
 };
 
-using RoomEvent = std::variant<BattleStartRequestedMsg,
-                               BattleStartRejectedMsg,
-                               BattleSettlementAppliedMsg,
-                               RoomLeaveAppliedMsg,
-                               RoomKickAppliedMsg,
-                               RoomOwnerTransferredMsg>;
+using RoomEvent =
+    std::variant<BattleStartRequestedMsg, BattleStartRejectedMsg, BattleSettlementAppliedMsg,
+                 RoomLeaveAppliedMsg, RoomKickAppliedMsg, RoomOwnerTransferredMsg>;
 
-}  // namespace v2::room
+} // namespace v2::room

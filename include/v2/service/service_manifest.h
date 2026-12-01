@@ -26,4 +26,4 @@ struct ServiceManifest {
 [[nodiscard]] ServiceId owner_of(const std::string& state_name);
 [[nodiscard]] ServiceId handler_of(const std::string& message_type);
 
-}  // namespace v2::service
+} // namespace v2::service

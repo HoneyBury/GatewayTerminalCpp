@@ -71,7 +71,7 @@ TEST(RateLimiterTest, AllowsFirstRequest) {
 
     ClientEnvelope env;
     env.session_id = 1;
-    env.protocol_message_id = 1001;  // non-login
+    env.protocol_message_id = 1001; // non-login
 
     const auto result = limiter.check(env, 1, "1.2.3.4");
     EXPECT_TRUE(result.allowed);
@@ -215,7 +215,7 @@ TEST(RateLimiterTest, RateLimitsLoginAggressively) {
 
     ClientEnvelope env;
     env.session_id = 1;
-    env.protocol_message_id = 2001;  // kLoginRequest
+    env.protocol_message_id = 2001; // kLoginRequest
 
     // First 3 logins should be allowed
     EXPECT_TRUE(limiter.check(env, 1, "ip1").allowed);
@@ -233,5 +233,5 @@ TEST(RateLimiterTest, RateLimitsLoginAggressively) {
     EXPECT_TRUE(limiter.check(env, 1, "ip1").allowed);
 }
 
-}  // namespace
-}  // namespace v2::gateway
+} // namespace
+} // namespace v2::gateway

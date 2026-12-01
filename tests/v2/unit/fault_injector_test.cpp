@@ -17,8 +17,8 @@
 
 using namespace std::chrono_literals;
 
-using v2::test::LatencyInjector;
 using v2::test::FailureInjector;
+using v2::test::LatencyInjector;
 using v2::test::NetworkPartitionSimulator;
 
 // ============================================================================
@@ -33,14 +33,15 @@ using tcp = boost::asio::ip::tcp;
 // EchoServer: a minimal single-threaded TCP echo server for tests.
 // ------------------------------------------------------------------
 class EchoServer {
-public:
-    explicit EchoServer(uint16_t port = 0)
-        : acceptor_(io_, tcp::endpoint(tcp::v4(), port)) {
+  public:
+    explicit EchoServer(uint16_t port = 0) : acceptor_(io_, tcp::endpoint(tcp::v4(), port)) {
         acceptor_.set_option(tcp::acceptor::reuse_address(true));
         port_ = acceptor_.local_endpoint().port();
     }
 
-    ~EchoServer() { stop(); }
+    ~EchoServer() {
+        stop();
+    }
 
     void start() {
         running_ = true;
@@ -53,9 +54,7 @@ public:
         close_active_client();
         if (acceptor_.is_open()) {
             tcp::socket wake_socket(io_);
-            wake_socket.connect(
-                tcp::endpoint(boost::asio::ip::address_v4::loopback(), port_),
-                ec);
+            wake_socket.connect(tcp::endpoint(boost::asio::ip::address_v4::loopback(), port_), ec);
             wake_socket.close(ec);
         }
         if (thread_.joinable()) {
@@ -64,9 +63,11 @@ public:
         acceptor_.close(ec);
     }
 
-    uint16_t port() const { return port_; }
+    uint16_t port() const {
+        return port_;
+    }
 
-private:
+  private:
     void acceptor_loop() {
         while (running_) {
             boost::system::error_code ec;
@@ -140,8 +141,7 @@ std::string tcp_send_recv(uint16_t port, const std::string& data,
     tcp::socket sock(io);
     boost::system::error_code ec;
 
-    sock.connect(
-        tcp::endpoint(boost::asio::ip::address_v4::loopback(), port), ec);
+    sock.connect(tcp::endpoint(boost::asio::ip::address_v4::loopback(), port), ec);
     if (ec) {
         return {};
     }
@@ -163,13 +163,12 @@ std::string tcp_send_recv(uint16_t port, const std::string& data,
         }
     });
 
-    sock.async_read_some(
-        boost::asio::buffer(buf),
-        [&](const boost::system::error_code& rec, std::size_t n) {
-            ec = rec;
-            len = n;
-            read_done = true;
-        });
+    sock.async_read_some(boost::asio::buffer(buf),
+                         [&](const boost::system::error_code& rec, std::size_t n) {
+                             ec = rec;
+                             len = n;
+                             read_done = true;
+                         });
 
     io.run();
     if (ec || len == 0) {
@@ -178,7 +177,7 @@ std::string tcp_send_recv(uint16_t port, const std::string& data,
     return std::string(buf.data(), len);
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ============================================================================
 // LatencyInjector Tests
@@ -326,7 +325,7 @@ TEST(V2FaultInjectorTest, NetworkPartitionSimulatorDropAfterBytes) {
     echo.start();
 
     NetworkPartitionSimulator relay(0, "127.0.0.1", echo.port());
-    relay.set_drop_after_bytes(12);  // Allow ~12 bytes then drop.
+    relay.set_drop_after_bytes(12); // Allow ~12 bytes then drop.
     relay.start();
     ASSERT_TRUE(relay.is_running());
 

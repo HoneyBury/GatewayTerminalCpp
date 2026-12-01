@@ -13,14 +13,14 @@
 #include <stdexcept>
 #include <thread>
 
-#include <sys/types.h>
-#include <sys/wait.h>
 #include <signal.h>
-#include <unistd.h>
 #include <spawn.h>
 #include <stdlib.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
-extern "C" char **environ;
+extern "C" char** environ;
 
 namespace v2_test {
 
@@ -34,7 +34,8 @@ struct ProcessGuard::ChildHandle {
     std::optional<int> exit_code;
 
     void reap(int options) {
-        if (pid <= 0) return;
+        if (pid <= 0)
+            return;
         int status = 0;
         pid_t result;
         do {
@@ -53,8 +54,7 @@ struct ProcessGuard::ChildHandle {
     }
 };
 
-ProcessGuard::ProcessGuard(const std::string& binary,
-                           const std::vector<std::string>& args) {
+ProcessGuard::ProcessGuard(const std::string& binary, const std::vector<std::string>& args) {
     child_ = std::make_unique<ChildHandle>();
 
     // Use fork+exec instead of posix_spawnp because on macOS 14+,
@@ -93,8 +93,7 @@ ProcessGuard::~ProcessGuard() noexcept {
 }
 
 ProcessGuard::ProcessGuard(ProcessGuard&& other) noexcept
-    : child_(std::move(other.child_)),
-      started_(other.started_),
+    : child_(std::move(other.child_)), started_(other.started_),
       startup_error_(std::move(other.startup_error_)) {
     other.started_ = false;
 }
@@ -111,7 +110,8 @@ ProcessGuard& ProcessGuard::operator=(ProcessGuard&& other) noexcept {
 }
 
 void ProcessGuard::terminate() {
-    if (!is_running()) return;
+    if (!is_running())
+        return;
 
     // 1. Graceful signal
     ::kill(child_->pid, SIGTERM);
@@ -130,13 +130,15 @@ void ProcessGuard::terminate() {
 }
 
 bool ProcessGuard::is_running() const {
-    if (!child_) return false;
+    if (!child_)
+        return false;
     child_->reap(WNOHANG);
     return child_->pid > 0;
 }
 
 std::optional<int> ProcessGuard::exit_code() const {
-    if (!child_) return std::nullopt;
+    if (!child_)
+        return std::nullopt;
     child_->reap(WNOHANG);
     return child_->exit_code;
 }
@@ -145,7 +147,9 @@ std::optional<int> ProcessGuard::exit_code() const {
 
 TestClient::TestClient() : socket_(io_context_) {}
 
-TestClient::~TestClient() { close(); }
+TestClient::~TestClient() {
+    close();
+}
 
 void TestClient::connect(std::uint16_t port) {
     connect("127.0.0.1", port);
@@ -155,13 +159,12 @@ void TestClient::connect(const std::string& host, std::uint16_t port) {
     using namespace std::chrono_literals;
     for (int i = 0; i < 60; ++i) {
         boost::system::error_code ec;
-        socket_.connect(
-            tcp::endpoint(asio::ip::make_address(host), port), ec);
-        if (!ec) return;
+        socket_.connect(tcp::endpoint(asio::ip::make_address(host), port), ec);
+        if (!ec)
+            return;
         std::this_thread::sleep_for(50ms);
     }
-    throw std::runtime_error("TestClient::connect timeout on " +
-                             host + ":" + std::to_string(port));
+    throw std::runtime_error("TestClient::connect timeout on " + host + ":" + std::to_string(port));
 }
 
 void TestClient::close() {
@@ -170,10 +173,8 @@ void TestClient::close() {
     socket_.close(ec);
 }
 
-void TestClient::send(std::uint16_t message_id, std::uint32_t request_id,
-                      const std::string& body) {
-    std::string encoded =
-        net::packet::encode(message_id, request_id, 0, body, 0);
+void TestClient::send(std::uint16_t message_id, std::uint32_t request_id, const std::string& body) {
+    std::string encoded = net::packet::encode(message_id, request_id, 0, body, 0);
     asio::write(socket_, asio::buffer(encoded));
 }
 
@@ -183,9 +184,7 @@ net::packet::DecodedPacket TestClient::read() {
 
 namespace {
 
-void signal_and_join(std::thread& timeout_thread,
-                     std::condition_variable& cv,
-                     std::mutex& mtx,
+void signal_and_join(std::thread& timeout_thread, std::condition_variable& cv, std::mutex& mtx,
                      bool& read_completed) {
     {
         std::lock_guard<std::mutex> lock(mtx);
@@ -197,7 +196,7 @@ void signal_and_join(std::thread& timeout_thread,
     }
 }
 
-}  // namespace
+} // namespace
 
 net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
     // Enforce a total deadline across both header and body reads.
@@ -211,7 +210,7 @@ net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
     std::thread timeout_thread([&]() {
         std::unique_lock<std::mutex> lock(mtx);
         if (cv.wait_for(lock, timeout, [&] { return read_completed; })) {
-            return;  // read completed before deadline
+            return; // read completed before deadline
         }
         boost::system::error_code ignored;
         socket_.cancel(ignored);
@@ -247,21 +246,21 @@ net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
     if (ec == asio::error::operation_aborted) {
         throw std::runtime_error("TestClient::read timeout");
     }
-    if (ec) throw std::runtime_error("TestClient::read body error: " + ec.message());
+    if (ec)
+        throw std::runtime_error("TestClient::read body error: " + ec.message());
 
     return net::packet::decode_payload(payload);
 }
 
-net::packet::DecodedPacket TestClient::exchange(
-    std::uint16_t message_id, std::uint32_t request_id,
-    const std::string& body) {
+net::packet::DecodedPacket TestClient::exchange(std::uint16_t message_id, std::uint32_t request_id,
+                                                const std::string& body) {
     send(message_id, request_id, body);
     return read();
 }
 
-net::packet::DecodedPacket TestClient::exchange(
-    std::uint16_t message_id, std::uint32_t request_id,
-    const std::string& body, std::chrono::milliseconds timeout) {
+net::packet::DecodedPacket TestClient::exchange(std::uint16_t message_id, std::uint32_t request_id,
+                                                const std::string& body,
+                                                std::chrono::milliseconds timeout) {
     send(message_id, request_id, body);
     return read(timeout);
 }
@@ -270,16 +269,18 @@ net::packet::DecodedPacket TestClient::expect_message(std::uint16_t message_id) 
     return expect_message(message_id, std::chrono::milliseconds(5000));
 }
 
-net::packet::DecodedPacket TestClient::expect_message(
-    std::uint16_t message_id, std::chrono::milliseconds timeout) {
+net::packet::DecodedPacket TestClient::expect_message(std::uint16_t message_id,
+                                                      std::chrono::milliseconds timeout) {
     auto deadline = std::chrono::steady_clock::now() + timeout;
     while (std::chrono::steady_clock::now() < deadline) {
         auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
             deadline - std::chrono::steady_clock::now());
-        if (remaining.count() <= 0) break;
+        if (remaining.count() <= 0)
+            break;
         try {
             auto packet = read(remaining);
-            if (packet.message_id == message_id) return packet;
+            if (packet.message_id == message_id)
+                return packet;
         } catch (const std::runtime_error&) {
             break;
         }
@@ -291,51 +292,77 @@ net::packet::DecodedPacket TestClient::expect_message(
 // ─── MultiProcessFixture ───────────────────────────────────────────
 
 #ifdef V2_GATEWAY_BINARY
-std::string MultiProcessFixture::gateway_binary() { return V2_GATEWAY_BINARY; }
+std::string MultiProcessFixture::gateway_binary() {
+    return V2_GATEWAY_BINARY;
+}
 #else
-std::string MultiProcessFixture::gateway_binary() { return "v2_gateway_demo"; }
+std::string MultiProcessFixture::gateway_binary() {
+    return "v2_gateway_demo";
+}
 #endif
 
 #ifdef V2_LOGIN_BINARY
-std::string MultiProcessFixture::login_binary() { return V2_LOGIN_BINARY; }
+std::string MultiProcessFixture::login_binary() {
+    return V2_LOGIN_BINARY;
+}
 #else
-std::string MultiProcessFixture::login_binary() { return "v2_login_backend"; }
+std::string MultiProcessFixture::login_binary() {
+    return "v2_login_backend";
+}
 #endif
 
 #ifdef V2_ROOM_BINARY
-std::string MultiProcessFixture::room_binary() { return V2_ROOM_BINARY; }
+std::string MultiProcessFixture::room_binary() {
+    return V2_ROOM_BINARY;
+}
 #else
-std::string MultiProcessFixture::room_binary() { return "v2_room_backend"; }
+std::string MultiProcessFixture::room_binary() {
+    return "v2_room_backend";
+}
 #endif
 
 #ifdef V2_BATTLE_BINARY
-std::string MultiProcessFixture::battle_binary() { return V2_BATTLE_BINARY; }
+std::string MultiProcessFixture::battle_binary() {
+    return V2_BATTLE_BINARY;
+}
 #else
-std::string MultiProcessFixture::battle_binary() { return "v2_battle_backend"; }
+std::string MultiProcessFixture::battle_binary() {
+    return "v2_battle_backend";
+}
 #endif
 
 #ifdef V2_MATCHMAKING_BINARY
-std::string MultiProcessFixture::matchmaking_binary() { return V2_MATCHMAKING_BINARY; }
+std::string MultiProcessFixture::matchmaking_binary() {
+    return V2_MATCHMAKING_BINARY;
+}
 #else
-std::string MultiProcessFixture::matchmaking_binary() { return "v2_match_backend"; }
+std::string MultiProcessFixture::matchmaking_binary() {
+    return "v2_match_backend";
+}
 #endif
 
 #ifdef V2_LEADERBOARD_BINARY
-std::string MultiProcessFixture::leaderboard_binary() { return V2_LEADERBOARD_BINARY; }
+std::string MultiProcessFixture::leaderboard_binary() {
+    return V2_LEADERBOARD_BINARY;
+}
 #else
-std::string MultiProcessFixture::leaderboard_binary() { return "v2_leaderboard_backend"; }
+std::string MultiProcessFixture::leaderboard_binary() {
+    return "v2_leaderboard_backend";
+}
 #endif
 
 ServiceProcess* MultiProcessFixture::find_service(const std::string& service_id) {
     for (auto& svc : services_) {
-        if (svc.service_id == service_id) return &svc;
+        if (svc.service_id == service_id)
+            return &svc;
     }
     return nullptr;
 }
 
 const ServiceProcess* MultiProcessFixture::find_service(const std::string& service_id) const {
     for (const auto& svc : services_) {
-        if (svc.service_id == service_id) return &svc;
+        if (svc.service_id == service_id)
+            return &svc;
     }
     return nullptr;
 }
@@ -380,14 +407,21 @@ void MultiProcessFixture::TearDown() {
 }
 
 bool MultiProcessFixture::start_all(bool with_matchmaking) {
-    if (all_started_) return true;
+    if (all_started_)
+        return true;
 
-    if (!start_service("login")) return false;
-    if (!start_service("room")) return false;
-    if (!start_service("battle")) return false;
-    if (with_matchmaking && !start_service("matchmaking")) return false;
-    if (!start_service("leaderboard")) return false;
-    if (!start_service("gateway")) return false;
+    if (!start_service("login"))
+        return false;
+    if (!start_service("room"))
+        return false;
+    if (!start_service("battle"))
+        return false;
+    if (with_matchmaking && !start_service("matchmaking"))
+        return false;
+    if (!start_service("leaderboard"))
+        return false;
+    if (!start_service("gateway"))
+        return false;
 
     all_started_ = true;
     return true;
@@ -406,7 +440,8 @@ void MultiProcessFixture::stop_all() {
 
 void MultiProcessFixture::stop_service(const std::string& service_id) {
     auto* svc = find_service(service_id);
-    if (svc == nullptr) return;
+    if (svc == nullptr)
+        return;
     svc->process.terminate();
 }
 
@@ -425,22 +460,34 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
         binary = gateway_binary();
         port = gateway_port_;
         args = {
-            "--port", std::to_string(gateway_port_),
-            "--io-cores", "1",
-            "--login-host", "127.0.0.1",
-            "--login-port", std::to_string(login_port_),
-            "--room-host", "127.0.0.1",
-            "--room-port", std::to_string(room_port_),
-            "--battle-host", "127.0.0.1",
-            "--battle-port", std::to_string(battle_port_),
-            "--leaderboard-host", "127.0.0.1",
-            "--leaderboard-port", std::to_string(leaderboard_port_),
+            "--port",
+            std::to_string(gateway_port_),
+            "--io-cores",
+            "1",
+            "--login-host",
+            "127.0.0.1",
+            "--login-port",
+            std::to_string(login_port_),
+            "--room-host",
+            "127.0.0.1",
+            "--room-port",
+            std::to_string(room_port_),
+            "--battle-host",
+            "127.0.0.1",
+            "--battle-port",
+            std::to_string(battle_port_),
+            "--leaderboard-host",
+            "127.0.0.1",
+            "--leaderboard-port",
+            std::to_string(leaderboard_port_),
         };
         if (find_service("matchmaking") != nullptr) {
             args.insert(args.end(), {
-                "--matchmaking-host", "127.0.0.1",
-                "--matchmaking-port", std::to_string(matchmaking_port_),
-            });
+                                        "--matchmaking-host",
+                                        "127.0.0.1",
+                                        "--matchmaking-port",
+                                        std::to_string(matchmaking_port_),
+                                    });
         }
     } else if (service_id == "login") {
         binary = login_binary();
@@ -475,8 +522,7 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
 
     // Wait for the service to be ready
     if (!wait_for_port(port, kServiceStartTimeout)) {
-        startup_error_ = service_id + " port " + std::to_string(port) +
-                         " not ready within timeout";
+        startup_error_ = service_id + " port " + std::to_string(port) + " not ready within timeout";
         return false;
     }
     if (!pg.is_running()) {
@@ -504,8 +550,7 @@ std::uint16_t MultiProcessFixture::reserve_free_port() {
     return acceptor.local_endpoint().port();
 }
 
-bool MultiProcessFixture::wait_for_port(std::uint16_t port,
-                                         std::chrono::milliseconds timeout) {
+bool MultiProcessFixture::wait_for_port(std::uint16_t port, std::chrono::milliseconds timeout) {
     using namespace std::chrono_literals;
     auto deadline = std::chrono::steady_clock::now() + timeout;
 
@@ -522,4 +567,4 @@ bool MultiProcessFixture::wait_for_port(std::uint16_t port,
     return false;
 }
 
-}  // namespace v2_test
+} // namespace v2_test

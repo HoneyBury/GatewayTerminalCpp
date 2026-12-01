@@ -9,7 +9,7 @@ struct PositionComponent final : v2::ecs::Component {
 };
 
 class AdvancePositionSystem final : public v2::ecs::System {
-public:
+  public:
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override {
         auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(&world);
         ASSERT_NE(simple_world, nullptr);
@@ -24,7 +24,7 @@ struct HealthComponent final : v2::ecs::Component {
     int hp = 100;
 };
 
-}  // namespace
+} // namespace
 
 TEST(V2EcsWorldTest, CreatesEntitiesAndManagesComponents) {
     v2::ecs::SimpleWorld world;
@@ -167,13 +167,12 @@ TEST(V2EcsWorldTest, RepeatedWorldLifecycleNeverVisitsDestroyedEntities) {
         }
 
         std::size_t visited = 0;
-        world.for_each<PositionComponent>(
-            [&](v2::ecs::EntityHandle handle, PositionComponent&) {
-                ++visited;
-                EXPECT_TRUE(world.exists(handle));
-                EXPECT_EQ(handle.id % 2U, 0U);
-                EXPECT_EQ(handle.generation, 1U);
-            });
+        world.for_each<PositionComponent>([&](v2::ecs::EntityHandle handle, PositionComponent&) {
+            ++visited;
+            EXPECT_TRUE(world.exists(handle));
+            EXPECT_EQ(handle.id % 2U, 0U);
+            EXPECT_EQ(handle.generation, 1U);
+        });
         EXPECT_EQ(visited, 64U);
     }
 }
@@ -192,10 +191,9 @@ TEST(V2EcsWorldTest, DenseStoreSwapRemovalKeepsMovedComponentAddressable) {
     EXPECT_EQ(world.get_component<PositionComponent>(last)->x, 30);
 
     std::size_t visited = 0;
-    world.for_each<PositionComponent>(
-        [&](v2::ecs::EntityHandle entity, PositionComponent&) {
-            ++visited;
-            EXPECT_NE(entity.id, middle.id);
-        });
+    world.for_each<PositionComponent>([&](v2::ecs::EntityHandle entity, PositionComponent&) {
+        ++visited;
+        EXPECT_NE(entity.id, middle.id);
+    });
     EXPECT_EQ(visited, 2U);
 }

@@ -18,13 +18,10 @@ namespace {
 thread_local std::optional<std::uint32_t> g_current_io_core_id;
 
 class AsioIoSession final : public IoSession {
-public:
-    AsioIoSession(std::shared_ptr<net::Session> session,
-                  std::uint32_t core_id,
+  public:
+    AsioIoSession(std::shared_ptr<net::Session> session, std::uint32_t core_id,
                   AsioIoEngine* engine)
-        : session_(std::move(session)),
-          core_id_(core_id),
-          engine_(engine) {
+        : session_(std::move(session)), core_id_(core_id), engine_(engine) {
         if (engine_) {
             engine_->register_session(core_id_);
         }
@@ -60,18 +57,9 @@ public:
             });
     }
 
-    void send(std::uint16_t message_id,
-              std::uint32_t request_id,
-              std::int32_t error_code,
-              std::string body,
-              std::uint8_t flags,
-              bool high_priority) override {
-        session_->send(message_id,
-                       request_id,
-                       error_code,
-                       std::move(body),
-                       flags,
-                       high_priority);
+    void send(std::uint16_t message_id, std::uint32_t request_id, std::int32_t error_code,
+              std::string body, std::uint8_t flags, bool high_priority) override {
+        session_->send(message_id, request_id, error_code, std::move(body), flags, high_priority);
     }
 
     [[nodiscard]] std::uint32_t owning_core_id() const noexcept override {
@@ -86,34 +74,26 @@ public:
         session_->stop();
     }
 
-private:
+  private:
     std::shared_ptr<net::Session> session_;
     std::uint32_t core_id_ = 0;
     AsioIoEngine* engine_ = nullptr;
 };
 
 class AsioIoAcceptor final : public IoAcceptor {
-public:
-    AsioIoAcceptor(asio::io_context& io_context,
-                   std::uint32_t core_id,
-                   std::string address,
-                   std::uint16_t port,
-                   net::SessionOptions session_options,
-                   AcceptPolicy accept_policy,
-                   AsioIoEngine* engine,
-                   bool reuse_port = false)
-        : acceptor_(io_context),
-          core_id_(core_id),
-          session_options_(std::move(session_options)),
-          accept_policy_(accept_policy),
-          engine_(engine) {
+  public:
+    AsioIoAcceptor(asio::io_context& io_context, std::uint32_t core_id, std::string address,
+                   std::uint16_t port, net::SessionOptions session_options,
+                   AcceptPolicy accept_policy, AsioIoEngine* engine, bool reuse_port = false)
+        : acceptor_(io_context), core_id_(core_id), session_options_(std::move(session_options)),
+          accept_policy_(accept_policy), engine_(engine) {
         const auto endpoint = tcp::endpoint(asio::ip::make_address(address), port);
         acceptor_.open(endpoint.protocol());
         acceptor_.set_option(tcp::acceptor::reuse_address(true));
         if (reuse_port) {
 #ifdef SO_REUSEPORT
-            using reuse_port_opt = boost::asio::detail::socket_option::boolean<
-                SOL_SOCKET, SO_REUSEPORT>;
+            using reuse_port_opt =
+                boost::asio::detail::socket_option::boolean<SOL_SOCKET, SO_REUSEPORT>;
             acceptor_.set_option(reuse_port_opt(true));
 #endif
         }
@@ -122,19 +102,20 @@ public:
     }
 
     void async_accept(std::function<void(std::unique_ptr<IoSession>)> on_accept) override {
-        async_accept_native(
-            [this, on_accept = std::move(on_accept)](std::shared_ptr<net::Session> session) mutable {
-                if (!session) {
-                    on_accept(nullptr);
-                    return;
-                }
-                on_accept(std::make_unique<AsioIoSession>(std::move(session), core_id_, engine_));
-            });
+        async_accept_native([this, on_accept = std::move(on_accept)](
+                                std::shared_ptr<net::Session> session) mutable {
+            if (!session) {
+                on_accept(nullptr);
+                return;
+            }
+            on_accept(std::make_unique<AsioIoSession>(std::move(session), core_id_, engine_));
+        });
     }
 
     void async_accept_native(NativeSessionAcceptHandler on_accept) override {
         acceptor_.async_accept(
-            [this, on_accept = std::move(on_accept)](const boost::system::error_code& ec, tcp::socket socket) mutable {
+            [this, on_accept = std::move(on_accept)](const boost::system::error_code& ec,
+                                                     tcp::socket socket) mutable {
                 if (ec) {
                     on_accept(nullptr);
                     return;
@@ -161,7 +142,7 @@ public:
         return accept_policy_;
     }
 
-private:
+  private:
     tcp::acceptor acceptor_;
     std::uint32_t core_id_ = 0;
     net::SessionOptions session_options_;
@@ -170,13 +151,11 @@ private:
 };
 
 class MultiIoAcceptor final : public IoAcceptor {
-public:
-    MultiIoAcceptor(std::vector<std::unique_ptr<IoAcceptor>> acceptors,
-                    AsioIoEngine* engine)
+  public:
+    MultiIoAcceptor(std::vector<std::unique_ptr<IoAcceptor>> acceptors, AsioIoEngine* engine)
         : acceptors_(std::move(acceptors)), engine_(engine) {}
 
-    void async_accept(
-        std::function<void(std::unique_ptr<IoSession>)> on_accept) override {
+    void async_accept(std::function<void(std::unique_ptr<IoSession>)> on_accept) override {
         std::scoped_lock lock(mutex_);
         wrapped_accept_handler_ = std::move(on_accept);
         if (wrapped_accept_started_) {
@@ -199,7 +178,8 @@ public:
     [[nodiscard]] std::uint16_t local_port() const override {
         for (const auto& a : acceptors_) {
             auto port = a->local_port();
-            if (port != 0) return port;
+            if (port != 0)
+                return port;
         }
         return 0;
     }
@@ -210,11 +190,12 @@ public:
     }
 
     [[nodiscard]] AcceptPolicy accept_policy() const noexcept override {
-        return acceptors_.empty() ? AcceptPolicy::kRoundRobin
-                                  : acceptors_[0]->accept_policy();
+        return acceptors_.empty() ? AcceptPolicy::kRoundRobin : acceptors_[0]->accept_policy();
     }
 
-    [[nodiscard]] bool is_multi_core() const noexcept override { return true; }
+    [[nodiscard]] bool is_multi_core() const noexcept override {
+        return true;
+    }
 
     void close() override {
         std::scoped_lock lock(mutex_);
@@ -228,31 +209,30 @@ public:
         }
     }
 
-private:
+  private:
     void arm_wrapped_acceptor(std::size_t index) {
         auto loop = std::make_shared<std::function<void()>>();
         *loop = [this, index, loop]() {
-            acceptors_[index]->async_accept(
-                [this, loop](std::unique_ptr<IoSession> session) {
-                    std::function<void(std::unique_ptr<IoSession>)> handler;
-                    {
-                        std::scoped_lock lock(mutex_);
-                        if (closing_) {
-                            return;
-                        }
-                        handler = wrapped_accept_handler_;
+            acceptors_[index]->async_accept([this, loop](std::unique_ptr<IoSession> session) {
+                std::function<void(std::unique_ptr<IoSession>)> handler;
+                {
+                    std::scoped_lock lock(mutex_);
+                    if (closing_) {
+                        return;
                     }
-                    if (handler) {
-                        handler(std::move(session));
+                    handler = wrapped_accept_handler_;
+                }
+                if (handler) {
+                    handler(std::move(session));
+                }
+                {
+                    std::scoped_lock lock(mutex_);
+                    if (closing_) {
+                        return;
                     }
-                    {
-                        std::scoped_lock lock(mutex_);
-                        if (closing_) {
-                            return;
-                        }
-                    }
-                    (*loop)();
-                });
+                }
+                (*loop)();
+            });
         };
         (*loop)();
     }
@@ -307,7 +287,7 @@ private:
     bool closing_ = false;
 };
 
-}  // namespace
+} // namespace
 
 AsioIoEngine::AsioIoEngine(std::uint32_t io_cores) {
     if (io_cores == 0) {
@@ -328,8 +308,7 @@ std::uint32_t AsioIoEngine::num_io_cores() const noexcept {
     return static_cast<std::uint32_t>(cores_.size());
 }
 
-void AsioIoEngine::dispatch_to_core(std::uint32_t core_id,
-                                    std::function<void()> task) {
+void AsioIoEngine::dispatch_to_core(std::uint32_t core_id, std::function<void()> task) {
     if (cores_.empty() || !task) {
         return;
     }
@@ -343,11 +322,8 @@ void AsioIoEngine::dispatch_to_all_cores(std::function<void(std::uint32_t core_i
     }
 
     for (std::size_t index = 0; index < cores_.size(); ++index) {
-        asio::post(
-            cores_[index]->io_context,
-            [task, index]() mutable {
-                task(static_cast<std::uint32_t>(index));
-            });
+        asio::post(cores_[index]->io_context,
+                   [task, index]() mutable { task(static_cast<std::uint32_t>(index)); });
     }
 }
 
@@ -377,44 +353,31 @@ std::uint32_t AsioIoEngine::pick_core_for_listen(const IoListenOptions& options)
     }
 
     // kRoundRobin and kFixed without core_id.
-    return static_cast<std::uint32_t>(
-        next_listen_core_.fetch_add(1, std::memory_order_relaxed) % n_cores);
+    return static_cast<std::uint32_t>(next_listen_core_.fetch_add(1, std::memory_order_relaxed) %
+                                      n_cores);
 }
 
-std::unique_ptr<IoAcceptor> AsioIoEngine::listen(
-    const char* address,
-    std::uint16_t port,
-    net::SessionOptions session_options,
-    IoListenOptions options) {
-    const auto addr_str =
-        address == nullptr ? "0.0.0.0" : std::string(address);
+std::unique_ptr<IoAcceptor> AsioIoEngine::listen(const char* address, std::uint16_t port,
+                                                 net::SessionOptions session_options,
+                                                 IoListenOptions options) {
+    const auto addr_str = address == nullptr ? "0.0.0.0" : std::string(address);
 
     if (options.reuse_port) {
         std::vector<std::unique_ptr<IoAcceptor>> acceptors;
         acceptors.reserve(cores_.size());
         for (std::size_t i = 0; i < cores_.size(); ++i) {
             acceptors.push_back(std::make_unique<AsioIoAcceptor>(
-                cores_[i]->io_context,
-                static_cast<std::uint32_t>(i),
-                addr_str,
-                port,
-                session_options,
-                options.accept_policy,
-                this,
+                cores_[i]->io_context, static_cast<std::uint32_t>(i), addr_str, port,
+                session_options, options.accept_policy, this,
                 /*reuse_port=*/true));
         }
         return std::make_unique<MultiIoAcceptor>(std::move(acceptors), this);
     }
 
     const auto core_id = pick_core_for_listen(options);
-    return std::make_unique<AsioIoAcceptor>(
-        cores_[core_id]->io_context,
-        core_id,
-        addr_str,
-        port,
-        std::move(session_options),
-        options.accept_policy,
-        this);
+    return std::make_unique<AsioIoAcceptor>(cores_[core_id]->io_context, core_id, addr_str, port,
+                                            std::move(session_options), options.accept_policy,
+                                            this);
 }
 
 void AsioIoEngine::run() {
@@ -468,8 +431,7 @@ void AsioIoEngine::unregister_session(std::uint32_t core_id) {
     }
     auto& count = session_counts_[core_id];
     std::uint32_t prev = count.load(std::memory_order_relaxed);
-    while (prev > 0 && !count.compare_exchange_weak(prev, prev - 1,
-                                                     std::memory_order_relaxed)) {
+    while (prev > 0 && !count.compare_exchange_weak(prev, prev - 1, std::memory_order_relaxed)) {
         // Retry.
     }
 }
@@ -495,7 +457,8 @@ bool AsioIoEngine::post_mailbox(std::uint32_t core_id, v2::actor::Message&& mess
         const auto rejected =
             mailbox_rejected_invalid_core_.fetch_add(1, std::memory_order_relaxed) + 1;
         if ((rejected & (rejected - 1)) == 0) {
-            SPDLOG_ERROR("Mailbox rejected message for invalid core {} (count={})", core_id, rejected);
+            SPDLOG_ERROR("Mailbox rejected message for invalid core {} (count={})", core_id,
+                         rejected);
         }
         return false;
     }
@@ -504,27 +467,21 @@ bool AsioIoEngine::post_mailbox(std::uint32_t core_id, v2::actor::Message&& mess
     case EnqueueResult::kSuccess:
         mailbox_accepted_.fetch_add(1, std::memory_order_relaxed);
         return true;
-    case EnqueueResult::kFull:
-        {
-            const auto rejected = mailbox_rejected_full_.fetch_add(1, std::memory_order_relaxed) + 1;
-            if ((rejected & (rejected - 1)) == 0) {
-                SPDLOG_ERROR(
-                    "Mailbox for core {} is full; cross-core message rejected (count={})",
-                    core_id,
-                    rejected);
-            }
+    case EnqueueResult::kFull: {
+        const auto rejected = mailbox_rejected_full_.fetch_add(1, std::memory_order_relaxed) + 1;
+        if ((rejected & (rejected - 1)) == 0) {
+            SPDLOG_ERROR("Mailbox for core {} is full; cross-core message rejected (count={})",
+                         core_id, rejected);
         }
+    }
         return false;
-    case EnqueueResult::kClosed:
-        {
-            const auto rejected = mailbox_rejected_closed_.fetch_add(1, std::memory_order_relaxed) + 1;
-            if ((rejected & (rejected - 1)) == 0) {
-                SPDLOG_ERROR(
-                    "Mailbox for core {} is closed; cross-core message rejected (count={})",
-                    core_id,
-                    rejected);
-            }
+    case EnqueueResult::kClosed: {
+        const auto rejected = mailbox_rejected_closed_.fetch_add(1, std::memory_order_relaxed) + 1;
+        if ((rejected & (rejected - 1)) == 0) {
+            SPDLOG_ERROR("Mailbox for core {} is closed; cross-core message rejected (count={})",
+                         core_id, rejected);
         }
+    }
         return false;
     }
     return false;
@@ -550,4 +507,4 @@ void AsioIoEngine::set_actor_system(v2::runtime::ActorSystem* actor_system) {
     actor_system_ = actor_system;
 }
 
-}  // namespace v2::io
+} // namespace v2::io

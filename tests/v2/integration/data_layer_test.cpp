@@ -11,7 +11,7 @@
 namespace {
 
 class CountingStore final : public v2::gateway::BattleArchiveSink {
-public:
+  public:
     bool persist(const v2::gateway::Runtime::BattleArchive&) override {
         ++persist_count;
         return true;
@@ -25,7 +25,8 @@ public:
     std::optional<std::string> load_replay(const std::string& id) override {
         ++load_replay_count;
         auto it = replays.find(id);
-        if (it != replays.end()) return it->second;
+        if (it != replays.end())
+            return it->second;
         return std::nullopt;
     }
 
@@ -37,7 +38,8 @@ public:
     std::optional<std::string> load_result(const std::string& id) override {
         ++load_result_count;
         auto it = results.find(id);
-        if (it != results.end()) return it->second;
+        if (it != results.end())
+            return it->second;
         return std::nullopt;
     }
 
@@ -49,7 +51,8 @@ public:
     std::optional<std::string> load_snapshot(const std::string& id) override {
         ++load_snapshot_count;
         auto it = snapshots.find(id);
-        if (it != snapshots.end()) return it->second;
+        if (it != snapshots.end())
+            return it->second;
         return std::nullopt;
     }
 
@@ -65,7 +68,7 @@ public:
     int load_snapshot_count = 0;
 };
 
-}  // namespace
+} // namespace
 
 // ─── End-to-end: save → flush → read from cache ─────────────────────
 
@@ -114,7 +117,7 @@ TEST(V2DataLayerIntegrationTest, CacheMissFallsBackToDelegate) {
     // Second read hits cache — no additional delegate call.
     auto replay2 = store.load_replay("cold");
     ASSERT_TRUE(replay2.has_value());
-    EXPECT_EQ(delegate->load_replay_count, 1);  // unchanged
+    EXPECT_EQ(delegate->load_replay_count, 1); // unchanged
 }
 
 // ─── Async write + read before flush returns cached value ───────────

@@ -37,4 +37,4 @@ void SessionAdapter::push(SessionWrite write) {
     }
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

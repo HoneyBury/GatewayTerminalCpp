@@ -35,9 +35,9 @@ struct RaftCommand {
     std::vector<std::string> user_ids;
 };
 
-[[nodiscard]] std::string serialize_raft_command(
-    const RaftCommand& command,
-    RaftWireFormat format = RaftWireFormat::kLegacyJson);
+[[nodiscard]] std::string
+serialize_raft_command(const RaftCommand& command,
+                       RaftWireFormat format = RaftWireFormat::kLegacyJson);
 [[nodiscard]] RaftCommand parse_raft_command(const std::string& data);
 [[nodiscard]] RaftWireFormat detect_raft_command_format(const std::string& data);
 

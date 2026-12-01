@@ -24,7 +24,7 @@ namespace v2_test {
 // Spawns a binary on construction, sends a graceful shutdown signal on
 // destruction, waits up to 5 s, then force-kills.
 class ProcessGuard {
-public:
+  public:
     ProcessGuard() = default;
 
     /// Spawn @p binary with @p args.  Throws nothing — errors are captured
@@ -44,10 +44,14 @@ public:
     [[nodiscard]] bool is_running() const;
     [[nodiscard]] std::optional<int> exit_code() const;
 
-    [[nodiscard]] bool started() const { return started_; }
-    [[nodiscard]] const std::string& startup_error() const { return startup_error_; }
+    [[nodiscard]] bool started() const {
+        return started_;
+    }
+    [[nodiscard]] const std::string& startup_error() const {
+        return startup_error_;
+    }
 
-private:
+  private:
     // The process handle is defined in the implementation file.
     struct ChildHandle;
     std::unique_ptr<ChildHandle> child_;
@@ -67,7 +71,7 @@ struct ServiceProcess {
 // protocol.  Mirrors the pattern from backend_routing_test.cpp /
 // demo_server_smoke_test.cpp.
 class TestClient {
-public:
+  public:
     TestClient();
     ~TestClient();
 
@@ -80,8 +84,7 @@ public:
     void connect(const std::string& host, std::uint16_t port);
     void close();
 
-    void send(std::uint16_t message_id, std::uint32_t request_id,
-              const std::string& body);
+    void send(std::uint16_t message_id, std::uint32_t request_id, const std::string& body);
 
     /// Blocking read (no timeout).
     [[nodiscard]] net::packet::DecodedPacket read();
@@ -92,24 +95,23 @@ public:
 
     /// Send + blocking read.
     [[nodiscard]] net::packet::DecodedPacket
-    exchange(std::uint16_t message_id, std::uint32_t request_id,
-             const std::string& body);
+    exchange(std::uint16_t message_id, std::uint32_t request_id, const std::string& body);
 
     /// Send + blocking read with timeout.
-    [[nodiscard]] net::packet::DecodedPacket
-    exchange(std::uint16_t message_id, std::uint32_t request_id,
-             const std::string& body, std::chrono::milliseconds timeout);
+    [[nodiscard]] net::packet::DecodedPacket exchange(std::uint16_t message_id,
+                                                      std::uint32_t request_id,
+                                                      const std::string& body,
+                                                      std::chrono::milliseconds timeout);
 
     /// Loop reading until a packet with @p message_id arrives (no timeout).
-    [[nodiscard]] net::packet::DecodedPacket
-    expect_message(std::uint16_t message_id);
+    [[nodiscard]] net::packet::DecodedPacket expect_message(std::uint16_t message_id);
 
     /// Loop reading until a packet with @p message_id arrives,
     /// with an overall timeout.
-    [[nodiscard]] net::packet::DecodedPacket
-    expect_message(std::uint16_t message_id, std::chrono::milliseconds timeout);
+    [[nodiscard]] net::packet::DecodedPacket expect_message(std::uint16_t message_id,
+                                                            std::chrono::milliseconds timeout);
 
-private:
+  private:
     boost::asio::io_context io_context_;
     boost::asio::ip::tcp::socket socket_;
 };
@@ -124,11 +126,11 @@ private:
 //       // ... test logic ...
 //   }
 class MultiProcessFixture : public ::testing::Test {
-public:
+  public:
     static constexpr std::chrono::milliseconds kServiceStartTimeout{15'000};
     static constexpr std::chrono::milliseconds kServicePollInterval{100};
 
-protected:
+  protected:
     void SetUp() override;
     void TearDown() override;
 
@@ -150,7 +152,9 @@ protected:
     std::unique_ptr<TestClient> make_client();
 
     /// Human-readable startup error, set by start_all / start_service.
-    [[nodiscard]] const std::string& startup_error() const { return startup_error_; }
+    [[nodiscard]] const std::string& startup_error() const {
+        return startup_error_;
+    }
 
     /// Wait until TCP connect succeeds on @p port, or @p timeout elapses.
     static bool wait_for_port(std::uint16_t port,
@@ -179,14 +183,14 @@ protected:
     std::uint16_t leaderboard_port_ = 0;
 };
 
-}  // namespace v2_test
+} // namespace v2_test
 
 // ─── SKIP macro ────────────────────────────────────────────────────
 // Drop this at the top of every TEST_F(MultiProcessFixture, ...) that
 // requires real OS processes.
-#define SKIP_IF_V2_RUNTIME_UNAVAILABLE(fixture)                               \
-    do {                                                                       \
-        if (!(fixture).start_all()) {                                          \
-            GTEST_SKIP() << "v2 runtime unavailable: " << (fixture).startup_error(); \
-        }                                                                      \
+#define SKIP_IF_V2_RUNTIME_UNAVAILABLE(fixture)                                                    \
+    do {                                                                                           \
+        if (!(fixture).start_all()) {                                                              \
+            GTEST_SKIP() << "v2 runtime unavailable: " << (fixture).startup_error();               \
+        }                                                                                          \
     } while (false)

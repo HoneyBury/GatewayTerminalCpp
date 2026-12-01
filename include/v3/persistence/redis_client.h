@@ -12,7 +12,7 @@
 namespace v3::persistence {
 
 class RedisClient {
-public:
+  public:
     struct Config {
         std::string host = "127.0.0.1";
         std::uint16_t port = 6379;
@@ -40,33 +40,26 @@ public:
 
     // List operations
     bool lpush(const std::string& key, const std::string& value);
-    std::vector<std::string> lrange(const std::string& key,
-                                     std::int64_t start, std::int64_t stop);
+    std::vector<std::string> lrange(const std::string& key, std::int64_t start, std::int64_t stop);
     std::int64_t llen(const std::string& key);
 
     // Hash operations
-    bool hset(const std::string& key, const std::string& field,
-              const std::string& value);
-    std::optional<std::string> hget(const std::string& key,
-                                    const std::string& field);
+    bool hset(const std::string& key, const std::string& field, const std::string& value);
+    std::optional<std::string> hget(const std::string& key, const std::string& field);
 
     // Sorted set operations
     bool zadd(const std::string& key, double score, const std::string& member);
     std::vector<std::pair<std::string, double>>
-        zrange_with_scores(const std::string& key,
-                           std::int64_t start, std::int64_t stop);
+    zrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop);
     std::vector<std::pair<std::string, double>>
-        zrevrange_with_scores(const std::string& key,
-                              std::int64_t start, std::int64_t stop);
-    std::optional<std::int64_t> zrevrank(const std::string& key,
-                                         const std::string& member);
-    std::optional<double> zscore(const std::string& key,
-                                 const std::string& member);
+    zrevrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop);
+    std::optional<std::int64_t> zrevrank(const std::string& key, const std::string& member);
+    std::optional<double> zscore(const std::string& key, const std::string& member);
     std::int64_t zcard(const std::string& key);
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

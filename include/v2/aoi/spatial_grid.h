@@ -10,23 +10,21 @@ namespace v2::aoi {
 using EntityId = std::uint32_t;
 
 class SpatialGrid {
-public:
-    explicit SpatialGrid(std::int32_t world_width,
-                         std::int32_t world_height,
+  public:
+    explicit SpatialGrid(std::int32_t world_width, std::int32_t world_height,
                          std::int32_t cell_size);
 
     void add(EntityId entity, std::int32_t x, std::int32_t y);
     void remove(EntityId entity);
     void move(EntityId entity, std::int32_t new_x, std::int32_t new_y);
 
-    [[nodiscard]] std::vector<EntityId> query(std::int32_t x,
-                                               std::int32_t y,
-                                               std::int32_t radius) const;
+    [[nodiscard]] std::vector<EntityId> query(std::int32_t x, std::int32_t y,
+                                              std::int32_t radius) const;
 
     void clear();
     [[nodiscard]] std::size_t size() const noexcept;
 
-private:
+  private:
     [[nodiscard]] std::size_t cell_index(std::int32_t cell_x, std::int32_t cell_y) const noexcept;
     [[nodiscard]] std::int32_t cell_coord_x(std::int32_t x) const noexcept;
     [[nodiscard]] std::int32_t cell_coord_y(std::int32_t y) const noexcept;
@@ -44,4 +42,4 @@ private:
     std::unordered_map<EntityId, std::pair<std::int32_t, std::int32_t>> entity_positions_;
 };
 
-}  // namespace v2::aoi
+} // namespace v2::aoi

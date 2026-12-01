@@ -4,8 +4,8 @@
 // Usage: full_flow_client [host] [port]
 //   Default: 127.0.0.1:9201
 //
-// Flow: connect �?login �?match �?room �?battle �?leaderboard �?reconnect
-//       + auto match �?room �?battle flow
+// Flow: connect → login → match → room → battle → leaderboard → reconnect
+//       + auto match → room → battle flow
 
 #include "boost_gateway/sdk/client.h"
 
@@ -22,17 +22,19 @@ using namespace std::chrono_literals;
 
 constexpr auto kRequestTimeout = 15s;
 
-#define CHECK(expr, msg) do { \
-    if (!(expr)) { std::cerr << "FAIL: " << msg << std::endl; return 1; } \
-} while(0)
+#define CHECK(expr, msg)                                                                           \
+    do {                                                                                           \
+        if (!(expr)) {                                                                             \
+            std::cerr << "FAIL: " << msg << std::endl;                                             \
+            return 1;                                                                              \
+        }                                                                                          \
+    } while (0)
 
 /// Wait for a match to be found by polling match_status.
 /// Returns the match_id on success, empty string on timeout.
-static std::string wait_for_match_found(
-    sdk::SdkClient& client,
-    const std::string& user_id,
-    const std::string& mode,
-    std::chrono::milliseconds timeout = 15s) {
+static std::string wait_for_match_found(sdk::SdkClient& client, const std::string& user_id,
+                                        const std::string& mode,
+                                        std::chrono::milliseconds timeout = 15s) {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (std::chrono::steady_clock::now() < deadline) {
         auto status = client.match_status(user_id, mode, kRequestTimeout);
@@ -42,7 +44,7 @@ static std::string wait_for_match_found(
                 // Extract match_id
                 auto match_pos = status.response_body.find("\"match_id\":\"");
                 if (match_pos != std::string::npos) {
-                    auto start = match_pos + 12;  // length of "match_id":"\"
+                    auto start = match_pos + 12; // length of "match_id":"\"
                     auto end = status.response_body.find("\"", start);
                     if (end != std::string::npos) {
                         return status.response_body.substr(start, end - start);
@@ -53,7 +55,7 @@ static std::string wait_for_match_found(
         }
         std::this_thread::sleep_for(200ms);
     }
-    return {};  // timeout
+    return {}; // timeout
 }
 
 int main(int argc, char* argv[]) {
@@ -79,20 +81,18 @@ int main(int argc, char* argv[]) {
     auto on_push = [&](const sdk::PushMessage& push) {
         std::lock_guard<std::mutex> lock(push_mutex);
         pushes.push_back(push);
-        std::cout << "  [PUSH #" << pushes.size() << "] msg_id="
-                  << push.message_id << " body=" << push.body << std::endl;
+        std::cout << "  [PUSH #" << pushes.size() << "] msg_id=" << push.message_id
+                  << " body=" << push.body << std::endl;
     };
     alice.on_push(on_push);
     bob.on_push(on_push);
 
-    // ══════════════════════════════════════════════════════════════�?    // 1. CONNECT
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[1] Connecting..." << std::endl;
+    // 1. CONNECT
     CHECK(alice.connect(host, port, kRequestTimeout), "Alice connect failed");
     CHECK(bob.connect(host, port, kRequestTimeout), "Bob connect failed");
     std::cout << "  Both connected." << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 2. LOGIN
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[2] Login..." << std::endl;
+    // 2. LOGIN
     auto alice_login = alice.login(alice_id, "token:" + alice_id, kRequestTimeout);
     CHECK(alice_login.ok, "Alice login: " + alice_login.error_message);
     std::cout << "  Alice logged in as: " << alice_login.user_id << std::endl;
@@ -101,14 +101,12 @@ int main(int argc, char* argv[]) {
     CHECK(bob_login.ok, "Bob login: " + bob_login.error_message);
     std::cout << "  Bob logged in as: " << bob_login.user_id << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 3. ECHO TEST
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[3] Echo test..." << std::endl;
+    // 3. ECHO TEST
     auto echo = alice.echo("Hello from SDK!", kRequestTimeout);
     CHECK(echo.ok, "Echo failed");
     std::cout << "  Echo: " << echo.echo_body << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 4. MATCHMAKING (manual join/status/leave)
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[4] Matchmaking (manual)..." << std::endl;
+    // 4. MATCHMAKING (manual join/status/leave)
     auto alice_match_join = alice.match_join(alice_id, 1200, "1v1", kRequestTimeout);
     CHECK(alice_match_join.ok, "Alice match join: " + alice_match_join.error_message);
     CHECK(alice_match_join.response_body.find("\"queued\":true") != std::string::npos,
@@ -128,8 +126,7 @@ int main(int argc, char* argv[]) {
     CHECK(bob_match_leave.ok, "Bob match leave: " + bob_match_leave.error_message);
     std::cout << "  Match join/status/leave OK." << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 5. MATCHMAKING �?AUTO BATTLE (fully automatic flow)
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[5] Auto match �?battle flow..." << std::endl;
+    // 5. MATCHMAKING → AUTO BATTLE (fully automatic flow)
 
     // Both players join the match queue
     auto a_join = alice.match_join(alice_id, 1500, "1v1", kRequestTimeout);
@@ -184,28 +181,24 @@ int main(int argc, char* argv[]) {
     // Leave the auto room
     CHECK(alice.leave_room(auto_room_id, kRequestTimeout).ok, "Alice auto leave room failed");
     CHECK(bob.leave_room(auto_room_id, kRequestTimeout).ok, "Bob auto leave room failed");
-    std::cout << "  Auto match �?battle flow complete." << std::endl;
+    std::cout << "  Auto match → battle flow complete." << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 6. CREATE ROOM (manual)
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[6] Create room..." << std::endl;
+    // 6. CREATE ROOM (manual)
     auto create_manual = alice.create_room(room_id, kRequestTimeout);
     CHECK(create_manual.ok, "Create room: " + create_manual.error_message);
     std::cout << "  Room created: " << create_manual.room_id << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 7. JOIN ROOM
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[7] Join room..." << std::endl;
+    // 7. JOIN ROOM
     auto join_manual = bob.join_room(room_id, kRequestTimeout);
     CHECK(join_manual.ok, "Join room: " + join_manual.error_message);
     std::cout << "  Bob joined: " << join_manual.room_id << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 8. READY
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[8] Ready up..." << std::endl;
+    // 8. READY
     CHECK(alice.set_ready(true, kRequestTimeout).ok, "Alice ready failed");
     CHECK(bob.set_ready(true, kRequestTimeout).ok, "Bob ready failed");
     std::cout << "  Both ready." << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 9. START BATTLE
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[9] Start battle..." << std::endl;
+    // 9. START BATTLE
     auto battle_manual = alice.start_battle(room_id, kRequestTimeout);
     CHECK(battle_manual.ok, "Start battle: " + battle_manual.error_message);
     CHECK(battle_manual.error_message.find("battle_started") != std::string::npos,
@@ -215,8 +208,7 @@ int main(int argc, char* argv[]) {
     // Drain battle state pushes
     std::this_thread::sleep_for(200ms);
 
-    // ══════════════════════════════════════════════════════════════�?    // 10. BATTLE INPUT
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[10] Battle inputs..." << std::endl;
+    // 10. BATTLE INPUT
     auto move1_manual = alice.send_battle_input("move:50,50", kRequestTimeout);
     CHECK(move1_manual.ok, "Alice move rejected: " + move1_manual.error_message);
     std::cout << "  Alice move: accepted" << std::endl;
@@ -225,18 +217,19 @@ int main(int argc, char* argv[]) {
     CHECK(move2_manual.ok, "Bob move rejected: " + move2_manual.error_message);
     std::cout << "  Bob move: accepted" << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 11. FINISH BATTLE
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[11] Finish battle..." << std::endl;
+    // 11. FINISH BATTLE
     auto finish_manual = alice.send_battle_input("finish:surrender", kRequestTimeout);
     CHECK(finish_manual.ok, "Surrender rejected: " + finish_manual.error_message);
     CHECK(finish_manual.error_message.find("battle_end_accepted:surrender") != std::string::npos,
-          "Surrender response missing battle_end_accepted:surrender: " + finish_manual.error_message);
+          "Surrender response missing battle_end_accepted:surrender: " +
+              finish_manual.error_message);
     std::cout << "  Surrender: accepted" << std::endl;
 
     auto saw_push = [&](const std::string& fragment) {
         std::lock_guard<std::mutex> lock(push_mutex);
         for (const auto& push : pushes) {
-            if (push.body.find(fragment) != std::string::npos) return true;
+            if (push.body.find(fragment) != std::string::npos)
+                return true;
         }
         return false;
     };
@@ -248,29 +241,24 @@ int main(int argc, char* argv[]) {
               after_finish.error_message.find("instance_not_active") != std::string::npos ||
               after_finish.error_message.find("finished") != std::string::npos,
           "Unexpected after-finish rejection body: " + after_finish.error_message);
-    std::cout << "  After-finish input rejected as expected: "
-              << after_finish.error_message << std::endl;
+    std::cout << "  After-finish input rejected as expected: " << after_finish.error_message
+              << std::endl;
 
     const auto saw_started =
-        saw_push("battle_state:kind=started") ||
-        saw_push("\"kind\":\"started\"") ||
+        saw_push("battle_state:kind=started") || saw_push("\"kind\":\"started\"") ||
         battle_manual.error_message.find("battle_started") != std::string::npos;
     const auto saw_finished =
-        saw_push("battle_state:kind=settlement") ||
-        saw_push("battle_state:kind=finished") ||
+        saw_push("battle_state:kind=settlement") || saw_push("battle_state:kind=finished") ||
         saw_push("\"kind\":\"battle_finished\"") ||
         finish_manual.error_message.find("battle_end_accepted") != std::string::npos;
-    const auto saw_reason =
-        saw_push("reason=surrender") ||
-        saw_push("\"reason\":\"surrender\"") ||
-        saw_push("\"reason\":\"user_requested\"") ||
-        finish_manual.error_message.find("surrender") != std::string::npos;
+    const auto saw_reason = saw_push("reason=surrender") || saw_push("\"reason\":\"surrender\"") ||
+                            saw_push("\"reason\":\"user_requested\"") ||
+                            finish_manual.error_message.find("surrender") != std::string::npos;
     CHECK(saw_started, "Missing battle started evidence");
     CHECK(saw_finished, "Missing battle finished evidence");
     CHECK(saw_reason, "Missing finish reason evidence");
 
-    // ══════════════════════════════════════════════════════════════�?    // 12. LEADERBOARD
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[12] Leaderboard..." << std::endl;
+    // 12. LEADERBOARD
     auto top = alice.leaderboard_top(20, kRequestTimeout);
     CHECK(top.ok, "Leaderboard top: " + top.error_message);
     CHECK(top.response_body.find("\"entries\"") != std::string::npos,
@@ -306,14 +294,12 @@ int main(int argc, char* argv[]) {
           "Leaderboard rank missing Bob: " + bob_rank.response_body);
     std::cout << "  Leaderboard rank query path OK." << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 13. LEAVE ROOM
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[13] Leave room..." << std::endl;
+    // 13. LEAVE ROOM
     CHECK(alice.leave_room(room_id, kRequestTimeout).ok, "Alice leave failed");
     CHECK(bob.leave_room(room_id, kRequestTimeout).ok, "Bob leave failed");
     std::cout << "  Both left room." << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // 14. RECONNECT TEST
-    // ══════════════════════════════════════════════════════════════�?    std::cout << "\n[14] Reconnect test..." << std::endl;
+    // 14. RECONNECT TEST
     CHECK(alice.create_room(reconnect_room_id, kRequestTimeout).ok, "Create reconnect room failed");
     alice.disconnect();
     std::cout << "  Disconnected. Reconnecting..." << std::endl;
@@ -323,8 +309,8 @@ int main(int argc, char* argv[]) {
     CHECK(relogin.user_id == alice_id, "Relogin returned unexpected user: " + relogin.user_id);
     std::cout << "  Relogin: OK" << std::endl;
 
-    // ══════════════════════════════════════════════════════════════�?    // CLEANUP
-    // ══════════════════════════════════════════════════════════════�?    alice.leave_room(reconnect_room_id, kRequestTimeout);
+    // CLEANUP
+    // alice.leave_room(reconnect_room_id, kRequestTimeout);
     alice.disconnect();
     bob.disconnect();
 

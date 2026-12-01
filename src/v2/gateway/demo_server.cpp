@@ -34,43 +34,34 @@ std::filesystem::path gateway_config_path() {
 
 bool is_push_message(std::uint16_t message_id) {
     switch (message_id) {
-        case net::protocol::kSessionKickedPush:
-        case net::protocol::kSessionResumedPush:
-        case net::protocol::kRoomStatePush:
-        case net::protocol::kBattleInputPush:
-        case net::protocol::kBattleStatePush:
-        case net::protocol::kMatchFoundPush:
-            return true;
-        default:
-            return false;
+    case net::protocol::kSessionKickedPush:
+    case net::protocol::kSessionResumedPush:
+    case net::protocol::kRoomStatePush:
+    case net::protocol::kBattleInputPush:
+    case net::protocol::kBattleStatePush:
+    case net::protocol::kMatchFoundPush:
+        return true;
+    default:
+        return false;
     }
 }
 
-void update_max(std::atomic<std::uint64_t>& target,
-                std::uint64_t candidate) noexcept {
+void update_max(std::atomic<std::uint64_t>& target, std::uint64_t candidate) noexcept {
     auto current = target.load(std::memory_order_relaxed);
     while (current < candidate &&
-           !target.compare_exchange_weak(
-               current, candidate, std::memory_order_relaxed)) {
+           !target.compare_exchange_weak(current, candidate, std::memory_order_relaxed)) {
     }
 }
 
-}  // namespace
+} // namespace
 
-DemoServer::DemoServer(std::uint16_t port,
-                       net::SessionOptions session_options,
-                       DemoServerOptions options,
-                       std::unique_ptr<v2::io::IoEngine> io_engine)
-    : port_(port),
-      session_options_(std::move(session_options)),
-      options_(std::move(options)),
-      io_engine_(std::move(io_engine)),
-      adapter_(actor_system_, this),
+DemoServer::DemoServer(std::uint16_t port, net::SessionOptions session_options,
+                       DemoServerOptions options, std::unique_ptr<v2::io::IoEngine> io_engine)
+    : port_(port), session_options_(std::move(session_options)), options_(std::move(options)),
+      io_engine_(std::move(io_engine)), adapter_(actor_system_, this),
       runtime_(actor_system_, adapter_) {
     runtime_.set_battle_route_completion_dispatcher(
-        [this](std::function<void()> task) {
-            return enqueue_runtime_task(std::move(task));
-        });
+        [this](std::function<void()> task) { return enqueue_runtime_task(std::move(task)); });
     set_write_scheduler([this](SessionId session_id, SessionWriteTask task) {
         std::shared_ptr<v2::io::IoSession> session;
         {
@@ -99,18 +90,14 @@ DemoServer::DemoServer(std::uint16_t port,
     runtime_.set_backend_metrics_for_diagnostics(backend_metrics_);
     runtime_.set_service_registry_for_diagnostics(service_registry_);
 
-    if (options_.login_backend_config.has_value() ||
-        options_.room_backend_config.has_value() ||
+    if (options_.login_backend_config.has_value() || options_.room_backend_config.has_value() ||
         options_.battle_backend_config.has_value() ||
         options_.matchmaking_backend_config.has_value() ||
         options_.leaderboard_backend_config.has_value()) {
         auto bridge = std::make_unique<GatewayServiceBridge>(
-            options_.login_backend_config,
-            options_.room_backend_config,
-            options_.battle_backend_config,
-            options_.matchmaking_backend_config,
-            options_.leaderboard_backend_config,
-            backend_metrics_);
+            options_.login_backend_config, options_.room_backend_config,
+            options_.battle_backend_config, options_.matchmaking_backend_config,
+            options_.leaderboard_backend_config, backend_metrics_);
         bridge->set_service_registry(service_registry_);
         runtime_.set_service_bridge(std::move(bridge));
 
@@ -136,26 +123,25 @@ DemoServer::DemoServer(std::uint16_t port,
         // P1c: Seed cluster_router_ member and set up health checks
         cluster_router_ = runtime_.service_bridge()->get_cluster_router();
         if (cluster_router_) {
-            cluster_router_->set_health_check(
-                [](const v3::cluster::NodeId& node) -> bool {
-                    try {
-                        boost::asio::io_context io;
-                        boost::asio::ip::tcp::socket sock(io);
-                        boost::asio::ip::tcp::endpoint ep(
-                            boost::asio::ip::make_address(node.host),
-                            static_cast<std::uint16_t>(node.port));
-                        boost::system::error_code ec;
-                        sock.connect(ep, ec);
-                        sock.close();
-                        return !ec;
-                    } catch (...) {
-                        return false;
-                    }
-                });
+            cluster_router_->set_health_check([](const v3::cluster::NodeId& node) -> bool {
+                try {
+                    boost::asio::io_context io;
+                    boost::asio::ip::tcp::socket sock(io);
+                    boost::asio::ip::tcp::endpoint ep(boost::asio::ip::make_address(node.host),
+                                                      static_cast<std::uint16_t>(node.port));
+                    boost::system::error_code ec;
+                    sock.connect(ep, ec);
+                    sock.close();
+                    return !ec;
+                } catch (...) {
+                    return false;
+                }
+            });
 
             auto register_backend = [&](const std::string& svc_name,
                                         std::optional<GatewayServiceBridge::BackendConfig>& cfg) {
-                if (!cfg.has_value()) return;
+                if (!cfg.has_value())
+                    return;
                 auto registrar = std::make_shared<v2::service::ServiceRegistrar>(
                     *cluster_router_, svc_name, cfg->host, cfg->port);
                 registrar->start();
@@ -172,10 +158,10 @@ DemoServer::DemoServer(std::uint16_t port,
             health_check_thread_ = std::make_unique<std::thread>([this]() {
                 while (health_check_running_) {
                     std::unique_lock<std::mutex> lock(health_check_mutex_);
-                    const bool stop_requested = health_check_cv_.wait_for(
-                        lock,
-                        std::chrono::seconds(5),
-                        [this]() { return !health_check_running_.load(); });
+                    const bool stop_requested =
+                        health_check_cv_.wait_for(lock, std::chrono::seconds(5), [this]() {
+                            return !health_check_running_.load();
+                        });
                     lock.unlock();
                     if (stop_requested || !health_check_running_) {
                         break;
@@ -187,8 +173,8 @@ DemoServer::DemoServer(std::uint16_t port,
     }
 
     auto archive_delegate = std::make_shared<JsonFileBattleDataStore>("v2_archive");
-    archive_store_ = std::make_unique<v2::data::CachedBattleDataStore>(
-        std::move(archive_delegate), 1000);
+    archive_store_ =
+        std::make_unique<v2::data::CachedBattleDataStore>(std::move(archive_delegate), 1000);
     runtime_.set_archive_sink(archive_store_.get());
 }
 
@@ -201,38 +187,42 @@ void DemoServer::start() {
     start_gateway_worker();
     if (options_.http_management_port.has_value()) {
         management_io_ = std::make_unique<boost::asio::io_context>();
-        http_manager_ = std::make_unique<net::HttpManager>(
-            management_io_->get_executor(), *options_.http_management_port);
+        http_manager_ = std::make_unique<net::HttpManager>(management_io_->get_executor(),
+                                                           *options_.http_management_port);
         http_manager_->set_health_provider([this]() { return health_json(); });
         http_manager_->set_ready_provider([this]() { return ready_json(); });
         http_manager_->set_metrics_provider([this]() { return metrics_snapshot(); });
         // v3.4.0: Audit log query endpoint
-        http_manager_->register_route("/audit-log", [this](const net::HttpRequest&) -> net::HttpResponse {
-            std::ifstream file("logs/audit.log");
-            if (!file) return net::HttpResponse{404, "{\"error\":\"audit_log_not_found\"}", "text/plain"};
-            std::vector<std::string> lines;
-            std::string line;
-            while (std::getline(file, line)) {
-                lines.push_back(line);
-                if (lines.size() > 200) lines.erase(lines.begin());
-            }
-            std::string result = "[";
-            for (size_t i = 0; i < lines.size(); ++i) {
-                if (i > 0) result += ",";
-                result += lines[i];
-            }
-            result += "]";
-            return net::HttpResponse{200, result, "application/json"};
-        });
+        http_manager_->register_route(
+            "/audit-log", [this](const net::HttpRequest&) -> net::HttpResponse {
+                std::ifstream file("logs/audit.log");
+                if (!file)
+                    return net::HttpResponse{404, "{\"error\":\"audit_log_not_found\"}",
+                                             "text/plain"};
+                std::vector<std::string> lines;
+                std::string line;
+                while (std::getline(file, line)) {
+                    lines.push_back(line);
+                    if (lines.size() > 200)
+                        lines.erase(lines.begin());
+                }
+                std::string result = "[";
+                for (size_t i = 0; i < lines.size(); ++i) {
+                    if (i > 0)
+                        result += ",";
+                    result += lines[i];
+                }
+                result += "]";
+                return net::HttpResponse{200, result, "application/json"};
+            });
         http_manager_->start();
         management_thread_ = std::make_unique<std::thread>([this]() { management_io_->run(); });
         LOG_INFO("v2 demo server HTTP management listening on :{}", *options_.http_management_port);
     }
     v2::io::IoListenOptions listen_options{
         .fixed_core_id = options_.acceptor_core_id,
-        .accept_policy = options_.acceptor_core_id.has_value()
-            ? v2::io::AcceptPolicy::kFixed
-            : v2::io::AcceptPolicy::kRoundRobin,
+        .accept_policy = options_.acceptor_core_id.has_value() ? v2::io::AcceptPolicy::kFixed
+                                                               : v2::io::AcceptPolicy::kRoundRobin,
         .reuse_port = io_engine_->num_io_cores() > 1 && !options_.acceptor_core_id.has_value(),
     };
     acceptor_ = io_engine_->listen("0.0.0.0", port_, session_options_, listen_options);
@@ -349,15 +339,10 @@ void DemoServer::deliver(SessionWrite write) {
     }
 
     dispatch_write(
-        write.envelope.session_id,
-        [session, envelope = std::move(write.envelope)]() mutable {
+        write.envelope.session_id, [session, envelope = std::move(write.envelope)]() mutable {
             const bool high_priority = !is_push_message(envelope.protocol_message_id);
-            session->send(envelope.protocol_message_id,
-                          envelope.request_id,
-                          envelope.error_code,
-                          std::move(envelope.body),
-                          envelope.flags,
-                          high_priority);
+            session->send(envelope.protocol_message_id, envelope.request_id, envelope.error_code,
+                          std::move(envelope.body), envelope.flags, high_priority);
         });
 }
 
@@ -370,7 +355,8 @@ std::uint32_t DemoServer::io_core_count() const {
 }
 
 std::optional<std::uint32_t> DemoServer::acceptor_core_id() const noexcept {
-    return acceptor_ == nullptr ? std::nullopt : std::optional<std::uint32_t>(acceptor_->owning_core_id());
+    return acceptor_ == nullptr ? std::nullopt
+                                : std::optional<std::uint32_t>(acceptor_->owning_core_id());
 }
 
 std::optional<std::uint32_t> DemoServer::session_io_core(SessionId session_id) const {
@@ -476,16 +462,16 @@ std::string DemoServer::diagnostics_json() const {
                                    : static_cast<double>(processed_gateway_items) /
                                          static_cast<double>(processed_gateway_batches)},
         {"max_batch_size", snapshot.gateway_queue.max_batch_size},
-        {"average_queue_wait_us", processed_gateway_items == 0
-                                      ? 0
-                                      : snapshot.gateway_queue.total_queue_wait_ns /
-                                            processed_gateway_items / 1000},
+        {"average_queue_wait_us",
+         processed_gateway_items == 0
+             ? 0
+             : snapshot.gateway_queue.total_queue_wait_ns / processed_gateway_items / 1000},
         {"max_queue_wait_us", snapshot.gateway_queue.max_queue_wait_ns / 1000},
         {"total_queue_wait_ns", snapshot.gateway_queue.total_queue_wait_ns},
-        {"average_handle_us", processed_gateway_items == 0
-                                  ? 0
-                                  : snapshot.gateway_queue.total_handle_ns /
-                                        processed_gateway_items / 1000},
+        {"average_handle_us",
+         processed_gateway_items == 0
+             ? 0
+             : snapshot.gateway_queue.total_handle_ns / processed_gateway_items / 1000},
         {"max_handle_us", snapshot.gateway_queue.max_handle_ns / 1000},
         {"total_handle_ns", snapshot.gateway_queue.total_handle_ns},
     };
@@ -496,27 +482,27 @@ std::string DemoServer::diagnostics_json() const {
         {"rejected_tasks", snapshot.battle_route.rejected_tasks},
         {"dropped_completions", snapshot.battle_route.dropped_completions},
         {"queue_capacity", snapshot.battle_route.queue_capacity},
-        {"average_queue_wait_us", completed_battle_routes == 0
-                                        ? 0
-                                        : snapshot.battle_route.total_queue_wait_us /
-                                              completed_battle_routes},
+        {"average_queue_wait_us",
+         completed_battle_routes == 0
+             ? 0
+             : snapshot.battle_route.total_queue_wait_us / completed_battle_routes},
         {"max_queue_wait_us", snapshot.battle_route.max_queue_wait_us},
         {"total_queue_wait_us", snapshot.battle_route.total_queue_wait_us},
-        {"average_task_execution_us", completed_battle_routes == 0
-                                            ? 0
-                                            : snapshot.battle_route.total_task_execution_us /
-                                                  completed_battle_routes},
+        {"average_task_execution_us",
+         completed_battle_routes == 0
+             ? 0
+             : snapshot.battle_route.total_task_execution_us / completed_battle_routes},
         {"max_task_execution_us", snapshot.battle_route.max_task_execution_us},
         {"total_task_execution_us", snapshot.battle_route.total_task_execution_us},
-        {"average_backend_route_us", completed_battle_routes == 0
-                                         ? 0
-                                         : snapshot.battle_route.total_backend_route_us /
-                                               completed_battle_routes},
+        {"average_backend_route_us",
+         completed_battle_routes == 0
+             ? 0
+             : snapshot.battle_route.total_backend_route_us / completed_battle_routes},
         {"max_backend_route_us", snapshot.battle_route.max_backend_route_us},
-        {"average_response_dispatch_us", completed_battle_routes == 0
-                                              ? 0
-                                              : snapshot.battle_route.total_response_dispatch_us /
-                                                    completed_battle_routes},
+        {"average_response_dispatch_us",
+         completed_battle_routes == 0
+             ? 0
+             : snapshot.battle_route.total_response_dispatch_us / completed_battle_routes},
         {"max_response_dispatch_us", snapshot.battle_route.max_response_dispatch_us},
     };
     const auto otel_metrics =
@@ -620,8 +606,10 @@ std::string DemoServer::ready_json() const {
             {&DemoServerOptions::login_backend_config, v2::service::ServiceId::kLogin, "login"},
             {&DemoServerOptions::room_backend_config, v2::service::ServiceId::kRoom, "room"},
             {&DemoServerOptions::battle_backend_config, v2::service::ServiceId::kBattle, "battle"},
-            {&DemoServerOptions::matchmaking_backend_config, v2::service::ServiceId::kMatchmaking, "matchmaking"},
-            {&DemoServerOptions::leaderboard_backend_config, v2::service::ServiceId::kLeaderboard, "leaderboard"},
+            {&DemoServerOptions::matchmaking_backend_config, v2::service::ServiceId::kMatchmaking,
+             "matchmaking"},
+            {&DemoServerOptions::leaderboard_backend_config, v2::service::ServiceId::kLeaderboard,
+             "leaderboard"},
         };
 
         for (const auto& configured : kConfiguredServices) {
@@ -664,8 +652,10 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     };
 
     add_gauge("gateway_active_sessions", "Active sessions", diag.total_active_sessions);
-    add_counter("gateway_accepted_sessions_total", "Total accepted sessions", diag.total_accepted_sessions);
-    add_counter("gateway_outbound_dispatches_total", "Total outbound dispatches", diag.total_outbound_dispatches);
+    add_counter("gateway_accepted_sessions_total", "Total accepted sessions",
+                diag.total_accepted_sessions);
+    add_counter("gateway_outbound_dispatches_total", "Total outbound dispatches",
+                diag.total_outbound_dispatches);
     add_gauge("gateway_runtime_queue_depth",
               "Gateway runtime work items waiting for the owner thread",
               diag.gateway_queue.queued_items);
@@ -679,8 +669,7 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
               "Maximum Gateway runtime queue wait in microseconds",
               diag.gateway_queue.max_queue_wait_ns / 1000);
     add_gauge("gateway_battle_route_queued_tasks",
-              "Battle backend route tasks waiting for a worker",
-              diag.battle_route.queued_tasks);
+              "Battle backend route tasks waiting for a worker", diag.battle_route.queued_tasks);
     add_gauge("gateway_battle_route_queue_capacity",
               "Maximum number of queued battle backend route tasks",
               diag.battle_route.queue_capacity);
@@ -693,19 +682,20 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
 
     for (const auto& [svc, metrics] : diag.backend_metrics) {
         std::string prefix = "gateway_backend_" + svc + "_";
-        add_counter((prefix + "requests_total").c_str(), "Backend requests", metrics.total_requests);
-        add_counter((prefix + "successes_total").c_str(), "Backend successes", metrics.total_successes);
+        add_counter((prefix + "requests_total").c_str(), "Backend requests",
+                    metrics.total_requests);
+        add_counter((prefix + "successes_total").c_str(), "Backend successes",
+                    metrics.total_successes);
         add_counter((prefix + "errors_total").c_str(), "Backend errors", metrics.total_errors);
-        add_counter((prefix + "timeouts_total").c_str(), "Backend timeouts", metrics.total_timeouts);
+        add_counter((prefix + "timeouts_total").c_str(), "Backend timeouts",
+                    metrics.total_timeouts);
         add_counter((prefix + "transport_not_connected_total").c_str(),
                     "Backend routes without a connected transport",
                     metrics.transport_not_connected);
         add_counter((prefix + "transport_write_failures_total").c_str(),
-                    "Backend transport write failures",
-                    metrics.transport_write_failures);
+                    "Backend transport write failures", metrics.transport_write_failures);
         add_counter((prefix + "transport_read_failures_total").c_str(),
-                    "Backend transport read failures",
-                    metrics.transport_read_failures);
+                    "Backend transport read failures", metrics.transport_read_failures);
         add_counter((prefix + "transport_retry_recovered_total").c_str(),
                     "Backend routes recovered by one transport retry",
                     metrics.transport_retry_recovered);
@@ -726,7 +716,8 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
         add_gauge((prefix + "p99_latency_us").c_str(),
                   "Backend route latency p99 upper bound in microseconds",
                   backend_latency_percentile_us(metrics, 0.99));
-        prom += "# HELP gateway_backend_route_latency_us Backend route latency histogram in microseconds\n";
+        prom += "# HELP gateway_backend_route_latency_us Backend route latency histogram in "
+                "microseconds\n";
         prom += "# TYPE gateway_backend_route_latency_us histogram\n";
         std::uint64_t cumulative = 0;
         for (std::size_t i = 0; i < metrics.latency_bucket_counts.size(); ++i) {
@@ -735,8 +726,8 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
             const auto le = upper_bound == std::numeric_limits<std::uint64_t>::max()
                                 ? std::string("+Inf")
                                 : std::to_string(upper_bound);
-            prom += "gateway_backend_route_latency_us_bucket{service=\"" + svc +
-                    "\",le=\"" + le + "\"} " + std::to_string(cumulative) + "\n";
+            prom += "gateway_backend_route_latency_us_bucket{service=\"" + svc + "\",le=\"" + le +
+                    "\"} " + std::to_string(cumulative) + "\n";
         }
         prom += "gateway_backend_route_latency_us_sum{service=\"" + svc + "\"} " +
                 std::to_string(metrics.total_latency_us) + "\n";
@@ -769,11 +760,9 @@ void DemoServer::do_accept() {
             io_engine_->total_session_count() > *options_.max_connections) {
             const auto core_id = session->owning_core_id();
             session->start();
-            session->send(net::protocol::kErrorResponse,
-                          0,
+            session->send(net::protocol::kErrorResponse, 0,
                           static_cast<std::int32_t>(net::protocol::ErrorCode::kRateLimited),
-                          "connection_limit_reached",
-                          0);
+                          "connection_limit_reached", 0);
             session->close();
             io_engine_->register_session(core_id);
             io_engine_->unregister_session(core_id);
@@ -795,12 +784,9 @@ void DemoServer::do_accept() {
                     if (!session_ref) {
                         return;
                     }
-                    session_ref->send(net::protocol::kHeartbeatResponse,
-                                      message.request_id,
+                    session_ref->send(net::protocol::kHeartbeatResponse, message.request_id,
                                       static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
-                                      "pong",
-                                      message.flags,
-                                      true);
+                                      "pong", message.flags, true);
                     return;
                 }
                 if (message.message_id == net::protocol::kEchoRequest) {
@@ -808,12 +794,9 @@ void DemoServer::do_accept() {
                     if (!session_ref) {
                         return;
                     }
-                    session_ref->send(net::protocol::kEchoResponse,
-                                      message.request_id,
+                    session_ref->send(net::protocol::kEchoResponse, message.request_id,
                                       static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
-                                      std::move(message.body),
-                                      message.flags,
-                                      true);
+                                      std::move(message.body), message.flags, true);
                     return;
                 }
                 enqueue_packet(session_id, std::move(message));
@@ -854,10 +837,9 @@ void DemoServer::do_accept() {
             }
         }
         if (!registered) {
-            LOG_ERROR("v2 demo server rejected session registration: session_id={} core_id={} reason={}",
-                      session_id,
-                      session_core,
-                      registration_error);
+            LOG_ERROR(
+                "v2 demo server rejected session registration: session_id={} core_id={} reason={}",
+                session_id, session_core, registration_error);
             session_ref->set_packet_handler({});
             session_ref->set_close_handler({});
             session_ref->close();
@@ -915,9 +897,7 @@ void DemoServer::do_accept() {
                 }
             }
             LOG_ERROR("v2 demo server failed to start session: session_id={} core_id={} reason={}",
-                      session_id,
-                      session_core,
-                      ex.what());
+                      session_id, session_core, ex.what());
             session_ref->set_packet_handler({});
             session_ref->set_close_handler({});
             session_ref->close();
@@ -939,9 +919,9 @@ void DemoServer::do_accept() {
                     --snapshot.accepted_sessions;
                 }
             }
-            LOG_ERROR("v2 demo server failed to start session: session_id={} core_id={} reason=unknown exception",
-                      session_id,
-                      session_core);
+            LOG_ERROR("v2 demo server failed to start session: session_id={} core_id={} "
+                      "reason=unknown exception",
+                      session_id, session_core);
             session_ref->set_packet_handler({});
             session_ref->set_close_handler({});
             session_ref->close();
@@ -952,8 +932,7 @@ void DemoServer::do_accept() {
     });
 }
 
-void DemoServer::enqueue_packet(SessionId session_id,
-                                v2::io::IoSession::PacketMessage message) {
+void DemoServer::enqueue_packet(SessionId session_id, v2::io::IoSession::PacketMessage message) {
     if (stop_requested_.load(std::memory_order_acquire)) {
         return;
     }
@@ -1018,32 +997,30 @@ void DemoServer::start_gateway_worker() {
             batch.clear();
             {
                 std::unique_lock lock(gateway_queue_mutex_);
-                gateway_queue_cv_.wait(lock, [this]() {
-                    return gateway_worker_stopping_ || !gateway_queue_.empty();
-                });
+                gateway_queue_cv_.wait(
+                    lock, [this]() { return gateway_worker_stopping_ || !gateway_queue_.empty(); });
                 if (gateway_queue_.empty()) {
                     if (gateway_worker_stopping_) {
                         return;
                     }
                     continue;
                 }
-                const auto batch_size =
-                    std::min(kMaxBatchSize, gateway_queue_.size());
+                const auto batch_size = std::min(kMaxBatchSize, gateway_queue_.size());
                 for (std::size_t i = 0; i < batch_size; ++i) {
                     batch.push_back(std::move(gateway_queue_.front()));
                     gateway_queue_.pop_front();
                 }
-                gateway_queue_depth_.store(
-                    gateway_queue_.size(), std::memory_order_relaxed);
+                gateway_queue_depth_.store(gateway_queue_.size(), std::memory_order_relaxed);
             }
             gateway_queue_batches_.fetch_add(1, std::memory_order_relaxed);
             update_max(gateway_queue_max_batch_, batch.size());
 
             for (auto& item : batch) {
                 const auto started_at = std::chrono::steady_clock::now();
-                const auto wait_ns = static_cast<std::uint64_t>(
-                    std::chrono::duration_cast<std::chrono::nanoseconds>(
-                        started_at - item.enqueued_at).count());
+                const auto wait_ns =
+                    static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                   started_at - item.enqueued_at)
+                                                   .count());
                 gateway_queue_total_wait_ns_.fetch_add(wait_ns, std::memory_order_relaxed);
                 update_max(gateway_queue_max_wait_ns_, wait_ns);
                 try {
@@ -1067,11 +1044,11 @@ void DemoServer::start_gateway_worker() {
                 } catch (...) {
                     LOG_WARN("DemoServer: gateway worker recovered from unknown exception");
                 }
-                const auto handle_ns = static_cast<std::uint64_t>(
-                    std::chrono::duration_cast<std::chrono::nanoseconds>(
-                        std::chrono::steady_clock::now() - started_at).count());
-                gateway_queue_total_handle_ns_.fetch_add(
-                    handle_ns, std::memory_order_relaxed);
+                const auto handle_ns =
+                    static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                   std::chrono::steady_clock::now() - started_at)
+                                                   .count());
+                gateway_queue_total_handle_ns_.fetch_add(handle_ns, std::memory_order_relaxed);
                 update_max(gateway_queue_max_handle_ns_, handle_ns);
                 gateway_queue_processed_.fetch_add(1, std::memory_order_relaxed);
             }
@@ -1113,7 +1090,8 @@ void DemoServer::load_gateway_config() {
     }
 
     auto* bridge = runtime_.service_bridge();
-    if (!bridge) return;
+    if (!bridge)
+        return;
 
     const auto& backends = doc.value("backends", nlohmann::json::object());
     for (const auto& [key, entry] : backends.items()) {
@@ -1173,15 +1151,12 @@ void DemoServer::load_gateway_config() {
                 tls.value("cert_chain_path", "certs/server.crt");
             policy.tls_config.cert.private_key_path =
                 tls.value("private_key_path", "certs/server.key");
-            policy.tls_config.cert.ca_cert_path =
-                tls.value("ca_cert_path", "certs/ca.crt");
+            policy.tls_config.cert.ca_cert_path = tls.value("ca_cert_path", "certs/ca.crt");
             auto mode = tls.value("verify_mode", "mutual");
             if (mode == "mutual") {
-                policy.tls_config.verify_mode =
-                    v3::cluster::TlsVerifyMode::kMutual;
+                policy.tls_config.verify_mode = v3::cluster::TlsVerifyMode::kMutual;
             } else if (mode == "server") {
-                policy.tls_config.verify_mode =
-                    v3::cluster::TlsVerifyMode::kServer;
+                policy.tls_config.verify_mode = v3::cluster::TlsVerifyMode::kServer;
             }
         }
 
@@ -1218,8 +1193,7 @@ void DemoServer::start_config_watcher() {
     }
 
     config_watcher_ = std::make_unique<v2::config::ConfigWatcher>(
-        config_path,
-        [this]() { load_gateway_config(); });
+        config_path, [this]() { load_gateway_config(); });
     config_watcher_->start();
     LOG_INFO("DemoServer: config watcher started for {}", config_path.string());
 }
@@ -1228,4 +1202,4 @@ void DemoServer::reload_backend_configs() {
     load_gateway_config();
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

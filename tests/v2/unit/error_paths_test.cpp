@@ -1,7 +1,7 @@
 // v3.0.0 V4: Error path and boundary tests for SDK-server integration
 
-#include <gtest/gtest.h>
 #include "boost_gateway/sdk/client.h"
+#include <gtest/gtest.h>
 #include <thread>
 
 namespace sdk = boost_gateway::sdk;
@@ -76,6 +76,6 @@ TEST(ErrorPathsTest, PushCallbackNotInvokedWithoutConnection) {
     // No connection — callback should not be invoked
     EXPECT_EQ(invoked, 0);
 
-    client.disconnect();  // should not crash
+    client.disconnect(); // should not crash
     EXPECT_EQ(invoked, 0);
 }

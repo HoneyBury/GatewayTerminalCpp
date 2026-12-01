@@ -11,18 +11,21 @@ TEST(V2GatewayResponseParserTest, ParsesLoginAndRoomResponses) {
     ASSERT_TRUE(created.has_value());
     EXPECT_EQ(created->room_id, "room_alpha");
 
-    const auto joined = v2::gateway::parse_room_join_response_body("room_joined:room_beta:members=2");
+    const auto joined =
+        v2::gateway::parse_room_join_response_body("room_joined:room_beta:members=2");
     ASSERT_TRUE(joined.has_value());
     EXPECT_EQ(joined->room_id, "room_beta");
 }
 
 TEST(V2GatewayResponseParserTest, ParsesSessionPushBodies) {
-    const auto kicked = v2::gateway::parse_session_kicked_body("session_kicked:duplicate_login:room_transferred");
+    const auto kicked =
+        v2::gateway::parse_session_kicked_body("session_kicked:duplicate_login:room_transferred");
     ASSERT_TRUE(kicked.has_value());
     EXPECT_EQ(kicked->reason, "duplicate_login");
     EXPECT_TRUE(kicked->room_transferred);
 
-    const auto resumed = v2::gateway::parse_session_resumed_body("session_resumed:room_resume:battle=0");
+    const auto resumed =
+        v2::gateway::parse_session_resumed_body("session_resumed:room_resume:battle=0");
     ASSERT_TRUE(resumed.has_value());
     EXPECT_EQ(resumed->room_id, "room_resume");
     EXPECT_FALSE(resumed->in_battle);
@@ -45,7 +48,8 @@ TEST(V2GatewayResponseParserTest, ParsesRoomStatePushColonFormat) {
 
 TEST(V2GatewayResponseParserTest, ParsesRoomStatePushAltKeyValueFormat) {
     const auto state = v2::gateway::parse_room_state_push_body_alt(
-        "room_state:room_id=room_beta:owner_id=owner:members=mem1,mem2:ready=mem1,mem2:in_battle=1");
+        "room_state:room_id=room_beta:owner_id=owner:members=mem1,mem2:ready=mem1,mem2:in_battle="
+        "1");
     ASSERT_TRUE(state.has_value());
     EXPECT_EQ(state->room_id, "room_beta");
     EXPECT_EQ(state->owner_user_id, "owner");
@@ -57,8 +61,8 @@ TEST(V2GatewayResponseParserTest, ParsesRoomStatePushAltKeyValueFormat) {
 }
 
 TEST(V2GatewayResponseParserTest, ParsesRoomStatePushAltMinimalFormat) {
-    const auto state = v2::gateway::parse_room_state_push_body_alt(
-        "room_state:room_id=room_min:owner_id=owner");
+    const auto state =
+        v2::gateway::parse_room_state_push_body_alt("room_state:room_id=room_min:owner_id=owner");
     ASSERT_TRUE(state.has_value());
     EXPECT_EQ(state->room_id, "room_min");
     EXPECT_EQ(state->owner_user_id, "owner");
@@ -71,7 +75,8 @@ TEST(V2GatewayResponseParserTest, RejectsInvalidRoomStateBodies) {
     EXPECT_FALSE(v2::gateway::parse_room_state_push_body("invalid:data").has_value());
     EXPECT_FALSE(v2::gateway::parse_room_state_push_body("room_state:").has_value());
     EXPECT_FALSE(v2::gateway::parse_room_state_push_body_alt("not_room_state:...").has_value());
-    EXPECT_FALSE(v2::gateway::parse_room_state_push_body_alt("room_state:room_id=:owner_id=owner").has_value());
+    EXPECT_FALSE(v2::gateway::parse_room_state_push_body_alt("room_state:room_id=:owner_id=owner")
+                     .has_value());
 }
 
 TEST(V2GatewayResponseParserTest, ParsesErrorResponseBodies) {

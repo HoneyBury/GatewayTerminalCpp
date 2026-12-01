@@ -10,4 +10,4 @@ std::string make_message(std::string_view name) {
     return fmt::format("Hello, {}!", name);
 }
 
-}  // namespace hello
+} // namespace hello

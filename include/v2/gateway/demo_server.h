@@ -1,33 +1,33 @@
 #pragma once
 
-#include "net/session.h"
 #include "net/http_manager.h"
+#include "net/session.h"
 #include "v2/config/config_watcher.h"
 #include "v2/config/feature_flags.h"
 #include "v2/data/cached_data_store.h"
-#include "v2/io/io_engine.h"
 #include "v2/diagnostics/health_check.h"
 #include "v2/gateway/backend_metrics.h"
 #include "v2/gateway/battle_data_store.h"
 #include "v2/gateway/gateway_service_bridge.h"
 #include "v2/gateway/runtime.h"
 #include "v2/gateway/session_adapter.h"
-#include "v2/service/service_registry.h"
+#include "v2/io/io_engine.h"
 #include "v2/service/service_registrar.h"
+#include "v2/service/service_registry.h"
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/tls_config.h"
 
-#include <condition_variable>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <deque>
-#include <optional>
-#include <mutex>
+#include <functional>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <thread>
 #include <unordered_map>
-#include <functional>
 #include <vector>
 
 namespace v2::gateway {
@@ -79,14 +79,14 @@ struct DemoServerDiagnostics {
 };
 
 class DemoServer final : public DownstreamSessionWriteSink {
-public:
+  public:
     using SessionWriteTask = std::function<void()>;
     using SessionWriteScheduler = std::function<bool(SessionId, SessionWriteTask)>;
 
-    DemoServer(std::uint16_t port,
-               net::SessionOptions session_options = {},
-               DemoServerOptions options = {},
-               std::unique_ptr<v2::io::IoEngine> io_engine = std::make_unique<v2::io::AsioIoEngine>(1));
+    DemoServer(
+        std::uint16_t port, net::SessionOptions session_options = {},
+        DemoServerOptions options = {},
+        std::unique_ptr<v2::io::IoEngine> io_engine = std::make_unique<v2::io::AsioIoEngine>(1));
     ~DemoServer();
 
     void start();
@@ -107,13 +107,12 @@ public:
     [[nodiscard]] std::string ready_json() const;
     [[nodiscard]] net::HttpMetricsSnapshot metrics_snapshot() const;
 
-private:
+  private:
     struct GatewayQueueItem {
         SessionId session_id = 0;
         std::optional<v2::io::IoSession::PacketMessage> message;
         std::function<void()> runtime_task;
-        std::chrono::steady_clock::time_point enqueued_at =
-            std::chrono::steady_clock::now();
+        std::chrono::steady_clock::time_point enqueued_at = std::chrono::steady_clock::now();
     };
 
     void do_accept();
@@ -188,4 +187,4 @@ private:
     std::atomic<bool> stop_requested_{false};
 };
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

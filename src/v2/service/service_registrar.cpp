@@ -5,19 +5,11 @@
 
 namespace v2::service {
 
-ServiceRegistrar::ServiceRegistrar(
-    v3::cluster::ClusterRouter& router,
-    std::string service_name,
-    std::string host,
-    std::uint16_t port,
-    std::string node_name,
-    std::chrono::milliseconds heartbeat_interval)
-    : router_(router)
-    , service_name_(std::move(service_name))
-    , host_(std::move(host))
-    , port_(port)
-    , node_name_(std::move(node_name))
-    , heartbeat_interval_(heartbeat_interval) {
+ServiceRegistrar::ServiceRegistrar(v3::cluster::ClusterRouter& router, std::string service_name,
+                                   std::string host, std::uint16_t port, std::string node_name,
+                                   std::chrono::milliseconds heartbeat_interval)
+    : router_(router), service_name_(std::move(service_name)), host_(std::move(host)), port_(port),
+      node_name_(std::move(node_name)), heartbeat_interval_(heartbeat_interval) {
     if (node_name_.empty()) {
         node_name_ = host_ + ":" + std::to_string(port_);
     }
@@ -44,8 +36,8 @@ void ServiceRegistrar::start() {
 
     router_.register_service(std::move(instance));
     registered_.store(true, std::memory_order_release);
-    LOG_INFO("ServiceRegistrar: registered {} as {}:{} (node={})",
-             service_name_, host_, port_, node_name_);
+    LOG_INFO("ServiceRegistrar: registered {} as {}:{} (node={})", service_name_, host_, port_,
+             node_name_);
 
     // Start background heartbeat thread
     running_.store(true, std::memory_order_release);
@@ -83,7 +75,7 @@ bool ServiceRegistrar::is_healthy() const {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     if (!health_check_fn_) {
-        return true;  // No health check function = assume healthy
+        return true; // No health check function = assume healthy
     }
     return health_check_fn_();
 }
@@ -93,10 +85,9 @@ void ServiceRegistrar::heartbeat_loop() {
         std::function<bool()> health_check_fn;
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const bool stop_requested = heartbeat_cv_.wait_for(
-                lock,
-                heartbeat_interval_,
-                [this]() { return !running_.load(std::memory_order_acquire); });
+            const bool stop_requested = heartbeat_cv_.wait_for(lock, heartbeat_interval_, [this]() {
+                return !running_.load(std::memory_order_acquire);
+            });
             if (stop_requested || !running_.load(std::memory_order_acquire)) {
                 break;
             }
@@ -137,4 +128,4 @@ void ServiceRegistrar::heartbeat_loop() {
     }
 }
 
-}  // namespace v2::service
+} // namespace v2::service

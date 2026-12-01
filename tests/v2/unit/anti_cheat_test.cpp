@@ -2,9 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include "v2/battle/game_systems.h"
 #include "v2/battle/input_validator.h"
 #include "v2/battle/runtime_components.h"
-#include "v2/battle/game_systems.h"
 #include "v2/ecs/world.h"
 #include "v2/security/anti_cheat.h"
 
@@ -75,8 +75,8 @@ TEST(AntiCheatTest, NormalSpeedMoveAccepted) {
 TEST(AntiCheatTest, TeleportMoveRejected) {
     v2::battle::InputValidator validator;
     // Move >200 units (exceeds 200 limit)
-    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 100, 101));  // dist=201
-    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 0, 250));    // dist=250
+    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 100, 101)); // dist=201
+    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 0, 250));   // dist=250
 }
 
 // ─── Attack Cooldown ─────────────────────────────────────────────────────
@@ -91,7 +91,7 @@ TEST(AntiCheatTest, AttackCooldownBlocksSecondAttack) {
 
 TEST(AntiCheatTest, FirstAttackAlwaysAllowed) {
     v2::battle::InputValidator validator;
-    EXPECT_TRUE(validator.is_attack_allowed(10, 0));  // last_attack_frame=0 means first attack
+    EXPECT_TRUE(validator.is_attack_allowed(10, 0)); // last_attack_frame=0 means first attack
 }
 
 // ─── Damage Bounds ───────────────────────────────────────────────────────

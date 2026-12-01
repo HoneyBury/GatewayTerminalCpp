@@ -16,7 +16,7 @@ namespace v3::persistence {
 class RedisConnectionPool;
 
 class PooledConnection {
-public:
+  public:
     PooledConnection() = default;
     ~PooledConnection();
 
@@ -25,12 +25,20 @@ public:
     PooledConnection(PooledConnection&& other) noexcept;
     PooledConnection& operator=(PooledConnection&& other) noexcept;
 
-    RedisClient* operator->() { return client_; }
-    RedisClient& operator*() { return *client_; }
-    [[nodiscard]] RedisClient* get() const { return client_; }
-    [[nodiscard]] explicit operator bool() const { return client_ != nullptr; }
+    RedisClient* operator->() {
+        return client_;
+    }
+    RedisClient& operator*() {
+        return *client_;
+    }
+    [[nodiscard]] RedisClient* get() const {
+        return client_;
+    }
+    [[nodiscard]] explicit operator bool() const {
+        return client_ != nullptr;
+    }
 
-private:
+  private:
     friend class RedisConnectionPool;
     PooledConnection(RedisClient* client, RedisConnectionPool* pool);
     void release();
@@ -40,7 +48,7 @@ private:
 };
 
 class RedisConnectionPool {
-public:
+  public:
     struct Config {
         RedisClient::Config redis;
         std::size_t max_size = 4;
@@ -66,7 +74,7 @@ public:
     [[nodiscard]] std::size_t size() const;
     [[nodiscard]] std::size_t idle_count() const;
 
-private:
+  private:
     friend class PooledConnection;
     void release(RedisClient* client);
 
@@ -81,4 +89,4 @@ private:
     std::vector<Slot> slots_;
 };
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

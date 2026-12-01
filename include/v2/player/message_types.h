@@ -129,10 +129,7 @@ struct TokenRefreshedMsg {
     std::uint64_t expires_at = 0;
 };
 
-using PlayerEvent = std::variant<LoginAcceptedMsg,
-                                 SessionKickPushMsg,
-                                 SessionResumePushMsg,
-                                 BattleSettlementAppliedMsg,
-                                 TokenRefreshedMsg>;
+using PlayerEvent = std::variant<LoginAcceptedMsg, SessionKickPushMsg, SessionResumePushMsg,
+                                 BattleSettlementAppliedMsg, TokenRefreshedMsg>;
 
-}  // namespace v2::player
+} // namespace v2::player

@@ -1,11 +1,11 @@
 // SDK v4.2.1: Client tests
-#include <gtest/gtest.h>
 #include "boost_gateway/sdk/client.h"
 #include "boost_gateway/sdk/protocol/codec.h"
 #include "boost_gateway/sdk/protocol/message.h"
-#include <boost/asio.hpp>
 #include <atomic>
+#include <boost/asio.hpp>
 #include <future>
+#include <gtest/gtest.h>
 #include <memory>
 #include <thread>
 using namespace boost_gateway::sdk;
@@ -48,7 +48,7 @@ TEST(ClientV4Test, RoomOpsWithoutConnection) {
 
 TEST(ClientV4Test, DisconnectSafeWhenNotConnected) {
     SdkClient c;
-    c.disconnect();  // no crash
+    c.disconnect(); // no crash
     SUCCEED();
 }
 
@@ -106,7 +106,8 @@ TEST(ClientV4Test, AsyncCallbackMayDestroyClient) {
 
     client->async_login("u", "t", [&](LoginResult result) {
         EXPECT_FALSE(result.ok);
-        while (!may_destroy.load()) std::this_thread::yield();
+        while (!may_destroy.load())
+            std::this_thread::yield();
         client.reset();
         destroyed.set_value();
     });
@@ -118,7 +119,8 @@ TEST(ClientV4Test, AsyncCallbackMayDestroyClient) {
 
 TEST(ClientV4Test, DestructionCancelsInflightAsyncConnect) {
     auto client = std::make_unique<SdkClient>();
-    client->async_connect("127.0.0.1", 1, [](bool) {}, 5s);
+    client->async_connect(
+        "127.0.0.1", 1, [](bool) {}, 5s);
     std::this_thread::sleep_for(50ms);
     const auto started = std::chrono::steady_clock::now();
     client.reset();
@@ -172,8 +174,7 @@ TEST(ClientV4Test, LateResponseDoesNotSatisfyNextRequest) {
 
 namespace {
 
-boost_gateway::sdk::protocol::DecodedPacket read_sdk_packet(
-    boost::asio::ip::tcp::socket& socket) {
+boost_gateway::sdk::protocol::DecodedPacket read_sdk_packet(boost::asio::ip::tcp::socket& socket) {
     using namespace boost_gateway::sdk::protocol;
     LengthHeader header{};
     boost::asio::read(socket, boost::asio::buffer(header));
@@ -194,15 +195,13 @@ void verify_push_callback_can_reenter_sync_api(bool async_push) {
         acceptor.accept(socket);
         const auto outer = read_sdk_packet(socket);
         const auto push = encode(kRoomStatePush, 0, 0, "reenter");
-        const auto outer_response = encode(
-            kEchoResponse, outer.request_id, 0, "outer-response");
+        const auto outer_response = encode(kEchoResponse, outer.request_id, 0, "outer-response");
         asio::write(socket, asio::buffer(push));
         std::this_thread::sleep_for(20ms);
         asio::write(socket, asio::buffer(outer_response));
 
         const auto nested = read_sdk_packet(socket);
-        const auto nested_response = encode(
-            kEchoResponse, nested.request_id, 0, "nested-response");
+        const auto nested_response = encode(kEchoResponse, nested.request_id, 0, "nested-response");
         asio::write(socket, asio::buffer(nested_response));
     });
 
@@ -211,13 +210,11 @@ void verify_push_callback_can_reenter_sync_api(bool async_push) {
     std::promise<EchoResult> nested_result;
     auto nested_future = nested_result.get_future();
     if (async_push) {
-        client.on_async_push([&](const std::string&) {
-            nested_result.set_value(client.echo("nested", 1s));
-        });
+        client.on_async_push(
+            [&](const std::string&) { nested_result.set_value(client.echo("nested", 1s)); });
     } else {
-        client.on_push([&](const PushMessage&) {
-            nested_result.set_value(client.echo("nested", 1s));
-        });
+        client.on_push(
+            [&](const PushMessage&) { nested_result.set_value(client.echo("nested", 1s)); });
     }
 
     const auto outer = client.echo("outer", 1s);
@@ -265,9 +262,8 @@ void verify_push_callback_can_destroy_client(bool async_push) {
     }
 
     auto* raw_client = client.get();
-    auto request = std::async(std::launch::async, [raw_client] {
-        return raw_client->echo("outer", 2s);
-    });
+    auto request =
+        std::async(std::launch::async, [raw_client] { return raw_client->echo("outer", 2s); });
     ASSERT_EQ(destroyed_future.wait_for(2s), std::future_status::ready);
     EXPECT_EQ(client, nullptr);
     ASSERT_EQ(request.wait_for(2s), std::future_status::ready);
@@ -275,7 +271,7 @@ void verify_push_callback_can_destroy_client(bool async_push) {
     server.join();
 }
 
-}  // namespace
+} // namespace
 
 TEST(ClientV4Test, PushCallbackMayReenterSynchronousApi) {
     verify_push_callback_can_reenter_sync_api(false);

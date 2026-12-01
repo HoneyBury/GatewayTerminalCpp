@@ -33,7 +33,7 @@ namespace {
 // ─── Fixture ──────────────────────────────────────────────────────────
 
 class TankBattleE2ETest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
         runtime_.register_plugin("tank", []() -> std::unique_ptr<v2::realtime::InstancePlugin> {
             return std::make_unique<tank::TankPlugin>();
@@ -53,7 +53,7 @@ protected:
 
     // Helper: create a PlayerContext
     static v2::realtime::PlayerContext make_player(const std::string& user_id,
-                                                     const std::string& display_name = "") {
+                                                   const std::string& display_name = "") {
         v2::realtime::PlayerContext pc;
         pc.user_id = user_id;
         pc.display_name = display_name.empty() ? user_id : display_name;
@@ -61,37 +61,29 @@ protected:
     }
 
     // Helper: create a tank move input envelope
-    static v2::realtime::InputEnvelope make_move_input(
-        const std::string& instance_id,
-        const std::string& user_id,
-        std::uint64_t seq,
-        int dx, int dy) {
+    static v2::realtime::InputEnvelope make_move_input(const std::string& instance_id,
+                                                       const std::string& user_id,
+                                                       std::uint64_t seq, int dx, int dy) {
         v2::realtime::InputEnvelope input;
         input.instance_id = instance_id;
         input.user_id = user_id;
         input.seq = seq;
         input.payload_type = "tank.input";
-        nlohmann::json action = {
-            {"actions", {{{"type", "move"}, {"dx", dx}, {"dy", dy}}}}
-        };
+        nlohmann::json action = {{"actions", {{{"type", "move"}, {"dx", dx}, {"dy", dy}}}}};
         input.payload = action.dump();
         return input;
     }
 
     // Helper: create a tank fire input envelope
-    static v2::realtime::InputEnvelope make_fire_input(
-        const std::string& instance_id,
-        const std::string& user_id,
-        std::uint64_t seq,
-        int direction) {
+    static v2::realtime::InputEnvelope make_fire_input(const std::string& instance_id,
+                                                       const std::string& user_id,
+                                                       std::uint64_t seq, int direction) {
         v2::realtime::InputEnvelope input;
         input.instance_id = instance_id;
         input.user_id = user_id;
         input.seq = seq;
         input.payload_type = "tank.input";
-        nlohmann::json action = {
-            {"actions", {{{"type", "fire"}, {"direction", direction}}}}
-        };
+        nlohmann::json action = {{"actions", {{{"type", "fire"}, {"direction", direction}}}}};
         input.payload = action.dump();
         return input;
     }
@@ -128,8 +120,7 @@ TEST_F(TankBattleE2ETest, FullBattleFlow) {
     // Tick should transition to running and process inputs
     auto stats = runtime_.tick_instance("battle_001", 1, base_time_);
     EXPECT_EQ(stats.frame_number, 1);
-    EXPECT_EQ(runtime_.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime_.get_instance_state("battle_001"), v2::realtime::InstanceState::kRunning);
 
     // Tick again without inputs
     auto stats2 = runtime_.tick_instance("battle_001", 2, base_time_ + 33);
@@ -151,8 +142,7 @@ TEST_F(TankBattleE2ETest, BattleSettlementAfterFinish) {
 
     // Finish with normal reason
     runtime_.finish_instance("battle_001", v2::realtime::FinishReason::kNormal);
-    EXPECT_EQ(runtime_.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime_.get_instance_state("battle_001"), v2::realtime::InstanceState::kFinished);
 
     // Verify settlement was captured via event callback
     EXPECT_FALSE(captured_settlement_.empty());
@@ -200,7 +190,7 @@ TEST_F(TankBattleE2ETest, InvalidInputRejectedByPlugin) {
     // Diagonal move should be rejected by anti-cheat
     auto input = make_move_input("battle_001", "alice", 1, 1, 1);
     auto result = runtime_.submit_input(input);
-    EXPECT_TRUE(result.accepted);  // accepted at runtime level (plugin validates on tick)
+    EXPECT_TRUE(result.accepted); // accepted at runtime level (plugin validates on tick)
 
     // Tick and verify the anti-cheat filtered it
     auto stats = runtime_.tick_instance("battle_001", 1, base_time_);
@@ -219,33 +209,27 @@ TEST_F(TankBattleE2ETest, ThreePlayerFullBattle) {
     auto charlie = make_player("charlie");
 
     // Use max_frames to let the battle end naturally after a few ticks
-    runtime_.create_instance("battle_m3", "room_m3", "tank",
-                             {alice, bob, charlie}, 33, 5);
+    runtime_.create_instance("battle_m3", "room_m3", "tank", {alice, bob, charlie}, 33, 5);
 
     // Submit inputs for all 3 players for max_frames=5 ticks
     std::uint64_t seq = 1;
     for (int tick = 0; tick < 5; ++tick) {
-        auto r1 = runtime_.submit_input(
-            make_move_input("battle_m3", "alice", seq++, 0, 0));  // stop
+        auto r1 = runtime_.submit_input(make_move_input("battle_m3", "alice", seq++, 0, 0)); // stop
         EXPECT_TRUE(r1.accepted);
 
-        auto r2 = runtime_.submit_input(
-            make_move_input("battle_m3", "bob", seq++, 0, 0));
+        auto r2 = runtime_.submit_input(make_move_input("battle_m3", "bob", seq++, 0, 0));
         EXPECT_TRUE(r2.accepted);
 
-        auto r3 = runtime_.submit_input(
-            make_move_input("battle_m3", "charlie", seq++, 0, 0));
+        auto r3 = runtime_.submit_input(make_move_input("battle_m3", "charlie", seq++, 0, 0));
         EXPECT_TRUE(r3.accepted);
 
-        auto stats = runtime_.tick_instance("battle_m3", tick + 1,
-                                            base_time_ + tick * 33);
+        auto stats = runtime_.tick_instance("battle_m3", tick + 1, base_time_ + tick * 33);
         EXPECT_EQ(stats.frame_number, tick + 1);
     }
 
     // One more tick to transition from kFinishing to kFinished
     runtime_.tick_instance("battle_m3", 6, base_time_ + 5 * 33);
-    EXPECT_EQ(runtime_.get_instance_state("battle_m3"),
-              v2::realtime::InstanceState::kFinished)
+    EXPECT_EQ(runtime_.get_instance_state("battle_m3"), v2::realtime::InstanceState::kFinished)
         << "battle should be finished after max_frames ticks";
 
     // Capture the settlement payload from the event callback
@@ -264,10 +248,8 @@ TEST_F(TankBattleE2ETest, ThreePlayerFullBattle) {
     for (const auto& p : settlement["players"]) {
         settled_users.push_back(p.value("user_id", ""));
     }
-    EXPECT_NE(std::find(settled_users.begin(), settled_users.end(), "alice"),
-              settled_users.end());
-    EXPECT_NE(std::find(settled_users.begin(), settled_users.end(), "bob"),
-              settled_users.end());
+    EXPECT_NE(std::find(settled_users.begin(), settled_users.end(), "alice"), settled_users.end());
+    EXPECT_NE(std::find(settled_users.begin(), settled_users.end(), "bob"), settled_users.end());
     EXPECT_NE(std::find(settled_users.begin(), settled_users.end(), "charlie"),
               settled_users.end());
 
@@ -283,23 +265,20 @@ TEST_F(TankBattleE2ETest, BattleWithDisconnectedPlayerFinish) {
     auto bob = make_player("bob");
 
     // Set max_frames so the battle finishes without requiring player interaction
-    runtime_.create_instance("battle_dc", "room_dc", "tank",
-                             {alice, bob}, 33, 3);
+    runtime_.create_instance("battle_dc", "room_dc", "tank", {alice, bob}, 33, 3);
 
     // Only alice submits inputs; bob is "disconnected"
     std::uint64_t seq = 1;
     for (int tick = 0; tick < 3; ++tick) {
-        auto input = make_move_input("battle_dc", "alice", seq++, 0, 0);  // stop
+        auto input = make_move_input("battle_dc", "alice", seq++, 0, 0); // stop
         runtime_.submit_input(input);
 
-        auto stats = runtime_.tick_instance("battle_dc", tick + 1,
-                                            base_time_ + tick * 33);
+        auto stats = runtime_.tick_instance("battle_dc", tick + 1, base_time_ + tick * 33);
         EXPECT_EQ(stats.frame_number, tick + 1);
     }
 
     // Battle should finish due to max_frames
-    EXPECT_EQ(runtime_.get_instance_state("battle_dc"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime_.get_instance_state("battle_dc"), v2::realtime::InstanceState::kFinished);
 
     // Verify settlement contains both players (even the disconnected one)
     ASSERT_FALSE(captured_settlement_.empty());
@@ -330,12 +309,10 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
     auto alice = make_player("alice");
     auto bob = make_player("bob");
 
-    runtime_.create_instance("battle_fields", "room_fields", "tank",
-                             {alice, bob}, 33, 5);
+    runtime_.create_instance("battle_fields", "room_fields", "tank", {alice, bob}, 33, 5);
 
     // Alice shoots bob to generate kills/damage
-    runtime_.submit_input(
-        make_fire_input("battle_fields", "alice", 1, 0));  // fire up
+    runtime_.submit_input(make_fire_input("battle_fields", "alice", 1, 0)); // fire up
 
     runtime_.tick_instance("battle_fields", 1, base_time_);
     runtime_.tick_instance("battle_fields", 2, base_time_ + 33);
@@ -344,8 +321,7 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
     runtime_.tick_instance("battle_fields", 5, base_time_ + 132);
 
     // Battle should be finished by now (max_frames=5 from frame_limit)
-    EXPECT_EQ(runtime_.get_instance_state("battle_fields"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime_.get_instance_state("battle_fields"), v2::realtime::InstanceState::kFinished);
 
     // Parse settlement
     ASSERT_FALSE(captured_settlement_.empty()) << "settlement was captured";
@@ -435,8 +411,7 @@ TEST_F(TankBattleE2ETest, ReconnectAfterWindowExpired) {
     auto bob = make_player("bob");
 
     // No max_frames (0 = unlimited), short resume window
-    runtime_.create_instance("battle_expired", "room_expired", "tank",
-                             {alice, bob}, 33, 0, 1);
+    runtime_.create_instance("battle_expired", "room_expired", "tank", {alice, bob}, 33, 0, 1);
 
     // Tick twice so instance has some state
     runtime_.tick_instance("battle_expired", 1, base_time_);
@@ -454,8 +429,7 @@ TEST_F(TankBattleE2ETest, ReconnectAfterWindowExpired) {
     // After destruction, resume snapshot should be empty (instance not found)
     auto snap_after = runtime_.get_resume_snapshot("battle_expired", "alice");
     EXPECT_TRUE(snap_after.payload.empty()) << "resume should fail after window expired";
-    EXPECT_EQ(runtime_.get_instance_state("battle_expired"),
-              v2::realtime::InstanceState::kClosed);
+    EXPECT_EQ(runtime_.get_instance_state("battle_expired"), v2::realtime::InstanceState::kClosed);
 }
 
-}  // anonymous namespace
+} // anonymous namespace

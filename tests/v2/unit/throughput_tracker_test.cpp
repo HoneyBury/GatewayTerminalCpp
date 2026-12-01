@@ -26,7 +26,7 @@ TEST(ThroughputTrackerTest, RecordIncrementsCount) {
 }
 
 TEST(ThroughputTrackerTest, RateComputation) {
-    ThroughputTracker t(2, 4);  // 2-second window
+    ThroughputTracker t(2, 4); // 2-second window
 
     // Record 100 messages — should show ~50/s rate
     for (int i = 0; i < 100; ++i) {
@@ -50,7 +50,7 @@ TEST(ThroughputTrackerTest, ResetClearsAll) {
 }
 
 TEST(ThroughputTrackerTest, WindowSlidingReducesRate) {
-    ThroughputTracker t(1, 10);  // 1-second window, 10 buckets = 100ms each
+    ThroughputTracker t(1, 10); // 1-second window, 10 buckets = 100ms each
 
     // Record and wait for the window to slide
     t.record(50);
@@ -74,5 +74,5 @@ TEST(ThroughputTrackerTest, LargeBurstDoesNotCrash) {
     EXPECT_GT(snap.rate_per_second, 0.0);
 }
 
-}  // namespace
-}  // namespace v2::benchmark
+} // namespace
+} // namespace v2::benchmark

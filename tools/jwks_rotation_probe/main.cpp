@@ -105,15 +105,13 @@ Json jwk_from_public_key(const std::string& kid, const std::string& public_key_p
     using KeyPtr = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
     using BnPtr = std::unique_ptr<BIGNUM, decltype(&BN_free)>;
 
-    BioPtr bio(BIO_new_mem_buf(public_key_pem.data(),
-                               static_cast<int>(public_key_pem.size())),
+    BioPtr bio(BIO_new_mem_buf(public_key_pem.data(), static_cast<int>(public_key_pem.size())),
                BIO_free);
     KeyPtr key(bio ? PEM_read_bio_PUBKEY(bio.get(), nullptr, nullptr, nullptr) : nullptr,
                EVP_PKEY_free);
     BIGNUM* raw_modulus = nullptr;
     BIGNUM* raw_exponent = nullptr;
-    if (!key ||
-        EVP_PKEY_get_bn_param(key.get(), OSSL_PKEY_PARAM_RSA_N, &raw_modulus) != 1 ||
+    if (!key || EVP_PKEY_get_bn_param(key.get(), OSSL_PKEY_PARAM_RSA_N, &raw_modulus) != 1 ||
         EVP_PKEY_get_bn_param(key.get(), OSSL_PKEY_PARAM_RSA_E, &raw_exponent) != 1) {
         BN_free(raw_modulus);
         BN_free(raw_exponent);
@@ -153,10 +151,8 @@ Json metrics_json(const v2::auth::JwtKeyResolverMetrics& metrics) {
     };
 }
 
-v2::auth::JwtValidator signer(const std::string& public_key,
-                              const std::string& private_key,
-                              const std::string& kid,
-                              const std::string& issuer,
+v2::auth::JwtValidator signer(const std::string& public_key, const std::string& private_key,
+                              const std::string& kid, const std::string& issuer,
                               const std::string& audience) {
     return v2::auth::JwtValidator({
         .secret = {},
@@ -170,7 +166,7 @@ v2::auth::JwtValidator signer(const std::string& public_key,
     });
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     Arguments arguments;
@@ -184,9 +180,8 @@ int main(int argc, char** argv) {
     std::vector<Json> checks;
     Json phase_metrics = Json::object();
     auto add_check = [&](std::string name, bool passed, std::string detail) {
-        checks.push_back({{"name", std::move(name)},
-                          {"passed", passed},
-                          {"detail", std::move(detail)}});
+        checks.push_back(
+            {{"name", std::move(name)}, {"passed", passed}, {"detail", std::move(detail)}});
     };
 
     try {
@@ -211,8 +206,8 @@ int main(int argc, char** argv) {
             .max_response_bytes = 1024U * 1024U,
         };
         auto now = Clock::now();
-        auto resolver = std::make_shared<v2::auth::JwksKeyResolver>(
-            v2::auth::JwksKeyResolver::Options{
+        auto resolver =
+            std::make_shared<v2::auth::JwksKeyResolver>(v2::auth::JwksKeyResolver::Options{
                 .fetcher = [http] { return v2::auth::fetch_jwks_document(http); },
                 .now = [&now] { return now; },
                 .ttl = std::chrono::seconds(300),
@@ -231,10 +226,10 @@ int main(int argc, char** argv) {
             .require_expiration = true,
             .signing_kid = {},
         });
-        const auto epoch = static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::seconds>(
-                std::chrono::system_clock::now().time_since_epoch())
-                .count());
+        const auto epoch =
+            static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+                                           std::chrono::system_clock::now().time_since_epoch())
+                                           .count());
         const v2::auth::JwtPayload payload{
             .sub = "rotation-probe",
             .iss = {},
@@ -245,12 +240,12 @@ int main(int argc, char** argv) {
             .exp = epoch + 3600,
             .extra = Json::object(),
         };
-        const auto old_token = signer(old_public, old_private, "old-2026",
-                                      arguments.issuer, arguments.audience)
-                                   .generate(payload);
-        const auto new_token = signer(new_public, new_private, "new-2026",
-                                      arguments.issuer, arguments.audience)
-                                   .generate(payload);
+        const auto old_token =
+            signer(old_public, old_private, "old-2026", arguments.issuer, arguments.audience)
+                .generate(payload);
+        const auto new_token =
+            signer(new_public, new_private, "new-2026", arguments.issuer, arguments.audience)
+                .generate(payload);
         add_check("tokens-generated-in-memory", !old_token.empty() && !new_token.empty(),
                   "two RS256 kid-specific tokens were generated without persistence");
 
@@ -276,12 +271,10 @@ int main(int argc, char** argv) {
         add_check("new-only:new-token-accepted", new_only.valid,
                   new_only.valid ? "accepted" : new_only.error);
         add_check("new-only:old-token-rejected",
-                  !retired_old.valid && retired_old.error == "unknown_kid",
-                  retired_old.error);
+                  !retired_old.valid && retired_old.error == "unknown_kid", retired_old.error);
 
         const auto wrong_issuer_token = signer(new_public, new_private, "new-2026",
-                                               arguments.issuer + "/wrong",
-                                               arguments.audience)
+                                               arguments.issuer + "/wrong", arguments.audience)
                                             .generate(payload);
         const auto wrong_issuer = verifier.validate(wrong_issuer_token);
         add_check("claims:issuer-remains-enforced",
@@ -290,10 +283,9 @@ int main(int argc, char** argv) {
 
         auto wrong_audience_payload = payload;
         wrong_audience_payload.aud = arguments.audience + "-wrong";
-        const auto wrong_audience_token = signer(new_public, new_private, "new-2026",
-                                                 arguments.issuer,
-                                                 arguments.audience)
-                                              .generate(wrong_audience_payload);
+        const auto wrong_audience_token =
+            signer(new_public, new_private, "new-2026", arguments.issuer, arguments.audience)
+                .generate(wrong_audience_payload);
         const auto wrong_audience = verifier.validate(wrong_audience_token);
         add_check("claims:audience-remains-enforced",
                   !wrong_audience.valid && wrong_audience.error == "invalid_audience",
@@ -316,8 +308,7 @@ int main(int argc, char** argv) {
         const auto stale_metrics = resolver->metrics();
         add_check("outage:stale-grace-accepts-current-key",
                   stale_result.valid && stale_metrics.snapshot_stale,
-                  stale_result.valid ? "accepted from bounded stale snapshot"
-                                     : stale_result.error);
+                  stale_result.valid ? "accepted from bounded stale snapshot" : stale_result.error);
         phase_metrics["stale_grace"] = metrics_json(stale_metrics);
 
         now += std::chrono::seconds(600);
@@ -379,8 +370,7 @@ int main(int argc, char** argv) {
             http_rejected = true;
         }
         add_check("policy:production-http-rejected", http_rejected,
-                  http_rejected ? "rejected before network access"
-                                : "unsafe HTTP was accepted");
+                  http_rejected ? "rejected before network access" : "unsafe HTTP was accepted");
 
         auto wrong_host = http;
         wrong_host.allowed_hosts = {"not-localhost.invalid"};
@@ -410,16 +400,13 @@ int main(int argc, char** argv) {
         add_check("probe:fatal", false, error.what());
     }
 
-    const auto failed = static_cast<std::size_t>(
-        std::count_if(checks.begin(), checks.end(),
-                      [](const Json& check) { return !check.value("passed", false); }));
+    const auto failed =
+        static_cast<std::size_t>(std::count_if(checks.begin(), checks.end(), [](const Json& check) {
+            return !check.value("passed", false);
+        }));
     const Json summary{
-        {"probe_summary_version", 1},
-        {"overall_pass", failed == 0},
-        {"passed", failed == 0},
-        {"total_checks", checks.size()},
-        {"failed_checks", failed},
-        {"checks", checks},
+        {"probe_summary_version", 1},     {"overall_pass", failed == 0}, {"passed", failed == 0},
+        {"total_checks", checks.size()},  {"failed_checks", failed},     {"checks", checks},
         {"phase_metrics", phase_metrics},
     };
     try {
@@ -433,7 +420,7 @@ int main(int argc, char** argv) {
         std::cerr << "jwks rotation probe summary error: " << error.what() << '\n';
         return 2;
     }
-    std::cout << "JWKS rotation probe: " << (failed == 0 ? "PASS" : "FAIL")
-              << " (" << checks.size() - failed << '/' << checks.size() << " checks)\n";
+    std::cout << "JWKS rotation probe: " << (failed == 0 ? "PASS" : "FAIL") << " ("
+              << checks.size() - failed << '/' << checks.size() << " checks)\n";
     return failed == 0 ? 0 : 1;
 }

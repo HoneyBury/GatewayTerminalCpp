@@ -1,8 +1,8 @@
 // v3.4.0: Projectile/AoE system unit tests
-#include <gtest/gtest.h>
-#include "v2/ecs/world.h"
-#include "v2/battle/runtime_components.h"
 #include "v2/battle/game_systems.h"
+#include "v2/battle/runtime_components.h"
+#include "v2/ecs/world.h"
+#include <gtest/gtest.h>
 
 using namespace v2::ecs;
 using namespace v2::battle;
@@ -10,22 +10,21 @@ using namespace v2::battle;
 namespace {
 
 // Helper: set position on an entity
-void set_pos(v2::ecs::World& world, v2::ecs::EntityHandle entity,
-             std::int32_t x, std::int32_t y) {
+void set_pos(v2::ecs::World& world, v2::ecs::EntityHandle entity, std::int32_t x, std::int32_t y) {
     auto& pos = world.add_component<PositionComponent>(entity);
     pos.x = x;
     pos.y = y;
 }
 
 // Helper: set health on an entity
-void set_hp(v2::ecs::World& world, v2::ecs::EntityHandle entity,
-            std::int32_t hp, std::int32_t max_hp) {
+void set_hp(v2::ecs::World& world, v2::ecs::EntityHandle entity, std::int32_t hp,
+            std::int32_t max_hp) {
     auto& health = world.add_component<HealthComponent>(entity);
     health.hp = hp;
     health.max_hp = max_hp;
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ─── Basic spawning ─────────────────────────────────────────────────────────
 
@@ -35,13 +34,12 @@ TEST(ProjectileSystemTest, SpawnProjectileCreatesEntity) {
     auto source = world.create_entity();
     set_pos(world, source, 0, 0);
 
-    auto& proj = ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        0, 0, 100, 0,
-        10,   // damage
-        50,   // speed
-        0,    // no AoE
-        0);   // no DoT
+    auto& proj =
+        ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 0, 0, 100, 0,
+                                           10, // damage
+                                           50, // speed
+                                           0,  // no AoE
+                                           0); // no DoT
 
     EXPECT_TRUE(proj.active);
     EXPECT_EQ(proj.current_frame, 0U);
@@ -62,10 +60,8 @@ TEST(ProjectileSystemTest, SpawnProjectileCreatesPositionComponent) {
     auto source = world.create_entity();
     set_pos(world, source, 5, 5);
 
-    auto& proj = ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        10, 20, 100, 200,
-        10, 50);
+    auto& proj = ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 10, 20,
+                                                    100, 200, 10, 50);
 
     // The source entity position is separate from the projectile start position
     auto* source_pos = world.get_component<PositionComponent>(source);
@@ -90,13 +86,12 @@ TEST(ProjectileSystemTest, ProjectileMovesTowardTarget) {
     set_pos(world, source, 0, 0);
 
     // Spawn projectile from (0,0) to (100,0) with speed 50
-    auto& proj = ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        0, 0, 100, 0,
-        10,   // damage
-        50,   // speed (distance per frame)
-        0,    // no AoE
-        0);   // no DoT
+    auto& proj =
+        ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 0, 0, 100, 0,
+                                           10, // damage
+                                           50, // speed (distance per frame)
+                                           0,  // no AoE
+                                           0); // no DoT
 
     EXPECT_TRUE(proj.active);
     EXPECT_EQ(proj.current_frame, 0U);
@@ -116,9 +111,8 @@ TEST(ProjectileSystemTest, ProjectileArrivesAfterEnoughFrames) {
     auto& part = world.add_component<BattleParticipantComponent>(target);
     part.user_id = "bob";
 
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        0, 0, 150, 0, 10, 50);
+    ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 0, 0, 150, 0, 10,
+                                       50);
 
     // Frame 1: traveled 50/150, not yet arrived
     FrameContext fc1{.frame_number = 1};
@@ -135,7 +129,7 @@ TEST(ProjectileSystemTest, ProjectileArrivesAfterEnoughFrames) {
     // Verify target took damage
     auto* health = world.get_component<HealthComponent>(target);
     ASSERT_NE(health, nullptr);
-    EXPECT_EQ(health->hp, 90);  // 100 - 10
+    EXPECT_EQ(health->hp, 90); // 100 - 10
 }
 
 TEST(ProjectileSystemTest, ProjectileArrivesExactlyAtDistance) {
@@ -152,9 +146,8 @@ TEST(ProjectileSystemTest, ProjectileArrivesExactlyAtDistance) {
     part.user_id = "bob";
 
     // Distance = 50, speed = 50 => arrives in 1 frame
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        0, 0, 50, 0, 10, 50);
+    ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 0, 0, 50, 0, 10,
+                                       50);
 
     FrameContext fc1{.frame_number = 1};
     world.tick(fc1);
@@ -180,9 +173,8 @@ TEST(ProjectileSystemTest, ProjectileMissesIfTargetMoves) {
     part.user_id = "bob";
 
     // Projectile aimed at (150, 0) where bob starts
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        0, 0, 150, 0, 10, 50);
+    ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 0, 0, 150, 0, 10,
+                                       50);
 
     // Bob moves to (200, 0) before projectile arrives
     FrameContext fc1{.frame_number = 1};
@@ -203,7 +195,7 @@ TEST(ProjectileSystemTest, ProjectileMissesIfTargetMoves) {
     // bob by user_id and deals damage regardless of position.
     auto* health = world.get_component<HealthComponent>(target);
     ASSERT_NE(health, nullptr);
-    EXPECT_EQ(health->hp, 90);  // Projectile hits bob by user_id lookup
+    EXPECT_EQ(health->hp, 90); // Projectile hits bob by user_id lookup
 }
 
 // ─── AoE ────────────────────────────────────────────────────────────────────
@@ -238,13 +230,11 @@ TEST(ProjectileSystemTest, AoEProjectileDamagesMultipleTargets) {
     part3.user_id = "dave";
 
     // AoE projectile aimed at (100, 100), radius 10, speed 50
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_aoe", "alice", "",
-        0, 0, 100, 100,
-        10,   // damage
-        50,   // speed
-        10,   // aoe_radius
-        0);   // no DoT
+    ProjectileSystem::spawn_projectile(world, source, "proj_aoe", "alice", "", 0, 0, 100, 100,
+                                       10, // damage
+                                       50, // speed
+                                       10, // aoe_radius
+                                       0); // no DoT
 
     // Need 4 frames to travel 200 distance at speed 50
     FrameContext fc;
@@ -283,10 +273,8 @@ TEST(ProjectileSystemTest, AoEProjectileRespectsRadius) {
     auto& part_out = world.add_component<BattleParticipantComponent>(target_out);
     part_out.user_id = "charlie";
 
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_aoe", "alice", "",
-        0, 0, 100, 100,
-        10, 50, 10, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_aoe", "alice", "", 0, 0, 100, 100, 10,
+                                       50, 10, 0);
 
     FrameContext fc;
     for (uint32_t f = 1; f <= 4; ++f) {
@@ -316,13 +304,11 @@ TEST(ProjectileSystemTest, DamageOverTimeAppliedAndTicks) {
     part.user_id = "bob";
 
     // DoT projectile: damage=10, duration=3 ticks
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_dot", "alice", "bob",
-        0, 0, 50, 0,
-        10,   // damage
-        50,   // speed
-        0,    // no AoE
-        3);   // 3 DoT ticks
+    ProjectileSystem::spawn_projectile(world, source, "proj_dot", "alice", "bob", 0, 0, 50, 0,
+                                       10, // damage
+                                       50, // speed
+                                       0,  // no AoE
+                                       3); // 3 DoT ticks
 
     // Frame 1: projectile arrives (dist=50, speed=50)
     FrameContext fc1{.frame_number = 1};
@@ -331,7 +317,7 @@ TEST(ProjectileSystemTest, DamageOverTimeAppliedAndTicks) {
     // After arrival: 10 initial damage + DamageOverlayComponent added
     auto* health = world.get_component<HealthComponent>(target);
     ASSERT_NE(health, nullptr);
-    EXPECT_EQ(health->hp, 90);  // 100 - 10 initial
+    EXPECT_EQ(health->hp, 90); // 100 - 10 initial
 
     auto* dot = world.get_component<DamageOverlayComponent>(target);
     ASSERT_NE(dot, nullptr);
@@ -341,23 +327,23 @@ TEST(ProjectileSystemTest, DamageOverTimeAppliedAndTicks) {
     // Frames 2-4: 3 DoT ticks
     FrameContext fc2{.frame_number = 2};
     world.tick(fc2);
-    EXPECT_EQ(health->hp, 80);  // 90 - 10
+    EXPECT_EQ(health->hp, 80); // 90 - 10
     EXPECT_EQ(dot->remaining_ticks, 2U);
 
     FrameContext fc3{.frame_number = 3};
     world.tick(fc3);
-    EXPECT_EQ(health->hp, 70);  // 80 - 10
+    EXPECT_EQ(health->hp, 70); // 80 - 10
     EXPECT_EQ(dot->remaining_ticks, 1U);
 
     FrameContext fc4{.frame_number = 4};
     world.tick(fc4);
-    EXPECT_EQ(health->hp, 60);  // 70 - 10
+    EXPECT_EQ(health->hp, 60); // 70 - 10
     EXPECT_EQ(dot->remaining_ticks, 0U);
 
     // Frame 5: DoT expired, component removed
     FrameContext fc5{.frame_number = 5};
     world.tick(fc5);
-    EXPECT_EQ(health->hp, 60);  // no more damage
+    EXPECT_EQ(health->hp, 60); // no more damage
     dot = world.get_component<DamageOverlayComponent>(target);
     EXPECT_EQ(dot, nullptr);
 }
@@ -382,10 +368,8 @@ TEST(ProjectileSystemTest, DamageOverTimeWithAoE) {
     part2.user_id = "charlie";
 
     // AoE + DoT: radius 10, damage 5, 2 DoT ticks
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_aoe_dot", "alice", "",
-        0, 0, 100, 100,
-        5, 50, 10, 2);
+    ProjectileSystem::spawn_projectile(world, source, "proj_aoe_dot", "alice", "", 0, 0, 100, 100,
+                                       5, 50, 10, 2);
 
     // Arrival at frame 4 (dist=200, speed=50)
     for (uint32_t f = 1; f <= 4; ++f) {
@@ -398,8 +382,8 @@ TEST(ProjectileSystemTest, DamageOverTimeWithAoE) {
     auto* h2 = world.get_component<HealthComponent>(target2);
     ASSERT_NE(h1, nullptr);
     ASSERT_NE(h2, nullptr);
-    EXPECT_EQ(h1->hp, 95);  // 100 - 5 initial
-    EXPECT_EQ(h2->hp, 95);  // 100 - 5 initial
+    EXPECT_EQ(h1->hp, 95); // 100 - 5 initial
+    EXPECT_EQ(h2->hp, 95); // 100 - 5 initial
 
     // Both have DoT components
     auto* dot1 = world.get_component<DamageOverlayComponent>(target1);
@@ -412,23 +396,23 @@ TEST(ProjectileSystemTest, DamageOverTimeWithAoE) {
     // Tick 1 more frame: first DoT tick
     FrameContext fc5{.frame_number = 5};
     world.tick(fc5);
-    EXPECT_EQ(h1->hp, 90);  // 95 - 5
-    EXPECT_EQ(h2->hp, 90);  // 95 - 5
+    EXPECT_EQ(h1->hp, 90); // 95 - 5
+    EXPECT_EQ(h2->hp, 90); // 95 - 5
     EXPECT_EQ(dot1->remaining_ticks, 1U);
     EXPECT_EQ(dot2->remaining_ticks, 1U);
 
     // Tick another frame: second and final DoT tick
     FrameContext fc6{.frame_number = 6};
     world.tick(fc6);
-    EXPECT_EQ(h1->hp, 85);  // 90 - 5
-    EXPECT_EQ(h2->hp, 85);  // 90 - 5
+    EXPECT_EQ(h1->hp, 85); // 90 - 5
+    EXPECT_EQ(h2->hp, 85); // 90 - 5
     EXPECT_EQ(dot1->remaining_ticks, 0U);
     EXPECT_EQ(dot2->remaining_ticks, 0U);
 
     // Tick again: DoT expired and removed
     FrameContext fc7{.frame_number = 7};
     world.tick(fc7);
-    EXPECT_EQ(h1->hp, 85);  // no more damage
+    EXPECT_EQ(h1->hp, 85); // no more damage
     EXPECT_EQ(h2->hp, 85);
     dot1 = world.get_component<DamageOverlayComponent>(target1);
     dot2 = world.get_component<DamageOverlayComponent>(target2);
@@ -452,10 +436,8 @@ TEST(ProjectileSystemTest, ProjectileInterpolatesPosition) {
     // another for the projectile, the projectile entity.id should be 2.
     // Instead of relying on this, let's use a different approach: iterate
     // the world to find the projectile entity.
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_1", "alice", "bob",
-        0, 0, 100, 0,
-        10, 30, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_1", "alice", "bob", 0, 0, 100, 0, 10,
+                                       30, 0, 0);
 
     // Frame 1: progressed 30/100 = 0.3 => position should be (30, 0)
     FrameContext fc1{.frame_number = 1};
@@ -508,10 +490,8 @@ TEST(ProjectileSystemTest, ProjectileInterpolatesDiagonal) {
     set_pos(world, source, 0, 0);
 
     // Diagonal: from (0,0) to (30, 40), total Manhattan dist = 70, speed = 35
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_diag", "alice", "bob",
-        0, 0, 30, 40,
-        10, 35, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_diag", "alice", "bob", 0, 0, 30, 40, 10,
+                                       35, 0, 0);
 
     // Frame 1: progressed 35/70 = 0.5 => position should be (15, 20)
     FrameContext fc1{.frame_number = 1};
@@ -549,10 +529,8 @@ TEST(ProjectileSystemTest, InactiveProjectileDoesNotMove) {
     auto source = world.create_entity();
     set_pos(world, source, 0, 0);
 
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_inactive", "alice", "bob",
-        0, 0, 100, 0,
-        10, 50, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_inactive", "alice", "bob", 0, 0, 100, 0,
+                                       10, 50, 0, 0);
 
     // Find and deactivate the projectile
     v2::ecs::EntityHandle proj_handle{};
@@ -599,10 +577,8 @@ TEST(ProjectileSystemTest, InactiveProjectileDoesNotDamage) {
     auto& part = world.add_component<BattleParticipantComponent>(target);
     part.user_id = "bob";
 
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_dmg", "alice", "bob",
-        0, 0, 100, 0,
-        10, 50, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_dmg", "alice", "bob", 0, 0, 100, 0, 10,
+                                       50, 0, 0);
 
     // Find and deactivate before it arrives
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(&world);
@@ -641,10 +617,8 @@ TEST(ProjectileSystemTest, ZeroDistanceProjectileArrivesImmediately) {
     part.user_id = "bob";
 
     // Zero distance projectile
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_zero", "alice", "bob",
-        0, 0, 0, 0,
-        10, 50, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_zero", "alice", "bob", 0, 0, 0, 0, 10,
+                                       50, 0, 0);
 
     FrameContext fc1{.frame_number = 1};
     world.tick(fc1);
@@ -668,10 +642,8 @@ TEST(ProjectileSystemTest, ProjectileWithNonExistentTarget) {
     part.user_id = "somebody_else";
 
     // Projectile targets "bob" who doesn't exist
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_miss", "alice", "bob",
-        0, 0, 100, 0,
-        10, 50, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_miss", "alice", "bob", 0, 0, 100, 0, 10,
+                                       50, 0, 0);
 
     // Tick past arrival
     for (uint32_t f = 1; f <= 5; ++f) {
@@ -681,7 +653,7 @@ TEST(ProjectileSystemTest, ProjectileWithNonExistentTarget) {
 
     // Nobody named "bob" exists, so no damage should be dealt
     auto* health = world.get_component<HealthComponent>(target);
-    EXPECT_EQ(health->hp, 100);  // "somebody_else" is unharmed
+    EXPECT_EQ(health->hp, 100); // "somebody_else" is unharmed
 
     // Projectile should be inactive
     bool found_active = false;
@@ -711,16 +683,14 @@ TEST(ProjectileSystemTest, DamageDoesNotGoBelowZero) {
     part.user_id = "bob";
 
     // Projectile with damage > target HP
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_overkill", "alice", "bob",
-        0, 0, 50, 0,
-        10, 50, 0, 0);
+    ProjectileSystem::spawn_projectile(world, source, "proj_overkill", "alice", "bob", 0, 0, 50, 0,
+                                       10, 50, 0, 0);
 
     FrameContext fc1{.frame_number = 1};
     world.tick(fc1);
 
     auto* health = world.get_component<HealthComponent>(target);
-    EXPECT_EQ(health->hp, 0);   // clamped to 0, not -5
+    EXPECT_EQ(health->hp, 0); // clamped to 0, not -5
 }
 
 TEST(ProjectileSystemTest, DoTDamageDoesNotGoBelowZero) {
@@ -737,10 +707,8 @@ TEST(ProjectileSystemTest, DoTDamageDoesNotGoBelowZero) {
     part.user_id = "bob";
 
     // DoT: 10 initial + 3 ticks of 10 = 40 total, but target has 12 HP
-    ProjectileSystem::spawn_projectile(
-        world, source, "proj_dot_overkill", "alice", "bob",
-        0, 0, 50, 0,
-        10, 50, 0, 3);
+    ProjectileSystem::spawn_projectile(world, source, "proj_dot_overkill", "alice", "bob", 0, 0, 50,
+                                       0, 10, 50, 0, 3);
 
     // Frame 1: arrive, deal 10 initial damage => hp = 2
     FrameContext fc1{.frame_number = 1};

@@ -10,9 +10,7 @@
 namespace v2::gateway {
 
 JsonFileBattleDataStore::JsonFileBattleDataStore(std::filesystem::path dir)
-    : dir_(std::move(dir)),
-      replay_dir_(dir_ / "replays"),
-      result_dir_(dir_ / "results"),
+    : dir_(std::move(dir)), replay_dir_(dir_ / "replays"), result_dir_(dir_ / "results"),
       snapshot_dir_(dir_ / "snapshots") {
     std::filesystem::create_directories(replay_dir_);
     std::filesystem::create_directories(result_dir_);
@@ -146,4 +144,4 @@ std::optional<std::string> JsonFileBattleDataStore::load_snapshot(const std::str
     return std::nullopt;
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

@@ -23,7 +23,7 @@ struct LoadEvidenceSnapshot {
 };
 
 class LoadEvidence {
-public:
+  public:
     using Clock = std::chrono::steady_clock;
 
     explicit LoadEvidence(std::size_t target_clients, Clock::time_point run_started = Clock::now())
@@ -40,7 +40,8 @@ public:
     bool on_authenticated(Clock::time_point now = Clock::now()) noexcept {
         const auto active = active_clients_.fetch_add(1, std::memory_order_relaxed) + 1;
         update_peak(active);
-        const auto authenticated = authenticated_clients_.fetch_add(1, std::memory_order_relaxed) + 1;
+        const auto authenticated =
+            authenticated_clients_.fetch_add(1, std::memory_order_relaxed) + 1;
         if (authenticated != target_clients_) {
             return false;
         }
@@ -69,15 +70,16 @@ public:
             return;
         }
         auto expected = std::int64_t{0};
-        (void)measurement_finished_ns_.compare_exchange_strong(
-            expected, to_ns(now), std::memory_order_relaxed);
+        (void)measurement_finished_ns_.compare_exchange_strong(expected, to_ns(now),
+                                                               std::memory_order_relaxed);
     }
 
     [[nodiscard]] bool measurement_started() const noexcept {
         return measurement_started_.load(std::memory_order_acquire);
     }
 
-    [[nodiscard]] LoadEvidenceSnapshot snapshot(Clock::time_point now = Clock::now()) const noexcept {
+    [[nodiscard]] LoadEvidenceSnapshot
+    snapshot(Clock::time_point now = Clock::now()) const noexcept {
         const auto started_ns = measurement_started_ns_.load(std::memory_order_relaxed);
         auto finished_ns = measurement_finished_ns_.load(std::memory_order_relaxed);
         if (finished_ns == 0 && started_ns != 0) {
@@ -99,9 +101,10 @@ public:
         };
     }
 
-private:
+  private:
     static std::int64_t to_ns(Clock::time_point value) noexcept {
-        return std::chrono::duration_cast<std::chrono::nanoseconds>(value.time_since_epoch()).count();
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(value.time_since_epoch())
+            .count();
     }
 
     static double seconds(std::int64_t nanoseconds) noexcept {
@@ -111,7 +114,7 @@ private:
     void update_peak(std::size_t active) noexcept {
         auto peak = peak_active_clients_.load(std::memory_order_relaxed);
         while (active > peak && !peak_active_clients_.compare_exchange_weak(
-                                  peak, active, std::memory_order_relaxed)) {
+                                    peak, active, std::memory_order_relaxed)) {
         }
     }
 
@@ -129,4 +132,4 @@ private:
     std::atomic<bool> measurement_started_{false};
 };
 
-}  // namespace v2::gateway_pressure
+} // namespace v2::gateway_pressure

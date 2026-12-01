@@ -11,13 +11,11 @@ namespace v2::persistence {
 // Construction / Destruction
 // -----------------------------------------------------------------------
 
-WriteBehindEngine::WriteBehindEngine(Options opts)
-    : opts_(std::move(opts)) {
+WriteBehindEngine::WriteBehindEngine(Options opts) : opts_(std::move(opts)) {
     worker_ = std::thread(&WriteBehindEngine::worker_loop, this);
 }
 
-WriteBehindEngine::WriteBehindEngine()
-    : WriteBehindEngine(Options{}) {}
+WriteBehindEngine::WriteBehindEngine() : WriteBehindEngine(Options{}) {}
 
 WriteBehindEngine::~WriteBehindEngine() {
     // Try to drain remaining work with a generous timeout.
@@ -34,11 +32,12 @@ WriteBehindEngine::~WriteBehindEngine() {
 // -----------------------------------------------------------------------
 
 bool WriteBehindEngine::try_push(std::function<bool()> task) {
-    if (!task) return false;
+    if (!task)
+        return false;
 
     std::lock_guard lock(mutex_);
     if (queue_.size() >= opts_.max_queue_size) {
-        return false;  // backpressure
+        return false; // backpressure
     }
 
     const auto now = std::chrono::steady_clock::now();
@@ -66,9 +65,7 @@ void WriteBehindEngine::push(std::function<bool()> task) {
 
 void WriteBehindEngine::flush() {
     std::unique_lock lock(mutex_);
-    cv_.wait(lock, [this] {
-        return queue_.empty() && worker_idle_;
-    });
+    cv_.wait(lock, [this] { return queue_.empty() && worker_idle_; });
 }
 
 std::uint64_t WriteBehindEngine::drain(std::chrono::milliseconds timeout) {
@@ -76,18 +73,14 @@ std::uint64_t WriteBehindEngine::drain(std::chrono::milliseconds timeout) {
     std::unique_lock lock(mutex_);
 
     // Wait for the worker to finish whatever it is doing, up to the deadline.
-    cv_.wait_until(lock, deadline, [this] {
-        return queue_.empty() && worker_idle_;
-    });
+    cv_.wait_until(lock, deadline, [this] { return queue_.empty() && worker_idle_; });
 
     // Discard whatever is left.
     const std::uint64_t dropped = queue_.size();
     if (dropped > 0) {
         dropped_count_ += dropped;
         queue_.clear();
-        spdlog::warn(
-            "[WriteBehindEngine] drain timeout -- discarded {} pending tasks",
-            dropped);
+        spdlog::warn("[WriteBehindEngine] drain timeout -- discarded {} pending tasks", dropped);
     }
     return dropped;
 }
@@ -106,9 +99,7 @@ WriteBehindMetrics WriteBehindEngine::get_metrics() const {
     m.fail_count = fail_count_;
     m.degraded = degraded_;
     if (latency_samples_ > 0) {
-        m.avg_latency_ms = std::chrono::duration<double, std::milli>(
-                               total_latency_)
-                               .count() /
+        m.avg_latency_ms = std::chrono::duration<double, std::milli>(total_latency_).count() /
                            static_cast<double>(latency_samples_);
     }
     return m;
@@ -123,7 +114,8 @@ std::chrono::milliseconds WriteBehindEngine::retry_delay(int attempt) const {
     auto d = opts_.base_retry_delay;
     for (int i = 0; i < attempt; ++i) {
         d *= 2;
-        if (d >= opts_.max_retry_delay) return opts_.max_retry_delay;
+        if (d >= opts_.max_retry_delay)
+            return opts_.max_retry_delay;
     }
     return d;
 }
@@ -136,8 +128,10 @@ void WriteBehindEngine::worker_loop() {
 
             // Wait until there is a task that is ready to process.
             cv_.wait(lock, [this] {
-                if (!running_) return true;
-                if (queue_.empty()) return false;
+                if (!running_)
+                    return true;
+                if (queue_.empty())
+                    return false;
                 return queue_.front().ready_at <= std::chrono::steady_clock::now();
             });
 
@@ -145,7 +139,7 @@ void WriteBehindEngine::worker_loop() {
                 return;
             }
             if (queue_.empty()) {
-                continue;  // spurious wake
+                continue; // spurious wake
             }
 
             // Check if the front task is actually ready (it should be, but
@@ -187,17 +181,15 @@ void WriteBehindEngine::worker_loop() {
                     .enqueued_at = entry.enqueued_at,
                 });
                 ++retry_count_;
-                spdlog::warn(
-                    "[WriteBehindEngine] task failed, retry {}/{} in {}ms",
-                    attempt + 1, opts_.max_retries, delay.count());
+                spdlog::warn("[WriteBehindEngine] task failed, retry {}/{} in {}ms", attempt + 1,
+                             opts_.max_retries, delay.count());
             } else {
                 // No retries left -- drop the task and enter degraded mode.
                 ++dropped_count_;
                 degraded_ = true;
-                spdlog::error(
-                    "[WriteBehindEngine] task dropped after {} retries -- "
-                    "entering degraded mode",
-                    opts_.max_retries);
+                spdlog::error("[WriteBehindEngine] task dropped after {} retries -- "
+                              "entering degraded mode",
+                              opts_.max_retries);
             }
 
             worker_idle_ = true;
@@ -205,12 +197,11 @@ void WriteBehindEngine::worker_loop() {
             // Exit degraded mode when the queue has drained enough.
             if (degraded_ && queue_.size() < opts_.degradation_threshold) {
                 degraded_ = false;
-                spdlog::info(
-                    "[WriteBehindEngine] queue drained, exiting degraded mode");
+                spdlog::info("[WriteBehindEngine] queue drained, exiting degraded mode");
             }
         }
         cv_.notify_all();
     }
 }
 
-}  // namespace v2::persistence
+} // namespace v2::persistence

@@ -11,11 +11,12 @@ namespace v3::persistence {
 PooledConnection::PooledConnection(RedisClient* client, RedisConnectionPool* pool)
     : client_(client), pool_(pool) {}
 
-PooledConnection::~PooledConnection() { release(); }
+PooledConnection::~PooledConnection() {
+    release();
+}
 
 PooledConnection::PooledConnection(PooledConnection&& other) noexcept
-    : client_(std::exchange(other.client_, nullptr))
-    , pool_(std::exchange(other.pool_, nullptr)) {}
+    : client_(std::exchange(other.client_, nullptr)), pool_(std::exchange(other.pool_, nullptr)) {}
 
 PooledConnection& PooledConnection::operator=(PooledConnection&& other) noexcept {
     if (this != &other) {
@@ -36,8 +37,7 @@ void PooledConnection::release() {
 
 // ── RedisConnectionPool ───────────────────────────────────────────────
 
-RedisConnectionPool::RedisConnectionPool(Config config)
-    : config_(std::move(config)) {}
+RedisConnectionPool::RedisConnectionPool(Config config) : config_(std::move(config)) {}
 
 RedisConnectionPool::~RedisConnectionPool() {
     // PooledConnections must be destroyed before the pool.
@@ -50,10 +50,12 @@ PooledConnection RedisConnectionPool::acquire() {
     while (true) {
         // 1. Try an existing idle connection.
         for (auto& slot : slots_) {
-            if (slot.in_use) continue;
+            if (slot.in_use)
+                continue;
             if (!slot.client->is_connected()) {
                 // Dead connection — try to revive.
-                if (!slot.client->reconnect()) continue;
+                if (!slot.client->reconnect())
+                    continue;
             }
             slot.in_use = true;
             return {slot.client.get(), this};
@@ -81,9 +83,11 @@ PooledConnection RedisConnectionPool::try_acquire() {
 
     // 1. Try an existing idle connection.
     for (auto& slot : slots_) {
-        if (slot.in_use) continue;
+        if (slot.in_use)
+            continue;
         if (!slot.client->is_connected()) {
-            if (!slot.client->reconnect()) continue;
+            if (!slot.client->reconnect())
+                continue;
         }
         slot.in_use = true;
         return {slot.client.get(), this};
@@ -123,9 +127,10 @@ std::size_t RedisConnectionPool::idle_count() const {
     std::lock_guard lock(mutex_);
     std::size_t n = 0;
     for (const auto& s : slots_) {
-        if (!s.in_use) ++n;
+        if (!s.in_use)
+            ++n;
     }
     return n;
 }
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

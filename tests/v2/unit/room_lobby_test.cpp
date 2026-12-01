@@ -22,16 +22,20 @@ struct RoomLobbyTest : ::testing::Test {
     static constexpr std::int32_t kNotRoomMember = -1205;
 };
 
-}  // namespace
+} // namespace
 
 // Error code contract tests
 TEST_F(RoomLobbyTest, ErrorCodeValues) {
-    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomNotFound), kRoomNotFound);
+    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomNotFound),
+              kRoomNotFound);
     EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomFull), kRoomFull);
-    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomInInstance), kRoomInInstance);
+    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomInInstance),
+              kRoomInInstance);
     EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomClosed), kRoomClosed);
-    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kNotRoomOwner), kNotRoomOwner);
-    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kNotRoomMember), kNotRoomMember);
+    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kNotRoomOwner),
+              kNotRoomOwner);
+    EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kNotRoomMember),
+              kNotRoomMember);
 }
 
 // Room metadata JSON structure
@@ -43,10 +47,11 @@ TEST_F(RoomLobbyTest, RoomMetadataContract) {
         {"display_name", "Alice"},
         {"visibility", "public"},
         {"capacity", 4},
-        {"metadata", {
-            {"game_mode", "tank_battle"},
-            {"map_id", "map_01"},
-        }},
+        {"metadata",
+         {
+             {"game_mode", "tank_battle"},
+             {"map_id", "map_01"},
+         }},
     };
 
     EXPECT_EQ(create_req["user_id"], "alice");

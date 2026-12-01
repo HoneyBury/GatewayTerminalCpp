@@ -31,8 +31,8 @@ constexpr std::size_t kMaxCommandUsers = 256;
     throw std::invalid_argument("invalid Raft command: " + detail);
 }
 
-void validate_string(const std::string& value, std::size_t maximum,
-                     std::string_view field, bool allow_empty = false) {
+void validate_string(const std::string& value, std::size_t maximum, std::string_view field,
+                     bool allow_empty = false) {
     if ((!allow_empty && value.empty()) || value.size() > maximum ||
         value.find('\0') != std::string::npos) {
         command_error(std::string(field) + " is empty, oversized, or contains NUL");
@@ -57,39 +57,39 @@ void validate_users(const std::vector<std::string>& users) {
 
 void validate_command(const RaftCommand& command) {
     switch (command.kind) {
-        case RaftCommandKind::kMatchJoin:
-            validate_string(command.user_id, kMaxIdentityBytes, "user_id");
-            validate_mode(command.mode);
-            break;
-        case RaftCommandKind::kMatchLeave:
-            validate_string(command.user_id, kMaxIdentityBytes, "user_id");
-            validate_mode(command.mode);
-            break;
-        case RaftCommandKind::kMatchFound:
-            validate_string(command.match_id, kMaxIdentityBytes, "match_id");
-            validate_mode(command.mode);
-            validate_users(command.user_ids);
-            break;
-        case RaftCommandKind::kMatchPurge:
-            validate_mode(command.mode);
-            validate_users(command.user_ids);
-            break;
-        case RaftCommandKind::kLeaderboardSubmit:
-            validate_string(command.user_id, kMaxIdentityBytes, "user_id");
-            validate_string(command.display_name, kMaxDisplayNameBytes, "display_name", true);
-            break;
+    case RaftCommandKind::kMatchJoin:
+        validate_string(command.user_id, kMaxIdentityBytes, "user_id");
+        validate_mode(command.mode);
+        break;
+    case RaftCommandKind::kMatchLeave:
+        validate_string(command.user_id, kMaxIdentityBytes, "user_id");
+        validate_mode(command.mode);
+        break;
+    case RaftCommandKind::kMatchFound:
+        validate_string(command.match_id, kMaxIdentityBytes, "match_id");
+        validate_mode(command.mode);
+        validate_users(command.user_ids);
+        break;
+    case RaftCommandKind::kMatchPurge:
+        validate_mode(command.mode);
+        validate_users(command.user_ids);
+        break;
+    case RaftCommandKind::kLeaderboardSubmit:
+        validate_string(command.user_id, kMaxIdentityBytes, "user_id");
+        validate_string(command.display_name, kMaxDisplayNameBytes, "display_name", true);
+        break;
     }
 }
 
 std::string mode_string(RaftMatchMode mode) {
     validate_mode(mode);
     switch (mode) {
-        case RaftMatchMode::kOneVsOne:
-            return "1v1";
-        case RaftMatchMode::kTwoVsTwo:
-            return "2v2";
-        case RaftMatchMode::kFourVsFour:
-            return "4v4";
+    case RaftMatchMode::kOneVsOne:
+        return "1v1";
+    case RaftMatchMode::kTwoVsTwo:
+        return "2v2";
+    case RaftMatchMode::kFourVsFour:
+        return "4v4";
     }
     command_error("match mode is unsupported");
 }
@@ -174,24 +174,21 @@ RaftCommand parse_legacy(const std::string& data) {
     const auto op = require_string(document, "op");
     RaftCommand result;
     if (op == "match_join") {
-        require_exact_keys(document,
-                           std::array<std::string_view, 6>{"v", "op", "user_id", "mmr",
-                                                                   "queued_at_ms", "mode"});
+        require_exact_keys(document, std::array<std::string_view, 6>{"v", "op", "user_id", "mmr",
+                                                                     "queued_at_ms", "mode"});
         result.kind = RaftCommandKind::kMatchJoin;
         result.user_id = require_string(document, "user_id");
         result.mmr = require_integer(document, "mmr");
         result.queued_at_ms = require_unsigned(document, "queued_at_ms");
         result.mode = parse_mode_string(require_string(document, "mode"));
     } else if (op == "match_leave") {
-        require_exact_keys(document,
-                           std::array<std::string_view, 4>{"v", "op", "user_id", "mode"});
+        require_exact_keys(document, std::array<std::string_view, 4>{"v", "op", "user_id", "mode"});
         result.kind = RaftCommandKind::kMatchLeave;
         result.user_id = require_string(document, "user_id");
         result.mode = parse_mode_string(require_string(document, "mode"));
     } else if (op == "match_found") {
-        require_exact_keys(document,
-                           std::array<std::string_view, 6>{"v", "op", "match_id", "mode",
-                                                                   "player_ids", "avg_mmr"});
+        require_exact_keys(document, std::array<std::string_view, 6>{"v", "op", "match_id", "mode",
+                                                                     "player_ids", "avg_mmr"});
         result.kind = RaftCommandKind::kMatchFound;
         result.match_id = require_string(document, "match_id");
         result.mode = parse_mode_string(require_string(document, "mode"));
@@ -204,9 +201,8 @@ RaftCommand parse_legacy(const std::string& data) {
         result.mode = parse_mode_string(require_string(document, "mode"));
         result.user_ids = require_users(document, "user_ids");
     } else if (op == "leaderboard_submit") {
-        require_exact_keys(document,
-                           std::array<std::string_view, 5>{"v", "op", "user_id",
-                                                                   "display_name", "score"});
+        require_exact_keys(document, std::array<std::string_view, 5>{"v", "op", "user_id",
+                                                                     "display_name", "score"});
         result.kind = RaftCommandKind::kLeaderboardSubmit;
         result.user_id = require_string(document, "user_id");
         result.display_name = require_string(document, "display_name");
@@ -224,28 +220,28 @@ namespace command_proto = ::boost::gateway::v3::raft;
 command_proto::MatchMode encode_mode(RaftMatchMode mode) {
     validate_mode(mode);
     switch (mode) {
-        case RaftMatchMode::kOneVsOne:
-            return command_proto::MATCH_MODE_ONE_V_ONE;
-        case RaftMatchMode::kTwoVsTwo:
-            return command_proto::MATCH_MODE_TWO_V_TWO;
-        case RaftMatchMode::kFourVsFour:
-            return command_proto::MATCH_MODE_FOUR_V_FOUR;
+    case RaftMatchMode::kOneVsOne:
+        return command_proto::MATCH_MODE_ONE_V_ONE;
+    case RaftMatchMode::kTwoVsTwo:
+        return command_proto::MATCH_MODE_TWO_V_TWO;
+    case RaftMatchMode::kFourVsFour:
+        return command_proto::MATCH_MODE_FOUR_V_FOUR;
     }
     command_error("match mode is unsupported");
 }
 
 RaftMatchMode decode_mode(command_proto::MatchMode mode) {
     switch (mode) {
-        case command_proto::MATCH_MODE_ONE_V_ONE:
-            return RaftMatchMode::kOneVsOne;
-        case command_proto::MATCH_MODE_TWO_V_TWO:
-            return RaftMatchMode::kTwoVsTwo;
-        case command_proto::MATCH_MODE_FOUR_V_FOUR:
-            return RaftMatchMode::kFourVsFour;
-        case command_proto::MATCH_MODE_UNSPECIFIED:
-            break;
-        default:
-            break;
+    case command_proto::MATCH_MODE_ONE_V_ONE:
+        return RaftMatchMode::kOneVsOne;
+    case command_proto::MATCH_MODE_TWO_V_TWO:
+        return RaftMatchMode::kTwoVsTwo;
+    case command_proto::MATCH_MODE_FOUR_V_FOUR:
+        return RaftMatchMode::kFourVsFour;
+    case command_proto::MATCH_MODE_UNSPECIFIED:
+        break;
+    default:
+        break;
     }
     command_error("protobuf match mode is unsupported");
 }
@@ -254,43 +250,43 @@ std::string encode_protobuf(const RaftCommand& command) {
     command_proto::CommandEnvelope envelope;
     envelope.set_command_version(kCommandVersion);
     switch (command.kind) {
-        case RaftCommandKind::kMatchJoin: {
-            auto* payload = envelope.mutable_match_join();
-            payload->set_user_id(command.user_id);
-            payload->set_mmr(command.mmr);
-            payload->set_queued_at_ms(command.queued_at_ms);
-            payload->set_mode(encode_mode(command.mode));
-            break;
-        }
-        case RaftCommandKind::kMatchLeave: {
-            auto* payload = envelope.mutable_match_leave();
-            payload->set_user_id(command.user_id);
-            payload->set_mode(encode_mode(command.mode));
-            break;
-        }
-        case RaftCommandKind::kMatchFound: {
-            auto* payload = envelope.mutable_match_found();
-            payload->set_match_id(command.match_id);
-            payload->set_mode(encode_mode(command.mode));
-            payload->set_avg_mmr(command.avg_mmr);
-            for (const auto& user : command.user_ids)
-                payload->add_player_ids(user);
-            break;
-        }
-        case RaftCommandKind::kMatchPurge: {
-            auto* payload = envelope.mutable_match_purge();
-            payload->set_mode(encode_mode(command.mode));
-            for (const auto& user : command.user_ids)
-                payload->add_user_ids(user);
-            break;
-        }
-        case RaftCommandKind::kLeaderboardSubmit: {
-            auto* payload = envelope.mutable_leaderboard_submit();
-            payload->set_user_id(command.user_id);
-            payload->set_display_name(command.display_name);
-            payload->set_score(command.score);
-            break;
-        }
+    case RaftCommandKind::kMatchJoin: {
+        auto* payload = envelope.mutable_match_join();
+        payload->set_user_id(command.user_id);
+        payload->set_mmr(command.mmr);
+        payload->set_queued_at_ms(command.queued_at_ms);
+        payload->set_mode(encode_mode(command.mode));
+        break;
+    }
+    case RaftCommandKind::kMatchLeave: {
+        auto* payload = envelope.mutable_match_leave();
+        payload->set_user_id(command.user_id);
+        payload->set_mode(encode_mode(command.mode));
+        break;
+    }
+    case RaftCommandKind::kMatchFound: {
+        auto* payload = envelope.mutable_match_found();
+        payload->set_match_id(command.match_id);
+        payload->set_mode(encode_mode(command.mode));
+        payload->set_avg_mmr(command.avg_mmr);
+        for (const auto& user : command.user_ids)
+            payload->add_player_ids(user);
+        break;
+    }
+    case RaftCommandKind::kMatchPurge: {
+        auto* payload = envelope.mutable_match_purge();
+        payload->set_mode(encode_mode(command.mode));
+        for (const auto& user : command.user_ids)
+            payload->add_user_ids(user);
+        break;
+    }
+    case RaftCommandKind::kLeaderboardSubmit: {
+        auto* payload = envelope.mutable_leaderboard_submit();
+        payload->set_user_id(command.user_id);
+        payload->set_display_name(command.display_name);
+        payload->set_score(command.score);
+        break;
+    }
     }
 
     const auto size = envelope.ByteSizeLong();
@@ -323,40 +319,40 @@ RaftCommand parse_protobuf(const std::string& data) {
 
     RaftCommand result;
     switch (envelope.payload_case()) {
-        case command_proto::CommandEnvelope::kMatchJoin:
-            result.kind = RaftCommandKind::kMatchJoin;
-            result.user_id = envelope.match_join().user_id();
-            result.mmr = envelope.match_join().mmr();
-            result.queued_at_ms = envelope.match_join().queued_at_ms();
-            result.mode = decode_mode(envelope.match_join().mode());
-            break;
-        case command_proto::CommandEnvelope::kMatchLeave:
-            result.kind = RaftCommandKind::kMatchLeave;
-            result.user_id = envelope.match_leave().user_id();
-            result.mode = decode_mode(envelope.match_leave().mode());
-            break;
-        case command_proto::CommandEnvelope::kMatchFound:
-            result.kind = RaftCommandKind::kMatchFound;
-            result.match_id = envelope.match_found().match_id();
-            result.mode = decode_mode(envelope.match_found().mode());
-            result.avg_mmr = envelope.match_found().avg_mmr();
-            result.user_ids.assign(envelope.match_found().player_ids().begin(),
-                                   envelope.match_found().player_ids().end());
-            break;
-        case command_proto::CommandEnvelope::kMatchPurge:
-            result.kind = RaftCommandKind::kMatchPurge;
-            result.mode = decode_mode(envelope.match_purge().mode());
-            result.user_ids.assign(envelope.match_purge().user_ids().begin(),
-                                   envelope.match_purge().user_ids().end());
-            break;
-        case command_proto::CommandEnvelope::kLeaderboardSubmit:
-            result.kind = RaftCommandKind::kLeaderboardSubmit;
-            result.user_id = envelope.leaderboard_submit().user_id();
-            result.display_name = envelope.leaderboard_submit().display_name();
-            result.score = envelope.leaderboard_submit().score();
-            break;
-        case command_proto::CommandEnvelope::PAYLOAD_NOT_SET:
-            command_error("protobuf envelope has no payload");
+    case command_proto::CommandEnvelope::kMatchJoin:
+        result.kind = RaftCommandKind::kMatchJoin;
+        result.user_id = envelope.match_join().user_id();
+        result.mmr = envelope.match_join().mmr();
+        result.queued_at_ms = envelope.match_join().queued_at_ms();
+        result.mode = decode_mode(envelope.match_join().mode());
+        break;
+    case command_proto::CommandEnvelope::kMatchLeave:
+        result.kind = RaftCommandKind::kMatchLeave;
+        result.user_id = envelope.match_leave().user_id();
+        result.mode = decode_mode(envelope.match_leave().mode());
+        break;
+    case command_proto::CommandEnvelope::kMatchFound:
+        result.kind = RaftCommandKind::kMatchFound;
+        result.match_id = envelope.match_found().match_id();
+        result.mode = decode_mode(envelope.match_found().mode());
+        result.avg_mmr = envelope.match_found().avg_mmr();
+        result.user_ids.assign(envelope.match_found().player_ids().begin(),
+                               envelope.match_found().player_ids().end());
+        break;
+    case command_proto::CommandEnvelope::kMatchPurge:
+        result.kind = RaftCommandKind::kMatchPurge;
+        result.mode = decode_mode(envelope.match_purge().mode());
+        result.user_ids.assign(envelope.match_purge().user_ids().begin(),
+                               envelope.match_purge().user_ids().end());
+        break;
+    case command_proto::CommandEnvelope::kLeaderboardSubmit:
+        result.kind = RaftCommandKind::kLeaderboardSubmit;
+        result.user_id = envelope.leaderboard_submit().user_id();
+        result.display_name = envelope.leaderboard_submit().display_name();
+        result.score = envelope.leaderboard_submit().score();
+        break;
+    case command_proto::CommandEnvelope::PAYLOAD_NOT_SET:
+        command_error("protobuf envelope has no payload");
     }
     validate_command(result);
     return result;
@@ -374,9 +370,8 @@ RaftWireFormat detect_raft_command_format(const std::string& data) {
         std::string_view(data.data(), kCommandMagic.size()) == kCommandMagic) {
         return RaftWireFormat::kProtobufV1;
     }
-    const auto first = std::find_if_not(data.begin(), data.end(), [](unsigned char value) {
-        return std::isspace(value) != 0;
-    });
+    const auto first = std::find_if_not(
+        data.begin(), data.end(), [](unsigned char value) { return std::isspace(value) != 0; });
     if (first != data.end() && *first == '{') {
         return RaftWireFormat::kLegacyJson;
     }
@@ -395,36 +390,36 @@ std::string serialize_raft_command(const RaftCommand& command, RaftWireFormat fo
 
     Json document{{"v", 1}};
     switch (command.kind) {
-        case RaftCommandKind::kMatchJoin:
-            document.update({{"op", "match_join"},
-                             {"user_id", command.user_id},
-                             {"mmr", command.mmr},
-                             {"queued_at_ms", command.queued_at_ms},
-                             {"mode", mode_string(command.mode)}});
-            break;
-        case RaftCommandKind::kMatchLeave:
-            document.update({{"op", "match_leave"},
-                             {"user_id", command.user_id},
-                             {"mode", mode_string(command.mode)}});
-            break;
-        case RaftCommandKind::kMatchFound:
-            document.update({{"op", "match_found"},
-                             {"match_id", command.match_id},
-                             {"mode", mode_string(command.mode)},
-                             {"player_ids", command.user_ids},
-                             {"avg_mmr", command.avg_mmr}});
-            break;
-        case RaftCommandKind::kMatchPurge:
-            document.update({{"op", "match_purge"},
-                             {"mode", mode_string(command.mode)},
-                             {"user_ids", command.user_ids}});
-            break;
-        case RaftCommandKind::kLeaderboardSubmit:
-            document.update({{"op", "leaderboard_submit"},
-                             {"user_id", command.user_id},
-                             {"display_name", command.display_name},
-                             {"score", command.score}});
-            break;
+    case RaftCommandKind::kMatchJoin:
+        document.update({{"op", "match_join"},
+                         {"user_id", command.user_id},
+                         {"mmr", command.mmr},
+                         {"queued_at_ms", command.queued_at_ms},
+                         {"mode", mode_string(command.mode)}});
+        break;
+    case RaftCommandKind::kMatchLeave:
+        document.update({{"op", "match_leave"},
+                         {"user_id", command.user_id},
+                         {"mode", mode_string(command.mode)}});
+        break;
+    case RaftCommandKind::kMatchFound:
+        document.update({{"op", "match_found"},
+                         {"match_id", command.match_id},
+                         {"mode", mode_string(command.mode)},
+                         {"player_ids", command.user_ids},
+                         {"avg_mmr", command.avg_mmr}});
+        break;
+    case RaftCommandKind::kMatchPurge:
+        document.update({{"op", "match_purge"},
+                         {"mode", mode_string(command.mode)},
+                         {"user_ids", command.user_ids}});
+        break;
+    case RaftCommandKind::kLeaderboardSubmit:
+        document.update({{"op", "leaderboard_submit"},
+                         {"user_id", command.user_id},
+                         {"display_name", command.display_name},
+                         {"score", command.score}});
+        break;
     }
     return document.dump();
 }

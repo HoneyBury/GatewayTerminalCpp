@@ -7,10 +7,9 @@ namespace v2::data {
 
 namespace {
 
-constexpr std::size_t kHeaderSize = 10;  // 4 magic + 2 version + 4 payload_length
+constexpr std::size_t kHeaderSize = 10; // 4 magic + 2 version + 4 payload_length
 
-std::string encode(std::string_view json_payload,
-                   const std::array<char, 4>& magic) {
+std::string encode(std::string_view json_payload, const std::array<char, 4>& magic) {
     std::string result;
     result.reserve(kHeaderSize + json_payload.size());
     result.append(magic.data(), magic.size());
@@ -26,7 +25,7 @@ std::string encode(std::string_view json_payload,
 }
 
 std::optional<std::string> decode(std::string_view binary,
-                                   const std::array<char, 4>& expected_magic) {
+                                  const std::array<char, 4>& expected_magic) {
     if (binary.size() < kHeaderSize) {
         return std::nullopt;
     }
@@ -51,7 +50,7 @@ std::optional<std::string> decode(std::string_view binary,
     return std::string(binary.substr(kHeaderSize, header.payload_length));
 }
 
-}  // namespace
+} // namespace
 
 std::string encode_replay(std::string_view json_payload) {
     return encode(json_payload, kReplayMagic);
@@ -89,8 +88,7 @@ std::optional<FormatHeader> decode_header(std::string_view binary) {
     return header;
 }
 
-bool validate_header(std::string_view binary,
-                     const std::array<char, 4>& expected_magic) {
+bool validate_header(std::string_view binary, const std::array<char, 4>& expected_magic) {
     if (binary.size() < kHeaderSize) {
         return false;
     }
@@ -100,4 +98,4 @@ bool validate_header(std::string_view binary,
            binary[5] == static_cast<char>((kCurrentVersion >> 8) & 0xFF);
 }
 
-}  // namespace v2::data
+} // namespace v2::data

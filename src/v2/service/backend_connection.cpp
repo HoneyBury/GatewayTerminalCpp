@@ -13,7 +13,9 @@ using tcp = asio::ip::tcp;
 BackendConnection::BackendConnection(BackendConnectionOptions options)
     : options_(std::move(options)) {}
 
-BackendConnection::~BackendConnection() { close(); }
+BackendConnection::~BackendConnection() {
+    close();
+}
 
 bool BackendConnection::connect() {
     std::scoped_lock lock(mutex_);
@@ -22,9 +24,9 @@ bool BackendConnection::connect() {
 
     tcp::resolver resolver(io_context_);
     boost::system::error_code ec;
-    auto endpoints = resolver.resolve(options_.host,
-                                      std::to_string(options_.port), ec);
-    if (ec) return false;
+    auto endpoints = resolver.resolve(options_.host, std::to_string(options_.port), ec);
+    if (ec)
+        return false;
 
     bool completed = false;
     bool timed_out = false;
@@ -38,15 +40,13 @@ bool BackendConnection::connect() {
         }
     });
 
-    asio::async_connect(
-        *socket_,
-        endpoints,
-        [&completed, &ec, &timer](const boost::system::error_code& connect_ec,
-                                  const tcp::endpoint&) {
-            completed = true;
-            ec = connect_ec;
-            timer.cancel();
-        });
+    asio::async_connect(*socket_, endpoints,
+                        [&completed, &ec, &timer](const boost::system::error_code& connect_ec,
+                                                  const tcp::endpoint&) {
+                            completed = true;
+                            ec = connect_ec;
+                            timer.cancel();
+                        });
 
     io_context_.run();
     if (!completed || timed_out || ec) {
@@ -57,8 +57,8 @@ bool BackendConnection::connect() {
     // Batch B: allow disabling TLS via env var for backward compatibility
     if (options_.tls_enabled) {
         const char* disable_tls = std::getenv("BOOST_DISABLE_TLS");
-        if (disable_tls != nullptr && (std::string(disable_tls) == "1" ||
-                                        std::string(disable_tls) == "true")) {
+        if (disable_tls != nullptr &&
+            (std::string(disable_tls) == "1" || std::string(disable_tls) == "true")) {
             options_.tls_enabled = false;
         }
     }
@@ -75,7 +75,8 @@ bool BackendConnection::connect() {
 }
 
 bool BackendConnection::tls_handshake() {
-    if (!options_.tls_config) return true;
+    if (!options_.tls_config)
+        return true;
 
     const auto& cfg = *options_.tls_config;
     try {
@@ -86,15 +87,12 @@ bool BackendConnection::tls_handshake() {
         ssl_context_ = std::make_unique<boost::asio::ssl::context>(method);
 
         ssl_context_->set_options(
-            boost::asio::ssl::context::default_workarounds |
-            boost::asio::ssl::context::no_sslv2 |
-            boost::asio::ssl::context::no_sslv3 |
-            boost::asio::ssl::context::no_tlsv1 |
+            boost::asio::ssl::context::default_workarounds | boost::asio::ssl::context::no_sslv2 |
+            boost::asio::ssl::context::no_sslv3 | boost::asio::ssl::context::no_tlsv1 |
             boost::asio::ssl::context::no_tlsv1_1);
 
         if (!cfg.cipher_list.empty()) {
-            SSL_CTX_set_cipher_list(ssl_context_->native_handle(),
-                                    cfg.cipher_list.c_str());
+            SSL_CTX_set_cipher_list(ssl_context_->native_handle(), cfg.cipher_list.c_str());
         }
 
         // Load certificates
@@ -102,25 +100,23 @@ bool BackendConnection::tls_handshake() {
             ssl_context_->use_certificate_chain_file(cfg.cert.cert_chain_path);
         }
         if (!cfg.cert.private_key_path.empty()) {
-            ssl_context_->use_private_key_file(
-                cfg.cert.private_key_path,
-                boost::asio::ssl::context::pem);
+            ssl_context_->use_private_key_file(cfg.cert.private_key_path,
+                                               boost::asio::ssl::context::pem);
         }
 
         // Set verification mode
         if (cfg.verify_mode == v3::cluster::TlsVerifyMode::kNone) {
             ssl_context_->set_verify_mode(boost::asio::ssl::verify_none);
         } else {
-            ssl_context_->set_verify_mode(
-                boost::asio::ssl::verify_peer |
-                boost::asio::ssl::verify_fail_if_no_peer_cert);
+            ssl_context_->set_verify_mode(boost::asio::ssl::verify_peer |
+                                          boost::asio::ssl::verify_fail_if_no_peer_cert);
             if (!cfg.cert.ca_cert_path.empty()) {
                 ssl_context_->load_verify_file(cfg.cert.ca_cert_path);
             }
         }
 
-        ssl_stream_ = std::make_unique<
-            boost::asio::ssl::stream<tcp::socket&>>(*socket_, *ssl_context_);
+        ssl_stream_ =
+            std::make_unique<boost::asio::ssl::stream<tcp::socket&>>(*socket_, *ssl_context_);
 
         ssl_stream_->handshake(boost::asio::ssl::stream_base::client);
         return true;
@@ -130,11 +126,12 @@ bool BackendConnection::tls_handshake() {
 }
 
 bool BackendConnection::try_acquire_permit() {
-    if (options_.max_concurrent_requests == 0) return true;  // unlimited
+    if (options_.max_concurrent_requests == 0)
+        return true; // unlimited
     auto current = active_requests_.load(std::memory_order_acquire);
     while (current < options_.max_concurrent_requests) {
         if (active_requests_.compare_exchange_weak(current, current + 1,
-                                                    std::memory_order_acq_rel)) {
+                                                   std::memory_order_acq_rel)) {
             return true;
         }
     }
@@ -168,9 +165,10 @@ std::optional<BackendEnvelope> BackendConnection::do_send(BackendEnvelope reques
         auto response = read_frame(*ssl_stream_, options_.timeout);
         if (!response) {
             last_failure_stage_ = FailureStage::kRead;
-            LOG_WARN("BackendConnection read timed out target={} msg={} corr_id={} tls=1 timeout_ms={}",
-                     to_string(original_target), original_message_type, original_correlation_id,
-                     options_.timeout.count());
+            LOG_WARN(
+                "BackendConnection read timed out target={} msg={} corr_id={} tls=1 timeout_ms={}",
+                to_string(original_target), original_message_type, original_correlation_id,
+                options_.timeout.count());
             close();
             return std::nullopt;
         }
@@ -198,10 +196,9 @@ std::optional<BackendEnvelope> BackendConnection::do_send(BackendEnvelope reques
     return *response;
 }
 
-std::optional<BackendEnvelope> BackendConnection::attempt_send_with_retry(
-    BackendEnvelope request,
-    std::uint32_t remaining_retries,
-    std::chrono::milliseconds backoff) {
+std::optional<BackendEnvelope>
+BackendConnection::attempt_send_with_retry(BackendEnvelope request, std::uint32_t remaining_retries,
+                                           std::chrono::milliseconds backoff) {
 
     // Try once immediately
     auto result = do_send(std::move(request));
@@ -217,14 +214,15 @@ std::optional<BackendEnvelope> BackendConnection::attempt_send_with_retry(
     // Exponential backoff with jitter
     std::random_device rd;
     std::mt19937 gen(rd());
-    double jitter_range = static_cast<double>(backoff.count()) * options_.retry_options.jitter_factor;
+    double jitter_range =
+        static_cast<double>(backoff.count()) * options_.retry_options.jitter_factor;
     std::uniform_real_distribution<double> jitter_dist(-jitter_range, jitter_range);
     auto sleep_ms = static_cast<std::int64_t>(backoff.count() + jitter_dist(gen));
-    if (sleep_ms < 1) sleep_ms = 1;
+    if (sleep_ms < 1)
+        sleep_ms = 1;
 
-    LOG_WARN("BackendConnection: retrying in {}ms ({} retries left, failure={})",
-             sleep_ms, remaining_retries,
-             static_cast<int>(last_failure_stage_));
+    LOG_WARN("BackendConnection: retrying in {}ms ({} retries left, failure={})", sleep_ms,
+             remaining_retries, static_cast<int>(last_failure_stage_));
     std::this_thread::sleep_for(std::chrono::milliseconds(sleep_ms));
 
     // Reconnect before retry if connection was closed
@@ -235,13 +233,10 @@ std::optional<BackendEnvelope> BackendConnection::attempt_send_with_retry(
     }
 
     auto next_backoff = std::min(backoff * 2, options_.retry_options.max_backoff);
-    return attempt_send_with_retry(std::move(request),
-                                   remaining_retries - 1,
-                                   next_backoff);
+    return attempt_send_with_retry(std::move(request), remaining_retries - 1, next_backoff);
 }
 
-std::optional<BackendEnvelope> BackendConnection::send_request(
-    BackendEnvelope request) {
+std::optional<BackendEnvelope> BackendConnection::send_request(BackendEnvelope request) {
     std::scoped_lock lock(mutex_);
     last_failure_stage_ = FailureStage::kNone;
 
@@ -263,8 +258,7 @@ std::optional<BackendEnvelope> BackendConnection::send_request(
     return result;
 }
 
-std::optional<BackendEnvelope> BackendConnection::send_request_with_retry(
-    BackendEnvelope request) {
+std::optional<BackendEnvelope> BackendConnection::send_request_with_retry(BackendEnvelope request) {
     std::scoped_lock lock(mutex_);
 
     if (!try_acquire_permit()) {
@@ -282,10 +276,8 @@ std::optional<BackendEnvelope> BackendConnection::send_request_with_retry(
         return result;
     }
 
-    auto result = attempt_send_with_retry(
-        std::move(request),
-        options_.retry_options.max_retries,
-        options_.retry_options.initial_backoff);
+    auto result = attempt_send_with_retry(std::move(request), options_.retry_options.max_retries,
+                                          options_.retry_options.initial_backoff);
     release_permit();
     return result;
 }
@@ -321,13 +313,10 @@ BackendConnection::Availability BackendConnection::availability() const {
         return Availability::kBusy;
     }
     if (ssl_stream_) {
-        return ssl_stream_->next_layer().is_open()
-            ? Availability::kConnected
-            : Availability::kDisconnected;
+        return ssl_stream_->next_layer().is_open() ? Availability::kConnected
+                                                   : Availability::kDisconnected;
     }
-    return socket_ && socket_->is_open()
-        ? Availability::kConnected
-        : Availability::kDisconnected;
+    return socket_ && socket_->is_open() ? Availability::kConnected : Availability::kDisconnected;
 }
 
-}  // namespace v2::service
+} // namespace v2::service

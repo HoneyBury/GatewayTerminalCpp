@@ -20,7 +20,7 @@ namespace {
 thread_local bool g_ecs_worker_thread = false;
 
 class SharedWorkerPool final {
-public:
+  public:
     SharedWorkerPool() {
         const auto hardware_threads = std::max(1U, std::thread::hardware_concurrency());
         const auto worker_count = std::min(4U, std::max(1U, hardware_threads - 1U));
@@ -55,7 +55,7 @@ public:
         return g_ecs_worker_thread;
     }
 
-private:
+  private:
     void worker_loop() {
         g_ecs_worker_thread = true;
         for (;;) {
@@ -95,24 +95,23 @@ SharedWorkerPool& shared_worker_pool() {
     return pool;
 }
 
-}  // namespace
+} // namespace
 
 // ============================================================================
 // SequentialSystemExecutor
 // ============================================================================
 
 BOOST_HOT_PATH
-std::size_t SequentialSystemExecutor::execute_all(World& world,
-                                                   const FrameContext& ctx) {
+std::size_t SequentialSystemExecutor::execute_all(World& world, const FrameContext& ctx) {
     for (auto& entry : entries_) {
         entry.system->run(world, ctx);
     }
     return entries_.size();
 }
 
-void SequentialSystemExecutor::add_system(std::unique_ptr<System> system,
-                                           SystemMetadata metadata) {
-    if (!system) return;
+void SequentialSystemExecutor::add_system(std::unique_ptr<System> system, SystemMetadata metadata) {
+    if (!system)
+        return;
     entries_.push_back(SystemEntry{
         .system = std::move(system),
         .metadata = std::move(metadata),
@@ -131,9 +130,9 @@ std::size_t SequentialSystemExecutor::size() const noexcept {
 // ParallelSystemExecutor
 // ============================================================================
 
-void ParallelSystemExecutor::add_system(std::unique_ptr<System> system,
-                                         SystemMetadata metadata) {
-    if (!system) return;
+void ParallelSystemExecutor::add_system(std::unique_ptr<System> system, SystemMetadata metadata) {
+    if (!system)
+        return;
     entries_.push_back(SystemEntry{
         .system = std::move(system),
         .metadata = std::move(metadata),
@@ -152,14 +151,14 @@ std::size_t ParallelSystemExecutor::size() const noexcept {
 }
 
 void ParallelSystemExecutor::rebuild_stages() {
-    if (!dirty_) return;
+    if (!dirty_)
+        return;
     build_stages();
     dirty_ = false;
 }
 
 BOOST_HOT_PATH
-std::size_t ParallelSystemExecutor::execute_all(World& world,
-                                                  const FrameContext& ctx) {
+std::size_t ParallelSystemExecutor::execute_all(World& world, const FrameContext& ctx) {
     if (dirty_) {
         build_stages();
         dirty_ = false;
@@ -185,8 +184,7 @@ std::size_t ParallelSystemExecutor::execute_all(World& world,
                         entries_[idx].system->run(world, ctx);
                     } catch (const std::exception& e) {
                         SPDLOG_ERROR("[ParallelSystemExecutor] System '{}' threw: {}",
-                                     entries_[idx].metadata.name,
-                                     e.what());
+                                     entries_[idx].metadata.name, e.what());
                     } catch (...) {
                         SPDLOG_ERROR(
                             "[ParallelSystemExecutor] System '{}' threw a non-standard exception",
@@ -209,8 +207,8 @@ std::size_t ParallelSystemExecutor::execute_all(World& world,
                     bool completed = false;
                     {
                         std::lock_guard lock(completion->mutex);
-                        completed = completion->remaining.fetch_sub(
-                            1, std::memory_order_release) == 1;
+                        completed =
+                            completion->remaining.fetch_sub(1, std::memory_order_release) == 1;
                     }
                     if (completed) {
                         completion->cv.notify_one();
@@ -238,11 +236,11 @@ std::size_t ParallelSystemExecutor::execute_all(World& world,
                     std::rethrow_exception(completion->errors[i]);
                 } catch (const std::exception& e) {
                     SPDLOG_ERROR("[ParallelSystemExecutor] System '{}' threw: {}",
-                                 entries_[stage[i]].metadata.name,
-                                 e.what());
+                                 entries_[stage[i]].metadata.name, e.what());
                 } catch (...) {
-                    SPDLOG_ERROR("[ParallelSystemExecutor] System '{}' threw a non-standard exception",
-                                 entries_[stage[i]].metadata.name);
+                    SPDLOG_ERROR(
+                        "[ParallelSystemExecutor] System '{}' threw a non-standard exception",
+                        entries_[stage[i]].metadata.name);
                 }
             }
             executed += stage.size();
@@ -263,7 +261,8 @@ void ParallelSystemExecutor::build_stages() {
     stages_.clear();
 
     const auto n = entries_.size();
-    if (n == 0) return;
+    if (n == 0)
+        return;
 
     // Map system_id -> index.
     std::unordered_map<std::string, std::size_t> id_to_idx;
@@ -326,11 +325,10 @@ void ParallelSystemExecutor::build_stages() {
     if (visited != n) {
         // Cycle detected — fall back to sequential execution for the
         // remaining (unvisited) systems to avoid deadlock.
-        SPDLOG_WARN(
-            "[ParallelSystemExecutor] Detected cycle in system dependencies "
-            "({} of {} systems visited).  Falling back to sequential for "
-            "remaining systems.",
-            visited, n);
+        SPDLOG_WARN("[ParallelSystemExecutor] Detected cycle in system dependencies "
+                    "({} of {} systems visited).  Falling back to sequential for "
+                    "remaining systems.",
+                    visited, n);
 
         std::vector<std::size_t> fallback_stage;
         for (std::size_t i = 0; i < n; ++i) {
@@ -344,4 +342,4 @@ void ParallelSystemExecutor::build_stages() {
     }
 }
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

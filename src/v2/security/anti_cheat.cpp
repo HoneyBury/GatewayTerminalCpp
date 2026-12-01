@@ -16,8 +16,8 @@ bool AntiCheatManager::detect_teleport(Position old_pos, Position new_pos, int m
         reports_.push_back(CheatReport{
             .player_id = "",
             .cheat_type = "teleport_hack",
-            .details = "distance=" + std::to_string(distance) +
-                       " max_delta=" + std::to_string(max_delta),
+            .details =
+                "distance=" + std::to_string(distance) + " max_delta=" + std::to_string(max_delta),
             .frame = 0,
         });
         return false;
@@ -26,7 +26,8 @@ bool AntiCheatManager::detect_teleport(Position old_pos, Position new_pos, int m
 }
 
 bool AntiCheatManager::detect_statistical_anomaly(const std::vector<int>& recent_speeds) {
-    if (recent_speeds.size() < 3) return false;
+    if (recent_speeds.size() < 3)
+        return false;
 
     double sum = std::accumulate(recent_speeds.begin(), recent_speeds.end(), 0.0);
     double mean = sum / static_cast<double>(recent_speeds.size());
@@ -46,8 +47,7 @@ bool AntiCheatManager::detect_statistical_anomaly(const std::vector<int>& recent
             reports_.push_back(CheatReport{
                 .player_id = "",
                 .cheat_type = "speed_anomaly",
-                .details = "speed=" + std::to_string(v) +
-                           " mean=" + std::to_string(mean) +
+                .details = "speed=" + std::to_string(v) + " mean=" + std::to_string(mean) +
                            " threshold=" + std::to_string(threshold),
                 .frame = 0,
             });
@@ -63,8 +63,7 @@ bool AntiCheatManager::validate_damage(int damage, int min, int max) {
         reports_.push_back(CheatReport{
             .player_id = "",
             .cheat_type = "damage_cheat",
-            .details = "damage=" + std::to_string(damage) +
-                       " range=[" + std::to_string(min) + "," +
+            .details = "damage=" + std::to_string(damage) + " range=[" + std::to_string(min) + "," +
                        std::to_string(max) + "]",
             .frame = 0,
         });
@@ -81,8 +80,7 @@ bool AntiCheatManager::validate_attack_distance(Position attacker, Position targ
         reports_.push_back(CheatReport{
             .player_id = "",
             .cheat_type = "attack_range_cheat",
-            .details = "dx=" + std::to_string(dx) +
-                       " dy=" + std::to_string(dy) +
+            .details = "dx=" + std::to_string(dx) + " dy=" + std::to_string(dy) +
                        " range=" + std::to_string(range),
             .frame = 0,
         });
@@ -103,4 +101,4 @@ void AntiCheatManager::clear_reports() {
     reports_.clear();
 }
 
-}  // namespace v2::security
+} // namespace v2::security

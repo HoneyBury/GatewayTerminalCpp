@@ -12,14 +12,16 @@ class World;
 
 struct SystemMetadata {
     std::string name;
-    std::vector<std::string> dependencies{};  // stage dependency names
+    std::vector<std::string> dependencies{}; // stage dependency names
 };
 
 class System {
-public:
+  public:
     virtual ~System() = default;
     BOOST_HOT_PATH virtual void run(World& world, const FrameContext& ctx) = 0;
-    virtual SystemMetadata metadata() const { return {"unknown", {}}; }
+    virtual SystemMetadata metadata() const {
+        return {"unknown", {}};
+    }
 };
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

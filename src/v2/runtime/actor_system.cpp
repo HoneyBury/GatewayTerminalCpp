@@ -48,16 +48,14 @@ ActorSystem::~ActorSystem() {
     shutdown();
 }
 
-v2::actor::ActorRef ActorSystem::create_actor(
-    std::unique_ptr<v2::actor::Actor> actor,
-    v2::actor::ActorRef parent) {
+v2::actor::ActorRef ActorSystem::create_actor(std::unique_ptr<v2::actor::Actor> actor,
+                                              v2::actor::ActorRef parent) {
     return create_actor(std::move(actor), std::move(parent), std::nullopt);
 }
 
-v2::actor::ActorRef ActorSystem::create_actor(
-    std::unique_ptr<v2::actor::Actor> actor,
-    v2::actor::ActorRef parent,
-    std::optional<std::uint32_t> affinity_core) {
+v2::actor::ActorRef ActorSystem::create_actor(std::unique_ptr<v2::actor::Actor> actor,
+                                              v2::actor::ActorRef parent,
+                                              std::optional<std::uint32_t> affinity_core) {
     if (!actor || shutting_down_) {
         return {};
     }
@@ -80,7 +78,7 @@ v2::actor::ActorRef ActorSystem::create_actor(
 #ifndef NDEBUG
 bool ActorSystem::is_on_owner_core() const noexcept {
     if (!io_engine_ || !dispatch_owner_core_.has_value()) {
-        // No io_engine or not in a dispatch context â€?cannot verify, assume OK.
+        // No io_engine or not in a dispatch context â€” cannot verify, assume OK.
         return true;
     }
     const auto current = io_engine_->current_core_id();
@@ -179,7 +177,8 @@ ActorSystem::ScheduleId ActorSystem::schedule_after(v2::actor::Message message, 
     return schedule_id;
 }
 
-ActorSystem::ScheduleId ActorSystem::schedule_after(v2::actor::Message message, TimePoint ready_at) {
+ActorSystem::ScheduleId ActorSystem::schedule_after(v2::actor::Message message,
+                                                    TimePoint ready_at) {
     if (shutting_down_ || message.header.target_actor == 0) {
         return 0;
     }
@@ -198,8 +197,7 @@ ActorSystem::ScheduleId ActorSystem::schedule_after(v2::actor::Message message, 
 }
 
 ActorSystem::ScheduleId ActorSystem::schedule_every(v2::actor::Message message,
-                                                    Duration initial_delay,
-                                                    Duration interval) {
+                                                    Duration initial_delay, Duration interval) {
     if (shutting_down_ || message.header.target_actor == 0 || interval <= Duration::zero()) {
         return 0;
     }
@@ -215,10 +213,10 @@ ActorSystem::ScheduleId ActorSystem::schedule_every(v2::actor::Message message,
 }
 
 ActorSystem::ScheduleId ActorSystem::schedule_every(v2::actor::Message message,
-                                                    Duration initial_delay,
-                                                    Duration interval,
+                                                    Duration initial_delay, Duration interval,
                                                     std::size_t max_repetitions) {
-    if (shutting_down_ || message.header.target_actor == 0 || interval <= Duration::zero() || max_repetitions == 0) {
+    if (shutting_down_ || message.header.target_actor == 0 || interval <= Duration::zero() ||
+        max_repetitions == 0) {
         return 0;
     }
     const auto schedule_id = next_schedule_id_++;
@@ -235,12 +233,11 @@ ActorSystem::ScheduleId ActorSystem::schedule_every(v2::actor::Message message,
 
 bool ActorSystem::cancel_schedule(ScheduleId schedule_id) noexcept {
     const auto before = scheduled_messages_.size();
-    scheduled_messages_.erase(
-        std::remove_if(
-            scheduled_messages_.begin(),
-            scheduled_messages_.end(),
-            [schedule_id](const ScheduledMessage& scheduled) { return scheduled.schedule_id == schedule_id; }),
-        scheduled_messages_.end());
+    scheduled_messages_.erase(std::remove_if(scheduled_messages_.begin(), scheduled_messages_.end(),
+                                             [schedule_id](const ScheduledMessage& scheduled) {
+                                                 return scheduled.schedule_id == schedule_id;
+                                             }),
+                              scheduled_messages_.end());
     return before != scheduled_messages_.size();
 }
 
@@ -309,12 +306,14 @@ void ActorSystem::set_io_engine(v2::io::IoEngine* io_engine) {
 }
 
 std::size_t ActorSystem::drain_mailbox_and_dispatch(std::uint32_t core_id) {
-    if (!io_engine_) return 0;
+    if (!io_engine_)
+        return 0;
 
     auto messages = io_engine_->drain_mailbox(core_id);
     for (auto& msg : messages) {
         auto* cell = find_cell(msg.header.target_actor);
-        if (cell == nullptr) continue;
+        if (cell == nullptr)
+            continue;
         const auto target_actor = msg.header.target_actor;
         cell->mailbox.push_back(std::move(msg));
         enqueue_ready_actor(target_actor, *cell);
@@ -394,4 +393,4 @@ void ActorSystem::promote_scheduled_messages() {
     scheduled_messages_ = std::move(pending);
 }
 
-}  // namespace v2::runtime
+} // namespace v2::runtime

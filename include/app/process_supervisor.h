@@ -20,15 +20,15 @@
 namespace app {
 
 class ProcessSupervisor {
-public:
+  public:
     struct ProcessConfig {
-        std::string name;                     // Human-readable process name
-        std::string executable;               // Path to the executable
-        std::vector<std::string> args;        // Command-line arguments
-        int restart_delay_ms = 3000;          // Delay before restart after crash
-        int max_restarts = 5;                 // Max consecutive restarts (0 = infinite)
-        std::chrono::seconds health_check_timeout{10};  // TCP connect timeout for health
-        std::uint16_t health_check_port = 0;  // TCP port to ping (0 = skip health check)
+        std::string name;                              // Human-readable process name
+        std::string executable;                        // Path to the executable
+        std::vector<std::string> args;                 // Command-line arguments
+        int restart_delay_ms = 3000;                   // Delay before restart after crash
+        int max_restarts = 5;                          // Max consecutive restarts (0 = infinite)
+        std::chrono::seconds health_check_timeout{10}; // TCP connect timeout for health
+        std::uint16_t health_check_port = 0;           // TCP port to ping (0 = skip health check)
     };
 
     using CrashCallback = std::function<void(const std::string& name, int exit_code)>;
@@ -65,7 +65,7 @@ public:
     // Get the number of restart attempts for a given process.
     int restart_count(const std::string& name) const;
 
-private:
+  private:
     // Internal per-process state.
     struct ProcessState {
         ProcessConfig config;
@@ -93,4 +93,4 @@ private:
     std::atomic<bool> supervisor_stopping_{false};
 };
 
-}  // namespace app
+} // namespace app

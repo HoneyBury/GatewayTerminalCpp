@@ -17,9 +17,9 @@
 #include <string>
 #include <thread>
 
-#include "grpc_server.h"
-#include "gateway_grpc_server.h"
 #include "gateway.grpc.pb.h"
+#include "gateway_grpc_server.h"
+#include "grpc_server.h"
 
 namespace {
 
@@ -85,9 +85,7 @@ struct GatewayGrpcTest : ::testing::Test {
 
         server = std::make_unique<v2::grpc::GatewayGrpcServer>(
             0,
-            [](const std::string& user_id,
-               const std::string& token,
-               std::string& error) -> bool {
+            [](const std::string& user_id, const std::string& token, std::string& error) -> bool {
                 if (user_id == "valid_user" && token == "valid_token")
                     return true;
                 if (user_id == "empty_token_user" && !token.empty())
@@ -97,23 +95,25 @@ struct GatewayGrpcTest : ::testing::Test {
                 error = "invalid credentials";
                 return false;
             },
-            [](const std::string& user_id,
-               const std::string& session_id) {
+            [](const std::string& user_id, const std::string& session_id) {
                 last_logout_user = user_id;
                 last_logout_session = session_id;
                 ++logout_call_count;
             },
-            [](const std::string&, const std::string&, std::int32_t& out_member_count, std::string&) {
+            [](const std::string&, const std::string&, std::int32_t& out_member_count,
+               std::string&) {
                 room_member_count = 1;
                 out_member_count = room_member_count;
                 return true;
             },
-            [](const std::string&, const std::string&, std::int32_t& out_member_count, std::string&) {
+            [](const std::string&, const std::string&, std::int32_t& out_member_count,
+               std::string&) {
                 room_member_count = 2;
                 out_member_count = room_member_count;
                 return true;
             },
-            [](const std::string&, const std::string&, bool& out_was_owner, std::string& out_new_owner_id, std::string&) {
+            [](const std::string&, const std::string&, bool& out_was_owner,
+               std::string& out_new_owner_id, std::string&) {
                 room_last_leave_was_owner = true;
                 room_last_new_owner = "bob";
                 out_was_owner = room_last_leave_was_owner;
@@ -125,7 +125,8 @@ struct GatewayGrpcTest : ::testing::Test {
                 out_all_ready = room_all_ready;
                 return true;
             },
-            [](const std::string&, std::int64_t, const std::string&, bool& out_queued, std::string&) {
+            [](const std::string&, std::int64_t, const std::string&, bool& out_queued,
+               std::string&) {
                 match_join_queued = true;
                 out_queued = match_join_queued;
                 return true;
@@ -135,7 +136,8 @@ struct GatewayGrpcTest : ::testing::Test {
                 out_left = match_leave_left;
                 return true;
             },
-            [](const std::string&, const std::string&, bool& out_matched, std::string& out_match_id, std::int64_t& out_avg_mmr, std::int32_t& out_queue_size, std::string&) {
+            [](const std::string&, const std::string&, bool& out_matched, std::string& out_match_id,
+               std::int64_t& out_avg_mmr, std::int32_t& out_queue_size, std::string&) {
                 match_status_matched = true;
                 match_status_id = "match_1";
                 out_matched = match_status_matched;
@@ -144,12 +146,14 @@ struct GatewayGrpcTest : ::testing::Test {
                 out_queue_size = 1;
                 return true;
             },
-            [](const std::string&, const std::string&, std::int64_t, std::int64_t& out_rank, std::string&) {
+            [](const std::string&, const std::string&, std::int64_t, std::int64_t& out_rank,
+               std::string&) {
                 leaderboard_submit_rank = 7;
                 out_rank = leaderboard_submit_rank;
                 return true;
             },
-            [](std::int32_t, std::vector<boost::gateway::v3::LeaderboardEntry>& out_entries, std::string&) {
+            [](std::int32_t, std::vector<boost::gateway::v3::LeaderboardEntry>& out_entries,
+               std::string&) {
                 boost::gateway::v3::LeaderboardEntry entry;
                 entry.set_rank(1);
                 entry.set_user_id("alice");
@@ -158,17 +162,18 @@ struct GatewayGrpcTest : ::testing::Test {
                 out_entries.push_back(entry);
                 return true;
             },
-            [](const std::string& user_id, std::int64_t& out_rank, std::int64_t& out_score, std::string&) {
+            [](const std::string& user_id, std::int64_t& out_rank, std::int64_t& out_score,
+               std::string&) {
                 leaderboard_rank_value = 3;
                 leaderboard_score_value = 900;
                 out_rank = leaderboard_rank_value;
                 out_score = leaderboard_score_value;
                 return user_id == "alice";
             },
-            [](const std::string&, const std::string&, const std::vector<std::string>&, std::uint32_t, std::string&) {
-                return true;
-            },
-            [](const std::string&, const std::string&, const std::string&, std::uint32_t, std::uint64_t& out_input_seq, std::uint32_t& out_frame_number, std::string&) {
+            [](const std::string&, const std::string&, const std::vector<std::string>&,
+               std::uint32_t, std::string&) { return true; },
+            [](const std::string&, const std::string&, const std::string&, std::uint32_t,
+               std::uint64_t& out_input_seq, std::uint32_t& out_frame_number, std::string&) {
                 battle_input_seq = 11;
                 battle_frame_number = 3;
                 out_input_seq = battle_input_seq;
@@ -180,7 +185,8 @@ struct GatewayGrpcTest : ::testing::Test {
                 out_frame_number = battle_frame_number;
                 return true;
             },
-            [](const std::string&, const std::string&, const std::string&, std::uint32_t& out_total_frames, std::string&) {
+            [](const std::string&, const std::string&, const std::string&,
+               std::uint32_t& out_total_frames, std::string&) {
                 battle_total_frames = 9;
                 out_total_frames = battle_total_frames;
                 return true;
@@ -188,23 +194,23 @@ struct GatewayGrpcTest : ::testing::Test {
 
         ASSERT_TRUE(server->start());
 
-        const auto target =
-            "127.0.0.1:" + std::to_string(server->port());
-        auto channel = grpc::CreateChannel(
-            target, grpc::InsecureChannelCredentials());
+        const auto target = "127.0.0.1:" + std::to_string(server->port());
+        auto channel = grpc::CreateChannel(target, grpc::InsecureChannelCredentials());
 
         // Start CQ polling thread
         running_ = true;
         cq_thread_ = std::thread([this] {
             auto* cq = server->completion_queue();
-            if (!cq) return;
+            if (!cq)
+                return;
             server->seed_completion_queue();
             void* tag;
             bool ok;
             while (running_ && cq->Next(&tag, &ok)) {
                 auto* completion_tag =
                     static_cast<v2::grpc::GatewayGrpcServer::CompletionTag*>(tag);
-                if (completion_tag) completion_tag->proceed(ok);
+                if (completion_tag)
+                    completion_tag->proceed(ok);
             }
         });
 
@@ -226,10 +232,8 @@ struct GatewayGrpcTest : ::testing::Test {
         server.reset();
     }
 
-    boost::gateway::v3::LoginResponse do_login(
-        const std::string& user_id,
-        const std::string& token,
-        const std::string& display_name = "") {
+    boost::gateway::v3::LoginResponse do_login(const std::string& user_id, const std::string& token,
+                                               const std::string& display_name = "") {
         grpc::ClientContext ctx;
         boost::gateway::v3::LoginRequest req;
         req.set_user_id(user_id);
@@ -239,8 +243,7 @@ struct GatewayGrpcTest : ::testing::Test {
 
         boost::gateway::v3::LoginResponse resp;
         auto status = stub->RequestLogin(&ctx, req, &resp);
-        EXPECT_TRUE(status.ok()) << "Login RPC failed: "
-                                  << status.error_message();
+        EXPECT_TRUE(status.ok()) << "Login RPC failed: " << status.error_message();
         return resp;
     }
 
@@ -375,9 +378,8 @@ TEST_F(GatewayGrpcTest, ConcurrentLogins) {
     std::vector<std::thread> threads;
     for (int i = 0; i < kNumClients; ++i) {
         threads.emplace_back([this, i, &success_count] {
-            auto channel = grpc::CreateChannel(
-                "127.0.0.1:" + std::to_string(server->port()),
-                grpc::InsecureChannelCredentials());
+            auto channel = grpc::CreateChannel("127.0.0.1:" + std::to_string(server->port()),
+                                               grpc::InsecureChannelCredentials());
             auto local_stub = Gateway::NewStub(channel);
 
             grpc::ClientContext ctx;
@@ -580,9 +582,9 @@ TEST_F(GatewayGrpcTest, BattleFinishSuccess) {
     EXPECT_EQ(resp.total_frames(), 9);
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
-#else  // !BOOST_BUILD_GRPC
+#else // !BOOST_BUILD_GRPC
 
 #include <gtest/gtest.h>
 
@@ -590,4 +592,4 @@ TEST(GatewayGrpcTest, Skipped) {
     GTEST_SKIP() << "gRPC not enabled (BOOST_BUILD_GRPC not set)";
 }
 
-#endif  // BOOST_BUILD_GRPC
+#endif // BOOST_BUILD_GRPC

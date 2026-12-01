@@ -3,8 +3,8 @@
 #include <boost/asio.hpp>
 #include <boost/system/error_code.hpp>
 
-#include <array>
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -21,7 +21,7 @@ using tcp = boost::asio::ip::tcp;
 
 constexpr std::size_t kBufferSize = 4096;
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ============================================================================
 // NetworkPartitionSimulator::Impl
@@ -29,13 +29,12 @@ constexpr std::size_t kBufferSize = 4096;
 
 struct NetworkPartitionSimulator::Impl {
     Impl(uint16_t listen_port, std::string target_host, uint16_t target_port)
-        : listen_port_(listen_port)
-        , target_host_(std::move(target_host))
-        , target_port_(target_port)
-        , rng_(std::random_device{}())
-        , drop_dist_(0.0, 1.0) {}
+        : listen_port_(listen_port), target_host_(std::move(target_host)),
+          target_port_(target_port), rng_(std::random_device{}()), drop_dist_(0.0, 1.0) {}
 
-    ~Impl() { stop(); }
+    ~Impl() {
+        stop();
+    }
 
     void start() {
         if (running_.load()) {
@@ -80,9 +79,7 @@ struct NetworkPartitionSimulator::Impl {
 
         listen_port_ = acceptor_->local_endpoint().port();
 
-        acceptor_thread_ = std::make_unique<std::thread>([this]() {
-            acceptor_loop();
-        });
+        acceptor_thread_ = std::make_unique<std::thread>([this]() { acceptor_loop(); });
     }
 
     void stop() {
@@ -117,12 +114,11 @@ struct NetworkPartitionSimulator::Impl {
     uint16_t target_port_{0};
 
     std::atomic<bool> running_{false};
-    std::atomic<std::size_t> drop_after_bytes_{
-        std::numeric_limits<std::size_t>::max()};
+    std::atomic<std::size_t> drop_after_bytes_{std::numeric_limits<std::size_t>::max()};
     std::atomic<double> drop_rate_{0.0};
     std::atomic<std::size_t> total_bytes_{0};
 
-private:
+  private:
     void acceptor_loop() {
         while (running_.load()) {
             boost::system::error_code ec;
@@ -132,8 +128,7 @@ private:
                 break;
             }
             acceptor_->accept(*client, ec);
-            if (ec == boost::asio::error::would_block ||
-                ec == boost::asio::error::try_again) {
+            if (ec == boost::asio::error::would_block || ec == boost::asio::error::try_again) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 continue;
             }
@@ -144,8 +139,7 @@ private:
             // Resolve the upstream target.
             auto upstream = std::make_shared<tcp::socket>(io_);
             tcp::resolver resolver(io_);
-            auto endpoints = resolver.resolve(
-                target_host_, std::to_string(target_port_), ec);
+            auto endpoints = resolver.resolve(target_host_, std::to_string(target_port_), ec);
             if (ec || endpoints.empty()) {
                 boost::system::error_code ignore;
                 client->close(ignore);
@@ -193,10 +187,8 @@ private:
             {
                 std::lock_guard<std::mutex> lock(connection_mutex_);
                 relay_threads_.emplace_back(
-                    [this, source = std::move(upstream),
-                     dest = std::move(client_holder),
-                     closer_a = std::move(client),
-                     closer_b = std::move(upstream_holder)]() {
+                    [this, source = std::move(upstream), dest = std::move(client_holder),
+                     closer_a = std::move(client), closer_b = std::move(upstream_holder)]() {
                         relay_direction(*source, *dest, closer_a, closer_b);
                     });
             }
@@ -211,8 +203,7 @@ private:
 
         while (running_.load()) {
             auto len = source.read_some(boost::asio::buffer(buf), ec);
-            if (ec == boost::asio::error::would_block ||
-                ec == boost::asio::error::try_again) {
+            if (ec == boost::asio::error::would_block || ec == boost::asio::error::try_again) {
                 ec.clear();
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
                 continue;
@@ -227,7 +218,7 @@ private:
             if (threshold != std::numeric_limits<std::size_t>::max()) {
                 auto prior = total_bytes_.fetch_add(len);
                 if (prior >= threshold) {
-                    continue;  // Exceeded threshold — drop this chunk.
+                    continue; // Exceeded threshold — drop this chunk.
                 }
             }
 
@@ -236,16 +227,15 @@ private:
             if (rate > 0.0) {
                 std::lock_guard<std::mutex> lock(drop_mutex_);
                 if (drop_dist_(rng_) < rate) {
-                    continue;  // Randomly dropped.
+                    continue; // Randomly dropped.
                 }
             }
 
             std::size_t written = 0;
             while (running_.load() && written < len) {
-                const auto count = dest.write_some(
-                    boost::asio::buffer(buf.data() + written, len - written), ec);
-                if (ec == boost::asio::error::would_block ||
-                    ec == boost::asio::error::try_again) {
+                const auto count =
+                    dest.write_some(boost::asio::buffer(buf.data() + written, len - written), ec);
+                if (ec == boost::asio::error::would_block || ec == boost::asio::error::try_again) {
                     ec.clear();
                     std::this_thread::sleep_for(std::chrono::milliseconds(2));
                     continue;
@@ -309,14 +299,11 @@ private:
         }
 
         std::lock_guard<std::mutex> lock(connection_mutex_);
-        active_sockets_.erase(
-            std::remove_if(
-                active_sockets_.begin(),
-                active_sockets_.end(),
-                [&](const std::shared_ptr<tcp::socket>& candidate) {
-                    return candidate.get() == socket.get();
-                }),
-            active_sockets_.end());
+        active_sockets_.erase(std::remove_if(active_sockets_.begin(), active_sockets_.end(),
+                                             [&](const std::shared_ptr<tcp::socket>& candidate) {
+                                                 return candidate.get() == socket.get();
+                                             }),
+                              active_sockets_.end());
     }
 
     // I/O objects must be declared before the thread that uses them.
@@ -337,16 +324,19 @@ private:
 // NetworkPartitionSimulator  (public delegation to Impl)
 // ============================================================================
 
-NetworkPartitionSimulator::NetworkPartitionSimulator(
-    uint16_t listen_port,
-    const std::string& target_host,
-    uint16_t target_port)
+NetworkPartitionSimulator::NetworkPartitionSimulator(uint16_t listen_port,
+                                                     const std::string& target_host,
+                                                     uint16_t target_port)
     : impl_(std::make_unique<Impl>(listen_port, target_host, target_port)) {}
 
 NetworkPartitionSimulator::~NetworkPartitionSimulator() = default;
 
-void NetworkPartitionSimulator::start() { impl_->start(); }
-void NetworkPartitionSimulator::stop() { impl_->stop(); }
+void NetworkPartitionSimulator::start() {
+    impl_->start();
+}
+void NetworkPartitionSimulator::stop() {
+    impl_->stop();
+}
 
 void NetworkPartitionSimulator::set_drop_after_bytes(std::size_t bytes) {
     impl_->drop_after_bytes_.store(bytes);
@@ -364,4 +354,4 @@ bool NetworkPartitionSimulator::is_running() const {
     return impl_->running_.load();
 }
 
-}  // namespace v2::test
+} // namespace v2::test

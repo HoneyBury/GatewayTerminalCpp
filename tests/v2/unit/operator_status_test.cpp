@@ -1,5 +1,5 @@
-#include <gtest/gtest.h>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <string>
 
 namespace {
@@ -14,16 +14,17 @@ std::string path(const std::string& rel) {
 
 std::string read_file(const std::string& p) {
     std::ifstream f(p);
-    if (!f.is_open()) return {};
-    std::string content((std::istreambuf_iterator<char>(f)),
-                         std::istreambuf_iterator<char>());
+    if (!f.is_open())
+        return {};
+    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     return content;
 }
 
-}  // namespace
+} // namespace
 
 TEST(OperatorStatusTest, CrdHasStatusSubResource) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_NE(crd.find("subresources"), std::string::npos)
         << "CRD must define subresources section";
     EXPECT_NE(crd.find("status: {}"), std::string::npos)
@@ -31,13 +32,15 @@ TEST(OperatorStatusTest, CrdHasStatusSubResource) {
 }
 
 TEST(OperatorStatusTest, CrdStatusHasDesiredReplicas) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_NE(crd.find("desiredReplicas"), std::string::npos)
         << "CRD status schema must include desiredReplicas";
 }
 
 TEST(OperatorStatusTest, CrdStatusHasComponentsArray) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_NE(crd.find("components"), std::string::npos)
         << "CRD status schema must include components array";
     EXPECT_NE(crd.find("type: array"), std::string::npos)
@@ -45,13 +48,15 @@ TEST(OperatorStatusTest, CrdStatusHasComponentsArray) {
 }
 
 TEST(OperatorStatusTest, CrdStatusHasFailedHealthChecks) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_NE(crd.find("conditions"), std::string::npos)
         << "CRD status schema must include conditions";
 }
 
 TEST(OperatorStatusTest, CrdConditionsHaveReasonAndMessage) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_TRUE(crd.find("reason") != std::string::npos ||
                 crd.find("x-kubernetes-preserve-unknown-fields") != std::string::npos)
         << "CRD conditions items must include 'reason' field or use preserve-unknown-fields";
@@ -61,7 +66,8 @@ TEST(OperatorStatusTest, CrdConditionsHaveReasonAndMessage) {
 }
 
 TEST(OperatorStatusTest, CrdHasDesiredPrinterColumn) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     // Check that a printer column references status.desiredReplicas
     EXPECT_NE(crd.find("jsonPath: .status.readyReplicas"), std::string::npos)
         << "CRD printer column must reference status.desiredReplicas";
@@ -80,8 +86,7 @@ TEST(OperatorStatusTest, HelmChartHasLivenessProbe) {
 
 TEST(OperatorStatusTest, HelmChartHasReadinessProbe) {
     auto values = read_file(path("env/k8s/helm/boost-gateway/values.yaml"));
-    EXPECT_NE(values.find("resources:"), std::string::npos)
-        << "Helm values must define resources";
+    EXPECT_NE(values.find("resources:"), std::string::npos) << "Helm values must define resources";
     EXPECT_NE(values.find("requests:"), std::string::npos)
         << "Helm values must define resource requests";
 }

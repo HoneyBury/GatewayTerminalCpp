@@ -58,8 +58,8 @@
 #include <string>
 #include <variant>
 
-#include "v2/gateway/message_types.h"
 #include "v2/battle/message_types.h"
+#include "v2/gateway/message_types.h"
 #include "v2/player/message_types.h"
 #include "v2/room/message_types.h"
 
@@ -74,36 +74,19 @@ enum class MessageKind : std::uint16_t {
     kUser = 1,
 };
 
-using MessagePayload = std::variant<std::monostate,
-                                    std::string,  // bootstrap/test payload only — see catalog above
-                                    v2::gateway::ClientEnvelope,
-                                    v2::player::LoginRequestMsg,
-                                    v2::player::BindSessionMsg,
-                                    v2::player::RoomAssignedMsg,
-                                    v2::player::BattleAssignedMsg,
-                                    v2::player::BattleSettlementMsg,
-                                    v2::player::BattleEndedMsg,
-                                    v2::player::SessionClosedMsg,
-                                    v2::player::ReconnectTimerExpiredMsg,
-                                    v2::player::TokenRefreshMsg,
-                                    v2::room::CreateRoomMsg,
-                                    v2::room::JoinRoomMsg,
-                                    v2::room::SetReadyMsg,
-                                    v2::room::StartBattleMsg,
-                                    v2::room::BattleStartedMsg,
-                                    v2::room::BattleSettlementMsg,
-                                    v2::room::BattleEndedMsg,
-                                    v2::room::LeaveRoomMsg,
-                                    v2::room::KickMemberMsg,
-                                    v2::room::TransferOwnerMsg,
-                                    v2::battle::CreateBattleMsg,
-                                    v2::battle::SubmitBattleInputMsg,
-                                    v2::battle::TickBattleMsg,
-                                    v2::battle::EndBattleMsg,
-                                    v2::battle::PlayerDisconnectedMsg,
-                                    v2::battle::PlayerReconnectedMsg,
-                                    v2::battle::DisconnectGraceTimerExpiredMsg,
-                                    v2::battle::FrameAckMsg>;
+using MessagePayload = std::variant<
+    std::monostate,
+    std::string, // bootstrap/test payload only — see catalog above
+    v2::gateway::ClientEnvelope, v2::player::LoginRequestMsg, v2::player::BindSessionMsg,
+    v2::player::RoomAssignedMsg, v2::player::BattleAssignedMsg, v2::player::BattleSettlementMsg,
+    v2::player::BattleEndedMsg, v2::player::SessionClosedMsg, v2::player::ReconnectTimerExpiredMsg,
+    v2::player::TokenRefreshMsg, v2::room::CreateRoomMsg, v2::room::JoinRoomMsg,
+    v2::room::SetReadyMsg, v2::room::StartBattleMsg, v2::room::BattleStartedMsg,
+    v2::room::BattleSettlementMsg, v2::room::BattleEndedMsg, v2::room::LeaveRoomMsg,
+    v2::room::KickMemberMsg, v2::room::TransferOwnerMsg, v2::battle::CreateBattleMsg,
+    v2::battle::SubmitBattleInputMsg, v2::battle::TickBattleMsg, v2::battle::EndBattleMsg,
+    v2::battle::PlayerDisconnectedMsg, v2::battle::PlayerReconnectedMsg,
+    v2::battle::DisconnectGraceTimerExpiredMsg, v2::battle::FrameAckMsg>;
 
 struct MessageHeader {
     MessageKind kind = MessageKind::kUnknown;
@@ -119,4 +102,4 @@ struct Message {
     MessagePayload payload;
 };
 
-}  // namespace v2::actor
+} // namespace v2::actor

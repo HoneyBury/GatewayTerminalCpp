@@ -21,7 +21,7 @@ namespace v2::persistence {
 // -----------------------------------------------------------------------
 
 class PlayerDataStorage::Impl {
-public:
+  public:
     Impl() {
 #ifdef HAS_SQLITE
         // Use an in-memory database by default; a production deployment would
@@ -31,16 +31,14 @@ public:
         constexpr const char* kDefaultDb = ":memory:";
         const int rc = sqlite3_open(kDefaultDb, &db_);
         if (rc != SQLITE_OK) {
-            spdlog::error("[PlayerDataStorage] sqlite3_open failed: {}",
-                          sqlite3_errmsg(db_));
+            spdlog::error("[PlayerDataStorage] sqlite3_open failed: {}", sqlite3_errmsg(db_));
             db_ = nullptr;
             return;
         }
         create_table();
 #else
-        spdlog::warn(
-            "[PlayerDataStorage] compiled without SQLite -- data will not "
-            "persist across restarts");
+        spdlog::warn("[PlayerDataStorage] compiled without SQLite -- data will not "
+                     "persist across restarts");
 #endif
     }
 
@@ -64,23 +62,20 @@ public:
                               "(player_id, data, updated_at) VALUES (?, ?, ?)";
             sqlite3_stmt* stmt = nullptr;
             if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
-                spdlog::error("[PlayerDataStorage] prepare failed: {}",
-                              sqlite3_errmsg(db_));
+                spdlog::error("[PlayerDataStorage] prepare failed: {}", sqlite3_errmsg(db_));
                 return false;
             }
 
-            sqlite3_bind_text(stmt, 1, player_id.c_str(), -1,
-                              SQLITE_TRANSIENT);
-            sqlite3_bind_text(stmt, 2, data_str.c_str(), -1,
-                              SQLITE_TRANSIENT);
+            sqlite3_bind_text(stmt, 1, player_id.c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(stmt, 2, data_str.c_str(), -1, SQLITE_TRANSIENT);
             sqlite3_bind_int64(stmt, 3, now_ts);
 
             const bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
             sqlite3_finalize(stmt);
 
             if (!ok) {
-                spdlog::error("[PlayerDataStorage] insert failed for {}: {}",
-                              player_id, sqlite3_errmsg(db_));
+                spdlog::error("[PlayerDataStorage] insert failed for {}: {}", player_id,
+                              sqlite3_errmsg(db_));
                 return false;
             }
         }
@@ -89,8 +84,7 @@ public:
 #endif
 
         // Update the LRU cache regardless of the storage backend.
-        cache_.put(player_id,
-                   CachedEntry{data_str, static_cast<std::int64_t>(now_ts)});
+        cache_.put(player_id, CachedEntry{data_str, static_cast<std::int64_t>(now_ts)});
         return true;
     }
 
@@ -108,11 +102,11 @@ public:
         }
 
 #ifdef HAS_SQLITE
-        if (!db_) return std::nullopt;
+        if (!db_)
+            return std::nullopt;
 
         // 2. Miss -- query the database.
-        const char* sql =
-            "SELECT data, updated_at FROM player_data WHERE player_id = ?";
+        const char* sql = "SELECT data, updated_at FROM player_data WHERE player_id = ?";
         sqlite3_stmt* stmt = nullptr;
         if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
             return std::nullopt;
@@ -122,8 +116,7 @@ public:
 
         std::optional<nlohmann::json> result;
         if (sqlite3_step(stmt) == SQLITE_ROW) {
-            const auto data_ptr =
-                reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+            const auto data_ptr = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
             const auto updated_at = sqlite3_column_int64(stmt, 1);
             if (data_ptr) {
                 try {
@@ -132,9 +125,7 @@ public:
                         result.reset();
                     } else {
                         // Seed the cache.
-                        cache_.put(
-                            player_id,
-                            CachedEntry{std::string(data_ptr), updated_at});
+                        cache_.put(player_id, CachedEntry{std::string(data_ptr), updated_at});
                     }
                 } catch (...) {
                     result.reset();
@@ -152,7 +143,8 @@ public:
         cache_.remove(player_id);
 
 #ifdef HAS_SQLITE
-        if (!db_) return false;
+        if (!db_)
+            return false;
 
         const char* sql = "DELETE FROM player_data WHERE player_id = ?";
         sqlite3_stmt* stmt = nullptr;
@@ -171,7 +163,7 @@ public:
 #endif
     }
 
-private:
+  private:
     struct CachedEntry {
         std::string data;
         std::int64_t updated_at = 0;
@@ -179,12 +171,11 @@ private:
 
 #ifdef HAS_SQLITE
     void create_table() {
-        const char* sql =
-            "CREATE TABLE IF NOT EXISTS player_data ("
-            "  player_id  TEXT PRIMARY KEY,"
-            "  data       TEXT NOT NULL,"
-            "  updated_at INTEGER NOT NULL"
-            ")";
+        const char* sql = "CREATE TABLE IF NOT EXISTS player_data ("
+                          "  player_id  TEXT PRIMARY KEY,"
+                          "  data       TEXT NOT NULL,"
+                          "  updated_at INTEGER NOT NULL"
+                          ")";
         char* errmsg = nullptr;
         if (sqlite3_exec(db_, sql, nullptr, nullptr, &errmsg) != SQLITE_OK) {
             spdlog::error("[PlayerDataStorage] create table failed: {}", errmsg);
@@ -203,18 +194,15 @@ private:
 // PlayerDataStorage  (delegating pimpl)
 // -----------------------------------------------------------------------
 
-PlayerDataStorage::PlayerDataStorage()
-    : impl_(std::make_unique<Impl>()) {}
+PlayerDataStorage::PlayerDataStorage() : impl_(std::make_unique<Impl>()) {}
 
 PlayerDataStorage::~PlayerDataStorage() = default;
 
-bool PlayerDataStorage::save_player(const std::string& player_id,
-                                     const nlohmann::json& data) {
+bool PlayerDataStorage::save_player(const std::string& player_id, const nlohmann::json& data) {
     return impl_->save_player(player_id, data);
 }
 
-std::optional<nlohmann::json> PlayerDataStorage::load_player(
-    const std::string& player_id) {
+std::optional<nlohmann::json> PlayerDataStorage::load_player(const std::string& player_id) {
     return impl_->load_player(player_id);
 }
 
@@ -222,4 +210,4 @@ bool PlayerDataStorage::delete_player(const std::string& player_id) {
     return impl_->delete_player(player_id);
 }
 
-}  // namespace v2::persistence
+} // namespace v2::persistence

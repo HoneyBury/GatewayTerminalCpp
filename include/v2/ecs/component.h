@@ -21,12 +21,10 @@ using ComponentTypeId = std::uint32_t;
 }
 
 // Returns a globally unique ID per T, assigned on first call.
-template <typename T>
-[[nodiscard]] ComponentTypeId component_type_id() noexcept {
-    static_assert(std::is_base_of_v<Component, T>,
-                  "T must derive from v2::ecs::Component");
+template <typename T> [[nodiscard]] ComponentTypeId component_type_id() noexcept {
+    static_assert(std::is_base_of_v<Component, T>, "T must derive from v2::ecs::Component");
     static const ComponentTypeId id = next_component_type_id();
     return id;
 }
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

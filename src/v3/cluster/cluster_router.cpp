@@ -21,8 +21,7 @@ struct ClusterRouter::RemoteRoutingData {
 };
 
 ClusterRouter::ClusterRouter(HealthCheckConfig config)
-    : config_(std::move(config)),
-      remote_routing_(std::make_unique<RemoteRoutingData>()) {}
+    : config_(std::move(config)), remote_routing_(std::make_unique<RemoteRoutingData>()) {}
 
 ClusterRouter::~ClusterRouter() = default;
 
@@ -35,8 +34,8 @@ void ClusterRouter::register_service(ServiceInstance instance) {
     }
 
     // Capture node info before instance is moved into the route table
-    const bool is_remote_node = local_node_id_.has_value() &&
-                                instance.node.node_name != local_node_id_->node_name;
+    const bool is_remote_node =
+        local_node_id_.has_value() && instance.node.node_name != local_node_id_->node_name;
     const auto node_name = instance.node.node_name;
     const auto node_host = instance.node.host;
     const auto node_port = instance.node.port;
@@ -59,52 +58,49 @@ void ClusterRouter::register_service(ServiceInstance instance) {
         remote_node.host = node_host;
         remote_node.port = node_port;
 
-        remote_routing_->refs.emplace(
-            node_name,
-            RemoteActorRef::remote(0, remote_node));
+        remote_routing_->refs.emplace(node_name, RemoteActorRef::remote(0, remote_node));
 
-        AUDIT_LOG("cluster_remote_node_discovered",
-                  "node=" + node_name +
-                  " host=" + node_host +
-                  ":" + std::to_string(node_port) +
-                  " service=" + svc_name);
+        AUDIT_LOG("cluster_remote_node_discovered", "node=" + node_name + " host=" + node_host +
+                                                        ":" + std::to_string(node_port) +
+                                                        " service=" + svc_name);
     }
 }
 
-void ClusterRouter::deregister_service(
-    const std::string& service_name, const NodeId& node) {
+void ClusterRouter::deregister_service(const std::string& service_name, const NodeId& node) {
     std::lock_guard lock(mutex_);
     auto it = routes_.find(service_name);
-    if (it == routes_.end()) return;
+    if (it == routes_.end())
+        return;
     auto& instances = it->second.instances;
-    instances.erase(
-        std::remove_if(instances.begin(), instances.end(),
-                       [&](const ServiceInstance& si) { return si.node == node; }),
-        instances.end());
+    instances.erase(std::remove_if(instances.begin(), instances.end(),
+                                   [&](const ServiceInstance& si) { return si.node == node; }),
+                    instances.end());
 }
 
-std::optional<ServiceInstance> ClusterRouter::discover(
-    const std::string& service_name) {
+std::optional<ServiceInstance> ClusterRouter::discover(const std::string& service_name) {
     std::lock_guard lock(mutex_);
     auto it = routes_.find(service_name);
-    if (it == routes_.end()) return std::nullopt;
+    if (it == routes_.end())
+        return std::nullopt;
 
     auto& instances = it->second.instances;
     std::vector<ServiceInstance*> healthy;
     for (auto& inst : instances) {
-        if (inst.state == ServiceState::kHealthy) healthy.push_back(&inst);
+        if (inst.state == ServiceState::kHealthy)
+            healthy.push_back(&inst);
     }
-    if (healthy.empty()) return std::nullopt;
+    if (healthy.empty())
+        return std::nullopt;
 
     auto idx = it->second.round_robin_index++ % healthy.size();
     return *healthy[idx];
 }
 
-std::vector<ServiceInstance> ClusterRouter::discover_all(
-    const std::string& service_name) {
+std::vector<ServiceInstance> ClusterRouter::discover_all(const std::string& service_name) {
     std::lock_guard lock(mutex_);
     auto it = routes_.find(service_name);
-    if (it == routes_.end()) return {};
+    if (it == routes_.end())
+        return {};
     std::vector<ServiceInstance> healthy;
     for (const auto& inst : it->second.instances) {
         if (inst.state == ServiceState::kHealthy) {
@@ -120,7 +116,8 @@ std::unordered_map<std::string, RouteEntry> ClusterRouter::route_table() const {
 }
 
 void ClusterRouter::run_health_checks() {
-    if (!health_check_fn_) return;
+    if (!health_check_fn_)
+        return;
 
     std::lock_guard lock(mutex_);
     for (auto& [name, route] : routes_) {
@@ -139,8 +136,7 @@ void ClusterRouter::run_health_checks() {
             if (alive) {
                 auto& sc = success_counts_[key];
                 sc++;
-                if (inst.state == ServiceState::kUnhealthy &&
-                    sc >= config_.recovery_threshold) {
+                if (inst.state == ServiceState::kUnhealthy && sc >= config_.recovery_threshold) {
                     inst.state = ServiceState::kHealthy;
                     sc = 0;
                 }
@@ -158,22 +154,21 @@ void ClusterRouter::run_health_checks() {
     }
 }
 
-void ClusterRouter::mark_healthy(
-    const std::string& service_name, const NodeId& node) {
+void ClusterRouter::mark_healthy(const std::string& service_name, const NodeId& node) {
     std::lock_guard lock(mutex_);
     auto* inst = find_instance(service_name, node);
-    if (inst) inst->state = ServiceState::kHealthy;
+    if (inst)
+        inst->state = ServiceState::kHealthy;
 }
 
-void ClusterRouter::mark_unhealthy(
-    const std::string& service_name, const NodeId& node) {
+void ClusterRouter::mark_unhealthy(const std::string& service_name, const NodeId& node) {
     std::lock_guard lock(mutex_);
     auto* inst = find_instance(service_name, node);
-    if (inst) inst->state = ServiceState::kUnhealthy;
+    if (inst)
+        inst->state = ServiceState::kUnhealthy;
 }
 
-void ClusterRouter::start_drain(
-    const std::string& service_name, const NodeId& node) {
+void ClusterRouter::start_drain(const std::string& service_name, const NodeId& node) {
     std::lock_guard lock(mutex_);
     auto* inst = find_instance(service_name, node);
     if (inst) {
@@ -187,8 +182,7 @@ void ClusterRouter::set_local_node_id(NodeId node) {
     local_node_id_ = std::move(node);
 }
 
-bool ClusterRouter::send_to(const std::string& node_id,
-                            const std::string& actor_id,
+bool ClusterRouter::send_to(const std::string& node_id, const std::string& actor_id,
                             const std::string& payload) {
     // Parse the target actor ID from its decimal string representation
     v2::actor::ActorId target_actor = 0;
@@ -196,8 +190,7 @@ bool ClusterRouter::send_to(const std::string& node_id,
         target_actor = static_cast<v2::actor::ActorId>(std::stoull(actor_id));
     } catch (const std::exception&) {
         LOG_WARN("ClusterRouter::send_to: invalid actor_id '{}'", actor_id);
-        AUDIT_LOG("cluster_send_to_invalid_actor",
-                  "node=" + node_id + " actor_id=" + actor_id);
+        AUDIT_LOG("cluster_send_to_invalid_actor", "node=" + node_id + " actor_id=" + actor_id);
         return false;
     }
 
@@ -205,8 +198,7 @@ bool ClusterRouter::send_to(const std::string& node_id,
 
     // Prevent sending via the remote path to a node that is actually local
     if (local_node_id_.has_value() && local_node_id_->node_name == node_id) {
-        LOG_WARN("ClusterRouter::send_to: node '{}' is local, use local delivery",
-                 node_id);
+        LOG_WARN("ClusterRouter::send_to: node '{}' is local, use local delivery", node_id);
         return false;
     }
 
@@ -225,7 +217,8 @@ bool ClusterRouter::send_to(const std::string& node_id,
                     break;
                 }
             }
-            if (found) break;
+            if (found)
+                break;
         }
 
         if (!found) {
@@ -235,14 +228,12 @@ bool ClusterRouter::send_to(const std::string& node_id,
         }
 
         ref_it = remote_routing_->refs
-                     .emplace(node_id,
-                              RemoteActorRef::remote(target_actor, target_node))
+                     .emplace(node_id, RemoteActorRef::remote(target_actor, target_node))
                      .first;
 
-        AUDIT_LOG("cluster_remote_ref_created",
-                  "node=" + target_node.node_name +
-                      " host=" + target_node.host +
-                      ":" + std::to_string(target_node.port));
+        AUDIT_LOG("cluster_remote_ref_created", "node=" + target_node.node_name +
+                                                    " host=" + target_node.host + ":" +
+                                                    std::to_string(target_node.port));
     }
 
     // Build the actor message
@@ -250,18 +241,15 @@ bool ClusterRouter::send_to(const std::string& node_id,
     msg.header.kind = v2::actor::MessageKind::kUser;
     msg.header.target_actor = target_actor;
     msg.header.created_at =
-        static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::steady_clock::now().time_since_epoch())
-                .count());
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                       std::chrono::steady_clock::now().time_since_epoch())
+                                       .count());
     msg.payload = payload;
 
     ref_it->second.tell(std::move(msg));
 
-    AUDIT_LOG("cluster_send_to",
-              "node=" + node_id +
-                  " actor_id=" + actor_id +
-                  " payload_size=" + std::to_string(payload.size()));
+    AUDIT_LOG("cluster_send_to", "node=" + node_id + " actor_id=" + actor_id +
+                                     " payload_size=" + std::to_string(payload.size()));
     return true;
 }
 
@@ -270,38 +258,41 @@ std::size_t ClusterRouter::total_services() const {
     return routes_.size();
 }
 
-std::size_t ClusterRouter::healthy_count(
-    const std::string& service_name) const {
+std::size_t ClusterRouter::healthy_count(const std::string& service_name) const {
     std::lock_guard lock(mutex_);
     auto it = routes_.find(service_name);
-    if (it == routes_.end()) return 0;
+    if (it == routes_.end())
+        return 0;
     std::size_t count = 0;
     for (auto& inst : it->second.instances) {
-        if (inst.state == ServiceState::kHealthy) ++count;
+        if (inst.state == ServiceState::kHealthy)
+            ++count;
     }
     return count;
 }
 
-std::size_t ClusterRouter::unhealthy_count(
-    const std::string& service_name) const {
+std::size_t ClusterRouter::unhealthy_count(const std::string& service_name) const {
     std::lock_guard lock(mutex_);
     auto it = routes_.find(service_name);
-    if (it == routes_.end()) return 0;
+    if (it == routes_.end())
+        return 0;
     std::size_t count = 0;
     for (auto& inst : it->second.instances) {
-        if (inst.state == ServiceState::kUnhealthy) ++count;
+        if (inst.state == ServiceState::kUnhealthy)
+            ++count;
     }
     return count;
 }
 
-ServiceInstance* ClusterRouter::find_instance(
-    const std::string& service_name, const NodeId& node) {
+ServiceInstance* ClusterRouter::find_instance(const std::string& service_name, const NodeId& node) {
     auto it = routes_.find(service_name);
-    if (it == routes_.end()) return nullptr;
+    if (it == routes_.end())
+        return nullptr;
     for (auto& inst : it->second.instances) {
-        if (inst.node == node) return &inst;
+        if (inst.node == node)
+            return &inst;
     }
     return nullptr;
 }
 
-}  // namespace v3::cluster
+} // namespace v3::cluster

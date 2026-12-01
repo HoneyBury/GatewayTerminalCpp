@@ -27,7 +27,7 @@ TEST(OtelExporterTest, ExportSingleSpan) {
     EXPECT_FALSE(json.empty());
     EXPECT_NE(json.find("test_operation"), std::string::npos);
     EXPECT_NE(json.find("spanId"), std::string::npos);
-    EXPECT_EQ(exporter.buffer_size(), 0U);  // flushed
+    EXPECT_EQ(exporter.buffer_size(), 0U); // flushed
     const auto metrics = exporter.metrics();
     EXPECT_EQ(metrics.enqueued_spans, 1U);
     EXPECT_EQ(metrics.exported_spans, 1U);
@@ -82,9 +82,7 @@ TEST(OtelExporterTest, CustomExportFunction) {
 
 TEST(OtelExporterTest, FlushRequeuesWhenExportFails) {
     OtlpExporter exporter({"flush-test"});
-    exporter.set_export_fn([](const std::string&) {
-        return false;
-    });
+    exporter.set_export_fn([](const std::string&) { return false; });
 
     auto span = v2::tracing::Span::root("flush_retry");
     span.finish();
@@ -248,8 +246,8 @@ TEST(EventStoreTest, AppendAndRead) {
     InMemoryEventStore store;
 
     EventRecord ev{.event_type = "battle_result",
-                    .aggregate_id = "battle_001",
-                    .payload = R"({"winner":"alice"})"};
+                   .aggregate_id = "battle_001",
+                   .payload = R"({"winner":"alice"})"};
     ASSERT_TRUE(store.append(ev));
 
     auto events = store.read("battle_001");
@@ -305,9 +303,9 @@ TEST(EventStoreTest, TotalEventsCounter) {
 TEST(EventStoreTest, TraceIdPropagation) {
     InMemoryEventStore store;
     EventRecord ev{.event_type = "battle_input",
-                    .aggregate_id = "battle_001",
-                    .payload = "move:1,2",
-                    .trace_id = 0xABCD1234};
+                   .aggregate_id = "battle_001",
+                   .payload = "move:1,2",
+                   .trace_id = 0xABCD1234};
     store.append(ev);
 
     auto events = store.read("battle_001");

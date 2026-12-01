@@ -32,10 +32,10 @@ namespace {
 v2::service::BackendEnvelope make_error(int code, const std::string& reason) {
     v2::service::BackendEnvelope resp;
     resp.kind = v2::service::MessageKind::kError;
-    const auto service_error = code == static_cast<int>(
-                                          v2::service::ServiceErrorCode::kInvalidRequest)
-        ? v2::service::ServiceErrorCode::kInvalidRequest
-        : v2::service::ServiceErrorCode::kRejected;
+    const auto service_error =
+        code == static_cast<int>(v2::service::ServiceErrorCode::kInvalidRequest)
+            ? v2::service::ServiceErrorCode::kInvalidRequest
+            : v2::service::ServiceErrorCode::kRejected;
     resp.error_code = static_cast<std::int32_t>(service_error);
     nlohmann::json body{
         {"status", "error"},
@@ -65,9 +65,8 @@ v2::service::BackendEnvelope make_ok(nlohmann::json extra = {}) {
 // request-response handlers can consume them after calling tick or finish.
 
 class SyncCapture {
-public:
-    void store_snapshot(const std::string& instance_id,
-                        v2::realtime::Snapshot snapshot) {
+  public:
+    void store_snapshot(const std::string& instance_id, v2::realtime::Snapshot snapshot) {
         std::lock_guard<std::mutex> lock(mutex_);
         snapshots_[instance_id] = std::move(snapshot);
     }
@@ -75,14 +74,14 @@ public:
     v2::realtime::Snapshot consume_snapshot(const std::string& instance_id) {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = snapshots_.find(instance_id);
-        if (it == snapshots_.end()) return {};
+        if (it == snapshots_.end())
+            return {};
         auto s = std::move(it->second);
         snapshots_.erase(it);
         return s;
     }
 
-    void store_settlement(const std::string& instance_id,
-                          std::string settlement) {
+    void store_settlement(const std::string& instance_id, std::string settlement) {
         std::lock_guard<std::mutex> lock(mutex_);
         settlements_[instance_id] = std::move(settlement);
     }
@@ -90,7 +89,8 @@ public:
     std::string consume_settlement(const std::string& instance_id) {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = settlements_.find(instance_id);
-        if (it == settlements_.end()) return {};
+        if (it == settlements_.end())
+            return {};
         auto s = std::move(it->second);
         settlements_.erase(it);
         return s;
@@ -107,7 +107,7 @@ public:
         return {snapshots_.size(), settlements_.size()};
     }
 
-private:
+  private:
     mutable std::mutex mutex_;
     std::unordered_map<std::string, v2::realtime::Snapshot> snapshots_;
     std::unordered_map<std::string, std::string> settlements_;
@@ -150,7 +150,8 @@ std::optional<std::string> speed_buff_user_from_snapshot(const nlohmann::json& s
 // format ("players").
 nlohmann::json extract_participants_from_snapshot(const nlohmann::json& j) {
     // BattleInstancePlugin format
-    if (j.contains("participants")) return j["participants"];
+    if (j.contains("participants"))
+        return j["participants"];
 
     // TankBattlePlugin format: map "players" fields to the common shape
     if (j.contains("players")) {
@@ -183,40 +184,35 @@ std::optional<std::string> parse_pickup_input(const std::string& input_data) {
     return item_id.empty() ? std::nullopt : std::optional<std::string>(std::move(item_id));
 }
 
-}  // namespace
+} // namespace
 
 namespace v2::battle {
 
 class BattleBackendService::Impl {
-public:
+  public:
     explicit Impl(std::uint16_t port) : port_(port) {}
 
     void start() {
         // Register plugin factories
-        runtime_.register_plugin("battle",
-            []() -> std::unique_ptr<v2::realtime::InstancePlugin> {
-                return std::make_unique<BattleInstancePlugin>();
-            });
+        runtime_.register_plugin("battle", []() -> std::unique_ptr<v2::realtime::InstancePlugin> {
+            return std::make_unique<BattleInstancePlugin>();
+        });
         // "tank_battle" plugin is now registered by demo/games/tank_battle/
         // when BOOST_BUILD_TANK_DEMO=ON. See demo tank_battle_main.cpp.
 
         // Capture events for synchronous consumption
-        (void)runtime_.set_event_callback(
-            [this](const v2::realtime::InstanceEvent& event) {
-                switch (event.type) {
-                    case v2::realtime::InstanceEvent::Type::kSnapshotAvailable:
-                        sync_capture_.store_snapshot(event.instance_id,
-                                                     event.snapshot);
-                        break;
-                    case v2::realtime::InstanceEvent::Type::kInstanceFinished:
-                        sync_capture_.store_settlement(
-                            event.instance_id,
-                            event.settlement.result_payload);
-                        break;
-                    default:
-                        break;
-                }
-            });
+        (void)runtime_.set_event_callback([this](const v2::realtime::InstanceEvent& event) {
+            switch (event.type) {
+            case v2::realtime::InstanceEvent::Type::kSnapshotAvailable:
+                sync_capture_.store_snapshot(event.instance_id, event.snapshot);
+                break;
+            case v2::realtime::InstanceEvent::Type::kInstanceFinished:
+                sync_capture_.store_settlement(event.instance_id, event.settlement.result_payload);
+                break;
+            default:
+                break;
+            }
+        });
 
         v2::service::BackendServer::HandlerMap handlers;
         handlers["battle_create"] = [this](const auto& req) { return handle_battle_create(req); };
@@ -244,8 +240,7 @@ public:
     BattleBackendResourceStats resource_stats() const {
         BattleBackendResourceStats stats;
         stats.runtime_instances = runtime_.instance_count();
-        const auto [pending_snapshots, pending_settlements] =
-            sync_capture_.resource_counts();
+        const auto [pending_snapshots, pending_settlements] = sync_capture_.resource_counts();
         stats.pending_snapshots = pending_snapshots;
         stats.pending_settlements = pending_settlements;
 
@@ -273,14 +268,15 @@ public:
 
     void set_archive_path(const std::string& path) {
         auto delegate = std::make_shared<v2::gateway::JsonFileBattleDataStore>(path);
-        archive_store_ = std::make_unique<v2::data::CachedBattleDataStore>(std::move(delegate), 100);
+        archive_store_ =
+            std::make_unique<v2::data::CachedBattleDataStore>(std::move(delegate), 100);
     }
 
     void set_replay_storage_dir(const std::string& path) {
         replay_storage_ = std::make_unique<v2::persistence::ReplayStorage>(path + "/replays");
     }
 
-private:
+  private:
     std::uint16_t port_;
     std::unique_ptr<v2::service::BackendServer> server_;
     std::optional<v3::cluster::TlsSessionConfig> tls_config_;
@@ -328,8 +324,7 @@ private:
         return true;
     }
 
-    void set_latest_snapshot(const std::string& battle_id,
-                             std::uint32_t frame,
+    void set_latest_snapshot(const std::string& battle_id, std::uint32_t frame,
                              std::string payload) {
         std::lock_guard<std::mutex> lock(frames_mutex_);
         latest_snapshots_[battle_id] = CachedBattleSnapshot{
@@ -347,8 +342,7 @@ private:
         return it->second;
     }
 
-    void append_replay_frame(const std::string& battle_id,
-                             std::uint32_t frame,
+    void append_replay_frame(const std::string& battle_id, std::uint32_t frame,
                              nlohmann::json replay_entry) {
         std::lock_guard<std::mutex> lock(frames_mutex_);
         replay_frames_[battle_id].push_back(ReplayFrameCacheEntry{
@@ -357,8 +351,7 @@ private:
         });
     }
 
-    std::optional<nlohmann::json> active_replay_doc_locked(
-        const std::string& battle_id) const {
+    std::optional<nlohmann::json> active_replay_doc_locked(const std::string& battle_id) const {
         auto it = replay_frames_.find(battle_id);
         if (it == replay_frames_.end()) {
             return std::nullopt;
@@ -386,8 +379,7 @@ private:
         return completed->second;
     }
 
-    std::optional<nlohmann::json> release_instance_resources(
-        const std::string& battle_id) {
+    std::optional<nlohmann::json> release_instance_resources(const std::string& battle_id) {
         runtime_.destroy_instance(battle_id);
         sync_capture_.erase(battle_id);
 
@@ -399,16 +391,14 @@ private:
                 auto existing = completed_replays_.find(battle_id);
                 if (existing != completed_replays_.end()) {
                     auto order = std::find(completed_replay_order_.begin(),
-                                           completed_replay_order_.end(),
-                                           battle_id);
+                                           completed_replay_order_.end(), battle_id);
                     if (order != completed_replay_order_.end()) {
                         completed_replay_order_.erase(order);
                     }
                 }
                 completed_replays_[battle_id] = *replay;
                 completed_replay_order_.push_back(battle_id);
-                while (completed_replay_order_.size() >
-                       kCompletedReplayCacheLimit) {
+                while (completed_replay_order_.size() > kCompletedReplayCacheLimit) {
                     completed_replays_.erase(completed_replay_order_.front());
                     completed_replay_order_.pop_front();
                 }
@@ -428,8 +418,8 @@ private:
                               << battle_id << std::endl;
                 }
             } catch (const std::exception& e) {
-                std::cout << "v2_battle_backend: failed to persist replay for "
-                          << battle_id << ": " << e.what() << std::endl;
+                std::cout << "v2_battle_backend: failed to persist replay for " << battle_id << ": "
+                          << e.what() << std::endl;
             }
         }
         return replay;
@@ -497,8 +487,7 @@ private:
         }
     }
 
-    void enrich_snapshot_with_items(nlohmann::json& snapshot,
-                                    const std::string& battle_id,
+    void enrich_snapshot_with_items(nlohmann::json& snapshot, const std::string& battle_id,
                                     std::optional<std::string> pickup_user_id = std::nullopt) {
         auto item_state = item_snapshot_for(battle_id, std::move(pickup_user_id));
         snapshot["items"] = std::move(item_state["items"]);
@@ -514,12 +503,11 @@ private:
 
     // ─── Handler: battle_create ─────────────────────────────────────
 
-    v2::service::BackendEnvelope handle_battle_create(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_battle_create(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value() || !decoded->payload.is_object() ||
-            !decoded->payload.contains("battle_id") ||
-            !decoded->payload.contains("room_id") || !decoded->payload.contains("player_ids")) {
+            !decoded->payload.contains("battle_id") || !decoded->payload.contains("room_id") ||
+            !decoded->payload.contains("player_ids")) {
             return make_error(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -546,25 +534,21 @@ private:
         const bool duplicate_before_create = runtime_.contains_instance(battle_id);
 
         // Create the instance via InstanceRuntime
-        auto instance_id = runtime_.create_instance(
-            battle_id, room_id, instance_type_, players,
-            33,               // tick_interval_ms (~30 Hz)
-            max_frames,
-            30000);           // resume_window_ms
+        auto instance_id = runtime_.create_instance(battle_id, room_id, instance_type_, players,
+                                                    33, // tick_interval_ms (~30 Hz)
+                                                    max_frames,
+                                                    30000); // resume_window_ms
 
         if (instance_id.empty()) {
             const auto active_instances = runtime_.instance_count();
             const auto instance_capacity = runtime_.instance_capacity();
-            const bool duplicate = duplicate_before_create ||
-                                   runtime_.contains_instance(battle_id);
-            const std::string reason = duplicate
-                ? "battle_already_exists"
-                : active_instances >= instance_capacity
-                    ? "battle_capacity_reached"
-                    : "battle_create_failed";
-            std::cout << "v2_battle_backend: create failed battle_id="
-                      << battle_id << " reason=" << reason
-                      << " active_instances=" << active_instances
+            const bool duplicate = duplicate_before_create || runtime_.contains_instance(battle_id);
+            const std::string reason = duplicate ? "battle_already_exists"
+                                       : active_instances >= instance_capacity
+                                           ? "battle_capacity_reached"
+                                           : "battle_create_failed";
+            std::cout << "v2_battle_backend: create failed battle_id=" << battle_id
+                      << " reason=" << reason << " active_instances=" << active_instances
                       << " capacity=" << instance_capacity << std::endl;
             return make_error(-2004, reason);
         }
@@ -576,12 +560,12 @@ private:
             try {
                 auto snapshot = archive_store_->load_snapshot(battle_id);
                 if (snapshot.has_value() && !snapshot->empty()) {
-                    std::cout << "v2_battle_backend: restored snapshot for battle "
-                              << battle_id << std::endl;
+                    std::cout << "v2_battle_backend: restored snapshot for battle " << battle_id
+                              << std::endl;
                 }
             } catch (const std::exception& e) {
-                std::cout << "v2_battle_backend: failed to load archive for battle "
-                          << battle_id << ": " << e.what() << std::endl;
+                std::cout << "v2_battle_backend: failed to load archive for battle " << battle_id
+                          << ": " << e.what() << std::endl;
             }
         }
 
@@ -599,19 +583,16 @@ private:
             {"push_to_sessions", nlohmann::json::array({std::move(push)})},
         });
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(resp),
+            decoded->typed_request, std::move(resp),
             v3::proto::EnvelopeMessageKind::kBattleCreateResponse);
     }
 
     // ─── Handler: battle_input ──────────────────────────────────────
 
-    v2::service::BackendEnvelope handle_battle_input(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_battle_input(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value() || !decoded->payload.is_object() ||
-            !decoded->payload.contains("user_id") ||
-            !decoded->payload.contains("battle_id") ||
+            !decoded->payload.contains("user_id") || !decoded->payload.contains("battle_id") ||
             !decoded->payload.contains("input_data")) {
             return make_error(-1004, "invalid_json");
         }
@@ -626,8 +607,8 @@ private:
 
         // Input and frame advancement must stay ordered within one battle, but
         // unrelated battles must not queue behind a process-wide mutex.
-        auto& input_mutex = battle_input_mutexes_[
-            std::hash<std::string>{}(battle_id) % battle_input_mutexes_.size()];
+        auto& input_mutex = battle_input_mutexes_[std::hash<std::string>{}(battle_id) %
+                                                  battle_input_mutexes_.size()];
         std::scoped_lock input_lock(input_mutex);
 
         // Find instance first to check existence
@@ -653,10 +634,10 @@ private:
         auto next_frame = current_frame + 1;
 
         auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
+                          std::chrono::system_clock::now().time_since_epoch())
+                          .count();
 
-        auto tick_stats = runtime_.tick_instance(
-            battle_id, next_frame, now_ms);
+        auto tick_stats = runtime_.tick_instance(battle_id, next_frame, now_ms);
 
         set_instance_frame(battle_id, tick_stats.frame_number);
 
@@ -665,8 +646,7 @@ private:
         auto snapshot_json = nlohmann::json::parse(snapshot.payload, nullptr, false);
         if (!snapshot_json.is_discarded()) {
             const auto expected_item_id = item_id_for(battle_id).get<std::string>();
-            enrich_snapshot_with_items(snapshot_json,
-                                       battle_id,
+            enrich_snapshot_with_items(snapshot_json, battle_id,
                                        pickup_item_id == expected_item_id
                                            ? std::optional<std::string>(user_id)
                                            : std::nullopt);
@@ -693,14 +673,13 @@ private:
             {"kind", "frame_advanced"},
             {"battle_id", battle_id},
             {"frame_number", tick_stats.frame_number},
-            {"trigger",
-             "input:" + user_id + ":" + std::to_string(input_result.ack_seq)},
+            {"trigger", "input:" + user_id + ":" + std::to_string(input_result.ack_seq)},
         };
 
         // Enrich with participant state from the snapshot payload
         auto participants = snapshot_json.is_discarded()
-            ? nlohmann::json::array()
-            : extract_participants_from_snapshot(snapshot_json);
+                                ? nlohmann::json::array()
+                                : extract_participants_from_snapshot(snapshot_json);
         if (!participants.empty()) {
             frame_push["participants"] = std::move(participants);
         }
@@ -734,8 +713,7 @@ private:
             if (!settlement_str.empty()) {
                 auto s = nlohmann::json::parse(settlement_str, nullptr, false);
                 if (!s.is_discarded()) {
-                    if (s.contains("winner_user_id") &&
-                        !s["winner_user_id"].is_null()) {
+                    if (s.contains("winner_user_id") && !s["winner_user_id"].is_null()) {
                         finish_push["winner_user_id"] = s["winner_user_id"];
                     }
                     if (s.contains("scores")) {
@@ -756,12 +734,11 @@ private:
                     if (!settlement_str.empty()) {
                         archive_store_->save_result(battle_id, settlement_str);
                     }
-                    std::cout << "v2_battle_backend: archived battle "
-                              << battle_id << " (" << tick_stats.frame_number
-                              << " frames)" << std::endl;
+                    std::cout << "v2_battle_backend: archived battle " << battle_id << " ("
+                              << tick_stats.frame_number << " frames)" << std::endl;
                 } catch (const std::exception& e) {
-                    std::cout << "v2_battle_backend: failed to archive battle "
-                              << battle_id << ": " << e.what() << std::endl;
+                    std::cout << "v2_battle_backend: failed to archive battle " << battle_id << ": "
+                              << e.what() << std::endl;
                 }
             }
 
@@ -777,17 +754,16 @@ private:
         });
 
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(resp),
+            decoded->typed_request, std::move(resp),
             v3::proto::EnvelopeMessageKind::kBattleInputResponse);
     }
 
     // ─── Handler: battle_state ──────────────────────────────────────
 
-    v2::service::BackendEnvelope handle_battle_state(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_battle_state(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
-        if (!decoded.has_value() || !decoded->payload.is_object() || !decoded->payload.contains("battle_id")) {
+        if (!decoded.has_value() || !decoded->payload.is_object() ||
+            !decoded->payload.contains("battle_id")) {
             return make_error(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -797,8 +773,8 @@ private:
             return make_error(-1004, "empty_battle_id");
         }
 
-        auto& input_mutex = battle_input_mutexes_[
-            std::hash<std::string>{}(battle_id) % battle_input_mutexes_.size()];
+        auto& input_mutex = battle_input_mutexes_[std::hash<std::string>{}(battle_id) %
+                                                  battle_input_mutexes_.size()];
         std::scoped_lock input_lock(input_mutex);
 
         const bool instance_found = runtime_.contains_instance(battle_id);
@@ -808,7 +784,8 @@ private:
         std::string settlement_str;
         if (instance_found) {
             const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()).count();
+                                    std::chrono::system_clock::now().time_since_epoch())
+                                    .count();
             if (should_tick_instance(battle_id, now_ms)) {
                 const auto next_frame = frame_number + 1;
                 const auto tick_stats = runtime_.tick_instance(battle_id, next_frame, now_ms);
@@ -873,19 +850,16 @@ private:
             {"snapshot", std::move(state)},
         });
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(resp),
+            decoded->typed_request, std::move(resp),
             v3::proto::EnvelopeMessageKind::kBattleStateResponse);
     }
 
     // ─── Handler: battle_finish ─────────────────────────────────────
 
-    v2::service::BackendEnvelope handle_battle_finish(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_battle_finish(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value() || !decoded->payload.is_object() ||
-            !decoded->payload.contains("user_id") ||
-            !decoded->payload.contains("battle_id")) {
+            !decoded->payload.contains("user_id") || !decoded->payload.contains("battle_id")) {
             return make_error(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -894,17 +868,15 @@ private:
         std::string battle_id = doc["battle_id"].get<std::string>();
         bool has_reason = doc.contains("reason");
 
-        auto& input_mutex = battle_input_mutexes_[
-            std::hash<std::string>{}(battle_id) % battle_input_mutexes_.size()];
+        auto& input_mutex = battle_input_mutexes_[std::hash<std::string>{}(battle_id) %
+                                                  battle_input_mutexes_.size()];
         std::scoped_lock input_lock(input_mutex);
 
         // Request the runtime to finish the instance
         // finish_instance() calls build_settlement() and emits the
         // kInstanceFinished event synchronously, so the settlement
         // will be available for consumption immediately after.
-        runtime_.finish_instance(
-            battle_id,
-            v2::realtime::FinishReason::kUserRequested);
+        runtime_.finish_instance(battle_id, v2::realtime::FinishReason::kUserRequested);
 
         // Consume the settlement captured by the event callback
         auto settlement_str = sync_capture_.consume_settlement(battle_id);
@@ -917,12 +889,11 @@ private:
                 if (!settlement_str.empty()) {
                     archive_store_->save_result(battle_id, settlement_str);
                 }
-                std::cout << "v2_battle_backend: archived battle "
-                          << battle_id << " from finish ("
+                std::cout << "v2_battle_backend: archived battle " << battle_id << " from finish ("
                           << total_frames << " frames)" << std::endl;
             } catch (const std::exception& e) {
-                std::cout << "v2_battle_backend: failed to archive battle "
-                          << battle_id << ": " << e.what() << std::endl;
+                std::cout << "v2_battle_backend: failed to archive battle " << battle_id << ": "
+                          << e.what() << std::endl;
             }
         }
 
@@ -936,8 +907,7 @@ private:
         if (!settlement_str.empty()) {
             auto s = nlohmann::json::parse(settlement_str, nullptr, false);
             if (!s.is_discarded()) {
-                if (s.contains("winner_user_id") &&
-                    !s["winner_user_id"].is_null()) {
+                if (s.contains("winner_user_id") && !s["winner_user_id"].is_null()) {
                     push["winner_user_id"] = s["winner_user_id"];
                 }
                 if (s.contains("scores")) {
@@ -956,17 +926,16 @@ private:
             {"push_to_sessions", nlohmann::json::array({std::move(push)})},
         });
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(resp),
+            decoded->typed_request, std::move(resp),
             v3::proto::EnvelopeMessageKind::kBattleFinishResponse);
     }
 
     // ─── Handler: replay_load ───────────────────────────────────────
 
-    v2::service::BackendEnvelope handle_replay_load(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_replay_load(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
-        if (!decoded.has_value() || !decoded->payload.is_object() || !decoded->payload.contains("battle_id")) {
+        if (!decoded.has_value() || !decoded->payload.is_object() ||
+            !decoded->payload.contains("battle_id")) {
             return make_error(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -984,8 +953,7 @@ private:
                     {"replay", std::move(*stored)},
                 });
                 return v2::service::wrap_typed_response_if_needed(
-                    decoded->typed_request,
-                    std::move(resp),
+                    decoded->typed_request, std::move(resp),
                     v3::proto::EnvelopeMessageKind::kReplayLoadResponse);
             }
         }
@@ -996,8 +964,7 @@ private:
                 {"replay", std::move(*cached)},
             });
             return v2::service::wrap_typed_response_if_needed(
-                decoded->typed_request,
-                std::move(resp),
+                decoded->typed_request, std::move(resp),
                 v3::proto::EnvelopeMessageKind::kReplayLoadResponse);
         }
 
@@ -1010,15 +977,20 @@ BattleBackendService::BattleBackendService(std::uint16_t port)
 
 BattleBackendService::~BattleBackendService() = default;
 
-void BattleBackendService::start() { impl_->start(); }
-void BattleBackendService::stop() { impl_->stop(); }
-std::uint16_t BattleBackendService::local_port() const { return impl_->local_port(); }
+void BattleBackendService::start() {
+    impl_->start();
+}
+void BattleBackendService::stop() {
+    impl_->stop();
+}
+std::uint16_t BattleBackendService::local_port() const {
+    return impl_->local_port();
+}
 BattleBackendResourceStats BattleBackendService::resource_stats() const {
     return impl_->resource_stats();
 }
 
-void BattleBackendService::set_tls_config(
-    std::optional<v3::cluster::TlsSessionConfig> tls_config) {
+void BattleBackendService::set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config) {
     impl_->set_tls_config(std::move(tls_config));
 }
 
@@ -1039,4 +1011,4 @@ void BattleBackendService::set_replay_storage_dir(const std::string& path) {
     impl_->set_replay_storage_dir(path);
 }
 
-}  // namespace v2::battle
+} // namespace v2::battle

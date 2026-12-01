@@ -4,12 +4,12 @@
 #include "app/graceful_shutdown.h"
 #include "app/logging.h"
 #include "v2/leaderboard/leaderboard_service.h"
+#include "v2/platform/highres_timer.h"
 #include "v3/cluster/raft.h"
 #include "v3/persistence/redis_client.h"
 #include "v3/persistence/redis_connection_pool.h"
-#include "v3/persistence/redis_leaderboard.h"
 #include "v3/persistence/redis_event_store.h"
-#include "v2/platform/highres_timer.h"
+#include "v3/persistence/redis_leaderboard.h"
 #include <boost/asio/io_context.hpp>
 
 #include <iostream>
@@ -18,9 +18,8 @@
 
 namespace {
 
-std::optional<v3::cluster::RaftConfig> to_raft_config(
-    const app::config::RaftServiceConfig& source,
-    std::uint16_t port) {
+std::optional<v3::cluster::RaftConfig> to_raft_config(const app::config::RaftServiceConfig& source,
+                                                      std::uint16_t port) {
     if (source.node_id.empty() || source.peers.empty()) {
         return std::nullopt;
     }
@@ -51,7 +50,7 @@ std::optional<v3::cluster::RaftConfig> to_raft_config(
     return config;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char* argv[]) {
     [[maybe_unused]] const v2::platform::HighResTimer hi_res_timer;
@@ -75,9 +74,7 @@ int main(int argc, char* argv[]) {
     }
 
     if (!config.redis.host.empty()) {
-        const auto pool_size = config.redis.pool_size > 0
-            ? config.redis.pool_size
-            : std::size_t{3};
+        const auto pool_size = config.redis.pool_size > 0 ? config.redis.pool_size : std::size_t{3};
 
         v3::persistence::RedisConnectionPool::Config pool_config;
         pool_config.redis.host = config.redis.host;
@@ -85,8 +82,7 @@ int main(int argc, char* argv[]) {
         pool_config.redis.password = config.redis.password;
         pool_config.max_size = pool_size;
 
-        auto pool = std::make_shared<v3::persistence::RedisConnectionPool>(
-            std::move(pool_config));
+        auto pool = std::make_shared<v3::persistence::RedisConnectionPool>(std::move(pool_config));
 
         // Quick verification that Redis is reachable
         const bool pool_ok = [&pool] {
@@ -98,8 +94,8 @@ int main(int argc, char* argv[]) {
             v3::persistence::RedisLeaderboard::Config lb_config;
             lb_config.key = config.redis.leaderboard_key;
 
-            auto redis_lb = std::make_shared<v3::persistence::RedisLeaderboard>(
-                std::move(lb_config), pool);
+            auto redis_lb =
+                std::make_shared<v3::persistence::RedisLeaderboard>(std::move(lb_config), pool);
             service.set_redis_leaderboard(std::move(redis_lb));
 
             // Wire RedisEventStore for score event recording
@@ -107,20 +103,18 @@ int main(int argc, char* argv[]) {
             es_config.redis.host = config.redis.host;
             es_config.redis.port = config.redis.port;
             es_config.redis.password = config.redis.password;
-            auto event_store = std::make_shared<v3::persistence::RedisEventStore>(
-                std::move(es_config));
+            auto event_store =
+                std::make_shared<v3::persistence::RedisEventStore>(std::move(es_config));
             service.set_redis_event_store(std::move(event_store));
 
-            std::cout << "Redis leaderboard and event store enabled ("
-                      << config.redis.host << ":" << config.redis.port << ")"
-                      << std::endl;
+            std::cout << "Redis leaderboard and event store enabled (" << config.redis.host << ":"
+                      << config.redis.port << ")" << std::endl;
         } else {
             std::cerr << "Redis unavailable at " << config.redis.host
                       << ", falling back to in-memory" << std::endl;
         }
     } else {
-        std::cout << "Redis not configured, using in-memory leaderboard"
-                  << std::endl;
+        std::cout << "Redis not configured, using in-memory leaderboard" << std::endl;
     }
 
     service.start();

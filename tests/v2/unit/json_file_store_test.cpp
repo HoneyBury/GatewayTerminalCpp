@@ -15,7 +15,7 @@
 namespace {
 
 class JsonFileStoreTest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
         static std::mutex rng_mtx;
         static std::mt19937 rng{std::random_device{}()};
@@ -55,7 +55,8 @@ TEST_F(JsonFileStoreTest, SaveAndLoadReplay) {
 
 TEST_F(JsonFileStoreTest, SaveAndLoadResult) {
     const std::string battle_id = "battle_002";
-    const std::string result_data = R"({"winner":"player1","scores":[{"user_id":"p1","score":100}]})";
+    const std::string result_data =
+        R"({"winner":"player1","scores":[{"user_id":"p1","score":100}]})";
 
     ASSERT_TRUE(store_->save_result(battle_id, result_data));
 
@@ -227,7 +228,7 @@ TEST_F(JsonFileStoreTest, LargePayloadRoundTrip) {
     const std::string battle_id = "large_payload";
     std::string large_json = R"({"values":[)";
 
-    constexpr int kTargetSize = 100 * 1024;  // 100 KB
+    constexpr int kTargetSize = 100 * 1024; // 100 KB
     std::mt19937 rng(42);
     std::uniform_int_distribution<int> dist(0, 999999);
 
@@ -356,7 +357,7 @@ TEST_F(JsonFileStoreTest, PersistWithNoWinner) {
     archive.total_frames = 100;
     archive.participant_user_ids = {"p1", "p2"};
     archive.replay_payload = R"({"frames":[]})";
-    archive.result.winner_user_id = std::nullopt;  // No winner (draw)
+    archive.result.winner_user_id = std::nullopt; // No winner (draw)
     archive.result.scores = {{"p1", 500}, {"p2", 500}};
 
     ASSERT_TRUE(store_->persist(archive));
@@ -386,4 +387,4 @@ TEST_F(JsonFileStoreTest, EmptyReplayPayload) {
     EXPECT_TRUE(std::filesystem::exists(replay_file));
 }
 
-}  // namespace
+} // namespace

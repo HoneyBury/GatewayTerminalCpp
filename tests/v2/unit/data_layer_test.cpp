@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include <fstream>
 #include <filesystem>
+#include <fstream>
 #include <random>
 
 #include <nlohmann/json.hpp>
@@ -58,7 +58,7 @@ TEST(V2DataLayerTest, DecodeResultRejectsBadMagic) {
 }
 
 TEST(V2DataLayerTest, DecodeReplayRejectsTruncatedHeader) {
-    std::string truncated("V2RP", 4);  // only magic, no version/length
+    std::string truncated("V2RP", 4); // only magic, no version/length
     EXPECT_FALSE(v2::data::decode_replay(truncated).has_value());
 }
 
@@ -97,11 +97,10 @@ TEST(V2DataLayerTest, DecodeHeaderRejectsTruncated) {
 // ─── Data Store: Replay ────────────────────────────────────────
 
 class V2DataStoreTest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
         static std::mt19937 rng{std::random_device{}()};
-        dir_ = fs::temp_directory_path() /
-               ("v2_data_layer_test_" + std::to_string(rng()));
+        dir_ = fs::temp_directory_path() / ("v2_data_layer_test_" + std::to_string(rng()));
         store_ = std::make_unique<v2::gateway::JsonFileBattleDataStore>(dir_);
     }
 
@@ -245,7 +244,8 @@ TEST(V2DataLayerTest, WorldSnapshotToJsonRoundTrip) {
     EXPECT_TRUE(doc.contains("replay_inputs"));
 
     // Restore into a fresh world
-    auto restored = v2::battle::create_battle_world("battle_snap", "room_snap", {"alice", "bob"}, 50);
+    auto restored =
+        v2::battle::create_battle_world("battle_snap", "room_snap", {"alice", "bob"}, 50);
     ASSERT_TRUE(v2::battle::battle_world_restore_from_json(*restored, snapshot_json));
 
     // Verify restored state
@@ -304,8 +304,13 @@ TEST(V2DataLayerTest, WorldSnapshotRestoreMismatchedParticipantCountFails) {
     // Snapshot with 2 participants but world only has 1
     nlohmann::json bad_snapshot{
         {"clock", {{"frame_number", 0}, {"last_trigger", ""}}},
-        {"metadata", {{"battle_id", "b"}, {"room_id", "r"}, {"lifecycle", 1},
-                       {"frame_number", 0}, {"max_frames", 10}, {"next_input_seq", 1}}},
+        {"metadata",
+         {{"battle_id", "b"},
+          {"room_id", "r"},
+          {"lifecycle", 1},
+          {"frame_number", 0},
+          {"max_frames", 10},
+          {"next_input_seq", 1}}},
         {"participants", {{{"user_id", "alice"}}, {{"user_id", "bob"}}}},
         {"replay_inputs", nlohmann::json::array()},
     };

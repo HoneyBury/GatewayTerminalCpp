@@ -24,20 +24,17 @@ void TankPlugin::on_instance_created(v2::realtime::InstanceContext& ctx) {
 }
 
 void TankPlugin::on_player_join(v2::realtime::InstanceContext& ctx,
-                                 const v2::realtime::PlayerContext& player) {
-    AUDIT_LOG("tank_player_join", "instance_id=" + ctx.instance_id +
-              " user_id=" + player.user_id);
+                                const v2::realtime::PlayerContext& player) {
+    AUDIT_LOG("tank_player_join", "instance_id=" + ctx.instance_id + " user_id=" + player.user_id);
 }
 
 void TankPlugin::on_player_leave(v2::realtime::InstanceContext& ctx,
-                                  const v2::realtime::PlayerContext& player) {
-    AUDIT_LOG("tank_player_leave", "instance_id=" + ctx.instance_id +
-              " user_id=" + player.user_id);
+                                 const v2::realtime::PlayerContext& player) {
+    AUDIT_LOG("tank_player_leave", "instance_id=" + ctx.instance_id + " user_id=" + player.user_id);
 }
 
-v2::realtime::InputResult TankPlugin::on_input(
-    v2::realtime::InstanceContext& ctx,
-    const v2::realtime::InputEnvelope& input) {
+v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ctx,
+                                               const v2::realtime::InputEnvelope& input) {
 
     // Parse the tank input payload
     auto doc = nlohmann::json::parse(input.payload, nullptr, false);
@@ -74,11 +71,10 @@ v2::realtime::InputResult TankPlugin::on_input(
                 continue;
             }
             if (!world_.validate_move(*tank, action.dx, action.dy)) {
-                AUDIT_LOG("tank_cheat_move",
-                          "user_id=" + input.user_id +
-                          " dx=" + std::to_string(action.dx) +
-                          " dy=" + std::to_string(action.dy));
-                continue;  // Skip invalid move, don't reject entire input
+                AUDIT_LOG("tank_cheat_move", "user_id=" + input.user_id +
+                                                 " dx=" + std::to_string(action.dx) +
+                                                 " dy=" + std::to_string(action.dy));
+                continue; // Skip invalid move, don't reject entire input
             }
         } else if (type_str == "fire") {
             action.type = ActionType::kFire;
@@ -86,15 +82,14 @@ v2::realtime::InputResult TankPlugin::on_input(
 
             // Anti-cheat: validate direction
             if (!is_valid_direction(action.direction)) {
-                AUDIT_LOG("tank_cheat_fire_direction",
-                          "user_id=" + input.user_id +
-                          " direction=" + std::to_string(action.direction));
+                AUDIT_LOG("tank_cheat_fire_direction", "user_id=" + input.user_id + " direction=" +
+                                                           std::to_string(action.direction));
                 continue;
             }
         } else if (type_str == "stop") {
             action.type = ActionType::kStop;
         } else {
-            continue;  // Unknown action type
+            continue; // Unknown action type
         }
         actions.push_back(std::move(action));
     }
@@ -113,9 +108,8 @@ v2::realtime::InputResult TankPlugin::on_input(
     return {true, "", in_seq};
 }
 
-v2::realtime::TickStats TankPlugin::on_tick(
-    v2::realtime::InstanceContext& ctx,
-    const v2::realtime::FrameContext& frame_ctx) noexcept {
+v2::realtime::TickStats TankPlugin::on_tick(v2::realtime::InstanceContext& ctx,
+                                            const v2::realtime::FrameContext& frame_ctx) noexcept {
 
     // Advance the world simulation by one tick
     // Inputs have already been applied via on_input, so we pass empty
@@ -123,7 +117,7 @@ v2::realtime::TickStats TankPlugin::on_tick(
 
     v2::realtime::TickStats stats;
     stats.frame_number = world_.frame();
-    stats.tick_duration_ms = 0.5;  // rough estimate
+    stats.tick_duration_ms = 0.5; // rough estimate
 
     if (world_.is_finished()) {
         stats.should_finish = true;
@@ -133,8 +127,8 @@ v2::realtime::TickStats TankPlugin::on_tick(
     return stats;
 }
 
-v2::realtime::Snapshot TankPlugin::build_snapshot(
-    v2::realtime::InstanceContext& ctx, bool is_resume) noexcept {
+v2::realtime::Snapshot TankPlugin::build_snapshot(v2::realtime::InstanceContext& ctx,
+                                                  bool is_resume) noexcept {
 
     v2::realtime::Snapshot snap;
     snap.frame_number = world_.frame();
@@ -145,9 +139,8 @@ v2::realtime::Snapshot TankPlugin::build_snapshot(
     return snap;
 }
 
-std::string TankPlugin::build_settlement(
-    v2::realtime::InstanceContext& ctx,
-    const v2::realtime::SettlementContext& sctx) noexcept {
+std::string TankPlugin::build_settlement(v2::realtime::InstanceContext& ctx,
+                                         const v2::realtime::SettlementContext& sctx) noexcept {
 
     auto settlement = world_.build_settlement();
     settlement["instance_id"] = ctx.instance_id;
@@ -156,11 +149,11 @@ std::string TankPlugin::build_settlement(
     return settlement.dump();
 }
 
-v2::realtime::Snapshot TankPlugin::build_resume_snapshot(
-    v2::realtime::InstanceContext& ctx,
-    const v2::realtime::PlayerContext& player) noexcept {
+v2::realtime::Snapshot
+TankPlugin::build_resume_snapshot(v2::realtime::InstanceContext& ctx,
+                                  const v2::realtime::PlayerContext& player) noexcept {
 
     return build_snapshot(ctx, true);
 }
 
-}  // namespace tank
+} // namespace tank

@@ -10,11 +10,8 @@
 namespace v2::benchmark {
 
 inline constexpr std::array<double, 21> kLatencyBucketBoundariesMs = {
-    1.0, 2.0, 5.0, 10.0, 20.0,
-    30.0, 40.0, 50.0, 75.0, 100.0,
-    150.0, 200.0, 250.0, 300.0, 400.0, 500.0,
-    750.0, 1000.0, 2000.0, 5000.0, 30000.0
-};
+    1.0,   2.0,   5.0,   10.0,  20.0,  30.0,  40.0,   50.0,   75.0,   100.0,  150.0,
+    200.0, 250.0, 300.0, 400.0, 500.0, 750.0, 1000.0, 2000.0, 5000.0, 30000.0};
 
 inline constexpr std::size_t kLatencyBucketCount = kLatencyBucketBoundariesMs.size() + 1;
 
@@ -29,7 +26,7 @@ struct LatencyHistogramSnapshot {
 };
 
 class LatencyHistogram {
-public:
+  public:
     LatencyHistogram() = default;
 
     void record_us(std::uint64_t latency_us) noexcept {
@@ -37,7 +34,8 @@ public:
     }
 
     void record_ms(double latency_ms) noexcept {
-        if (latency_ms < 0.0) return;
+        if (latency_ms < 0.0)
+            return;
 
         std::lock_guard<std::mutex> lock(mutex_);
         ++bucket_counts_[bucket_index(latency_ms)];
@@ -73,7 +71,7 @@ public:
         return total_count_.load(std::memory_order_relaxed);
     }
 
-private:
+  private:
     void reset_locked() noexcept {
         total_count_.store(0, std::memory_order_relaxed);
         total_internal_ = 0;
@@ -89,7 +87,8 @@ private:
         snap.max_ms = total_internal_ > 0 ? max_ms_ : 0.0;
         snap.bucket_counts = bucket_counts_;
 
-        if (total_internal_ == 0) return snap;
+        if (total_internal_ == 0)
+            return snap;
 
         const auto p50_idx = total_internal_ * 50 / 100;
         const auto p90_idx = total_internal_ * 90 / 100;
@@ -130,11 +129,12 @@ private:
                 return i;
             }
         }
-        return kLatencyBucketBoundariesMs.size();  // overflow bucket
+        return kLatencyBucketBoundariesMs.size(); // overflow bucket
     }
 
     static double bucket_upper_bound(std::size_t idx) noexcept {
-        if (idx >= kLatencyBucketBoundariesMs.size()) return kLatencyBucketBoundariesMs.back() * 2.0;
+        if (idx >= kLatencyBucketBoundariesMs.size())
+            return kLatencyBucketBoundariesMs.back() * 2.0;
         return kLatencyBucketBoundariesMs[idx];
     }
 
@@ -146,4 +146,4 @@ private:
     std::array<std::size_t, kLatencyBucketCount> bucket_counts_{};
 };
 
-}  // namespace v2::benchmark
+} // namespace v2::benchmark

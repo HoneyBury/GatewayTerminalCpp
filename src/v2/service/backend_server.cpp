@@ -17,8 +17,7 @@ using tcp = asio::ip::tcp;
 namespace {
 
 bool handshake_with_timeout(asio::ssl::stream<tcp::socket&>& stream,
-                            std::chrono::milliseconds timeout,
-                            const std::atomic<bool>& running) {
+                            std::chrono::milliseconds timeout, const std::atomic<bool>& running) {
     boost::system::error_code ec;
     stream.next_layer().non_blocking(true, ec);
     if (ec) {
@@ -26,8 +25,7 @@ bool handshake_with_timeout(asio::ssl::stream<tcp::socket&>& stream,
     }
 
     const auto deadline = std::chrono::steady_clock::now() + timeout;
-    while (running.load(std::memory_order_acquire) &&
-           std::chrono::steady_clock::now() < deadline) {
+    while (running.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline) {
         stream.handshake(asio::ssl::stream_base::server, ec);
         if (!ec) {
             stream.next_layer().non_blocking(false, ec);
@@ -45,8 +43,7 @@ bool handshake_with_timeout(asio::ssl::stream<tcp::socket&>& stream,
 }
 
 bool shutdown_with_timeout(asio::ssl::stream<tcp::socket&>& stream,
-                           std::chrono::milliseconds timeout,
-                           const std::atomic<bool>& running) {
+                           std::chrono::milliseconds timeout, const std::atomic<bool>& running) {
     boost::system::error_code ec;
     stream.next_layer().non_blocking(true, ec);
     if (ec) {
@@ -54,8 +51,7 @@ bool shutdown_with_timeout(asio::ssl::stream<tcp::socket&>& stream,
     }
 
     const auto deadline = std::chrono::steady_clock::now() + timeout;
-    while (running.load(std::memory_order_acquire) &&
-           std::chrono::steady_clock::now() < deadline) {
+    while (running.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline) {
         stream.shutdown(ec);
         if (!ec) {
             stream.next_layer().non_blocking(false, ec);
@@ -72,19 +68,23 @@ bool shutdown_with_timeout(asio::ssl::stream<tcp::socket&>& stream,
     return false;
 }
 
-}  // namespace
+} // namespace
 
 BackendServer::BackendServer(std::uint16_t port, HandlerMap handlers)
-    : BackendServer([port] {
-          BackendServerOptions options;
-          options.port = port;
-          return options;
-      }(), std::move(handlers)) {}
+    : BackendServer(
+          [port] {
+              BackendServerOptions options;
+              options.port = port;
+              return options;
+          }(),
+          std::move(handlers)) {}
 
 BackendServer::BackendServer(BackendServerOptions options, HandlerMap handlers)
     : options_(std::move(options)), handlers_(std::move(handlers)) {}
 
-BackendServer::~BackendServer() { stop(); }
+BackendServer::~BackendServer() {
+    stop();
+}
 
 void BackendServer::start() {
     running_ = true;
@@ -92,8 +92,8 @@ void BackendServer::start() {
     // Batch B: allow disabling TLS via env var for backward compatibility
     if (options_.tls_enabled) {
         const char* disable_tls = std::getenv("BOOST_DISABLE_TLS");
-        if (disable_tls != nullptr && (std::string(disable_tls) == "1" ||
-                                        std::string(disable_tls) == "true")) {
+        if (disable_tls != nullptr &&
+            (std::string(disable_tls) == "1" || std::string(disable_tls) == "true")) {
             options_.tls_enabled = false;
         }
     }
@@ -103,8 +103,8 @@ void BackendServer::start() {
         throw std::runtime_error("failed to initialize backend TLS context");
     }
 
-    acceptor_ = std::make_unique<tcp::acceptor>(
-        io_context_, tcp::endpoint(tcp::v4(), options_.port));
+    acceptor_ =
+        std::make_unique<tcp::acceptor>(io_context_, tcp::endpoint(tcp::v4(), options_.port));
 
     thread_ = std::thread([this] {
         do_accept();
@@ -155,7 +155,8 @@ void BackendServer::stop() {
 }
 
 std::uint16_t BackendServer::local_port() const {
-    if (!acceptor_ || !acceptor_->is_open()) return 0;
+    if (!acceptor_ || !acceptor_->is_open())
+        return 0;
     return acceptor_->local_endpoint().port();
 }
 
@@ -167,8 +168,7 @@ std::size_t BackendServer::tracked_session_thread_count() const {
 void BackendServer::reap_completed_session_threads_locked() {
     auto session = session_threads_.begin();
     while (session != session_threads_.end()) {
-        if (!session->completed ||
-            !session->completed->load(std::memory_order_acquire)) {
+        if (!session->completed || !session->completed->load(std::memory_order_acquire)) {
             ++session;
             continue;
         }
@@ -181,12 +181,10 @@ void BackendServer::reap_completed_session_threads_locked() {
     }
 }
 
-void BackendServer::remove_session_socket(
-    const std::shared_ptr<tcp::socket>& socket) {
+void BackendServer::remove_session_socket(const std::shared_ptr<tcp::socket>& socket) {
     std::scoped_lock lock(session_mutex_);
-    session_sockets_.erase(
-        std::remove(session_sockets_.begin(), session_sockets_.end(), socket),
-        session_sockets_.end());
+    session_sockets_.erase(std::remove(session_sockets_.begin(), session_sockets_.end(), socket),
+                           session_sockets_.end());
 }
 
 bool BackendServer::setup_tls_context() {
@@ -209,25 +207,19 @@ bool BackendServer::setup_tls_context() {
             method = asio::ssl::context::tlsv13_server;
         }
         ssl_context_ = std::make_unique<asio::ssl::context>(method);
-        ssl_context_->set_options(
-            asio::ssl::context::default_workarounds |
-            asio::ssl::context::no_sslv2 |
-            asio::ssl::context::no_sslv3 |
-            asio::ssl::context::no_tlsv1 |
-            asio::ssl::context::no_tlsv1_1 |
-            asio::ssl::context::single_dh_use);
+        ssl_context_->set_options(asio::ssl::context::default_workarounds |
+                                  asio::ssl::context::no_sslv2 | asio::ssl::context::no_sslv3 |
+                                  asio::ssl::context::no_tlsv1 | asio::ssl::context::no_tlsv1_1 |
+                                  asio::ssl::context::single_dh_use);
 
         if (!cfg.cipher_list.empty()) {
-            SSL_CTX_set_cipher_list(ssl_context_->native_handle(),
-                                    cfg.cipher_list.c_str());
+            SSL_CTX_set_cipher_list(ssl_context_->native_handle(), cfg.cipher_list.c_str());
         }
         if (!cfg.cert.cert_chain_path.empty()) {
             ssl_context_->use_certificate_chain_file(cfg.cert.cert_chain_path);
         }
         if (!cfg.cert.private_key_path.empty()) {
-            ssl_context_->use_private_key_file(
-                cfg.cert.private_key_path,
-                asio::ssl::context::pem);
+            ssl_context_->use_private_key_file(cfg.cert.private_key_path, asio::ssl::context::pem);
         }
 
         if (cfg.verify_mode == v3::cluster::TlsVerifyMode::kMutual) {
@@ -247,7 +239,8 @@ bool BackendServer::setup_tls_context() {
 }
 
 void BackendServer::do_accept() {
-    if (!running_) return;
+    if (!running_)
+        return;
 
     auto socket = std::make_shared<tcp::socket>(io_context_);
     acceptor_->async_accept(*socket, [this, socket](boost::system::error_code ec) {
@@ -330,17 +323,13 @@ void BackendServer::handle_plain_session(std::shared_ptr<tcp::socket> socket) {
         session_sockets_.push_back(socket);
     }
     while (running_ && socket->is_open()) {
-        auto request = read_frame(
-            *socket,
-            options_.session_idle_timeout,
-            [this]() { return !running_.load(std::memory_order_acquire); });
-        if (!request) break;
+        auto request = read_frame(*socket, options_.session_idle_timeout,
+                                  [this]() { return !running_.load(std::memory_order_acquire); });
+        if (!request)
+            break;
 
-        if (!write_frame(
-                *socket,
-                handle_request(*request),
-                options_.session_idle_timeout,
-                [this]() { return !running_.load(std::memory_order_acquire); })) {
+        if (!write_frame(*socket, handle_request(*request), options_.session_idle_timeout,
+                         [this]() { return !running_.load(std::memory_order_acquire); })) {
             break;
         }
     }
@@ -359,16 +348,13 @@ void BackendServer::handle_tls_session(std::shared_ptr<tcp::socket> socket) {
             throw std::runtime_error("backend TLS handshake cancelled or timed out");
         }
         while (running_ && socket->is_open()) {
-            auto request = read_frame(
-                stream,
-                options_.session_idle_timeout,
-                [this]() { return !running_.load(std::memory_order_acquire); });
-            if (!request) break;
-            if (!write_frame(
-                    stream,
-                    handle_request(*request),
-                    options_.session_idle_timeout,
-                    [this]() { return !running_.load(std::memory_order_acquire); })) {
+            auto request = read_frame(stream, options_.session_idle_timeout, [this]() {
+                return !running_.load(std::memory_order_acquire);
+            });
+            if (!request)
+                break;
+            if (!write_frame(stream, handle_request(*request), options_.session_idle_timeout,
+                             [this]() { return !running_.load(std::memory_order_acquire); })) {
                 break;
             }
         }
@@ -380,4 +366,4 @@ void BackendServer::handle_tls_session(std::shared_ptr<tcp::socket> socket) {
     remove_session_socket(socket);
 }
 
-}  // namespace v2::service
+} // namespace v2::service

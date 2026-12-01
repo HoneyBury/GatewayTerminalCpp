@@ -191,7 +191,7 @@ TEST(V2BattleLifecycleTest, IdleCounterResetsOnInput) {
     EXPECT_EQ(meta.lifecycle, BattleLifecycleState::kFinished);
 }
 
-}  // namespace v2_battle_lifecycle_test
+} // namespace v2_battle_lifecycle_test
 
 // =========================================================================
 // Extended lifecycle tests using InstanceRuntime
@@ -201,9 +201,9 @@ TEST(V2BattleLifecycleTest, IdleCounterResetsOnInput) {
 // activity after start), and a 500x500 soak stress test.
 // =========================================================================
 
+#include "v2/battle/tank_battle_plugin.h"
 #include "v2/realtime/instance_runtime.h"
 #include "v2/realtime/types.h"
-#include "v2/battle/tank_battle_plugin.h"
 
 #include <chrono>
 #include <cstdint>
@@ -216,7 +216,7 @@ namespace {
 // Minimal plugin that echoes input back and tracks tick count.
 
 class LifecycleEchoPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         ctx.plugin_state = this;
     }
@@ -227,9 +227,8 @@ public:
     void on_player_leave(v2::realtime::InstanceContext&,
                          const v2::realtime::PlayerContext&) override {}
 
-    v2::realtime::InputResult on_input(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::InputEnvelope& input) override {
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
+                                       const v2::realtime::InputEnvelope& input) override {
         last_input_ = input.payload;
         return v2::realtime::InputResult{
             .accepted = true,
@@ -237,21 +236,18 @@ public:
         };
     }
 
-    v2::realtime::TickStats on_tick(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::FrameContext& frame_ctx) noexcept override {
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         tick_count_++;
         return v2::realtime::TickStats{
             .frame_number = frame_ctx.frame_number,
-            .inputs_processed =
-                static_cast<std::uint32_t>(frame_ctx.inputs_this_tick.size()),
+            .inputs_processed = static_cast<std::uint32_t>(frame_ctx.inputs_this_tick.size()),
             .tick_duration_ms = 0.1,
         };
     }
 
-    v2::realtime::Snapshot build_snapshot(
-        v2::realtime::InstanceContext&,
-        bool is_resume) noexcept override {
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&,
+                                          bool is_resume) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "echo.snapshot";
         snap.payload = "tick:" + std::to_string(tick_count_);
@@ -259,16 +255,14 @@ public:
         return snap;
     }
 
-    std::string build_settlement(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::SettlementContext& sctx) noexcept override {
-        return R"({"status":"ok","total_frames":)" +
-               std::to_string(sctx.total_frames) + "}";
+    std::string build_settlement(v2::realtime::InstanceContext&,
+                                 const v2::realtime::SettlementContext& sctx) noexcept override {
+        return R"({"status":"ok","total_frames":)" + std::to_string(sctx.total_frames) + "}";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::PlayerContext& player) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext& player) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "echo.resume";
         snap.payload = "resume:" + player.user_id;
@@ -289,7 +283,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_echo_plugin() {
 // ─── Fake Plugin: absolutely minimal overhead for the soak test ─────────
 
 class FakePlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         ctx.plugin_state = this;
     }
@@ -300,33 +294,28 @@ public:
     void on_player_leave(v2::realtime::InstanceContext&,
                          const v2::realtime::PlayerContext&) override {}
 
-    v2::realtime::InputResult on_input(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::InputEnvelope&) override {
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
+                                       const v2::realtime::InputEnvelope&) override {
         return v2::realtime::InputResult{.accepted = true};
     }
 
-    v2::realtime::TickStats on_tick(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::FrameContext&) noexcept override {
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
+                                    const v2::realtime::FrameContext&) noexcept override {
         return v2::realtime::TickStats{};
     }
 
-    v2::realtime::Snapshot build_snapshot(
-        v2::realtime::InstanceContext&,
-        bool) noexcept override {
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&, bool) noexcept override {
         return v2::realtime::Snapshot{};
     }
 
-    std::string build_settlement(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::SettlementContext&) noexcept override {
+    std::string build_settlement(v2::realtime::InstanceContext&,
+                                 const v2::realtime::SettlementContext&) noexcept override {
         return R"({"status":"ok"})";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::PlayerContext&) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext&) noexcept override {
         return v2::realtime::Snapshot{};
     }
 };
@@ -345,14 +334,13 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_tank_battle_plugin() {
 
 std::int64_t now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+               std::chrono::system_clock::now().time_since_epoch())
+        .count();
 }
 
-v2::realtime::InputEnvelope make_tank_input(
-    const std::string& instance_id,
-    const std::string& user_id,
-    std::uint64_t seq,
-    const std::string& payload) {
+v2::realtime::InputEnvelope make_tank_input(const std::string& instance_id,
+                                            const std::string& user_id, std::uint64_t seq,
+                                            const std::string& payload) {
     v2::realtime::InputEnvelope input;
     input.instance_id = instance_id;
     input.user_id = user_id;
@@ -362,7 +350,7 @@ v2::realtime::InputEnvelope make_tank_input(
     return input;
 }
 
-}  // namespace
+} // namespace
 
 // ═══════════════════════════════════════════════════════════════════════
 // 1. Cross-instance concurrency
@@ -394,8 +382,7 @@ TEST(BattleLifecycleExtendedTest, CrossInstanceConcurrency) {
     auto snaps = runtime.list_instances();
     for (const auto& s : snaps) {
         EXPECT_EQ(s.frame_number, 25)
-            << "instance " << s.instance_id
-            << " should have frame 25 after 25 ticks";
+            << "instance " << s.instance_id << " should have frame 25 after 25 ticks";
     }
 
     // ── Phase 2: input to one instance must NOT leak into others ──
@@ -413,8 +400,7 @@ TEST(BattleLifecycleExtendedTest, CrossInstanceConcurrency) {
             EXPECT_EQ(s.input_queue_size, 1);
         } else {
             EXPECT_EQ(s.input_queue_size, 0)
-                << "instance " << s.instance_id
-                << " should have empty input queue";
+                << "instance " << s.instance_id << " should have empty input queue";
         }
     }
 
@@ -428,12 +414,9 @@ TEST(BattleLifecycleExtendedTest, CrossInstanceConcurrency) {
     // ── Phase 4: destroy one, verify others are unaffected ──
     runtime.destroy_instance("b");
     EXPECT_EQ(runtime.instance_count(), 2);
-    EXPECT_EQ(runtime.get_instance_state("a"),
-              v2::realtime::InstanceState::kRunning);
-    EXPECT_EQ(runtime.get_instance_state("c"),
-              v2::realtime::InstanceState::kRunning);
-    EXPECT_EQ(runtime.get_instance_state("b"),
-              v2::realtime::InstanceState::kClosed);
+    EXPECT_EQ(runtime.get_instance_state("a"), v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("c"), v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("b"), v2::realtime::InstanceState::kClosed);
 
     // Remaining instances still tick normally
     runtime.tick_all(ts);
@@ -457,33 +440,30 @@ TEST(BattleLifecycleExtendedTest, ConcurrentFinish) {
 
     // Capture settlement events to verify exactly one is emitted
     int finish_event_count = 0;
-    (void)runtime.set_event_callback(
-        [&](const v2::realtime::InstanceEvent& event) {
-            if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
-                ++finish_event_count;
-            }
-        });
+    (void)runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
+        if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
+            ++finish_event_count;
+        }
+    });
 
     v2::realtime::PlayerContext p1, p2;
     p1.user_id = "alice";
     p2.user_id = "bob";
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {p1, p2}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {p1, p2}, 33, 100, 30000);
 
     // Both players submit finish in the same frame
-    auto in1 = make_tank_input("battle_001", "alice", 1,
-                                R"({"action":"finish","reason":"surrender"})");
-    auto in2 = make_tank_input("battle_001", "bob", 1,
-                                R"({"action":"finish","reason":"surrender"})");
+    auto in1 =
+        make_tank_input("battle_001", "alice", 1, R"({"action":"finish","reason":"surrender"})");
+    auto in2 =
+        make_tank_input("battle_001", "bob", 1, R"({"action":"finish","reason":"surrender"})");
     EXPECT_TRUE(runtime.submit_input(in1).accepted);
     EXPECT_TRUE(runtime.submit_input(in2).accepted);
 
     // Single tick drains both inputs and triggers finish
     auto stats = runtime.tick_instance("battle_001", 1, now_ms());
     EXPECT_TRUE(stats.should_finish);
-    EXPECT_EQ(runtime.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state("battle_001"), v2::realtime::InstanceState::kFinished);
 
     // Exactly one finish event should have been emitted
     EXPECT_EQ(finish_event_count, 1);
@@ -501,40 +481,36 @@ TEST(BattleLifecycleExtendedTest, DisconnectDuringFinish) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     int finish_event_count = 0;
-    (void)runtime.set_event_callback(
-        [&](const v2::realtime::InstanceEvent& event) {
-            if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
-                ++finish_event_count;
-            }
-        });
+    (void)runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
+        if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
+            ++finish_event_count;
+        }
+    });
 
     v2::realtime::PlayerContext p1, p2;
     p1.user_id = "alice";
     p2.user_id = "bob";
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {p1, p2}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {p1, p2}, 33, 100, 30000);
 
     // Start the instance
     runtime.tick_instance("battle_001", 1, now_ms());
 
     // Alice submits finish
-    auto input = make_tank_input("battle_001", "alice", 2,
-                                  R"({"action":"finish","reason":"surrender"})");
+    auto input =
+        make_tank_input("battle_001", "alice", 2, R"({"action":"finish","reason":"surrender"})");
     EXPECT_TRUE(runtime.submit_input(input).accepted);
 
     // Bob "disconnects" — backend calls finish_instance externally while
     // the finish input is still in the queue
-    runtime.finish_instance("battle_001",
-                            v2::realtime::FinishReason::kPlayerDisconnected);
+    runtime.finish_instance("battle_001", v2::realtime::FinishReason::kPlayerDisconnected);
 
     // Tick — the runtime has already finished the instance, so this tick
     // should see the finished state and return early without error.
     auto stats = runtime.tick_instance("battle_001", 2, now_ms());
 
     // Instance must be finished by one of the two finish paths
-    EXPECT_EQ(runtime.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state("battle_001"), v2::realtime::InstanceState::kFinished);
 
     // Exactly one finish event should be emitted (the second finish
     // call becomes a no-op since the state is already finished).
@@ -555,22 +531,19 @@ TEST(BattleLifecycleExtendedTest, ReconnectAfterFinish) {
     p1.user_id = "alice";
     p2.user_id = "bob";
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {p1, p2}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {p1, p2}, 33, 100, 30000);
 
     // Tick to start the instance
     runtime.tick_instance("battle_001", 1, now_ms());
 
     // Finish normally
     runtime.finish_instance("battle_001");
-    EXPECT_EQ(runtime.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state("battle_001"), v2::realtime::InstanceState::kFinished);
 
     // Reconnect while finished (instance still in memory) returns the
     // final game state — the plugin state is not destroyed on finish.
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
-    EXPECT_FALSE(snap.payload.empty())
-        << "resume snapshot should contain final state after finish";
+    EXPECT_FALSE(snap.payload.empty()) << "resume snapshot should contain final state after finish";
     EXPECT_TRUE(snap.is_resume);
     EXPECT_EQ(snap.payload_type, "tank.snapshot");
 
@@ -597,18 +570,15 @@ TEST(BattleLifecycleExtendedTest, PlayerActivityAfterStart) {
     v2::realtime::PlayerContext p1;
     p1.user_id = "alice";
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {p1}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {p1}, 33, 100, 30000);
 
     // First tick transitions from kWaitingPlayers to kRunning
     auto ts = now_ms();
     runtime.tick_instance("battle_001", 1, ts);
-    EXPECT_EQ(runtime.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("battle_001"), v2::realtime::InstanceState::kRunning);
 
     // Alice (known player) submits input after the instance is running
-    auto input = make_tank_input("battle_001", "alice", 1,
-                                  R"({"action":"move","x":25,"y":25})");
+    auto input = make_tank_input("battle_001", "alice", 1, R"({"action":"move","x":25,"y":25})");
     EXPECT_TRUE(runtime.submit_input(input).accepted);
 
     // Tick processes Alice's input
@@ -618,8 +588,7 @@ TEST(BattleLifecycleExtendedTest, PlayerActivityAfterStart) {
 
     // A non-existent player's input is accepted at the queue level
     // but rejected by the plugin during on_input (player not found)
-    auto bad = make_tank_input("battle_001", "stranger", 1,
-                                R"({"action":"move","x":99,"y":99})");
+    auto bad = make_tank_input("battle_001", "stranger", 1, R"({"action":"move","x":99,"y":99})");
     EXPECT_TRUE(runtime.submit_input(bad).accepted)
         << "runtime accepts at queue level even for unknown player";
 
@@ -630,8 +599,7 @@ TEST(BattleLifecycleExtendedTest, PlayerActivityAfterStart) {
     EXPECT_EQ(stats.inputs_processed, 0);
 
     // Instance continues running normally
-    EXPECT_EQ(runtime.get_instance_state("battle_001"),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("battle_001"), v2::realtime::InstanceState::kRunning);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -643,7 +611,8 @@ TEST(BattleLifecycleExtendedTest, PlayerActivityAfterStart) {
 // survives all ticks.
 //
 // Disabled by default. Run with:
-//   ctest --output-on-failure -C Debug -R "battle_lifecycle_test" -- --gtest_also_run_disabled_tests
+//   ctest --output-on-failure -C Debug -R "battle_lifecycle_test" --
+//   --gtest_also_run_disabled_tests
 
 TEST(BattleLifecycleExtendedTest, DISABLED_Soak500x500) {
     v2::realtime::InstanceRuntime runtime;
@@ -654,14 +623,11 @@ TEST(BattleLifecycleExtendedTest, DISABLED_Soak500x500) {
         v2::realtime::PlayerContext player;
         player.user_id = "player_" + std::to_string(i);
 
-        auto id = runtime.create_instance(
-            "inst_" + std::to_string(i),
-            "soak_room",
-            "fake",
-            {player},
-            33,     // tick_interval_ms
-            0,      // max_frames (unlimited)
-            30000); // resume_window_ms
+        auto id =
+            runtime.create_instance("inst_" + std::to_string(i), "soak_room", "fake", {player},
+                                    33,     // tick_interval_ms
+                                    0,      // max_frames (unlimited)
+                                    30000); // resume_window_ms
         ASSERT_FALSE(id.empty()) << "failed at instance " << i;
     }
     ASSERT_EQ(runtime.instance_count(), 500);
@@ -671,8 +637,7 @@ TEST(BattleLifecycleExtendedTest, DISABLED_Soak500x500) {
     for (std::uint32_t f = 1; f <= 500; ++f) {
         auto results = runtime.tick_all(start);
         ASSERT_EQ(results.size(), 500)
-            << "tick_all returned " << results.size()
-            << " stats at cycle " << f;
+            << "tick_all returned " << results.size() << " stats at cycle " << f;
     }
     auto elapsed = now_ms() - start;
 
@@ -683,10 +648,8 @@ TEST(BattleLifecycleExtendedTest, DISABLED_Soak500x500) {
     ASSERT_EQ(snapshots.size(), 500);
     for (const auto& snap : snapshots) {
         EXPECT_EQ(snap.frame_number, 500)
-            << "instance " << snap.instance_id
-            << " should have frame 500 after 500 ticks";
-        EXPECT_EQ(snap.state, v2::realtime::InstanceState::kRunning)
-            << snap.instance_id;
+            << "instance " << snap.instance_id << " should have frame 500 after 500 ticks";
+        EXPECT_EQ(snap.state, v2::realtime::InstanceState::kRunning) << snap.instance_id;
     }
 
     (void)elapsed; // elapsed time is visible in test output

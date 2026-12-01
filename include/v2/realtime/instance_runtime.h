@@ -1,8 +1,8 @@
 #pragma once
 
 #include "v2/perf/hot_path.h"
-#include "v2/realtime/types.h"
 #include "v2/realtime/instance_plugin.h"
+#include "v2/realtime/types.h"
 
 #include <functional>
 #include <memory>
@@ -60,7 +60,7 @@ struct RuntimeConfig {
 // via InstancePlugin.
 
 class InstanceRuntime {
-public:
+  public:
     explicit InstanceRuntime(RuntimeConfig config = {});
     ~InstanceRuntime();
 
@@ -70,8 +70,7 @@ public:
 
     // Register a plugin factory for an instance type.
     // The factory is called each time create_instance() is invoked.
-    void register_plugin(const std::string& instance_type,
-                         InstancePluginFactory factory);
+    void register_plugin(const std::string& instance_type, InstancePluginFactory factory);
 
     // Set the callback before the first instance is created. Callback
     // configuration freezes for the runtime lifetime after that point.
@@ -81,14 +80,11 @@ public:
 
     // Create a new instance. Returns the instance_id on success, empty on failure.
     // The plugin's on_instance_created() is called synchronously.
-    std::string create_instance(
-        const std::string& instance_id,
-        const std::string& room_id,
-        const std::string& instance_type,
-        const std::vector<PlayerContext>& players,
-        std::uint32_t tick_interval_ms = 33,
-        std::uint32_t max_frames = 0,
-        std::uint32_t resume_window_ms = 30000);
+    std::string create_instance(const std::string& instance_id, const std::string& room_id,
+                                const std::string& instance_type,
+                                const std::vector<PlayerContext>& players,
+                                std::uint32_t tick_interval_ms = 33, std::uint32_t max_frames = 0,
+                                std::uint32_t resume_window_ms = 30000);
 
     // Destroy an instance and clean up resources.
     void destroy_instance(const std::string& instance_id);
@@ -98,8 +94,7 @@ public:
     // instance lock so callbacks may safely query the runtime.
     PlayerLifecycleResult attach_player(const std::string& instance_id,
                                         const PlayerContext& player);
-    PlayerLifecycleResult detach_player(const std::string& instance_id,
-                                        const std::string& user_id);
+    PlayerLifecycleResult detach_player(const std::string& instance_id, const std::string& user_id);
 
     // Submit an input to an instance. Returns the input result.
     InputResult submit_input(const InputEnvelope& input);
@@ -114,16 +109,14 @@ public:
 
     // Get a resume snapshot for a reconnecting player.
     // Returns empty Snapshot if the instance or player is not found.
-    [[nodiscard]] Snapshot get_resume_snapshot(
-        const std::string& instance_id,
-        const std::string& user_id);
+    [[nodiscard]] Snapshot get_resume_snapshot(const std::string& instance_id,
+                                               const std::string& user_id);
 
     // ─── Tick / advance ──────────────────────────────────────────
 
     // Tick a single instance. Called by the tick timer or manually.
     BOOST_HOT_PATH TickStats tick_instance(const std::string& instance_id,
-                                           std::uint32_t frame_number,
-                                           std::int64_t tick_start_ms);
+                                           std::uint32_t frame_number, std::int64_t tick_start_ms);
 
     // Tick all running instances. Returns stats for each.
     std::vector<TickStats> tick_all(std::int64_t tick_start_ms);
@@ -136,9 +129,9 @@ public:
     [[nodiscard]] std::size_t instance_count() const;
     [[nodiscard]] std::size_t instance_capacity() const;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::realtime
+} // namespace v2::realtime

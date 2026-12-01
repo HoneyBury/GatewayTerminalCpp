@@ -16,7 +16,7 @@ namespace transport {
 using ReceiveCallback = std::function<void(const std::vector<char>& data)>;
 
 class ITransport {
-public:
+  public:
     virtual ~ITransport() = default;
 
     virtual bool connect(const std::string& host, std::uint16_t port,
@@ -38,12 +38,10 @@ public:
                                std::function<void(bool)> callback) = 0;
 
     /// Async send with callback (bytes_sent or error)
-    virtual void async_send(const std::string& data,
-                            std::function<void(bool)> callback) = 0;
+    virtual void async_send(const std::string& data, std::function<void(bool)> callback) = 0;
 
     /// Set async receive callback (called when data arrives)
-    virtual void set_async_receive_callback(
-        std::function<void(const std::string&)> callback) = 0;
+    virtual void set_async_receive_callback(std::function<void(const std::string&)> callback) = 0;
 };
 
 // ── Connection pool ──────────────────────────────────────────────────
@@ -56,7 +54,7 @@ struct PoolConfig {
 };
 
 class ConnectionPool {
-public:
+  public:
     using TransportFactory = std::function<std::unique_ptr<ITransport>()>;
 
     explicit ConnectionPool(PoolConfig config, TransportFactory factory);
@@ -80,7 +78,7 @@ public:
     [[nodiscard]] std::size_t available() const;
     [[nodiscard]] std::size_t total() const;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
@@ -90,6 +88,6 @@ private:
 /// Create a TCP transport backed by Boost.Asio.
 std::unique_ptr<ITransport> make_tcp_transport();
 
-}  // namespace transport
-}  // namespace sdk
-}  // namespace boost_gateway
+} // namespace transport
+} // namespace sdk
+} // namespace boost_gateway

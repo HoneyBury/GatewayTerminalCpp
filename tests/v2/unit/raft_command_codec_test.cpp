@@ -18,13 +18,12 @@ using namespace v3::cluster;
 namespace {
 
 std::string read_hex_fixture(const std::string& name) {
-    const auto path = std::filesystem::path(PROJECT_SOURCE_DIR) / "tests" / "fixtures" /
-                      "raft" / name;
+    const auto path =
+        std::filesystem::path(PROJECT_SOURCE_DIR) / "tests" / "fixtures" / "raft" / name;
     std::ifstream input(path);
     std::string hex{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-    hex.erase(std::remove_if(hex.begin(), hex.end(), [](unsigned char value) {
-                  return std::isspace(value) != 0;
-              }),
+    hex.erase(std::remove_if(hex.begin(), hex.end(),
+                             [](unsigned char value) { return std::isspace(value) != 0; }),
               hex.end());
     if (!input || hex.size() % 2 != 0) {
         throw std::runtime_error("invalid Raft command fixture: " + path.string());
@@ -55,31 +54,31 @@ RaftCommand sample(RaftCommandKind kind) {
 void expect_equal(const RaftCommand& actual, const RaftCommand& expected) {
     EXPECT_EQ(actual.kind, expected.kind);
     switch (expected.kind) {
-        case RaftCommandKind::kMatchJoin:
-            EXPECT_EQ(actual.user_id, expected.user_id);
-            EXPECT_EQ(actual.mode, expected.mode);
-            EXPECT_EQ(actual.mmr, expected.mmr);
-            EXPECT_EQ(actual.queued_at_ms, expected.queued_at_ms);
-            break;
-        case RaftCommandKind::kMatchLeave:
-            EXPECT_EQ(actual.user_id, expected.user_id);
-            EXPECT_EQ(actual.mode, expected.mode);
-            break;
-        case RaftCommandKind::kMatchFound:
-            EXPECT_EQ(actual.match_id, expected.match_id);
-            EXPECT_EQ(actual.mode, expected.mode);
-            EXPECT_EQ(actual.user_ids, expected.user_ids);
-            EXPECT_EQ(actual.avg_mmr, expected.avg_mmr);
-            break;
-        case RaftCommandKind::kMatchPurge:
-            EXPECT_EQ(actual.mode, expected.mode);
-            EXPECT_EQ(actual.user_ids, expected.user_ids);
-            break;
-        case RaftCommandKind::kLeaderboardSubmit:
-            EXPECT_EQ(actual.user_id, expected.user_id);
-            EXPECT_EQ(actual.display_name, expected.display_name);
-            EXPECT_EQ(actual.score, expected.score);
-            break;
+    case RaftCommandKind::kMatchJoin:
+        EXPECT_EQ(actual.user_id, expected.user_id);
+        EXPECT_EQ(actual.mode, expected.mode);
+        EXPECT_EQ(actual.mmr, expected.mmr);
+        EXPECT_EQ(actual.queued_at_ms, expected.queued_at_ms);
+        break;
+    case RaftCommandKind::kMatchLeave:
+        EXPECT_EQ(actual.user_id, expected.user_id);
+        EXPECT_EQ(actual.mode, expected.mode);
+        break;
+    case RaftCommandKind::kMatchFound:
+        EXPECT_EQ(actual.match_id, expected.match_id);
+        EXPECT_EQ(actual.mode, expected.mode);
+        EXPECT_EQ(actual.user_ids, expected.user_ids);
+        EXPECT_EQ(actual.avg_mmr, expected.avg_mmr);
+        break;
+    case RaftCommandKind::kMatchPurge:
+        EXPECT_EQ(actual.mode, expected.mode);
+        EXPECT_EQ(actual.user_ids, expected.user_ids);
+        break;
+    case RaftCommandKind::kLeaderboardSubmit:
+        EXPECT_EQ(actual.user_id, expected.user_id);
+        EXPECT_EQ(actual.display_name, expected.display_name);
+        EXPECT_EQ(actual.score, expected.score);
+        break;
     }
 }
 
@@ -87,10 +86,8 @@ void expect_equal(const RaftCommand& actual, const RaftCommand& expected) {
 
 TEST(RaftCommandCodecTest, LegacyAndProtobufRoundTripEveryCommandKind) {
     constexpr std::array kinds{
-        RaftCommandKind::kMatchJoin,
-        RaftCommandKind::kMatchLeave,
-        RaftCommandKind::kMatchFound,
-        RaftCommandKind::kMatchPurge,
+        RaftCommandKind::kMatchJoin,         RaftCommandKind::kMatchLeave,
+        RaftCommandKind::kMatchFound,        RaftCommandKind::kMatchPurge,
         RaftCommandKind::kLeaderboardSubmit,
     };
     for (const auto kind : kinds) {
@@ -112,12 +109,14 @@ TEST(RaftCommandCodecTest, ProtobufEncodingIsDeterministic) {
 }
 
 TEST(RaftCommandCodecTest, StrictLegacyReaderRejectsUnknownVersionFieldsAndOperations) {
-    EXPECT_THROW(static_cast<void>(parse_raft_command(
-                     R"({"v":2,"op":"leaderboard_submit","user_id":"u","display_name":"","score":1})")),
-                 std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(parse_raft_command(
-                     R"({"v":1,"op":"leaderboard_submit","user_id":"u","display_name":"","score":1,"extra":true})")),
-                 std::invalid_argument);
+    EXPECT_THROW(
+        static_cast<void>(parse_raft_command(
+            R"({"v":2,"op":"leaderboard_submit","user_id":"u","display_name":"","score":1})")),
+        std::invalid_argument);
+    EXPECT_THROW(
+        static_cast<void>(parse_raft_command(
+            R"({"v":1,"op":"leaderboard_submit","user_id":"u","display_name":"","score":1,"extra":true})")),
+        std::invalid_argument);
     EXPECT_THROW(static_cast<void>(parse_raft_command(R"({"v":1,"op":"unknown"})")),
                  std::invalid_argument);
 }
@@ -129,8 +128,8 @@ TEST(RaftCommandCodecTest, ProtobufReaderRejectsFutureVersionAndTruncation) {
     encoded[5] = '\x02';
     EXPECT_THROW(static_cast<void>(parse_raft_command(encoded)), std::invalid_argument);
 
-    encoded = serialize_raft_command(sample(RaftCommandKind::kMatchFound),
-                                     RaftWireFormat::kProtobufV1);
+    encoded =
+        serialize_raft_command(sample(RaftCommandKind::kMatchFound), RaftWireFormat::kProtobufV1);
     encoded.pop_back();
     EXPECT_THROW(static_cast<void>(parse_raft_command(encoded)), std::invalid_argument);
 }

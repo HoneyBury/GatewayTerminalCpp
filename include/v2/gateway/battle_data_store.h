@@ -9,7 +9,7 @@
 namespace v2::gateway {
 
 class BattleArchiveSink {
-public:
+  public:
     virtual ~BattleArchiveSink() = default;
 
     // High-level: persist full archive (legacy, delegates to individual methods).
@@ -25,7 +25,7 @@ public:
 };
 
 class JsonFileBattleDataStore final : public BattleArchiveSink {
-public:
+  public:
     explicit JsonFileBattleDataStore(std::filesystem::path dir);
 
     bool persist(const Runtime::BattleArchive& archive) override;
@@ -39,11 +39,11 @@ public:
     bool save_snapshot(const std::string& battle_id, std::string_view snapshot_json) override;
     std::optional<std::string> load_snapshot(const std::string& battle_id) override;
 
-private:
+  private:
     std::filesystem::path dir_;
     std::filesystem::path replay_dir_;
     std::filesystem::path result_dir_;
     std::filesystem::path snapshot_dir_;
 };
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

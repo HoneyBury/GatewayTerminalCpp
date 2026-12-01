@@ -10,8 +10,8 @@
 
 #include <gtest/gtest.h>
 
-#include "v2/realtime/instance_runtime.h"
 #include "v2/realtime/instance_plugin.h"
+#include "v2/realtime/instance_runtime.h"
 #include "v2/realtime/types.h"
 
 #include <atomic>
@@ -27,7 +27,7 @@ namespace {
 // deterministic snapshot/settlement payloads.
 
 class MinimalPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         created_called_ = true;
         created_instance_id_ = ctx.instance_id;
@@ -46,16 +46,14 @@ public:
     }
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext& /*ctx*/,
-                                        const v2::realtime::InputEnvelope& input) override {
+                                       const v2::realtime::InputEnvelope& input) override {
         last_input_payload_ = input.payload;
         return v2::realtime::InputResult{
-            .accepted = true,
-            .ack_seq = static_cast<std::uint64_t>(++input_ack_counter_)
-        };
+            .accepted = true, .ack_seq = static_cast<std::uint64_t>(++input_ack_counter_)};
     }
 
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& /*ctx*/,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         tick_count_++;
         last_tick_frame_ = frame_ctx.frame_number;
         inputs_in_last_tick_ = static_cast<int>(frame_ctx.inputs_this_tick.size());
@@ -68,7 +66,7 @@ public:
     }
 
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& /*ctx*/,
-                                           bool is_resume) noexcept override {
+                                          bool is_resume) noexcept override {
         snapshot_call_count_++;
         v2::realtime::Snapshot snap;
         snap.payload_type = "minimal.snapshot";
@@ -79,14 +77,15 @@ public:
     }
 
     std::string build_settlement(v2::realtime::InstanceContext& /*ctx*/,
-                                  const v2::realtime::SettlementContext& sctx) noexcept override {
+                                 const v2::realtime::SettlementContext& sctx) noexcept override {
         settlement_call_count_++;
         return std::string(R"({"status":"ok","total_frames":)") +
                std::to_string(sctx.total_frames) + "}";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext& /*ctx*/,
-                                                  const v2::realtime::PlayerContext& player) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext& /*ctx*/,
+                          const v2::realtime::PlayerContext& player) noexcept override {
         resume_snapshot_call_count_++;
         v2::realtime::Snapshot snap;
         snap.payload_type = "minimal.resume";
@@ -122,7 +121,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_minimal_plugin() {
 // and the runtime continues normally.
 
 class ThrowOnInputPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         ctx.plugin_state = this;
     }
@@ -134,13 +133,13 @@ public:
                          const v2::realtime::PlayerContext&) override {}
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
-                                        const v2::realtime::InputEnvelope&) override {
+                                       const v2::realtime::InputEnvelope&) override {
         throw_count_++;
         throw std::runtime_error("simulated input failure");
     }
 
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         tick_count_++;
         v2::realtime::TickStats stats;
         stats.frame_number = frame_ctx.frame_number;
@@ -148,20 +147,20 @@ public:
         return stats;
     }
 
-    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&,
-                                           bool) noexcept override {
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&, bool) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "throw_on_input.snapshot";
         return snap;
     }
 
     std::string build_settlement(v2::realtime::InstanceContext&,
-                                  const v2::realtime::SettlementContext&) noexcept override {
+                                 const v2::realtime::SettlementContext&) noexcept override {
         return R"({"status":"ok"})";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext&,
-                                                  const v2::realtime::PlayerContext&) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext&) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "throw_on_input.resume";
         snap.is_resume = true;
@@ -182,7 +181,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_throw_on_input_plugin() {
 // insert the instance into the runtime.
 
 class ThrowOnInstanceCreatedPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& /*ctx*/) override {
         throw std::runtime_error("creation failed");
     }
@@ -193,27 +192,27 @@ public:
                          const v2::realtime::PlayerContext&) override {}
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
-                                        const v2::realtime::InputEnvelope&) override {
+                                       const v2::realtime::InputEnvelope&) override {
         return {.accepted = true};
     }
 
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
-                                     const v2::realtime::FrameContext&) noexcept override {
+                                    const v2::realtime::FrameContext&) noexcept override {
         return {};
     }
 
-    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&,
-                                           bool) noexcept override {
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&, bool) noexcept override {
         return {};
     }
 
     std::string build_settlement(v2::realtime::InstanceContext&,
-                                  const v2::realtime::SettlementContext&) noexcept override {
+                                 const v2::realtime::SettlementContext&) noexcept override {
         return {};
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext&,
-                                                  const v2::realtime::PlayerContext&) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext&) noexcept override {
         return {};
     }
 };
@@ -222,7 +221,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_throw_on_create_plugin() {
     return std::make_unique<ThrowOnInstanceCreatedPlugin>();
 }
 
-}  // namespace
+} // namespace
 
 // ─── Tests ──────────────────────────────────────────────────────────
 
@@ -238,21 +237,19 @@ TEST(SpiComplianceTest, MinimalPluginLifecycle) {
     auto id = runtime.create_instance("test_001", "room_001", "minimal", {player});
     EXPECT_EQ(id, "test_001");
     EXPECT_EQ(runtime.instance_count(), 1);
-    EXPECT_EQ(runtime.get_instance_state("test_001"),
-              v2::realtime::InstanceState::kWaitingPlayers);
+    EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kWaitingPlayers);
 
     // Tick to transition to running
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     auto stats = runtime.tick_instance("test_001", 1, now);
     EXPECT_EQ(stats.frame_number, 1);
-    EXPECT_EQ(runtime.get_instance_state("test_001"),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kRunning);
 
     // Finish and verify settlement
     runtime.finish_instance("test_001");
-    EXPECT_EQ(runtime.get_instance_state("test_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kFinished);
 }
 
 // M4-SPI-02: Plugin throwing in on_instance_created does not create instance
@@ -291,7 +288,8 @@ TEST(SpiComplianceTest, PluginThrowOnInputIsIsolated) {
 
     // Tick — on_input exception is caught. Runtime should still produce a tick.
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     auto stats = runtime.tick_instance("test_001", 1, now);
     EXPECT_EQ(stats.frame_number, 1);
     // Exception in on_input means the input was NOT accepted into frame
@@ -321,7 +319,8 @@ TEST(SpiComplianceTest, MultipleThrowingInputsIsolated) {
 
     // Tick — all should be rejected by throwing on_input
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     auto stats = runtime.tick_instance("test_001", 1, now);
     EXPECT_EQ(stats.frame_number, 1);
     EXPECT_EQ(stats.inputs_processed, 0);
@@ -338,7 +337,8 @@ TEST(SpiComplianceTest, BuildSnapshotNormalPath) {
     runtime.create_instance("test_001", "room_001", "minimal", {player});
 
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
 
     // Tick to generate snapshot
     auto stats = runtime.tick_instance("test_001", 1, now);
@@ -363,14 +363,14 @@ TEST(SpiComplianceTest, BuildSettlementNormalPath) {
 
     // Tick a few frames
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     runtime.tick_instance("test_001", 1, now);
     runtime.tick_instance("test_001", 2, now + 33);
 
     // Finish and verify settlement is produced without error
     runtime.finish_instance("test_001");
-    EXPECT_EQ(runtime.get_instance_state("test_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kFinished);
 }
 
 // M4-SPI-06: Runtime does not crash on unknown plugin type
@@ -397,7 +397,8 @@ TEST(SpiComplianceTest, MinimalFullLifecycle) {
 
     // Submit inputs and tick multiple frames
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
 
     for (int frame = 1; frame <= 3; frame++) {
         v2::realtime::InputEnvelope input;
@@ -415,8 +416,7 @@ TEST(SpiComplianceTest, MinimalFullLifecycle) {
     EXPECT_EQ(runtime.instance_count(), 1);
 
     runtime.finish_instance("test_001");
-    EXPECT_EQ(runtime.get_instance_state("test_001"),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kFinished);
 
     // Destroy
     runtime.destroy_instance("test_001");

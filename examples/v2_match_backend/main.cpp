@@ -13,9 +13,8 @@
 
 namespace {
 
-std::optional<v3::cluster::RaftConfig> to_raft_config(
-    const app::config::RaftServiceConfig& source,
-    std::uint16_t port) {
+std::optional<v3::cluster::RaftConfig> to_raft_config(const app::config::RaftServiceConfig& source,
+                                                      std::uint16_t port) {
     if (source.node_id.empty() || source.peers.empty()) {
         return std::nullopt;
     }
@@ -46,7 +45,7 @@ std::optional<v3::cluster::RaftConfig> to_raft_config(
     return config;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char* argv[]) {
     [[maybe_unused]] const v2::platform::HighResTimer hi_res_timer;

@@ -37,7 +37,8 @@ void BattleActor::finish_battle(BattleFinishReason reason, std::string triggerin
     BattleResultSummary result;
     if (world_ != nullptr) {
         result = battle_world_build_result_summary(
-            *world_, finished_state.battle_id, finished_state.room_id, finished_state.participants, reason, finished_state.frame_number);
+            *world_, finished_state.battle_id, finished_state.room_id, finished_state.participants,
+            reason, finished_state.frame_number);
     } else {
         result = BattleResultSummary{
             .battle_id = finished_state.battle_id,
@@ -84,7 +85,8 @@ bool BattleActor::restore_from_snapshot(const std::string& snapshot_data) {
 void BattleActor::on_message(v2::actor::Message&& message) {
     // ── Create ────────────────────────────────────────────────
     if (const auto* create = std::get_if<CreateBattleMsg>(&message.payload)) {
-        world_ = create_battle_world(create->battle_id, create->room_id, create->player_ids, create->max_frames);
+        world_ = create_battle_world(create->battle_id, create->room_id, create->player_ids,
+                                     create->max_frames);
 
         sink_.push(BattleCreatedMsg{
             .battle_id = create->battle_id,
@@ -114,12 +116,12 @@ void BattleActor::on_message(v2::actor::Message&& message) {
             }
             auto vresult = input_validator_.validate(input->input_data, px, py);
             if (!vresult.valid) {
-                return;  // reject silently — anti-cheat
+                return; // reject silently — anti-cheat
             }
         }
 
-        const auto result = battle_world_process_input(
-            *world_, input->user_id, input->input_data, input->score, input->submitted_frame);
+        const auto result = battle_world_process_input(*world_, input->user_id, input->input_data,
+                                                       input->score, input->submitted_frame);
         if (!result.accepted) {
             return;
         }
@@ -140,8 +142,8 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         if (world_ == nullptr) {
             return;
         }
-        const auto frame_result = battle_world_advance_frame(
-            *world_, runtime_state().frame_number + 1, tick->trigger);
+        const auto frame_result =
+            battle_world_advance_frame(*world_, runtime_state().frame_number + 1, tick->trigger);
         sink_.push(BattleFrameAdvancedMsg{
             .battle_id = runtime_state().battle_id,
             .room_id = runtime_state().room_id,
@@ -219,4 +221,4 @@ void BattleActor::on_message(v2::actor::Message&& message) {
     }
 }
 
-}  // namespace v2::battle
+} // namespace v2::battle

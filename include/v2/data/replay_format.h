@@ -31,4 +31,4 @@ struct FormatHeader {
 [[nodiscard]] bool validate_header(std::string_view binary,
                                    const std::array<char, 4>& expected_magic);
 
-}  // namespace v2::data
+} // namespace v2::data

@@ -22,7 +22,7 @@ enum class ServiceId : std::uint16_t {
 };
 
 class ServiceRouter {
-public:
+  public:
     using ForwardHandler = std::function<void(const DispatchContext&)>;
 
     void register_service(ServiceId service_id, ForwardHandler handler) {
@@ -51,9 +51,9 @@ public:
         return services_.size();
     }
 
-private:
+  private:
     mutable std::shared_mutex mutex_;
     std::unordered_map<ServiceId, ForwardHandler> services_;
 };
 
-}  // namespace net
+} // namespace net

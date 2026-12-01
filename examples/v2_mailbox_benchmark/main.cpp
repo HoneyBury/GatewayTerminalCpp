@@ -21,7 +21,8 @@ using Clock = std::chrono::steady_clock;
 
 std::uint64_t now_ns() {
     return static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count());
+        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch())
+            .count());
 }
 
 struct Options {
@@ -39,12 +40,12 @@ struct LatencyStats {
     double throughput_ops_per_sec = 0.0;
 };
 
-LatencyStats make_stats(std::vector<double> samples, double elapsed_seconds, std::size_t operations) {
+LatencyStats make_stats(std::vector<double> samples, double elapsed_seconds,
+                        std::size_t operations) {
     LatencyStats stats;
     stats.samples = samples.size();
-    stats.throughput_ops_per_sec = elapsed_seconds > 0.0
-        ? static_cast<double>(operations) / elapsed_seconds
-        : 0.0;
+    stats.throughput_ops_per_sec =
+        elapsed_seconds > 0.0 ? static_cast<double>(operations) / elapsed_seconds : 0.0;
     if (samples.empty()) {
         return stats;
     }
@@ -84,8 +85,8 @@ LatencyStats run_mpsc_mailbox_fan_in(std::size_t iterations) {
                 while (!queue.try_enqueue(value)) {
                     std::this_thread::yield();
                 }
-                producer_samples[producer].push_back(
-                    static_cast<double>(now_ns() - op_begin) / 1000.0);
+                producer_samples[producer].push_back(static_cast<double>(now_ns() - op_begin) /
+                                                     1000.0);
             }
         });
     }
@@ -144,7 +145,8 @@ Options parse_args(int argc, char** argv) {
         };
 
         if (arg == "--iterations") {
-            options.iterations = static_cast<std::size_t>(std::stoull(require_value("--iterations")));
+            options.iterations =
+                static_cast<std::size_t>(std::stoull(require_value("--iterations")));
         } else if (arg == "--output") {
             options.output_path = require_value("--output");
         } else if (arg == "--help") {
@@ -178,7 +180,7 @@ std::string build_json(const Options& options, const LatencyStats& stats) {
     return out.str();
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     try {

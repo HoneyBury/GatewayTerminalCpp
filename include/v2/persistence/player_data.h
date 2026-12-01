@@ -22,24 +22,22 @@ namespace v2::persistence {
 ///       updated_at  INTEGER NOT NULL
 ///   );
 class PlayerDataStorage {
-public:
+  public:
     PlayerDataStorage();
     ~PlayerDataStorage();
 
     /// Persist (insert or replace) player data. Returns true on success.
-    bool save_player(const std::string& player_id,
-                     const nlohmann::json& data);
+    bool save_player(const std::string& player_id, const nlohmann::json& data);
 
     /// Load player data. Returns std::nullopt if the player does not exist.
-    std::optional<nlohmann::json> load_player(
-        const std::string& player_id);
+    std::optional<nlohmann::json> load_player(const std::string& player_id);
 
     /// Delete a player record. Returns true if a record was removed.
     bool delete_player(const std::string& player_id);
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::persistence
+} // namespace v2::persistence

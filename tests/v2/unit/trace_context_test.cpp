@@ -97,7 +97,7 @@ TEST(V2TraceContextTest, SpanDurationIsPositive) {
 TEST(V2TraceContextTest, SpanFinishIsIdempotent) {
     Span s = Span::root("idempotent");
     std::this_thread::sleep_for(std::chrono::microseconds(50));
-    s.finish();  // first finish — records end_time
+    s.finish(); // first finish — records end_time
     auto end_first = s.end_time;
     auto dur_first = s.duration_us();
 
@@ -105,8 +105,7 @@ TEST(V2TraceContextTest, SpanFinishIsIdempotent) {
     s.finish();
     s.finish();
 
-    EXPECT_EQ(s.end_time.time_since_epoch().count(),
-              end_first.time_since_epoch().count());
+    EXPECT_EQ(s.end_time.time_since_epoch().count(), end_first.time_since_epoch().count());
     EXPECT_EQ(s.duration_us(), dur_first);
 }
 

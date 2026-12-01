@@ -26,9 +26,10 @@ TEST(RuntimeMetricsExporterTest, RendersPrometheusAndJsonOutputs) {
     snapshot.dispatch_inline_fallbacks = 1;
     snapshot.maintenance_probe_tasks = 4;
     snapshot.prometheus_extension_text = "gateway_shadow_bridge_tracked_sessions 2\n";
-    snapshot.json_extension_text = R"({"shadow_bridge":{"tracked_sessions":2,"active_sessions":1}})";
-    snapshot.diagnostics_extension_text =
-        "shadow_bridge emit_responses=true tracked_sessions=2 active_sessions=1 mirrored_packets=3\n";
+    snapshot.json_extension_text =
+        R"({"shadow_bridge":{"tracked_sessions":2,"active_sessions":1}})";
+    snapshot.diagnostics_extension_text = "shadow_bridge emit_responses=true tracked_sessions=2 "
+                                          "active_sessions=1 mirrored_packets=3\n";
     snapshot.diagnostics_extension_json_text =
         R"({"shadow_bridge":{"emit_responses":true,"tracked_sessions":2,"active_sessions":1}})";
     snapshot.io_cores.push_back({
@@ -44,7 +45,8 @@ TEST(RuntimeMetricsExporterTest, RendersPrometheusAndJsonOutputs) {
     EXPECT_NE(prometheus.find("gateway_active_battles 1"), std::string::npos);
     EXPECT_NE(prometheus.find("gateway_io_core_active_sessions{core=\"0\"} 4"), std::string::npos);
     EXPECT_NE(prometheus.find("gateway_dispatch_back_tasks_total 9"), std::string::npos);
-    EXPECT_NE(prometheus.find("gateway_io_core_maintenance_probes_total{core=\"0\"} 4"), std::string::npos);
+    EXPECT_NE(prometheus.find("gateway_io_core_maintenance_probes_total{core=\"0\"} 4"),
+              std::string::npos);
 
     const auto json_text = v2::diagnostics::render_json_metrics(snapshot);
     EXPECT_NE(json_text.find("\"accepted_sessions\": 10"), std::string::npos);
@@ -57,8 +59,10 @@ TEST(RuntimeMetricsExporterTest, RendersPrometheusAndJsonOutputs) {
 
     const auto diagnostics = v2::diagnostics::render_diagnostics_metrics(snapshot);
     EXPECT_NE(diagnostics.find("gateway_diagnostics"), std::string::npos);
-    EXPECT_NE(diagnostics.find("io_core id=0 active_sessions=4 accepted_sessions=7"), std::string::npos);
-    EXPECT_NE(diagnostics.find("shadow_bridge emit_responses=true tracked_sessions=2"), std::string::npos);
+    EXPECT_NE(diagnostics.find("io_core id=0 active_sessions=4 accepted_sessions=7"),
+              std::string::npos);
+    EXPECT_NE(diagnostics.find("shadow_bridge emit_responses=true tracked_sessions=2"),
+              std::string::npos);
 
     const auto diagnostics_json = v2::diagnostics::render_diagnostics_json_metrics(snapshot);
     EXPECT_NE(diagnostics_json.find("\"summary\""), std::string::npos);
@@ -77,18 +81,17 @@ TEST(RuntimeMetricsExporterTest, WritesMetricsFilesToDisk) {
     const auto prom_path = temp_dir / "gateway.prom";
     const auto json_path = temp_dir / "gateway.json";
 
-    const auto ok = v2::diagnostics::write_metrics_files(
-        snapshot,
-        {
-            .prometheus_path = prom_path,
-            .json_path = json_path,
-        });
+    const auto ok = v2::diagnostics::write_metrics_files(snapshot, {
+                                                                       .prometheus_path = prom_path,
+                                                                       .json_path = json_path,
+                                                                   });
     EXPECT_TRUE(ok);
     EXPECT_TRUE(std::filesystem::exists(prom_path));
     EXPECT_TRUE(std::filesystem::exists(json_path));
 
     std::ifstream prom_input(prom_path);
-    std::string prom_text((std::istreambuf_iterator<char>(prom_input)), std::istreambuf_iterator<char>());
+    std::string prom_text((std::istreambuf_iterator<char>(prom_input)),
+                          std::istreambuf_iterator<char>());
     EXPECT_NE(prom_text.find("gateway_sessions_accepted_total 1"), std::string::npos);
     prom_input.close();
 

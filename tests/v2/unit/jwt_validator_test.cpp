@@ -1,17 +1,17 @@
 #include <gtest/gtest.h>
 
-#include <chrono>
+#include "v2/auth/authorizer.h"
+#include "v2/auth/jwt_validator.h"
 #include <atomic>
+#include <chrono>
 #include <memory>
-#include <stdexcept>
-#include <thread>
-#include <unordered_map>
+#include <nlohmann/json.hpp>
 #include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
-#include <nlohmann/json.hpp>
-#include "v2/auth/jwt_validator.h"
-#include "v2/auth/authorizer.h"
+#include <stdexcept>
+#include <thread>
+#include <unordered_map>
 
 namespace {
 
@@ -83,17 +83,18 @@ std::string jwks_document(const std::string& kid, const std::string& pem) {
     BN_bn2bin(n.get(), reinterpret_cast<unsigned char*>(n_bytes.data()));
     BN_bn2bin(e.get(), reinterpret_cast<unsigned char*>(e_bytes.data()));
     return nlohmann::json{{"keys", nlohmann::json::array({{
-        {"kid", kid},
-        {"kty", "RSA"},
-        {"alg", "RS256"},
-        {"use", "sig"},
-        {"key_ops", nlohmann::json::array({"verify"})},
-        {"n", v2::auth::detail::base64url_encode(n_bytes)},
-        {"e", v2::auth::detail::base64url_encode(e_bytes)},
-    }})}}.dump();
+                                       {"kid", kid},
+                                       {"kty", "RSA"},
+                                       {"alg", "RS256"},
+                                       {"use", "sig"},
+                                       {"key_ops", nlohmann::json::array({"verify"})},
+                                       {"n", v2::auth::detail::base64url_encode(n_bytes)},
+                                       {"e", v2::auth::detail::base64url_encode(e_bytes)},
+                                   }})}}
+        .dump();
 }
 
-}  // namespace
+} // namespace
 
 TEST(JwtValidatorTest, GenerateAndValidateToken) {
     v2::auth::JwtValidator::Config config{.secret = "test-secret-key", .issuer = "boost-gateway"};
@@ -133,13 +134,14 @@ TEST(JwtValidatorTest, ExpiredTokenRejected) {
     v2::auth::JwtValidator validator(config);
 
     auto now = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
 
     v2::auth::JwtPayload payload;
     payload.sub = "alice";
     payload.role = "player";
-    payload.iat = static_cast<std::uint64_t>(now) - 7200;  // 2 hours ago
-    payload.exp = static_cast<std::uint64_t>(now) - 3600;  // expired 1 hour ago
+    payload.iat = static_cast<std::uint64_t>(now) - 7200; // 2 hours ago
+    payload.exp = static_cast<std::uint64_t>(now) - 3600; // expired 1 hour ago
 
     auto token = validator.generate(payload);
     auto result = validator.validate(token);
@@ -155,7 +157,7 @@ TEST(JwtValidatorTest, MalformedTokenRejected) {
     EXPECT_FALSE(result.valid);
     EXPECT_EQ(result.error, "malformed_token");
 
-    result = validator.validate("header.payload");  // missing signature
+    result = validator.validate("header.payload"); // missing signature
     EXPECT_FALSE(result.valid);
 }
 
@@ -184,7 +186,8 @@ TEST(JwtValidatorTest, Rs256GenerateAndValidateToken) {
     v2::auth::JwtValidator validator(config);
 
     auto now = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
 
     v2::auth::JwtPayload payload;
     payload.sub = "alice";
@@ -273,8 +276,7 @@ TEST(JwtValidatorTest, StaticKeyRingSelectsKidAndRejectsMissingOrUnknownKid) {
         .private_key_pem = kTestRs256PrivateKey,
         .issuer = "boost-gateway",
     });
-    EXPECT_EQ(verifier.validate(
-                  no_kid_signer.generate(v2::auth::JwtPayload{.sub = "alice"})).error,
+    EXPECT_EQ(verifier.validate(no_kid_signer.generate(v2::auth::JwtPayload{.sub = "alice"})).error,
               "missing_kid");
 
     v2::auth::JwtValidator unknown_signer({
@@ -283,9 +285,9 @@ TEST(JwtValidatorTest, StaticKeyRingSelectsKidAndRejectsMissingOrUnknownKid) {
         .issuer = "boost-gateway",
         .signing_kid = "unknown",
     });
-    EXPECT_EQ(verifier.validate(
-                  unknown_signer.generate(v2::auth::JwtPayload{.sub = "alice"})).error,
-              "unknown_kid");
+    EXPECT_EQ(
+        verifier.validate(unknown_signer.generate(v2::auth::JwtPayload{.sub = "alice"})).error,
+        "unknown_kid");
 }
 
 TEST(JwtValidatorTest, JwksResolverHonorsTtlStaleGraceAndExpiration) {
@@ -310,10 +312,11 @@ TEST(JwtValidatorTest, JwksResolverHonorsTtlStaleGraceAndExpiration) {
 TEST(JwtValidatorTest, UnknownKidTriggersRateLimitedBackgroundRefresh) {
     std::atomic_int fetches{0};
     v2::auth::JwksKeyResolver resolver({
-        .fetcher = [&] {
-            const auto attempt = ++fetches;
-            return jwks_document(attempt == 1 ? "old" : "new", kTestRs256PublicKey);
-        },
+        .fetcher =
+            [&] {
+                const auto attempt = ++fetches;
+                return jwks_document(attempt == 1 ? "old" : "new", kTestRs256PublicKey);
+            },
         .ttl = std::chrono::hours(1),
         .stale_grace = std::chrono::hours(1),
         .minimum_refresh_interval = std::chrono::seconds(0),
@@ -352,7 +355,8 @@ TEST(JwtValidatorTest, JwksRejectsDuplicateKidAndUnsafeHttpPolicy) {
 TEST(JwtValidatorTest, ExpirationBoundaryAndMalformedClaimTypesFailClosed) {
     v2::auth::JwtValidator signer({.secret = "secret", .require_expiration = true});
     const auto now = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count();
     auto token = signer.generate(v2::auth::JwtPayload{
         .sub = "alice",
         .exp = static_cast<std::uint64_t>(now),
@@ -369,38 +373,38 @@ TEST(JwtValidatorTest, ExpirationBoundaryAndMalformedClaimTypesFailClosed) {
 
 TEST(AuthorizerTest, PlayerCanSendGameMessages) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 2001));  // login
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 3001));  // room create
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 4003));  // battle input
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 2001)); // login
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 3001)); // room create
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 4003)); // battle input
 }
 
 TEST(AuthorizerTest, PlayerCannotSendAdminCommands) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5001));  // admin kick
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5004));  // admin reload
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5001)); // admin kick
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5004)); // admin reload
 }
 
 TEST(AuthorizerTest, AdminCanSendEverything) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 2001));   // login
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 3001));   // room create
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5001));   // admin kick
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5004));   // admin reload
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 2001)); // login
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 3001)); // room create
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5001)); // admin kick
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5004)); // admin reload
 }
 
 TEST(AuthorizerTest, ObserverReadOnly) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 1));      // heartbeat
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 2001));   // login
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 3001));  // room create
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 4003));  // battle input
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 1));     // heartbeat
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 2001));  // login
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 3001)); // room create
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 4003)); // battle input
 }
 
 TEST(AuthorizerTest, RoleFromString) {
     EXPECT_EQ(v2::auth::role_from_string("admin"), v2::auth::Role::kAdmin);
     EXPECT_EQ(v2::auth::role_from_string("observer"), v2::auth::Role::kObserver);
     EXPECT_EQ(v2::auth::role_from_string("player"), v2::auth::Role::kPlayer);
-    EXPECT_EQ(v2::auth::role_from_string("unknown"), v2::auth::Role::kPlayer);  // default
+    EXPECT_EQ(v2::auth::role_from_string("unknown"), v2::auth::Role::kPlayer); // default
 }
 
 TEST(AuthorizerTest, GrantAndDenyModifyRules) {

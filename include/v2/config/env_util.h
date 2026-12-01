@@ -9,7 +9,8 @@ namespace v2::config {
 
 inline std::optional<std::string> get_env(const std::string& name) {
     const char* val = std::getenv(name.c_str());
-    if (!val) return std::nullopt;
+    if (!val)
+        return std::nullopt;
     return std::string(val);
 }
 
@@ -21,4 +22,4 @@ inline std::string flag_to_env_name(const std::string& flag_name) {
     return result;
 }
 
-}  // namespace v2::config
+} // namespace v2::config

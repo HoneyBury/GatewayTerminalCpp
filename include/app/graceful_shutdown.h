@@ -11,7 +11,7 @@
 namespace app {
 
 class GracefulShutdown {
-public:
+  public:
     using ShutdownCallback = std::function<void()>;
 
     GracefulShutdown(boost::asio::any_io_executor ex, ShutdownCallback on_shutdown)
@@ -19,17 +19,21 @@ public:
 
     void start() {
         signals_.async_wait([this](boost::system::error_code ec, int sig) {
-            if (ec) return;
+            if (ec)
+                return;
             LOG_WARN("Received signal {}, initiating graceful shutdown", sig);
-            if (on_shutdown_) on_shutdown_();
+            if (on_shutdown_)
+                on_shutdown_();
         });
     }
 
-    void stop() { signals_.cancel(); }
+    void stop() {
+        signals_.cancel();
+    }
 
-private:
+  private:
     boost::asio::signal_set signals_;
     ShutdownCallback on_shutdown_;
 };
 
-}  // namespace app
+} // namespace app

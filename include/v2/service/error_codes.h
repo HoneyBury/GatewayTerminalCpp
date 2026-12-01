@@ -34,4 +34,4 @@ enum class ServiceErrorCode : std::int32_t {
 
 [[nodiscard]] const char* to_string(ServiceErrorCode code);
 
-}  // namespace v2::service
+} // namespace v2::service

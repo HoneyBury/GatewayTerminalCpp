@@ -24,7 +24,7 @@ using BackendHandler = std::function<BackendEnvelope(const BackendEnvelope& requ
 
 struct BackendServerOptions {
     std::uint16_t port = 0;
-    bool tls_enabled = true;   // Batch B: TLS default on, set BOOST_DISABLE_TLS=1 to disable
+    bool tls_enabled = true; // Batch B: TLS default on, set BOOST_DISABLE_TLS=1 to disable
     std::optional<v3::cluster::TlsSessionConfig> tls_config;
     // The default gateway pool has eight round-robin connections. Keep the
     // server idle window above an eight-minute one-request-per-minute cycle so
@@ -33,7 +33,7 @@ struct BackendServerOptions {
 };
 
 class BackendServer {
-public:
+  public:
     using HandlerMap = std::unordered_map<std::string, BackendHandler>;
 
     BackendServer(std::uint16_t port, HandlerMap handlers);
@@ -51,7 +51,7 @@ public:
     [[nodiscard]] std::uint16_t local_port() const;
     [[nodiscard]] std::size_t tracked_session_thread_count() const;
 
-private:
+  private:
     struct SessionThread {
         std::thread thread;
         std::shared_ptr<std::atomic<bool>> completed;
@@ -60,8 +60,7 @@ private:
     void do_accept();
     void reap_completed_session_threads_locked();
     void handle_session(std::shared_ptr<boost::asio::ip::tcp::socket> socket);
-    void remove_session_socket(
-        const std::shared_ptr<boost::asio::ip::tcp::socket>& socket);
+    void remove_session_socket(const std::shared_ptr<boost::asio::ip::tcp::socket>& socket);
     bool setup_tls_context();
     void handle_plain_session(std::shared_ptr<boost::asio::ip::tcp::socket> socket);
     void handle_tls_session(std::shared_ptr<boost::asio::ip::tcp::socket> socket);
@@ -80,4 +79,4 @@ private:
     std::atomic<bool> running_{false};
 };
 
-}  // namespace v2::service
+} // namespace v2::service

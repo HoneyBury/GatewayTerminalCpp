@@ -25,7 +25,8 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_tank_battle_plugin() {
 
 std::int64_t now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+               std::chrono::system_clock::now().time_since_epoch())
+        .count();
 }
 
 v2::realtime::PlayerContext make_player(const std::string& user_id) {
@@ -36,10 +37,8 @@ v2::realtime::PlayerContext make_player(const std::string& user_id) {
     return player;
 }
 
-v2::realtime::InputEnvelope make_input(const std::string& instance_id,
-                                        const std::string& user_id,
-                                        std::uint64_t seq,
-                                        const std::string& payload) {
+v2::realtime::InputEnvelope make_input(const std::string& instance_id, const std::string& user_id,
+                                       std::uint64_t seq, const std::string& payload) {
     v2::realtime::InputEnvelope input;
     input.instance_id = instance_id;
     input.user_id = user_id;
@@ -50,7 +49,7 @@ v2::realtime::InputEnvelope make_input(const std::string& instance_id,
     return input;
 }
 
-}  // namespace
+} // namespace
 
 // ─── Tests ────────────────────────────────────────────────────────────
 
@@ -61,8 +60,8 @@ TEST(TankBattlePluginTest, CreateInstanceWithTwoPlayers) {
     auto p1 = make_player("alice");
     auto p2 = make_player("bob");
 
-    auto id = runtime.create_instance(
-        "battle_001", "room_001", "tank_battle", {p1, p2}, 33, 100, 30000);
+    auto id =
+        runtime.create_instance("battle_001", "room_001", "tank_battle", {p1, p2}, 33, 100, 30000);
     EXPECT_EQ(id, "battle_001");
     EXPECT_EQ(runtime.instance_count(), 1);
 
@@ -77,12 +76,10 @@ TEST(TankBattlePluginTest, MoveInputUpdatesPosition) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     auto player = make_player("alice");
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {player}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {player}, 33, 100, 30000);
 
     // Submit a move input within MovementSystem speed limit (max Manhattan 200)
-    auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"move","x":50,"y":30})");
+    auto input = make_input("battle_001", "alice", 1, R"({"action":"move","x":50,"y":30})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
@@ -115,12 +112,11 @@ TEST(TankBattlePluginTest, AttackReducesHealth) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // alice attacks bob
-    auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"attack","target_user_id":"bob"})");
+    auto input =
+        make_input("battle_001", "alice", 1, R"({"action":"attack","target_user_id":"bob"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
@@ -138,7 +134,7 @@ TEST(TankBattlePluginTest, AttackReducesHealth) {
     bool found_bob = false;
     for (const auto& player : parsed["players"]) {
         if (player["user_id"] == "bob") {
-            EXPECT_EQ(player["hp"].get<int>(), 90);   // 100 - 10 damage
+            EXPECT_EQ(player["hp"].get<int>(), 90); // 100 - 10 damage
             EXPECT_EQ(player["max_hp"].get<int>(), 100);
             found_bob = true;
             break;
@@ -152,8 +148,7 @@ TEST(TankBattlePluginTest, SnapshotContainsPlayerState) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // Tick once without inputs to advance frame
     runtime.tick_instance("battle_001", 1, now_ms());
@@ -184,8 +179,8 @@ TEST(TankBattlePluginTest, SettlementReturnsScores) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 5, 30000);  // max_frames = 5
+                            {make_player("alice"), make_player("bob")}, 33, 5,
+                            30000); // max_frames = 5
 
     // Tick to frame limit (runtime handles frame-limit check)
     for (std::uint32_t frame = 1; frame <= 5; ++frame) {
@@ -209,16 +204,14 @@ TEST(TankBattlePluginTest, SettlementResultPayload) {
 
     // Capture settlement via event callback
     std::string captured_settlement_payload;
-    (void)runtime.set_event_callback(
-        [&](const v2::realtime::InstanceEvent& event) {
-            if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
-                captured_settlement_payload = event.settlement.result_payload;
-            }
-        });
+    (void)runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
+        if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
+            captured_settlement_payload = event.settlement.result_payload;
+        }
+    });
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 3, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 3, 30000);
 
     // Tick to frame limit
     for (std::uint32_t frame = 1; frame <= 3; ++frame) {
@@ -246,8 +239,7 @@ TEST(TankBattlePluginTest, PlayerDeathTriggersFinish) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // Alice attacks bob repeatedly. With 10 damage per hit and 100 HP,
     // bob dies after 10 ticks. Bob also attacks alice.
@@ -280,13 +272,12 @@ TEST(TankBattlePluginTest, RejectInvalidMoveInput) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     auto player = make_player("alice");
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {player}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {player}, 33, 100, 30000);
 
     // Submit move with missing fields — should still be accepted by runtime
     // but rejected at the ECS level (position unchanged)
     auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"move"})");  // no x,y fields
+                            R"({"action":"move"})"); // no x,y fields
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
@@ -307,8 +298,7 @@ TEST(TankBattlePluginTest, ResumeSnapshotContainsPlayerState) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // Tick to advance state
     runtime.tick_instance("battle_001", 1, now_ms());
@@ -347,27 +337,25 @@ TEST(TankBattlePluginTest, FinishInputTriggersSettlement) {
 
     // Capture settlement events
     std::string captured_payload;
-    (void)runtime.set_event_callback(
-        [&](const v2::realtime::InstanceEvent& event) {
-            if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
-                captured_payload = event.settlement.result_payload;
-            }
-        });
+    (void)runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
+        if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
+            captured_payload = event.settlement.result_payload;
+        }
+    });
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice")}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
+                            100, 30000);
 
     // Submit finish action
-    auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"finish","reason":"surrender"})");
+    auto input =
+        make_input("battle_001", "alice", 1, R"({"action":"finish","reason":"surrender"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
     // Tick — should process finish and end the instance
     auto stats = runtime.tick_instance("battle_001", 1, now_ms());
     EXPECT_TRUE(stats.should_finish);
-    EXPECT_EQ(stats.finish_reason,
-              v2::realtime::FinishReason::kUserRequested);
+    EXPECT_EQ(stats.finish_reason, v2::realtime::FinishReason::kUserRequested);
 
     // Verify settlement was built
     ASSERT_FALSE(captured_payload.empty());
@@ -382,8 +370,7 @@ TEST(TankBattlePluginTest, PlayerLeaveMarksOffline) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // Destroy (simulating all players leaving) — this destroys the instance
     // We test offline marking via the snapshot instead
@@ -399,9 +386,9 @@ TEST(TankBattlePluginTest, PlayerLeaveMarksOffline) {
     auto bob_snapshot = runtime.get_resume_snapshot("battle_001", "bob");
     ASSERT_FALSE(bob_snapshot.payload.empty());
     auto parsed = json::parse(bob_snapshot.payload);
-    const auto alice = std::find_if(
-        parsed["players"].begin(), parsed["players"].end(),
-        [](const auto& player) { return player["user_id"] == "alice"; });
+    const auto alice =
+        std::find_if(parsed["players"].begin(), parsed["players"].end(),
+                     [](const auto& player) { return player["user_id"] == "alice"; });
     ASSERT_NE(alice, parsed["players"].end());
     EXPECT_FALSE((*alice)["online"].get<bool>());
 }
@@ -410,12 +397,11 @@ TEST(TankBattlePluginTest, UnknownInputActionIsAccepted) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice")}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
+                            100, 30000);
 
     // Submit an unknown action
-    auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"dance","style":"tango"})");
+    auto input = make_input("battle_001", "alice", 1, R"({"action":"dance","style":"tango"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
@@ -427,8 +413,8 @@ TEST(TankBattlePluginTest, InvalidJsonPayloadIsHandled) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice")}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
+                            100, 30000);
 
     // Submit invalid JSON
     auto input = make_input("battle_001", "alice", 1, "not valid json");
@@ -443,12 +429,11 @@ TEST(TankBattlePluginTest, InputRejectedForNonExistentPlayer) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
-    runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice")}, 33, 100, 30000);
+    runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
+                            100, 30000);
 
     // Submit input for a player that doesn't exist in the instance
-    auto input = make_input("battle_001", "nonexistent", 1,
-                            R"({"action":"move","x":10,"y":20})");
+    auto input = make_input("battle_001", "nonexistent", 1, R"({"action":"move","x":10,"y":20})");
     auto result = runtime.submit_input(input);
     // The runtime accepts the input (it goes into the queue)
     // But the plugin rejects it during on_input processing
@@ -470,12 +455,11 @@ TEST(TankBattlePluginTest, ShootProjectileSpawned) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // alice shoots bob (same position = instant arrival)
-    auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"shoot","target_user_id":"bob"})");
+    auto input =
+        make_input("battle_001", "alice", 1, R"({"action":"shoot","target_user_id":"bob"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
@@ -508,15 +492,13 @@ TEST(TankBattlePluginTest, ShootReducesHealthOnImpact) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     std::uint32_t frame = 1;
 
     // Frame 1: Move alice to (50, 0) so she's at range
     {
-        auto input = make_input("battle_001", "alice", frame,
-                                R"({"action":"move","x":50,"y":0})");
+        auto input = make_input("battle_001", "alice", frame, R"({"action":"move","x":50,"y":0})");
         auto result = runtime.submit_input(input);
         EXPECT_TRUE(result.accepted);
         runtime.tick_instance("battle_001", frame, now_ms());
@@ -546,7 +528,7 @@ TEST(TankBattlePluginTest, ShootReducesHealthOnImpact) {
     bool found_bob = false;
     for (const auto& player : parsed["players"]) {
         if (player["user_id"] == "bob") {
-            EXPECT_EQ(player["hp"].get<int>(), 90);   // 100 - 10 damage
+            EXPECT_EQ(player["hp"].get<int>(), 90); // 100 - 10 damage
             EXPECT_EQ(player["max_hp"].get<int>(), 100);
             found_bob = true;
             break;
@@ -560,16 +542,14 @@ TEST(TankBattlePluginTest, ShootWithAoeRadius) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob"),
-                             make_player("charlie")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob"), make_player("charlie")}, 33,
+                            100, 30000);
 
     std::uint32_t frame = 1;
 
     // Frame 1: Move alice away so projectile has travel time
     {
-        auto input = make_input("battle_001", "alice", frame,
-                                R"({"action":"move","x":50,"y":0})");
+        auto input = make_input("battle_001", "alice", frame, R"({"action":"move","x":50,"y":0})");
         runtime.submit_input(input);
         runtime.tick_instance("battle_001", frame, now_ms());
         frame++;
@@ -612,8 +592,7 @@ TEST(TankBattlePluginTest, ShootWithDamageOverTime) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     std::uint32_t frame = 1;
 
@@ -663,12 +642,10 @@ TEST(TankBattlePluginTest, ShootWithoutTargetReturnsAccepted) {
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
     runtime.create_instance("battle_001", "room_001", "tank_battle",
-                            {make_player("alice"), make_player("bob")},
-                            33, 100, 30000);
+                            {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
     // Shoot without target_user_id - should be accepted but no-op
-    auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"shoot"})");
+    auto input = make_input("battle_001", "alice", 1, R"({"action":"shoot"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 

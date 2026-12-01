@@ -82,30 +82,29 @@ struct AttackStateComponent final : v2::ecs::Component {
 // v2.3.0: Anti-cheat attack cooldown tracking
 struct AttackCooldownComponent final : v2::ecs::Component {
     std::uint32_t last_attack_frame = 0;
-    std::uint32_t cooldown_frames = 3;  // min frames between attacks
+    std::uint32_t cooldown_frames = 3; // min frames between attacks
     std::uint32_t attacks_this_frame = 0;
     static constexpr std::uint32_t kMaxAttacksPerFrame = 1;
 };
 
 class BattleClockSystem final : public v2::ecs::System {
-public:
+  public:
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 };
 
 class BattleInputSystem final : public v2::ecs::System {
-public:
+  public:
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 };
 
 class BattleLifecycleSystem final : public v2::ecs::System {
-public:
-    explicit BattleLifecycleSystem(
-        std::uint32_t max_idle_frames = 300,
-        std::uint32_t max_offline_frames = 60);
+  public:
+    explicit BattleLifecycleSystem(std::uint32_t max_idle_frames = 300,
+                                   std::uint32_t max_offline_frames = 60);
 
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 
-private:
+  private:
     std::uint32_t max_idle_frames_;
     std::uint32_t max_offline_frames_;
     std::uint32_t idle_frames_ = 0;
@@ -114,26 +113,26 @@ private:
 };
 
 class BattleReplaySystem final : public v2::ecs::System {
-public:
+  public:
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 };
 
 // v3.4.0: Projectile with travel time
 struct ProjectileComponent final : v2::ecs::Component {
-    std::string projectile_id;           // unique ID
-    std::string owner_user_id;           // who fired it
-    std::string target_user_id;          // intended target (empty for AoE)
-    std::int32_t start_x = 0;            // launch position
+    std::string projectile_id;  // unique ID
+    std::string owner_user_id;  // who fired it
+    std::string target_user_id; // intended target (empty for AoE)
+    std::int32_t start_x = 0;   // launch position
     std::int32_t start_y = 0;
-    std::int32_t target_x = 0;           // target position
+    std::int32_t target_x = 0; // target position
     std::int32_t target_y = 0;
     std::int32_t dir_x = 1;
     std::int32_t dir_y = 0;
-    std::int32_t damage = 10;            // damage on impact
-    std::int32_t speed = 50;             // Manhattan distance per frame
-    std::int32_t aoe_radius = 0;         // 0 = single target, >0 = AoE
-    std::uint32_t duration_frames = 0;   // damage-over-time frames (0 = instant)
-    std::uint32_t current_frame = 0;     // frames elapsed
+    std::int32_t damage = 10;          // damage on impact
+    std::int32_t speed = 50;           // Manhattan distance per frame
+    std::int32_t aoe_radius = 0;       // 0 = single target, >0 = AoE
+    std::uint32_t duration_frames = 0; // damage-over-time frames (0 = instant)
+    std::uint32_t current_frame = 0;   // frames elapsed
     bool active = true;
 };
 
@@ -142,8 +141,8 @@ struct DamageOverlayComponent final : v2::ecs::Component {
     std::string source_projectile_id;
     std::int32_t damage_per_tick = 0;
     std::uint32_t remaining_ticks = 0;
-    std::uint32_t interval_frames = 1;   // apply every N frames
+    std::uint32_t interval_frames = 1; // apply every N frames
     std::uint32_t last_applied_frame = 0;
 };
 
-}  // namespace v2::battle
+} // namespace v2::battle

@@ -1,8 +1,8 @@
 #include "boost_gateway/sdk/client.h"
 
 #include <chrono>
-#include <gtest/gtest.h>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <string>
 #include <type_traits>
 
@@ -18,18 +18,19 @@ std::string path(const std::string& rel) {
 
 std::string read_file(const std::string& p) {
     std::ifstream f(p);
-    if (!f.is_open()) return {};
-    std::string content((std::istreambuf_iterator<char>(f)),
-                         std::istreambuf_iterator<char>());
+    if (!f.is_open())
+        return {};
+    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     return content;
 }
 
-}  // namespace
+} // namespace
 
 // ─── K8s Operator ────────────────────────────────────────────────────────
 
 TEST(K8sOperatorTest, CrdExistsAndValid) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_FALSE(crd.empty()) << "CRD file missing";
     EXPECT_NE(crd.find("CustomResourceDefinition"), std::string::npos);
     EXPECT_NE(crd.find("boostgatewayclusters.gateway.boost.io"), std::string::npos);
@@ -55,7 +56,8 @@ TEST(K8sOperatorTest, HelmChartExists) {
 // ─── New Operator Status Field Tests ─────────────────────────────────────
 
 TEST(K8sOperatorTest, CrdHasDesiredReplicasInStatus) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     EXPECT_NE(crd.find("desiredReplicas"), std::string::npos)
         << "CRD must define desiredReplicas in status schema";
     EXPECT_NE(crd.find("components"), std::string::npos)
@@ -63,7 +65,8 @@ TEST(K8sOperatorTest, CrdHasDesiredReplicasInStatus) {
 }
 
 TEST(K8sOperatorTest, CrdHasEnhancedConditions) {
-    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/gateway.boost.io_boostgatewayclusters.yaml"));
+    auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
+                              "gateway.boost.io_boostgatewayclusters.yaml"));
     // CRD uses x-kubernetes-preserve-unknown-fields: true for conditions,
     // which allows reason/message without explicit schema fields.
     EXPECT_TRUE(crd.find("reason") != std::string::npos ||
@@ -80,7 +83,7 @@ TEST(SdkMultiLanguageTest, CsharpSdkExists) {
     auto cs = read_file(path("sdk/csharp/SdkClient.cs"));
     EXPECT_FALSE(cs.empty()) << "C# SDK missing";
     EXPECT_NE(cs.find("class SdkClient"), std::string::npos);
-    EXPECT_NE(cs.find("DllImport"), std::string::npos);  // v4.1: C API via P/Invoke
+    EXPECT_NE(cs.find("DllImport"), std::string::npos); // v4.1: C API via P/Invoke
     EXPECT_NE(cs.find("gsdk_create"), std::string::npos);
     EXPECT_NE(cs.find("gsdk_login"), std::string::npos);
 }

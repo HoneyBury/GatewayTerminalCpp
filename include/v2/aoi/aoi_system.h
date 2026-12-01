@@ -18,14 +18,12 @@ struct AoiViewComponent final : v2::ecs::Component {
 };
 
 class AoiSystem final : public v2::ecs::System {
-public:
-    explicit AoiSystem(std::int32_t world_width = 1000,
-                       std::int32_t world_height = 1000,
-                       std::int32_t cell_size = 100,
-                       std::int32_t default_view_radius = 100);
+  public:
+    explicit AoiSystem(std::int32_t world_width = 1000, std::int32_t world_height = 1000,
+                       std::int32_t cell_size = 100, std::int32_t default_view_radius = 100);
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 
-private:
+  private:
     std::int32_t world_width_;
     std::int32_t world_height_;
     std::int32_t cell_size_;
@@ -33,4 +31,4 @@ private:
     SpatialGrid grid_;
 };
 
-}  // namespace v2::aoi
+} // namespace v2::aoi

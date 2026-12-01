@@ -125,5 +125,5 @@ struct EchoResult {
 using PushCallback = std::function<void(const PushMessage&)>;
 using DisconnectCallback = std::function<void()>;
 
-}  // namespace sdk
-}  // namespace boost_gateway
+} // namespace sdk
+} // namespace boost_gateway

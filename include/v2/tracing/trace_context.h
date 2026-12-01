@@ -1,6 +1,6 @@
 #pragma once
 
-#include "v2/actor/message.h"  // for TraceId
+#include "v2/actor/message.h" // for TraceId
 
 #include <atomic>
 #include <chrono>
@@ -61,8 +61,7 @@ struct Span {
     }
 
     // 从已有的 trace_id 创建 span（用于跨进程续接追踪）
-    static Span from_trace(v2::actor::TraceId existing_trace_id,
-                           SpanId parent_span,
+    static Span from_trace(v2::actor::TraceId existing_trace_id, SpanId parent_span,
                            std::string operation) {
         Span s;
         s.trace_id = existing_trace_id;
@@ -82,18 +81,16 @@ struct Span {
     }
 
     // 自动结束（用于 RAII helper）
-    ~Span() { finish(); }
+    ~Span() {
+        finish();
+    }
 
     // 可移动
     Span(Span&& other) noexcept
-        : span_id(other.span_id),
-          parent_span_id(other.parent_span_id),
-          trace_id(other.trace_id),
-          operation_name(std::move(other.operation_name)),
-          start_time(other.start_time),
-          end_time(other.end_time),
-          finished(other.finished) {
-        other.finished = true;  // 原对象不再负责结束
+        : span_id(other.span_id), parent_span_id(other.parent_span_id), trace_id(other.trace_id),
+          operation_name(std::move(other.operation_name)), start_time(other.start_time),
+          end_time(other.end_time), finished(other.finished) {
+        other.finished = true; // 原对象不再负责结束
     }
 
     Span& operator=(Span&& other) noexcept {
@@ -121,9 +118,7 @@ struct Span {
     // 持续时间（微秒）
     [[nodiscard]] std::int64_t duration_us() const {
         auto end = finished ? end_time : std::chrono::steady_clock::now();
-        return std::chrono::duration_cast<std::chrono::microseconds>(
-                   end - start_time)
-            .count();
+        return std::chrono::duration_cast<std::chrono::microseconds>(end - start_time).count();
     }
 };
 
@@ -136,8 +131,7 @@ struct TraceContext {
     SpanId current_span_id = 0;
 
     // 从已有的 trace_id + span_id 构造（续接已有追踪链）
-    static TraceContext from_message(v2::actor::TraceId trace_id,
-                                     SpanId span_id) {
+    static TraceContext from_message(v2::actor::TraceId trace_id, SpanId span_id) {
         return TraceContext{trace_id, span_id};
     }
 
@@ -176,8 +170,7 @@ struct TraceContext {
     [[nodiscard]] std::string to_w3c_traceparent() const {
         char buf[56];
         std::snprintf(buf, sizeof(buf), "00-%016llx%016llx-%016llx-01",
-                      static_cast<unsigned long long>(trace_id),
-                      static_cast<unsigned long long>(0),
+                      static_cast<unsigned long long>(trace_id), static_cast<unsigned long long>(0),
                       static_cast<unsigned long long>(current_span_id));
         return buf;
     }
@@ -196,4 +189,4 @@ struct TraceContext {
     }
 };
 
-}  // namespace v2::tracing
+} // namespace v2::tracing

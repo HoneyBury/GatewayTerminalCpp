@@ -32,7 +32,9 @@ struct SpanExportGuard {
     v3::tracing::OtlpExporter* exporter = nullptr;
     std::string service_name;
 
-    void mark_ok() { span.finish(); }
+    void mark_ok() {
+        span.finish();
+    }
 
     ~SpanExportGuard() {
         span.finish();
@@ -48,25 +50,31 @@ struct SpanExportGuard {
     SpanExportGuard() = default;
 };
 
-}  // namespace
+} // namespace
 
 namespace {
 
 std::string service_name_for(v2::service::ServiceId service) {
     switch (service) {
-        case v2::service::ServiceId::kLogin:       return "login";
-        case v2::service::ServiceId::kRoom:        return "room";
-        case v2::service::ServiceId::kBattle:      return "battle";
-        case v2::service::ServiceId::kMatchmaking: return "match";
-        case v2::service::ServiceId::kLeaderboard: return "leaderboard";
-        default: return "login";
+    case v2::service::ServiceId::kLogin:
+        return "login";
+    case v2::service::ServiceId::kRoom:
+        return "room";
+    case v2::service::ServiceId::kBattle:
+        return "battle";
+    case v2::service::ServiceId::kMatchmaking:
+        return "match";
+    case v2::service::ServiceId::kLeaderboard:
+        return "leaderboard";
+    default:
+        return "login";
     }
 }
 
-v2::service::BackendConnectionOptions make_options(
-    const GatewayServiceBridge::BackendConfig& config,
-    const std::optional<v3::cluster::SecurityPolicy>& security_policy,
-    v2::service::ServiceId service) {
+v2::service::BackendConnectionOptions
+make_options(const GatewayServiceBridge::BackendConfig& config,
+             const std::optional<v3::cluster::SecurityPolicy>& security_policy,
+             v2::service::ServiceId service) {
     v2::service::BackendConnectionOptions opts;
     opts.host = config.host;
     opts.port = config.port;
@@ -93,10 +101,11 @@ std::string connection_key_for(const v3::cluster::NodeId& node) {
 }
 
 std::string hash_to_node(const std::vector<v3::cluster::ServiceInstance>& instances,
-                         const std::string& shard_key,
-                         std::uint32_t virtual_nodes) {
-    if (instances.empty()) return {};
-    if (instances.size() == 1) return instances[0].node.node_name;
+                         const std::string& shard_key, std::uint32_t virtual_nodes) {
+    if (instances.empty())
+        return {};
+    if (instances.size() == 1)
+        return instances[0].node.node_name;
 
     v3::cluster::ConsistentHashRing ring(
         v3::cluster::ConsistentHashRing::Config{.virtual_nodes = virtual_nodes});
@@ -106,24 +115,24 @@ std::string hash_to_node(const std::vector<v3::cluster::ServiceInstance>& instan
     return ring.lookup(shard_key);
 }
 
-const v3::cluster::ServiceInstance* find_by_node(
-    const std::vector<v3::cluster::ServiceInstance>& instances,
-    const std::string& node_name) {
+const v3::cluster::ServiceInstance*
+find_by_node(const std::vector<v3::cluster::ServiceInstance>& instances,
+             const std::string& node_name) {
     for (const auto& inst : instances) {
-        if (inst.node.node_name == node_name) return &inst;
+        if (inst.node.node_name == node_name)
+            return &inst;
     }
     return nullptr;
 }
 
-}  // namespace
+} // namespace
 
-GatewayServiceBridge::GatewayServiceBridge(
-    std::optional<BackendConfig> login_config,
-    std::optional<BackendConfig> room_config,
-    std::optional<BackendConfig> battle_config,
-    std::optional<BackendConfig> matchmaking_config,
-    std::optional<BackendConfig> leaderboard_config,
-    std::shared_ptr<BackendMetrics> metrics)
+GatewayServiceBridge::GatewayServiceBridge(std::optional<BackendConfig> login_config,
+                                           std::optional<BackendConfig> room_config,
+                                           std::optional<BackendConfig> battle_config,
+                                           std::optional<BackendConfig> matchmaking_config,
+                                           std::optional<BackendConfig> leaderboard_config,
+                                           std::shared_ptr<BackendMetrics> metrics)
     : metrics_(std::move(metrics)) {
     if (login_config) {
         login_slot_.config = std::move(*login_config);
@@ -152,54 +161,53 @@ GatewayServiceBridge::GatewayServiceBridge(
                       " desc=" + m.description);
     }
     // Validate each configured backend against the known manifest list
-    auto validate_backend = [&](const char* name,
-                                v2::service::ServiceId sid,
+    auto validate_backend = [&](const char* name, v2::service::ServiceId sid,
                                 const std::optional<BackendConfig>& cfg) {
-        if (!cfg.has_value()) return;
+        if (!cfg.has_value())
+            return;
         bool matched = false;
         for (const auto& m : manifests) {
             if (m.service_id == sid) {
                 matched = true;
-                LOG_INFO("GatewayServiceBridge: backend '{}' matches manifest: {}",
-                         name, m.description);
+                LOG_INFO("GatewayServiceBridge: backend '{}' matches manifest: {}", name,
+                         m.description);
                 break;
             }
         }
         if (!matched) {
-            LOG_INFO("GatewayServiceBridge: backend '{}' has no dedicated manifest",
-                     name);
+            LOG_INFO("GatewayServiceBridge: backend '{}' has no dedicated manifest", name);
         }
     };
-    validate_backend("login",     v2::service::ServiceId::kLogin,       login_config);
-    validate_backend("room",      v2::service::ServiceId::kRoom,        room_config);
-    validate_backend("battle",    v2::service::ServiceId::kBattle,      battle_config);
-    validate_backend("match",     v2::service::ServiceId::kMatchmaking, matchmaking_config);
+    validate_backend("login", v2::service::ServiceId::kLogin, login_config);
+    validate_backend("room", v2::service::ServiceId::kRoom, room_config);
+    validate_backend("battle", v2::service::ServiceId::kBattle, battle_config);
+    validate_backend("match", v2::service::ServiceId::kMatchmaking, matchmaking_config);
     validate_backend("leaderboard", v2::service::ServiceId::kLeaderboard, leaderboard_config);
 }
 
-GatewayServiceBridge::~GatewayServiceBridge() { shutdown(); }
+GatewayServiceBridge::~GatewayServiceBridge() {
+    shutdown();
+}
 
-GatewayServiceBridge::BackendSlot& GatewayServiceBridge::slot_for(
-    v2::service::ServiceId service) {
+GatewayServiceBridge::BackendSlot& GatewayServiceBridge::slot_for(v2::service::ServiceId service) {
     switch (service) {
-        case v2::service::ServiceId::kLogin:
-            return login_slot_;
-        case v2::service::ServiceId::kRoom:
-            return room_slot_;
-        case v2::service::ServiceId::kBattle:
-            return battle_slot_;
-        case v2::service::ServiceId::kMatchmaking:
-            return matchmaking_slot_;
-        case v2::service::ServiceId::kLeaderboard:
-            return leaderboard_slot_;
-        default:
-            return login_slot_;
+    case v2::service::ServiceId::kLogin:
+        return login_slot_;
+    case v2::service::ServiceId::kRoom:
+        return room_slot_;
+    case v2::service::ServiceId::kBattle:
+        return battle_slot_;
+    case v2::service::ServiceId::kMatchmaking:
+        return matchmaking_slot_;
+    case v2::service::ServiceId::kLeaderboard:
+        return leaderboard_slot_;
+    default:
+        return login_slot_;
     }
 }
 
-void GatewayServiceBridge::update_backend_config(
-    v2::service::ServiceId service,
-    std::optional<BackendConfig> config) {
+void GatewayServiceBridge::update_backend_config(v2::service::ServiceId service,
+                                                 std::optional<BackendConfig> config) {
     std::scoped_lock lock(mutex_);
     auto& slot = slot_for(service);
     if (config.has_value()) {
@@ -236,22 +244,19 @@ void GatewayServiceBridge::update_backend_config(
     slot.breaker.reset();
 }
 
-void GatewayServiceBridge::configure_circuit_breaker(
-    v2::service::ServiceId service,
-    v2::service::CircuitBreakerOptions options) {
+void GatewayServiceBridge::configure_circuit_breaker(v2::service::ServiceId service,
+                                                     v2::service::CircuitBreakerOptions options) {
     std::scoped_lock lock(mutex_);
     slot_for(service).breaker.configure(options);
 }
 
 std::optional<GatewayServiceBridge::ResolvedBackend>
-GatewayServiceBridge::resolve_backend(
-    v2::service::ServiceId service,
-    const std::string& shard_key) const {
+GatewayServiceBridge::resolve_backend(v2::service::ServiceId service,
+                                      const std::string& shard_key) const {
     if (security_policy_.has_value() && feature_flags_) {
         const auto svc_name = service_name_for(service);
         if (const auto* pol = security_policy_->policy_for(svc_name)) {
-            if (security_policy_->require_tls &&
-                pol->tls_required &&
+            if (security_policy_->require_tls && pol->tls_required &&
                 !feature_flags_->is_enabled("v3_tls_enabled", svc_name)) {
                 return std::nullopt;
             }
@@ -291,17 +296,16 @@ GatewayServiceBridge::resolve_backend(
         }
 
         if (chosen_node.has_value()) {
-            LOG_INFO("GatewayServiceBridge: resolved {} via cluster router → {}:{}",
-                     svc_name, chosen_node->host, chosen_node->port);
+            LOG_INFO("GatewayServiceBridge: resolved {} via cluster router → {}:{}", svc_name,
+                     chosen_node->host, chosen_node->port);
 
             // Cross-reference resolved backend against known service manifests
             const auto& manifests = v2::service::all_manifests();
             for (const auto& m : manifests) {
                 if (m.service_id == service) {
-                    AUDIT_LOG("service_discovery_resolved",
-                              "service=" + svc_name +
-                                  " node=" + chosen_node->node_name +
-                                  " manifest_desc=" + m.description);
+                    AUDIT_LOG("service_discovery_resolved", "service=" + svc_name +
+                                                                " node=" + chosen_node->node_name +
+                                                                " manifest_desc=" + m.description);
                     break;
                 }
             }
@@ -332,9 +336,9 @@ GatewayServiceBridge::resolve_backend(
     };
 }
 
-v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
-    v2::service::ServiceId service,
-    const std::string& shard_key) {
+v2::service::BackendConnection*
+GatewayServiceBridge::ensure_connection(v2::service::ServiceId service,
+                                        const std::string& shard_key) {
     auto resolved = resolve_backend(service, shard_key);
     if (!resolved.has_value()) {
         return nullptr;
@@ -346,41 +350,41 @@ v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
         std::scoped_lock lock(mutex_);
         auto& slot = slot_for(service);
         v2::service::BackendConnection* busy_connection = nullptr;
-        auto* existing = target.from_cluster
-            ? [&]() -> v2::service::BackendConnection* {
-                  auto& pool = slot.cluster_connection_pools[target.connection_key];
-                  if (pool.empty()) {
-                      return nullptr;
-                  }
-                  auto& next = slot.cluster_next_connection_index[target.connection_key];
-                  for (std::size_t attempt = 0; attempt < pool.size(); ++attempt) {
-                      const auto index = (next + attempt) % pool.size();
-                      if (!pool[index]) {
-                          continue;
-                      }
-                      const auto availability = pool[index]->availability();
-                      if (availability == v2::service::BackendConnection::Availability::kBusy) {
-                          if (busy_connection == nullptr) {
-                              busy_connection = pool[index].get();
-                          }
-                          continue;
-                      }
-                      if (availability == v2::service::BackendConnection::Availability::kConnected) {
-                          next = (index + 1) % pool.size();
-                          return pool[index].get();
-                      }
-                  }
-                  if (busy_connection != nullptr) {
-                      next = (next + 1) % pool.size();
-                  }
-                  return nullptr;
-              }()
+        auto* existing = target.from_cluster ? [&]() -> v2::service::BackendConnection* {
+            auto& pool = slot.cluster_connection_pools[target.connection_key];
+            if (pool.empty()) {
+                return nullptr;
+            }
+            auto& next = slot.cluster_next_connection_index[target.connection_key];
+            for (std::size_t attempt = 0; attempt < pool.size(); ++attempt) {
+                const auto index = (next + attempt) % pool.size();
+                if (!pool[index]) {
+                    continue;
+                }
+                const auto availability = pool[index]->availability();
+                if (availability == v2::service::BackendConnection::Availability::kBusy) {
+                    if (busy_connection == nullptr) {
+                        busy_connection = pool[index].get();
+                    }
+                    continue;
+                }
+                if (availability == v2::service::BackendConnection::Availability::kConnected) {
+                    next = (index + 1) % pool.size();
+                    return pool[index].get();
+                }
+            }
+            if (busy_connection != nullptr) {
+                next = (next + 1) % pool.size();
+            }
+            return nullptr;
+        }()
             : [&]() -> v2::service::BackendConnection* {
                   if (slot.connection_pool.empty()) {
                       return nullptr;
                   }
                   for (std::size_t attempt = 0; attempt < slot.connection_pool.size(); ++attempt) {
-                      const auto index = (slot.next_connection_index + attempt) % slot.connection_pool.size();
+                      const auto index =
+                          (slot.next_connection_index + attempt) % slot.connection_pool.size();
                       if (!slot.connection_pool[index]) {
                           continue;
                       }
@@ -391,7 +395,8 @@ v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
                           }
                           continue;
                       }
-                      if (availability == v2::service::BackendConnection::Availability::kConnected) {
+                      if (availability ==
+                          v2::service::BackendConnection::Availability::kConnected) {
                           slot.next_connection_index = (index + 1) % slot.connection_pool.size();
                           return slot.connection_pool[index].get();
                       }
@@ -403,8 +408,8 @@ v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
                   return nullptr;
               }();
         const auto pool_size = target.from_cluster
-            ? slot.cluster_connection_pools[target.connection_key].size()
-            : slot.connection_pool.size();
+                                   ? slot.cluster_connection_pools[target.connection_key].size()
+                                   : slot.connection_pool.size();
         const auto has_disconnected_connection = target.from_cluster
             ? [&]() {
                   const auto& pool = slot.cluster_connection_pools[target.connection_key];
@@ -432,8 +437,7 @@ v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
         // All pooled connections may be busy with their synchronous request. Do not
         // block while probing each socket or replace a healthy busy connection; the
         // caller will wait only on this selected connection's request mutex.
-        if (busy_connection && pool_size >= desired_pool_size &&
-            !has_disconnected_connection) {
+        if (busy_connection && pool_size >= desired_pool_size && !has_disconnected_connection) {
             if (registry_) {
                 registry_->heartbeat(service, target.config.host, target.config.port);
             }
@@ -503,35 +507,33 @@ v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
             slot.next_connection_index %= slot.connection_pool.size();
         } else {
             for (std::size_t attempt = 0; attempt < slot.connection_pool.size(); ++attempt) {
-                const auto index = (slot.next_connection_index + attempt) %
-                                   slot.connection_pool.size();
-                if (!slot.connection_pool[index] ||
-                    !slot.connection_pool[index]->is_connected()) {
+                const auto index =
+                    (slot.next_connection_index + attempt) % slot.connection_pool.size();
+                if (!slot.connection_pool[index] || !slot.connection_pool[index]->is_connected()) {
                     if (slot.connection_pool[index]) {
                         slot.connection_pool[index]->close();
                     }
                     slot.connection_pool[index] = std::move(conn);
                     stored = slot.connection_pool[index].get();
-                    slot.next_connection_index =
-                        (index + 1) % slot.connection_pool.size();
+                    slot.next_connection_index = (index + 1) % slot.connection_pool.size();
                     break;
                 }
             }
             if (stored == nullptr) {
                 for (std::size_t attempt = 0; attempt < slot.connection_pool.size(); ++attempt) {
-                    const auto index = (slot.next_connection_index + attempt) %
-                                       slot.connection_pool.size();
-                    if (slot.connection_pool[index] && slot.connection_pool[index]->is_connected()) {
-                        slot.next_connection_index =
-                            (index + 1) % slot.connection_pool.size();
+                    const auto index =
+                        (slot.next_connection_index + attempt) % slot.connection_pool.size();
+                    if (slot.connection_pool[index] &&
+                        slot.connection_pool[index]->is_connected()) {
+                        slot.next_connection_index = (index + 1) % slot.connection_pool.size();
                         stored = slot.connection_pool[index].get();
                         break;
                     }
                 }
             }
             if (stored == nullptr) {
-                auto& entry = slot.connection_pool[
-                    slot.next_connection_index % slot.connection_pool.size()];
+                auto& entry =
+                    slot.connection_pool[slot.next_connection_index % slot.connection_pool.size()];
                 if (entry) {
                     entry->close();
                 }
@@ -548,10 +550,10 @@ v2::service::BackendConnection* GatewayServiceBridge::ensure_connection(
     return stored;
 }
 
-void GatewayServiceBridge::record_route_result(
-    v2::service::ServiceId target,
-    const BackendRoutingResult& result) {
-    if (!metrics_) return;
+void GatewayServiceBridge::record_route_result(v2::service::ServiceId target,
+                                               const BackendRoutingResult& result) {
+    if (!metrics_)
+        return;
 
     if (result.success) {
         metrics_->record_success(target);
@@ -565,38 +567,35 @@ void GatewayServiceBridge::record_route_result(
 }
 
 void GatewayServiceBridge::record_transport_failure(
-    v2::service::ServiceId target,
-    v2::service::BackendConnection::FailureStage stage) {
-    if (!metrics_) return;
+    v2::service::ServiceId target, v2::service::BackendConnection::FailureStage stage) {
+    if (!metrics_)
+        return;
     using FailureStage = v2::service::BackendConnection::FailureStage;
     switch (stage) {
-        case FailureStage::kNotConnected:
-            metrics_->record_transport_not_connected(target);
-            break;
-        case FailureStage::kWrite:
-            metrics_->record_transport_write_failure(target);
-            break;
-        case FailureStage::kRead:
-            metrics_->record_transport_read_failure(target);
-            break;
-        case FailureStage::kNone:
-            break;
+    case FailureStage::kNotConnected:
+        metrics_->record_transport_not_connected(target);
+        break;
+    case FailureStage::kWrite:
+        metrics_->record_transport_write_failure(target);
+        break;
+    case FailureStage::kRead:
+        metrics_->record_transport_read_failure(target);
+        break;
+    case FailureStage::kNone:
+        break;
     }
 }
 
-GatewayServiceBridge::BackendRoutingResult GatewayServiceBridge::route(
-    v2::service::ServiceId target,
-    const std::string& message_type,
-    const std::string& payload,
-    const std::string& shard_key) {
+GatewayServiceBridge::BackendRoutingResult
+GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& message_type,
+                            const std::string& payload, const std::string& shard_key) {
     BackendRoutingResult result;
 
     SpanExportGuard span_guard;
     if (otel_exporter_) {
         if (current_trace_id_ != 0) {
-            span_guard.span = v2::tracing::Span::from_trace(
-                current_trace_id_, current_span_id_,
-                "route." + message_type);
+            span_guard.span = v2::tracing::Span::from_trace(current_trace_id_, current_span_id_,
+                                                            "route." + message_type);
         } else {
             span_guard.span = v2::tracing::Span::root("route." + message_type);
         }
@@ -614,13 +613,15 @@ GatewayServiceBridge::BackendRoutingResult GatewayServiceBridge::route(
     if (!slot.breaker.allow_request()) {
         result.error = v2::service::ServiceErrorCode::kCircuitOpen;
         record_route_result(target, result);
-        if (metrics_) metrics_->record_degraded(target);
+        if (metrics_)
+            metrics_->record_degraded(target);
         return result;
     }
 
     auto* conn = ensure_connection(target, shard_key);
     if (!conn) {
-        if (metrics_) metrics_->record_transport_not_connected(target);
+        if (metrics_)
+            metrics_->record_transport_not_connected(target);
         slot.breaker.on_failure();
         result.error = v2::service::ServiceErrorCode::kUnavailable;
         record_route_result(target, result);
@@ -652,10 +653,10 @@ GatewayServiceBridge::BackendRoutingResult GatewayServiceBridge::route(
             metrics_->record_transport_not_connected(target);
         }
     }
-    const auto latency_us = static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            std::chrono::steady_clock::now() - send_start)
-            .count());
+    const auto latency_us =
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                       std::chrono::steady_clock::now() - send_start)
+                                       .count());
 
     if (!response) {
         if (metrics_ && retry_attempted) {
@@ -709,39 +710,32 @@ std::shared_ptr<v2::service::ServiceRegistry> GatewayServiceBridge::get_registry
     return registry_;
 }
 
-bool GatewayServiceBridge::is_backend_available(
-    v2::service::ServiceId service) const {
+bool GatewayServiceBridge::is_backend_available(v2::service::ServiceId service) const {
     auto* conn = const_cast<GatewayServiceBridge*>(this)->ensure_connection(service);
     return conn != nullptr;
 }
 
-void GatewayServiceBridge::set_cluster_router(
-    std::shared_ptr<v3::cluster::ClusterRouter> router) {
+void GatewayServiceBridge::set_cluster_router(std::shared_ptr<v3::cluster::ClusterRouter> router) {
     cluster_router_ = std::move(router);
 }
 
-std::shared_ptr<v3::cluster::ClusterRouter>
-GatewayServiceBridge::get_cluster_router() const {
+std::shared_ptr<v3::cluster::ClusterRouter> GatewayServiceBridge::get_cluster_router() const {
     return cluster_router_;
 }
 
-void GatewayServiceBridge::set_shard_router(
-    std::shared_ptr<v3::cluster::ShardRouter> router) {
+void GatewayServiceBridge::set_shard_router(std::shared_ptr<v3::cluster::ShardRouter> router) {
     shard_router_ = std::move(router);
 }
 
-std::shared_ptr<v3::cluster::ShardRouter>
-GatewayServiceBridge::get_shard_router() const {
+std::shared_ptr<v3::cluster::ShardRouter> GatewayServiceBridge::get_shard_router() const {
     return shard_router_;
 }
 
-void GatewayServiceBridge::set_otel_exporter(
-    std::shared_ptr<v3::tracing::OtlpExporter> exporter) {
+void GatewayServiceBridge::set_otel_exporter(std::shared_ptr<v3::tracing::OtlpExporter> exporter) {
     otel_exporter_ = std::move(exporter);
 }
 
-std::shared_ptr<v3::tracing::OtlpExporter>
-GatewayServiceBridge::get_otel_exporter() const {
+std::shared_ptr<v3::tracing::OtlpExporter> GatewayServiceBridge::get_otel_exporter() const {
     return otel_exporter_;
 }
 
@@ -753,8 +747,7 @@ GatewayServiceBridge::otel_exporter_metrics() const {
     return otel_exporter_->metrics();
 }
 
-void GatewayServiceBridge::set_security_policy(
-    v3::cluster::SecurityPolicy policy) {
+void GatewayServiceBridge::set_security_policy(v3::cluster::SecurityPolicy policy) {
     security_policy_ = std::move(policy);
 }
 
@@ -763,20 +756,18 @@ GatewayServiceBridge::get_security_policy() const {
     return security_policy_;
 }
 
-void GatewayServiceBridge::set_feature_flags(
-    std::shared_ptr<v2::config::FeatureFlags> flags) {
+void GatewayServiceBridge::set_feature_flags(std::shared_ptr<v2::config::FeatureFlags> flags) {
     feature_flags_ = std::move(flags);
 }
 
-std::shared_ptr<v2::config::FeatureFlags>
-GatewayServiceBridge::get_feature_flags() const {
+std::shared_ptr<v2::config::FeatureFlags> GatewayServiceBridge::get_feature_flags() const {
     return feature_flags_;
 }
 
 void GatewayServiceBridge::shutdown() {
     std::scoped_lock lock(mutex_);
-    for (auto* slot : {&login_slot_, &room_slot_, &battle_slot_,
-                       &matchmaking_slot_, &leaderboard_slot_}) {
+    for (auto* slot :
+         {&login_slot_, &room_slot_, &battle_slot_, &matchmaking_slot_, &leaderboard_slot_}) {
         if (slot->connection) {
             slot->connection->close();
             slot->connection.reset();
@@ -806,4 +797,4 @@ void GatewayServiceBridge::shutdown() {
     }
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

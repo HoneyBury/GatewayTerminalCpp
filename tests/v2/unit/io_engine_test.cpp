@@ -54,7 +54,7 @@ struct BlockingMovePayload {
     int value = 0;
 };
 
-}  // namespace
+} // namespace
 
 TEST(V2IoEngineTest, DispatchesTasksToRequestedCore) {
     app::logging::init("project_tests");
@@ -84,17 +84,16 @@ TEST(V2IoEngineTest, DispatchesTasksToAllCores) {
     std::set<std::uint32_t> seen_cores;
     std::atomic<std::size_t> completions{0};
 
-    engine.dispatch_to_all_cores(
-        [&](std::uint32_t core_id) {
-            {
-                std::scoped_lock lock(mutex);
-                seen_cores.insert(engine.current_core_id().value_or(999U));
-                seen_cores.insert(core_id);
-            }
-            if (completions.fetch_add(1, std::memory_order_relaxed) + 1 == 3U) {
-                promise.set_value();
-            }
-        });
+    engine.dispatch_to_all_cores([&](std::uint32_t core_id) {
+        {
+            std::scoped_lock lock(mutex);
+            seen_cores.insert(engine.current_core_id().value_or(999U));
+            seen_cores.insert(core_id);
+        }
+        if (completions.fetch_add(1, std::memory_order_relaxed) + 1 == 3U) {
+            promise.set_value();
+        }
+    });
 
     future.get();
     EXPECT_EQ(seen_cores.size(), 3U);
@@ -221,7 +220,8 @@ TEST(V2IoEngineTest, MultiplePinnedAcceptorsAcceptOnIndependentCores) {
 
     try {
         auto first = engine.listen("127.0.0.1", 0, {}, v2::io::IoListenOptions{.fixed_core_id = 0});
-        auto second = engine.listen("127.0.0.1", 0, {}, v2::io::IoListenOptions{.fixed_core_id = 1});
+        auto second =
+            engine.listen("127.0.0.1", 0, {}, v2::io::IoListenOptions{.fixed_core_id = 1});
         std::promise<std::uint32_t> first_core_promise;
         std::promise<std::uint32_t> second_core_promise;
         auto first_core = first_core_promise.get_future();
@@ -243,8 +243,10 @@ TEST(V2IoEngineTest, MultiplePinnedAcceptorsAcceptOnIndependentCores) {
         asio::io_context client_io;
         tcp::socket first_client(client_io);
         tcp::socket second_client(client_io);
-        first_client.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), first->local_port()));
-        second_client.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), second->local_port()));
+        first_client.connect(
+            tcp::endpoint(asio::ip::make_address("127.0.0.1"), first->local_port()));
+        second_client.connect(
+            tcp::endpoint(asio::ip::make_address("127.0.0.1"), second->local_port()));
 
         EXPECT_EQ(first_core.get(), 0U);
         EXPECT_EQ(second_core.get(), 1U);
@@ -316,7 +318,7 @@ TEST(V2IoEngineTest, AcceptPolicyLeastLoadedBalancesAcrossCores) {
         engine.register_session(1);
         engine.register_session(1);
         engine.register_session(1);
-        engine.register_session(0);  // core 0 has 1
+        engine.register_session(0); // core 0 has 1
 
         const auto opts = v2::io::IoListenOptions{
             .accept_policy = v2::io::AcceptPolicy::kLeastLoaded,
@@ -381,12 +383,16 @@ TEST(V2IoEngineTest, AcceptorExposesAcceptPolicy) {
 
     v2::io::AsioIoEngine engine(1);
     try {
-        auto rr = engine.listen("127.0.0.1", 0, {},
+        auto rr = engine.listen(
+            "127.0.0.1", 0, {},
             v2::io::IoListenOptions{.accept_policy = v2::io::AcceptPolicy::kRoundRobin});
-        auto ll = engine.listen("127.0.0.1", 0, {},
+        auto ll = engine.listen(
+            "127.0.0.1", 0, {},
             v2::io::IoListenOptions{.accept_policy = v2::io::AcceptPolicy::kLeastLoaded});
-        auto fixed = engine.listen("127.0.0.1", 0, {},
-            v2::io::IoListenOptions{.fixed_core_id = 0, .accept_policy = v2::io::AcceptPolicy::kFixed});
+        auto fixed =
+            engine.listen("127.0.0.1", 0, {},
+                          v2::io::IoListenOptions{.fixed_core_id = 0,
+                                                  .accept_policy = v2::io::AcceptPolicy::kFixed});
 
         EXPECT_EQ(rr->accept_policy(), v2::io::AcceptPolicy::kRoundRobin);
         EXPECT_EQ(ll->accept_policy(), v2::io::AcceptPolicy::kLeastLoaded);
@@ -432,7 +438,7 @@ TEST(V2IoEngineTest, UnregisterDoesNotUnderflow) {
     v2::io::AsioIoEngine engine(1);
 
     EXPECT_EQ(engine.session_count(0), 0U);
-    engine.unregister_session(0);  // Should not underflow or crash.
+    engine.unregister_session(0); // Should not underflow or crash.
     EXPECT_EQ(engine.session_count(0), 0U);
 }
 
@@ -512,7 +518,7 @@ TEST(V2SpscQueueTest, DrainEmptiesQueue) {
 }
 
 TEST(V2SpscQueueTest, CapacityBackpressure) {
-    v2::io::SpscQueue<int> queue(4);  // capacity rounds up to 4
+    v2::io::SpscQueue<int> queue(4); // capacity rounds up to 4
 
     // Fill the queue.
     for (int i = 0; i < 4; ++i) {
@@ -691,9 +697,8 @@ TEST(V2MpscQueueTest, CloseWaitsForReservedProducerBeforeReturning) {
     std::atomic<bool> close_returned{false};
 
     std::thread producer([&]() {
-        enqueue_result.store(
-            queue.try_enqueue_result(std::move(payload)),
-            std::memory_order_release);
+        enqueue_result.store(queue.try_enqueue_result(std::move(payload)),
+                             std::memory_order_release);
     });
     while (!gate->move_started.load(std::memory_order_acquire)) {
         std::this_thread::yield();
@@ -709,18 +714,14 @@ TEST(V2MpscQueueTest, CloseWaitsForReservedProducerBeforeReturning) {
 
     EXPECT_FALSE(close_returned.load(std::memory_order_acquire));
     BlockingMovePayload late_payload(nullptr, 8);
-    EXPECT_EQ(
-        queue.try_enqueue_result(std::move(late_payload)),
-        v2::io::EnqueueResult::kClosed);
+    EXPECT_EQ(queue.try_enqueue_result(std::move(late_payload)), v2::io::EnqueueResult::kClosed);
     EXPECT_EQ(late_payload.value, 8);
 
     gate->allow_move.store(true, std::memory_order_release);
     producer.join();
     closer.join();
 
-    EXPECT_EQ(
-        enqueue_result.load(std::memory_order_acquire),
-        v2::io::EnqueueResult::kSuccess);
+    EXPECT_EQ(enqueue_result.load(std::memory_order_acquire), v2::io::EnqueueResult::kSuccess);
     EXPECT_TRUE(close_returned.load(std::memory_order_acquire));
     auto drained = queue.drain();
     ASSERT_EQ(drained.size(), 1U);
@@ -848,11 +849,10 @@ TEST(V2IoEngineTest, PostMailboxFromDifferentThread) {
     // Drain on core 0's thread.
     std::promise<std::size_t> drained_count_promise;
     auto drained_count = drained_count_promise.get_future();
-    engine.dispatch_to_core(0,
-        [&engine, &drained_count_promise]() mutable {
-            const auto drained = engine.drain_mailbox(0);
-            drained_count_promise.set_value(drained.size());
-        });
+    engine.dispatch_to_core(0, [&engine, &drained_count_promise]() mutable {
+        const auto drained = engine.drain_mailbox(0);
+        drained_count_promise.set_value(drained.size());
+    });
 
     EXPECT_EQ(drained_count.get(), 100U);
 
@@ -1050,7 +1050,7 @@ TEST(V2IoEngineTest, SetActorSystemIsAccessibleForMailboxDrain) {
     engine.post_mailbox(0, std::move(msg));
 
     std::size_t drained = actor_system.drain_mailbox_and_dispatch(0);
-    EXPECT_EQ(drained, 0U);  // No actors registered yet.
+    EXPECT_EQ(drained, 0U); // No actors registered yet.
 
     engine.stop();
 }
@@ -1064,14 +1064,14 @@ TEST(V2IoEngineTest, ActorAffinityStoredOnCreation) {
 
     // Create a minimal actor with core affinity.
     class TestActor final : public v2::actor::Actor {
-    public:
+      public:
         void on_start() override {}
         void on_message(v2::actor::Message&&) override {}
         void on_stop() override {}
     };
 
-    auto ref = actor_system.create_actor(
-        std::make_unique<TestActor>(), {}, std::optional<std::uint32_t>(1));
+    auto ref = actor_system.create_actor(std::make_unique<TestActor>(), {},
+                                         std::optional<std::uint32_t>(1));
 
     ASSERT_TRUE(ref.is_valid());
     EXPECT_TRUE(ref.core_id().has_value());

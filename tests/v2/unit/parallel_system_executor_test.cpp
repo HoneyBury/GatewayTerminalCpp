@@ -19,11 +19,9 @@ namespace {
 
 // A system that records when it ran and optionally sleeps.
 class TestSystem : public System {
-public:
-    explicit TestSystem(std::string id,
-                         std::chrono::milliseconds sleep_duration = {})
-        : id_(std::move(id))
-        , sleep_duration_(sleep_duration) {}
+  public:
+    explicit TestSystem(std::string id, std::chrono::milliseconds sleep_duration = {})
+        : id_(std::move(id)), sleep_duration_(sleep_duration) {}
 
     void run(World& world, const FrameContext& ctx) override {
         (void)world;
@@ -38,24 +36,29 @@ public:
         }
     }
 
-    [[nodiscard]] bool has_run() const noexcept { return ran_; }
-    [[nodiscard]] const std::string& id() const noexcept { return id_; }
+    [[nodiscard]] bool has_run() const noexcept {
+        return ran_;
+    }
+    [[nodiscard]] const std::string& id() const noexcept {
+        return id_;
+    }
 
     // Shared run-order list across systems.
     static std::vector<std::string> run_order_;
     static std::mutex run_order_mutex_;
-    static void reset_run_order() { run_order_.clear(); }
+    static void reset_run_order() {
+        run_order_.clear();
+    }
 
-private:
+  private:
     std::string id_;
     std::chrono::milliseconds sleep_duration_;
     bool ran_ = false;
 };
 
 class ThrowingSystem final : public System {
-public:
-    explicit ThrowingSystem(bool standard_exception)
-        : standard_exception_(standard_exception) {}
+  public:
+    explicit ThrowingSystem(bool standard_exception) : standard_exception_(standard_exception) {}
 
     void run(World&, const FrameContext&) override {
         if (standard_exception_) {
@@ -64,26 +67,26 @@ public:
         throw 42;
     }
 
-private:
+  private:
     bool standard_exception_;
 };
 
 class NestedParallelSystem final : public System {
-public:
+  public:
     void run(World& world, const FrameContext& ctx) override {
         ParallelSystemExecutor nested;
-        nested.add_system(
-            std::make_unique<TestSystem>("nested_a"),
-            SystemMetadata{.name = "nested_a"});
-        nested.add_system(
-            std::make_unique<TestSystem>("nested_b"),
-            SystemMetadata{.name = "nested_b"});
+        nested.add_system(std::make_unique<TestSystem>("nested_a"),
+                          SystemMetadata{.name = "nested_a"});
+        nested.add_system(std::make_unique<TestSystem>("nested_b"),
+                          SystemMetadata{.name = "nested_b"});
         executed_ = nested.execute_all(world, ctx);
     }
 
-    [[nodiscard]] std::size_t executed() const noexcept { return executed_; }
+    [[nodiscard]] std::size_t executed() const noexcept {
+        return executed_;
+    }
 
-private:
+  private:
     std::size_t executed_ = 0;
 };
 
@@ -98,13 +101,11 @@ TEST(ParallelSystemExecutorTest, IndependentSystemsRunInParallel) {
 
     ParallelSystemExecutor executor;
 
-    executor.add_system(
-        std::make_unique<TestSystem>("slow_a", std::chrono::milliseconds(200)),
-        SystemMetadata{.name = "slow_a"});
+    executor.add_system(std::make_unique<TestSystem>("slow_a", std::chrono::milliseconds(200)),
+                        SystemMetadata{.name = "slow_a"});
 
-    executor.add_system(
-        std::make_unique<TestSystem>("slow_b", std::chrono::milliseconds(200)),
-        SystemMetadata{.name = "slow_b"});
+    executor.add_system(std::make_unique<TestSystem>("slow_b", std::chrono::milliseconds(200)),
+                        SystemMetadata{.name = "slow_b"});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -130,17 +131,13 @@ TEST(ParallelSystemExecutorTest, DependentSystemsRunInOrder) {
     ParallelSystemExecutor executor;
 
     // System "b" depends on "a", system "c" depends on "b".
-    executor.add_system(
-        std::make_unique<TestSystem>("a"),
-        SystemMetadata{.name = "a"});
+    executor.add_system(std::make_unique<TestSystem>("a"), SystemMetadata{.name = "a"});
 
-    executor.add_system(
-        std::make_unique<TestSystem>("b"),
-        SystemMetadata{.name = "b", .dependencies = {"a"}});
+    executor.add_system(std::make_unique<TestSystem>("b"),
+                        SystemMetadata{.name = "b", .dependencies = {"a"}});
 
-    executor.add_system(
-        std::make_unique<TestSystem>("c"),
-        SystemMetadata{.name = "c", .dependencies = {"b"}});
+    executor.add_system(std::make_unique<TestSystem>("c"),
+                        SystemMetadata{.name = "c", .dependencies = {"b"}});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -176,17 +173,12 @@ TEST(ParallelSystemExecutorTest, MixedDependencies) {
 
     ParallelSystemExecutor executor;
 
-    executor.add_system(
-        std::make_unique<TestSystem>("a2"),
-        SystemMetadata{.name = "a2"});
+    executor.add_system(std::make_unique<TestSystem>("a2"), SystemMetadata{.name = "a2"});
 
-    executor.add_system(
-        std::make_unique<TestSystem>("b"),
-        SystemMetadata{.name = "b", .dependencies = {"a1", "a2"}});
+    executor.add_system(std::make_unique<TestSystem>("b"),
+                        SystemMetadata{.name = "b", .dependencies = {"a1", "a2"}});
 
-    executor.add_system(
-        std::make_unique<TestSystem>("a1"),
-        SystemMetadata{.name = "a1"});
+    executor.add_system(std::make_unique<TestSystem>("a1"), SystemMetadata{.name = "a1"});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -195,15 +187,15 @@ TEST(ParallelSystemExecutorTest, MixedDependencies) {
 
     // Both a1 and a2 must precede b.
     ASSERT_EQ(TestSystem::run_order_.size(), 3U);
-    auto pos_a1 = std::distance(TestSystem::run_order_.begin(),
-                                 std::find(TestSystem::run_order_.begin(),
-                                           TestSystem::run_order_.end(), "a1"));
-    auto pos_a2 = std::distance(TestSystem::run_order_.begin(),
-                                 std::find(TestSystem::run_order_.begin(),
-                                           TestSystem::run_order_.end(), "a2"));
-    auto pos_b  = std::distance(TestSystem::run_order_.begin(),
-                                 std::find(TestSystem::run_order_.begin(),
-                                           TestSystem::run_order_.end(), "b"));
+    auto pos_a1 = std::distance(
+        TestSystem::run_order_.begin(),
+        std::find(TestSystem::run_order_.begin(), TestSystem::run_order_.end(), "a1"));
+    auto pos_a2 = std::distance(
+        TestSystem::run_order_.begin(),
+        std::find(TestSystem::run_order_.begin(), TestSystem::run_order_.end(), "a2"));
+    auto pos_b =
+        std::distance(TestSystem::run_order_.begin(),
+                      std::find(TestSystem::run_order_.begin(), TestSystem::run_order_.end(), "b"));
 
     EXPECT_LT(pos_a1, pos_b);
     EXPECT_LT(pos_a2, pos_b);
@@ -215,12 +207,8 @@ TEST(ParallelSystemExecutorTest, SequentialExecutorBaseline) {
     TestSystem::reset_run_order();
 
     SequentialSystemExecutor executor;
-    executor.add_system(
-        std::make_unique<TestSystem>("seq1"),
-        SystemMetadata{.name = "seq1"});
-    executor.add_system(
-        std::make_unique<TestSystem>("seq2"),
-        SystemMetadata{.name = "seq2"});
+    executor.add_system(std::make_unique<TestSystem>("seq1"), SystemMetadata{.name = "seq1"});
+    executor.add_system(std::make_unique<TestSystem>("seq2"), SystemMetadata{.name = "seq2"});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -241,13 +229,11 @@ TEST(ParallelSystemExecutorTest, CycleDoesNotCrash) {
     ParallelSystemExecutor executor;
 
     // a depends on b, b depends on a → cycle.
-    executor.add_system(
-        std::make_unique<TestSystem>("a"),
-        SystemMetadata{.name = "a", .dependencies = {"b"}});
+    executor.add_system(std::make_unique<TestSystem>("a"),
+                        SystemMetadata{.name = "a", .dependencies = {"b"}});
 
-    executor.add_system(
-        std::make_unique<TestSystem>("b"),
-        SystemMetadata{.name = "b", .dependencies = {"a"}});
+    executor.add_system(std::make_unique<TestSystem>("b"),
+                        SystemMetadata{.name = "b", .dependencies = {"a"}});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -261,15 +247,11 @@ TEST(ParallelSystemExecutorTest, CycleDoesNotCrash) {
 
 TEST(ParallelSystemExecutorTest, DependencyOrderIsStableAcrossFrames) {
     ParallelSystemExecutor executor;
-    executor.add_system(
-        std::make_unique<TestSystem>("a"),
-        SystemMetadata{.name = "a"});
-    executor.add_system(
-        std::make_unique<TestSystem>("b"),
-        SystemMetadata{.name = "b", .dependencies = {"a"}});
-    executor.add_system(
-        std::make_unique<TestSystem>("c"),
-        SystemMetadata{.name = "c", .dependencies = {"b"}});
+    executor.add_system(std::make_unique<TestSystem>("a"), SystemMetadata{.name = "a"});
+    executor.add_system(std::make_unique<TestSystem>("b"),
+                        SystemMetadata{.name = "b", .dependencies = {"a"}});
+    executor.add_system(std::make_unique<TestSystem>("c"),
+                        SystemMetadata{.name = "c", .dependencies = {"b"}});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -282,12 +264,8 @@ TEST(ParallelSystemExecutorTest, DependencyOrderIsStableAcrossFrames) {
 
 TEST(ParallelSystemExecutorTest, PersistentPoolDoesNotLoseCompletionWakeups) {
     ParallelSystemExecutor executor;
-    executor.add_system(
-        std::make_unique<TestSystem>("first"),
-        SystemMetadata{.name = "first"});
-    executor.add_system(
-        std::make_unique<TestSystem>("second"),
-        SystemMetadata{.name = "second"});
+    executor.add_system(std::make_unique<TestSystem>("first"), SystemMetadata{.name = "first"});
+    executor.add_system(std::make_unique<TestSystem>("second"), SystemMetadata{.name = "second"});
     executor.rebuild_stages();
 
     SimpleWorld world;
@@ -301,8 +279,7 @@ TEST(ParallelSystemExecutorTest, NestedExecutionFromWorkerCannotExhaustPool) {
     ParallelSystemExecutor executor;
     auto nested = std::make_unique<NestedParallelSystem>();
     auto* nested_ptr = nested.get();
-    executor.add_system(std::make_unique<TestSystem>("caller"),
-                        SystemMetadata{.name = "caller"});
+    executor.add_system(std::make_unique<TestSystem>("caller"), SystemMetadata{.name = "caller"});
     executor.add_system(std::move(nested), SystemMetadata{.name = "nested"});
 
     SimpleWorld world;
@@ -313,18 +290,15 @@ TEST(ParallelSystemExecutorTest, NestedExecutionFromWorkerCannotExhaustPool) {
 
 TEST(ParallelSystemExecutorTest, ExceptionsDoNotSkipFollowingStages) {
     ParallelSystemExecutor executor;
-    executor.add_system(
-        std::make_unique<ThrowingSystem>(true),
-        SystemMetadata{.name = "standard_failure"});
-    executor.add_system(
-        std::make_unique<ThrowingSystem>(false),
-        SystemMetadata{.name = "unknown_failure"});
-    executor.add_system(
-        std::make_unique<TestSystem>("after_failures"),
-        SystemMetadata{
-            .name = "after_failures",
-            .dependencies = {"standard_failure", "unknown_failure"},
-        });
+    executor.add_system(std::make_unique<ThrowingSystem>(true),
+                        SystemMetadata{.name = "standard_failure"});
+    executor.add_system(std::make_unique<ThrowingSystem>(false),
+                        SystemMetadata{.name = "unknown_failure"});
+    executor.add_system(std::make_unique<TestSystem>("after_failures"),
+                        SystemMetadata{
+                            .name = "after_failures",
+                            .dependencies = {"standard_failure", "unknown_failure"},
+                        });
 
     TestSystem::reset_run_order();
     SimpleWorld world;
@@ -335,12 +309,10 @@ TEST(ParallelSystemExecutorTest, ExceptionsDoNotSkipFollowingStages) {
 
 TEST(ParallelSystemExecutorTest, CycleFallbackIsReusableAcrossFrames) {
     ParallelSystemExecutor executor;
-    executor.add_system(
-        std::make_unique<TestSystem>("a"),
-        SystemMetadata{.name = "a", .dependencies = {"b"}});
-    executor.add_system(
-        std::make_unique<TestSystem>("b"),
-        SystemMetadata{.name = "b", .dependencies = {"a"}});
+    executor.add_system(std::make_unique<TestSystem>("a"),
+                        SystemMetadata{.name = "a", .dependencies = {"b"}});
+    executor.add_system(std::make_unique<TestSystem>("b"),
+                        SystemMetadata{.name = "b", .dependencies = {"a"}});
 
     SimpleWorld world;
     FrameContext ctx;
@@ -355,5 +327,5 @@ TEST(ParallelSystemExecutorTest, CycleFallbackIsReusableAcrossFrames) {
     }
 }
 
-}  // namespace
-}  // namespace v2::ecs
+} // namespace
+} // namespace v2::ecs

@@ -22,7 +22,7 @@ struct CheatReport {
 };
 
 class AntiCheatManager {
-public:
+  public:
     [[nodiscard]] bool detect_teleport(Position old_pos, Position new_pos, int max_delta);
     [[nodiscard]] bool detect_statistical_anomaly(const std::vector<int>& recent_speeds);
     [[nodiscard]] bool validate_damage(int damage, int min, int max);
@@ -30,9 +30,9 @@ public:
     [[nodiscard]] std::vector<CheatReport> pending_reports();
     void clear_reports();
 
-private:
+  private:
     std::vector<CheatReport> reports_;
     std::mutex mutex_;
 };
 
-}  // namespace v2::security
+} // namespace v2::security

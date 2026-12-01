@@ -23,7 +23,7 @@ TEST(MatchmakingTest, ModeToString) {
 }
 
 TEST(MatchmakingTest, ServiceStartStop) {
-    v2::match::MatchmakingService service(0);  // port 0 = ephemeral
+    v2::match::MatchmakingService service(0); // port 0 = ephemeral
     service.start();
     auto port = service.local_port();
     EXPECT_GT(port, 0U);

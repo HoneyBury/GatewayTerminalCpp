@@ -25,9 +25,8 @@ std::string timestamp_string() {
     std::tm tm_buf{};
     localtime_r(&time, &tm_buf);
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%04d%02d%02d_%02d%02d%02d",
-                  tm_buf.tm_year + 1900, tm_buf.tm_mon + 1, tm_buf.tm_mday,
-                  tm_buf.tm_hour, tm_buf.tm_min, tm_buf.tm_sec);
+    std::snprintf(buf, sizeof(buf), "%04d%02d%02d_%02d%02d%02d", tm_buf.tm_year + 1900,
+                  tm_buf.tm_mon + 1, tm_buf.tm_mday, tm_buf.tm_hour, tm_buf.tm_min, tm_buf.tm_sec);
     return buf;
 }
 
@@ -36,7 +35,8 @@ constexpr std::size_t kMaxCrashReports = 10;
 void rotate_crash_reports() {
     try {
         const auto dir = crash_dir();
-        if (!std::filesystem::exists(dir)) return;
+        if (!std::filesystem::exists(dir))
+            return;
 
         std::vector<std::filesystem::path> reports;
         for (const auto& entry : std::filesystem::directory_iterator(dir)) {
@@ -49,7 +49,8 @@ void rotate_crash_reports() {
             std::filesystem::remove(reports.front());
             reports.erase(reports.begin());
         }
-    } catch (...) {}
+    } catch (...) {
+    }
 }
 
 void write_crash_report(const std::string& signal_name) {
@@ -74,11 +75,20 @@ void write_crash_report(const std::string& signal_name) {
 void on_signal(int sig) {
     const auto* name = "UNKNOWN";
     switch (sig) {
-    case SIGSEGV: name = "SIGSEGV"; break;
-    case SIGABRT: name = "SIGABRT"; break;
-    case SIGFPE:  name = "SIGFPE"; break;
-    case SIGILL:  name = "SIGILL"; break;
-    default: break;
+    case SIGSEGV:
+        name = "SIGSEGV";
+        break;
+    case SIGABRT:
+        name = "SIGABRT";
+        break;
+    case SIGFPE:
+        name = "SIGFPE";
+        break;
+    case SIGILL:
+        name = "SIGILL";
+        break;
+    default:
+        break;
     }
 
     LOG_CRITICAL("Fatal crash: {}", name);
@@ -86,7 +96,7 @@ void on_signal(int sig) {
     std::_Exit(EXIT_FAILURE);
 }
 
-}  // namespace
+} // namespace
 
 void install_crash_handler() {
     std::signal(SIGSEGV, on_signal);
@@ -96,4 +106,4 @@ void install_crash_handler() {
     LOG_INFO("Crash handler installed");
 }
 
-}  // namespace app::crash
+} // namespace app::crash

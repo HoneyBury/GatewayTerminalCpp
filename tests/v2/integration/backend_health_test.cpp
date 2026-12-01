@@ -32,11 +32,12 @@ struct BackendProcess {
     }
 
     void stop() {
-        if (server) server->stop();
+        if (server)
+            server->stop();
     }
 };
 
-}  // namespace
+} // namespace
 
 TEST(V2BackendHealthTest, MetricsCountersAfterSuccessfulRoute) {
     auto backend = std::make_unique<BackendProcess>();
@@ -44,14 +45,11 @@ TEST(V2BackendHealthTest, MetricsCountersAfterSuccessfulRoute) {
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1", .port = backend->port},
-        std::nullopt, std::nullopt,
-        std::nullopt, std::nullopt,
-        metrics);
+        v2::gateway::GatewayServiceBridge::BackendConfig{.host = "127.0.0.1",
+                                                         .port = backend->port},
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
 
-    auto result = bridge.route(
-        v2::service::ServiceId::kLogin, "echo", "hello");
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "echo", "hello");
     ASSERT_TRUE(result.success);
 
     auto snap = metrics->snapshot(v2::service::ServiceId::kLogin);
@@ -94,12 +92,10 @@ TEST(V2BackendHealthTest, MetricsCountersAfterUnavailable) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
 
     // Bridge with no backend configured — route should fail with unavailable
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt,
-        std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
 
-    auto result = bridge.route(
-        v2::service::ServiceId::kLogin, "echo", "hello");
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "echo", "hello");
     EXPECT_FALSE(result.success);
     EXPECT_EQ(result.error, v2::service::ServiceErrorCode::kUnavailable);
 
@@ -115,8 +111,7 @@ TEST(V2BackendHealthTest, DiagnosticsJsonIncludesBackendMetrics) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
     auto registry = std::make_shared<v2::service::ServiceRegistry>();
 
-    registry->register_instance(v2::service::ServiceId::kLogin,
-                                "127.0.0.1", backend->port);
+    registry->register_instance(v2::service::ServiceId::kLogin, "127.0.0.1", backend->port);
 
     // Record some metrics manually
     metrics->record_request(v2::service::ServiceId::kLogin);
@@ -144,10 +139,8 @@ TEST(V2BackendHealthTest, DiagnosticsJsonIncludesBackendMetrics) {
 TEST(V2BackendHealthTest, DiagnosticsJsonIncludesBackendInstances) {
     auto registry = std::make_shared<v2::service::ServiceRegistry>();
 
-    registry->register_instance(v2::service::ServiceId::kLogin,
-                                "127.0.0.1", 9001);
-    registry->register_instance(v2::service::ServiceId::kRoom,
-                                "127.0.0.1", 9002);
+    registry->register_instance(v2::service::ServiceId::kLogin, "127.0.0.1", 9001);
+    registry->register_instance(v2::service::ServiceId::kRoom, "127.0.0.1", 9002);
 
     auto instances = registry->all_instances();
     ASSERT_EQ(instances.size(), 2U);
@@ -155,12 +148,10 @@ TEST(V2BackendHealthTest, DiagnosticsJsonIncludesBackendInstances) {
     bool found_login = false;
     bool found_room = false;
     for (const auto& inst : instances) {
-        if (inst.service_id == v2::service::ServiceId::kLogin &&
-            inst.port == 9001) {
+        if (inst.service_id == v2::service::ServiceId::kLogin && inst.port == 9001) {
             found_login = true;
         }
-        if (inst.service_id == v2::service::ServiceId::kRoom &&
-            inst.port == 9002) {
+        if (inst.service_id == v2::service::ServiceId::kRoom && inst.port == 9002) {
             found_room = true;
         }
         EXPECT_TRUE(inst.healthy);
@@ -168,8 +159,7 @@ TEST(V2BackendHealthTest, DiagnosticsJsonIncludesBackendInstances) {
     EXPECT_TRUE(found_login);
     EXPECT_TRUE(found_room);
 
-    registry->mark_unhealthy(v2::service::ServiceId::kRoom,
-                             "127.0.0.1", 9002);
+    registry->mark_unhealthy(v2::service::ServiceId::kRoom, "127.0.0.1", 9002);
     auto unhealthy = registry->unhealthy_instances(v2::service::ServiceId::kRoom);
     ASSERT_EQ(unhealthy.size(), 1U);
     EXPECT_EQ(unhealthy[0].port, 9002U);

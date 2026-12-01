@@ -29,8 +29,8 @@ struct SystemSummary {
 };
 
 struct BackendEntry {
-    std::string service_name;  // "login"/"room"/"battle"
-    bool healthy = false;      // at least one healthy instance
+    std::string service_name; // "login"/"room"/"battle"
+    bool healthy = false;     // at least one healthy instance
     std::size_t healthy_instances = 0;
     std::size_t unhealthy_instances = 0;
     v2::gateway::BackendMetricsSnapshot metrics;
@@ -61,7 +61,7 @@ struct DiagnosticsSnapshot {
 // ── Manager ────────────────────────────────────────────
 
 class DiagnosticsManager {
-public:
+  public:
     DiagnosticsManager() = default;
 
     // Collect a full snapshot from all registered data sources.
@@ -83,14 +83,13 @@ public:
 
     // Convenience: wire up from DemoServer + shadow bridge
     void wire_from_demo_server(const v2::gateway::DemoServerDiagnostics& diag);
-    void wire_from_shadow_bridge(
-        const v2::gateway::GatewayServerShadowBridge::Diagnostics& diag);
+    void wire_from_shadow_bridge(const v2::gateway::GatewayServerShadowBridge::Diagnostics& diag);
 
-private:
+  private:
     std::shared_ptr<v2::gateway::BackendMetrics> backend_metrics_;
     std::shared_ptr<v2::service::ServiceRegistry> service_registry_;
     std::function<std::vector<IoCoreEntry>()> io_core_provider_;
     std::function<ShadowBridgeEntry()> shadow_bridge_provider_;
 };
 
-}  // namespace v2::diagnostics
+} // namespace v2::diagnostics

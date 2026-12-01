@@ -132,7 +132,7 @@ TEST(ClusterRouterE2ETest, DrainNodeExcludedUntilTimeout) {
 
 TEST(ClusterRouterE2ETest, HealthCheckMarksUnhealthyAndRecovers) {
     ClusterRouter router;
-    router.set_health_check([](const NodeId&) { return false; });  // always fail
+    router.set_health_check([](const NodeId&) { return false; }); // always fail
 
     NodeId node{.host = "10.0.0.1", .port = 9302, .node_name = "login-1"};
     router.register_service(ServiceInstance{
@@ -144,15 +144,15 @@ TEST(ClusterRouterE2ETest, HealthCheckMarksUnhealthyAndRecovers) {
     EXPECT_TRUE(router.discover("login").has_value());
 
     // Run health checks enough times to exceed failure_threshold (default 3)
-    router.run_health_checks();  // failure #1
-    router.run_health_checks();  // failure #2
-    router.run_health_checks();  // failure #3 → should flip to unhealthy
+    router.run_health_checks(); // failure #1
+    router.run_health_checks(); // failure #2
+    router.run_health_checks(); // failure #3 → should flip to unhealthy
     EXPECT_FALSE(router.discover("login").has_value());
 
     // Now make health check pass
-    router.set_health_check([](const NodeId&) { return true; });  // always pass
-    router.run_health_checks();  // success #1
-    router.run_health_checks();  // success #2 → should recover
+    router.set_health_check([](const NodeId&) { return true; }); // always pass
+    router.run_health_checks();                                  // success #1
+    router.run_health_checks();                                  // success #2 → should recover
     EXPECT_TRUE(router.discover("login").has_value());
 }
 
@@ -162,8 +162,10 @@ TEST(ClusterRouterE2ETest, HealthCheckPerNodeIndependence) {
     bool node2_healthy = true;
 
     router.set_health_check([&](const NodeId& n) -> bool {
-        if (n.node_name == "room-1") return node1_healthy;
-        if (n.node_name == "room-2") return node2_healthy;
+        if (n.node_name == "room-1")
+            return node1_healthy;
+        if (n.node_name == "room-2")
+            return node2_healthy;
         return true;
     });
 
@@ -178,7 +180,8 @@ TEST(ClusterRouterE2ETest, HealthCheckPerNodeIndependence) {
 
     // Take room-1 down
     node1_healthy = false;
-    for (int i = 0; i < 3; ++i) router.run_health_checks();
+    for (int i = 0; i < 3; ++i)
+        router.run_health_checks();
 
     // Should still find room-2
     d = router.discover("room");
@@ -187,14 +190,16 @@ TEST(ClusterRouterE2ETest, HealthCheckPerNodeIndependence) {
 
     // Take room-2 down too
     node2_healthy = false;
-    for (int i = 0; i < 3; ++i) router.run_health_checks();
+    for (int i = 0; i < 3; ++i)
+        router.run_health_checks();
 
     // No healthy rooms
     EXPECT_FALSE(router.discover("room").has_value());
 
     // Recover room-1
     node1_healthy = true;
-    for (int i = 0; i < 2; ++i) router.run_health_checks();
+    for (int i = 0; i < 2; ++i)
+        router.run_health_checks();
     EXPECT_TRUE(router.discover("room").has_value());
 }
 
@@ -223,8 +228,8 @@ TEST(ClusterRouterE2ETest, GatewayBridgeUsesClusterRouterWhenSet) {
 
 TEST(ClusterRouterE2ETest, GatewayBridgeFallsBackToStaticWhenClusterRouterReturnsNone) {
     auto bridge = std::make_unique<GatewayServiceBridge>(
-        GatewayServiceBridge::BackendConfig{.host = "127.0.0.1", .port = 9302},
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt);
+        GatewayServiceBridge::BackendConfig{.host = "127.0.0.1", .port = 9302}, std::nullopt,
+        std::nullopt, std::nullopt, std::nullopt);
 
     auto router = std::make_shared<ClusterRouter>();
     router->register_service(ServiceInstance{
@@ -233,7 +238,8 @@ TEST(ClusterRouterE2ETest, GatewayBridgeFallsBackToStaticWhenClusterRouterReturn
     });
 
     // Mark the cluster instance unhealthy, so discover() returns nullopt
-    router->mark_unhealthy("login", NodeId{.host = "10.0.0.1", .port = 9302, .node_name = "login-1"});
+    router->mark_unhealthy("login",
+                           NodeId{.host = "10.0.0.1", .port = 9302, .node_name = "login-1"});
     bridge->set_cluster_router(router);
 
     // Bridge should fall back to static config since cluster router returns none
@@ -276,7 +282,8 @@ TEST(ClusterRouterE2ETest, GatewayBridgeClusterRouterShardAffinity) {
     // Without a ShardRouter, resolve_backend uses round-robin via discover()
     auto bridge = std::make_unique<GatewayServiceBridge>();
     bridge->set_cluster_router(router);
-    bridge->update_backend_config(v2::service::ServiceId::kRoom,
+    bridge->update_backend_config(
+        v2::service::ServiceId::kRoom,
         GatewayServiceBridge::BackendConfig{.host = "127.0.0.1", .port = 9402});
 
     auto r1 = bridge->resolve_backend(v2::service::ServiceId::kRoom);
@@ -317,8 +324,7 @@ TEST(ClusterRouterE2ETest, MultipleServiceTypesDiscoveredIndependently) {
     EXPECT_EQ(router.healthy_count("leaderboard"), 0U);
 
     // Mark room unhealthy — only room count drops
-    router.mark_unhealthy("room",
-        NodeId{.host = "10.0.0.2", .port = 9402, .node_name = "room-1"});
+    router.mark_unhealthy("room", NodeId{.host = "10.0.0.2", .port = 9402, .node_name = "room-1"});
     EXPECT_EQ(router.healthy_count("login"), 1U);
     EXPECT_EQ(router.healthy_count("room"), 0U);
     EXPECT_EQ(router.healthy_count("battle"), 1U);
@@ -347,7 +353,7 @@ TEST(ClusterRouterE2ETest, DiscoverAllReturnsOnlyHealthy) {
 
     // Mark login-2 as unhealthy
     router.mark_unhealthy("login",
-        NodeId{.host = "10.0.0.2", .port = 9302, .node_name = "login-2"});
+                          NodeId{.host = "10.0.0.2", .port = 9302, .node_name = "login-2"});
 
     all = router.discover_all("login");
     ASSERT_EQ(all.size(), 2U);

@@ -112,55 +112,55 @@ constexpr std::uint16_t kLeaderboardRankResponse = 7006;
 
 [[nodiscard]] constexpr const char* to_string(ErrorCode error_code) {
     switch (error_code) {
-        case ErrorCode::kOk:
-            return "ok";
-        case ErrorCode::kAuthRequired:
-            return "auth_required";
-        case ErrorCode::kInvalidUserId:
-            return "invalid_user_id";
-        case ErrorCode::kInvalidToken:
-            return "invalid_token";
-        case ErrorCode::kTokenExpired:
-            return "token_expired";
-        case ErrorCode::kDuplicateLogin:
-            return "duplicate_login";
-        case ErrorCode::kInvalidRoomId:
-            return "invalid_room_id";
-        case ErrorCode::kRoomAlreadyExists:
-            return "room_already_exists";
-        case ErrorCode::kRoomNotFound:
-            return "room_not_found";
-        case ErrorCode::kRoomInBattle:
-            return "room_in_battle";
-        case ErrorCode::kNotInRoom:
-            return "not_in_room";
-        case ErrorCode::kNotRoomOwner:
-            return "not_room_owner";
-        case ErrorCode::kNotAllReady:
-            return "not_all_ready";
-        case ErrorCode::kNotEnoughPlayers:
-            return "not_enough_players";
-        case ErrorCode::kBattleAlreadyStarted:
-            return "battle_already_started";
-        case ErrorCode::kBattleNotStarted:
-            return "battle_not_started";
-        case ErrorCode::kPlayerNotInBattle:
-            return "player_not_in_battle";
-        case ErrorCode::kLoginBackendUnavailable:
-            return "login_backend_unavailable";
-        case ErrorCode::kRoomBackendUnavailable:
-            return "room_backend_unavailable";
-        case ErrorCode::kBattleBackendUnavailable:
-            return "battle_backend_unavailable";
-        case ErrorCode::kBattleRouteOverloaded:
-            return "battle_route_overloaded";
-        case ErrorCode::kRateLimited:
-            return "rate_limited";
-        case ErrorCode::kSessionNotFound:
-            return "session_not_found";
+    case ErrorCode::kOk:
+        return "ok";
+    case ErrorCode::kAuthRequired:
+        return "auth_required";
+    case ErrorCode::kInvalidUserId:
+        return "invalid_user_id";
+    case ErrorCode::kInvalidToken:
+        return "invalid_token";
+    case ErrorCode::kTokenExpired:
+        return "token_expired";
+    case ErrorCode::kDuplicateLogin:
+        return "duplicate_login";
+    case ErrorCode::kInvalidRoomId:
+        return "invalid_room_id";
+    case ErrorCode::kRoomAlreadyExists:
+        return "room_already_exists";
+    case ErrorCode::kRoomNotFound:
+        return "room_not_found";
+    case ErrorCode::kRoomInBattle:
+        return "room_in_battle";
+    case ErrorCode::kNotInRoom:
+        return "not_in_room";
+    case ErrorCode::kNotRoomOwner:
+        return "not_room_owner";
+    case ErrorCode::kNotAllReady:
+        return "not_all_ready";
+    case ErrorCode::kNotEnoughPlayers:
+        return "not_enough_players";
+    case ErrorCode::kBattleAlreadyStarted:
+        return "battle_already_started";
+    case ErrorCode::kBattleNotStarted:
+        return "battle_not_started";
+    case ErrorCode::kPlayerNotInBattle:
+        return "player_not_in_battle";
+    case ErrorCode::kLoginBackendUnavailable:
+        return "login_backend_unavailable";
+    case ErrorCode::kRoomBackendUnavailable:
+        return "room_backend_unavailable";
+    case ErrorCode::kBattleBackendUnavailable:
+        return "battle_backend_unavailable";
+    case ErrorCode::kBattleRouteOverloaded:
+        return "battle_route_overloaded";
+    case ErrorCode::kRateLimited:
+        return "rate_limited";
+    case ErrorCode::kSessionNotFound:
+        return "session_not_found";
     }
 
     return "unknown_error";
 }
 
-}  // namespace net::protocol
+} // namespace net::protocol

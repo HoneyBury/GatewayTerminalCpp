@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cstdint>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -18,23 +18,23 @@
 #include <nlohmann/json.hpp>
 
 #include "v2/auth/authorizer.h"
+#include "v2/battle/battle_actor.h"
 #include "v2/gateway/backend_metrics.h"
-#include "v2/service/service_registry.h"
 #include "v2/gateway/gateway_actor.h"
 #include "v2/gateway/gateway_service_bridge.h"
 #include "v2/gateway/runtime_helpers.h"
 #include "v2/gateway/schema_validator.h"
-#include "v2/battle/battle_actor.h"
 #include "v2/match/match_protocol.h"
 #include "v2/match/matchmaking_service.h"
 #include "v2/player/player_actor.h"
 #include "v2/room/room_actor.h"
 #include "v2/runtime/actor_system.h"
+#include "v2/service/service_registry.h"
 
 namespace v2::diagnostics {
 class DiagnosticsManager;
 class HealthCheck;
-}  // namespace v2::diagnostics
+} // namespace v2::diagnostics
 
 namespace v2::gateway {
 
@@ -44,7 +44,7 @@ class Runtime final : public GatewayCommandSink,
                       public v2::battle::BattleEventSink,
                       public v2::player::PlayerEventSink,
                       public v2::room::RoomEventSink {
-public:
+  public:
     struct BattleRouteDiagnostics {
         std::uint64_t completed_tasks = 0;
         std::uint64_t queued_tasks = 0;
@@ -72,8 +72,7 @@ public:
         v2::battle::BattleResultSummary result;
     };
 
-    Runtime(v2::runtime::ActorSystem& actor_system,
-            SessionWriteSink& write_sink,
+    Runtime(v2::runtime::ActorSystem& actor_system, SessionWriteSink& write_sink,
             BattleArchiveSink* archive_sink = nullptr);
     ~Runtime();
 
@@ -87,22 +86,33 @@ public:
     void push(v2::room::RoomEvent event) override;
 
     [[nodiscard]] std::optional<BattleArchive> archived_battle(std::string_view battle_id) const;
-    void set_archive_sink(BattleArchiveSink* sink) noexcept { archive_sink_ = sink; }
+    void set_archive_sink(BattleArchiveSink* sink) noexcept {
+        archive_sink_ = sink;
+    }
     void set_service_bridge(std::unique_ptr<GatewayServiceBridge> bridge);
-    [[nodiscard]] GatewayServiceBridge* service_bridge() const noexcept { return bridge_.get(); }
+    [[nodiscard]] GatewayServiceBridge* service_bridge() const noexcept {
+        return bridge_.get();
+    }
 
     // ── Diagnostics integration ─────────────────────────────────────────
-    [[nodiscard]] v2::diagnostics::DiagnosticsManager& diagnostics() noexcept { return *diagnostics_; }
-    [[nodiscard]] const v2::diagnostics::DiagnosticsManager& diagnostics() const noexcept { return *diagnostics_; }
-    [[nodiscard]] v2::diagnostics::HealthCheck& health_check() noexcept { return *health_check_; }
-    [[nodiscard]] const v2::diagnostics::HealthCheck& health_check() const noexcept { return *health_check_; }
+    [[nodiscard]] v2::diagnostics::DiagnosticsManager& diagnostics() noexcept {
+        return *diagnostics_;
+    }
+    [[nodiscard]] const v2::diagnostics::DiagnosticsManager& diagnostics() const noexcept {
+        return *diagnostics_;
+    }
+    [[nodiscard]] v2::diagnostics::HealthCheck& health_check() noexcept {
+        return *health_check_;
+    }
+    [[nodiscard]] const v2::diagnostics::HealthCheck& health_check() const noexcept {
+        return *health_check_;
+    }
 
     // Wire diagnostics data sources. These delegate to the internal DiagnosticsManager.
     void set_backend_metrics_for_diagnostics(std::shared_ptr<BackendMetrics> m);
     void set_service_registry_for_diagnostics(std::shared_ptr<v2::service::ServiceRegistry> r);
     [[nodiscard]] BattleRouteDiagnostics battle_route_diagnostics() const noexcept;
-    using BattleRouteCompletionDispatcher =
-        std::function<bool(std::function<void()>)>;
+    using BattleRouteCompletionDispatcher = std::function<bool(std::function<void()>)>;
     void set_battle_route_completion_dispatcher(BattleRouteCompletionDispatcher dispatcher);
     void shutdown_battle_route_workers();
 
@@ -121,7 +131,7 @@ public:
     // and starts the battle. Idempotent for the same match_id.
     void on_match_found(const v2::match::MatchResult& result);
 
-private:
+  private:
     struct PendingSettlementAck {
         int expected_acks = 0;
         int received_acks = 0;
@@ -147,57 +157,43 @@ private:
     [[nodiscard]] std::string battle_id_for_room(const std::string& room_id) const;
     [[nodiscard]] const std::unordered_map<SessionId, std::string>& session_users() const;
     [[nodiscard]] std::optional<SessionId> session_id_for_user(const std::string& user_id) const;
-    void mark_session_authenticated(SessionId session_id,
-                                    const std::string& user_id,
+    void mark_session_authenticated(SessionId session_id, const std::string& user_id,
                                     v2::auth::Role role);
     void mark_session_room(SessionId session_id, const std::string& room_id);
     void clear_session_room(SessionId session_id);
     void mark_room_battle(const std::string& room_id, const std::string& battle_id);
     void archive_battle(const v2::battle::BattleSettlementPreparedMsg& settlement);
     void submit_battle_finished_push_to_leaderboard(const nlohmann::json& push,
-                                                     const std::string& room_id);
-    void process_bridge_battle_finished_push(const nlohmann::json& push,
-                                             const std::string& room_id,
+                                                    const std::string& room_id);
+    void process_bridge_battle_finished_push(const nlohmann::json& push, const std::string& room_id,
                                              const std::string& fallback_battle_id);
-    void complete_bridge_battle_input(
-        SessionId session_id,
-        std::uint32_t request_id,
-        const std::string& room_id,
-        const std::string& battle_id,
-        GatewayServiceBridge::BackendRoutingResult result);
-    void submit_battle_settlement_to_leaderboard(
-        const std::string& battle_id,
-        const std::string& room_id,
-        const std::string& reason,
-        const std::vector<v2::battle::BattleScore>& scores);
+    void complete_bridge_battle_input(SessionId session_id, std::uint32_t request_id,
+                                      const std::string& room_id, const std::string& battle_id,
+                                      GatewayServiceBridge::BackendRoutingResult result);
+    void
+    submit_battle_settlement_to_leaderboard(const std::string& battle_id,
+                                            const std::string& room_id, const std::string& reason,
+                                            const std::vector<v2::battle::BattleScore>& scores);
     void process_battle_finished(const v2::battle::BattleFinishedMsg& finished);
     void process_deferred_finished(const std::string& battle_id);
 
     // ── Auto match-found flow helpers ─────────────────────────────────
     // Sends kMatchFoundPush to all matched players.
-    void send_match_found_pushes(const v2::match::MatchResult& result,
-                                  const std::string& room_id);
+    void send_match_found_pushes(const v2::match::MatchResult& result, const std::string& room_id);
 
     // Creates a room from a MatchResult and joins all players.
     // Returns the room_id on success, empty string on failure.
     std::string create_room_from_match(const v2::match::MatchResult& result);
 
     // Sets all matched players ready in the room.
-    void ready_all_players(const v2::match::MatchResult& result,
-                           const std::string& room_id);
+    void ready_all_players(const v2::match::MatchResult& result, const std::string& room_id);
 
     // Starts a battle for the given room (via bridge or local).
-    void start_battle_for_room(const std::string& room_id,
-                               const std::string& user_id);
+    void start_battle_for_room(const std::string& room_id, const std::string& user_id);
 
-    void emit(std::uint16_t message_id,
-              SessionId session_id,
-              std::uint32_t request_id,
-              std::int32_t error_code,
-              std::string body);
-    void broadcast_to_room(const std::string& room_id,
-                           std::uint16_t message_id,
-                           std::string body);
+    void emit(std::uint16_t message_id, SessionId session_id, std::uint32_t request_id,
+              std::int32_t error_code, std::string body);
+    void broadcast_to_room(const std::string& room_id, std::uint16_t message_id, std::string body);
     [[nodiscard]] bool should_emit_battle_frame_push(const std::string& room_id,
                                                      std::uint64_t frame_number);
     [[nodiscard]] bool battle_route_offload_enabled();
@@ -259,4 +255,4 @@ private:
     std::unordered_map<SessionId, v2::auth::Role> session_roles_;
 };
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

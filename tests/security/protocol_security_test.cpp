@@ -33,7 +33,7 @@ namespace net::packet::test {
 // 测试 1：畸形长度头
 // ──────────────────────────────────────────────────────────────────────
 class MalformedLengthHeaderTest : public ::testing::Test {
-protected:
+  protected:
     // 构造指定长度的 LengthHeader（大端序）
     static net::packet::LengthHeader make_length_header(std::uint32_t value) {
         net::packet::LengthHeader header{};
@@ -143,14 +143,13 @@ TEST(VersionSecurityTest, VersionZero) {
 
 TEST(VersionSecurityTest, VersionMaxUint8) {
     net::packet::PacketView view;
-    view.version = std::numeric_limits<std::uint8_t>::max();  // 255
+    view.version = std::numeric_limits<std::uint8_t>::max(); // 255
     EXPECT_LT(net::packet::check_version(view), 0);
 }
 
 TEST(VersionSecurityTest, VersionMismatchOnDecodedPacket) {
     // 编码一个版本号为 255 的包，验证解码后 check_version 拒绝
-    const auto encoded = net::packet::encode(
-        1, 1, 0, "test_body", 0, 0, 255);  // version=255
+    const auto encoded = net::packet::encode(1, 1, 0, "test_body", 0, 0, 255); // version=255
 
     net::packet::LengthHeader header{};
     std::copy_n(encoded.begin(), 4, header.begin());
@@ -159,9 +158,8 @@ TEST(VersionSecurityTest, VersionMismatchOnDecodedPacket) {
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     const auto decoded = net::packet::decode_payload(payload);
 
-    net::packet::PacketView view{
-        decoded.version, decoded.message_id, decoded.request_id,
-        decoded.sequence_number, decoded.error_code, decoded.flags};
+    net::packet::PacketView view{decoded.version,         decoded.message_id, decoded.request_id,
+                                 decoded.sequence_number, decoded.error_code, decoded.flags};
     EXPECT_LT(net::packet::check_version(view), 0);
 }
 
@@ -173,8 +171,7 @@ TEST(ReplaySecurityTest, DuplicateSequenceNumbers) {
     std::set<std::uint32_t> seen_sequences;
 
     for (std::uint32_t seq = 0; seq < 100; ++seq) {
-        const auto encoded = net::packet::encode(
-            42, 100, 0, "replay_test", 0, seq);
+        const auto encoded = net::packet::encode(42, 100, 0, "replay_test", 0, seq);
 
         net::packet::LengthHeader header{};
         std::copy_n(encoded.begin(), 4, header.begin());
@@ -210,8 +207,7 @@ TEST(ReplaySecurityTest, SequenceNumberWraparound) {
 TEST(ReplaySecurityTest, EncodeDecodeRoundTripPreservesSeqNum) {
     // 编码-解码往返测试确保 sequence_number 完整保留
     const std::uint32_t test_seq = 0xDEADBEEF;
-    const auto encoded = net::packet::encode(
-        1, 2, 0, "seq_preserve", 0, test_seq);
+    const auto encoded = net::packet::encode(1, 2, 0, "seq_preserve", 0, test_seq);
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     const auto decoded = net::packet::decode_payload(payload);
@@ -226,8 +222,7 @@ TEST(FlagSecurityTest, UndefinedFlagBitsArePreserved) {
     // 所有 8 个 bit 都置 1（包括未定义的位）
     constexpr std::uint8_t kAllBits = 0xFF;
 
-    const auto encoded = net::packet::encode(
-        42, 100, 0, "all_flags", kAllBits);
+    const auto encoded = net::packet::encode(42, 100, 0, "all_flags", kAllBits);
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     const auto decoded = net::packet::decode_payload(payload);
@@ -238,9 +233,9 @@ TEST(FlagSecurityTest, UndefinedFlagBitsArePreserved) {
 
 TEST(FlagSecurityTest, KnownFlagsAreRecognized) {
     // 验证已知 flags 被正确编码/解码
-    const auto encoded = net::packet::encode(
-        42, 100, 0, "known_flags",
-        net::packet::flags::kCompressed | net::packet::flags::kEncrypted);
+    const auto encoded =
+        net::packet::encode(42, 100, 0, "known_flags",
+                            net::packet::flags::kCompressed | net::packet::flags::kEncrypted);
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     const auto decoded = net::packet::decode_payload(payload);
@@ -260,15 +255,15 @@ TEST(FlagSecurityTest, UnknownFlagsAreIgnoredByExistingCode) {
             continue;
         }
 
-        const auto encoded = net::packet::encode(
-            42, 100, 0, "unknown_flag", flag_value);
+        const auto encoded = net::packet::encode(42, 100, 0, "unknown_flag", flag_value);
 
         std::vector<char> payload(encoded.begin() + 4, encoded.end());
 
         EXPECT_NO_THROW({
             const auto decoded = net::packet::decode_payload(payload);
             EXPECT_EQ(decoded.flags, flag_value);
-        }) << "flag value 0x" << std::hex << static_cast<int>(flag_bit);
+        }) << "flag value 0x"
+           << std::hex << static_cast<int>(flag_bit);
     }
 }
 
@@ -276,13 +271,11 @@ TEST(FlagSecurityTest, FragmentFlagsInteractWithApplicationFlags) {
     // fragment flags (kFragment, kLastFragment) 存储在 flags 的高 nibble
     // 与普通 flags 共享同一个字节
     // 验证代码能正确处理两者的混合
-    constexpr std::uint8_t kMixedFlags =
-        net::packet::fragment_flags::kFragment |
-        net::packet::fragment_flags::kLastFragment |
-        net::packet::flags::kCompressed;
+    constexpr std::uint8_t kMixedFlags = net::packet::fragment_flags::kFragment |
+                                         net::packet::fragment_flags::kLastFragment |
+                                         net::packet::flags::kCompressed;
 
-    const auto encoded = net::packet::encode(
-        42, 100, 0, "mixed", kMixedFlags);
+    const auto encoded = net::packet::encode(42, 100, 0, "mixed", kMixedFlags);
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     const auto decoded = net::packet::decode_payload(payload);
@@ -301,16 +294,15 @@ TEST(LargeBodySecurityTest, VeryLargeBodyEncodeDoesNotCrash) {
 
     try {
         const std::string large_body(kElevenMB, 'X');
-        const auto encoded = net::packet::encode(
-            42, 100, 0, large_body);
+        const auto encoded = net::packet::encode(42, 100, 0, large_body);
 
         // 验证长度头正确反映了 body 大小
         net::packet::LengthHeader header{};
         std::copy_n(encoded.begin(), 4, header.begin());
         const auto len = net::packet::decode_length(header);
 
-        const auto expected_len = static_cast<std::uint32_t>(
-            net::packet::kFixedMetadataSize + large_body.size());
+        const auto expected_len =
+            static_cast<std::uint32_t>(net::packet::kFixedMetadataSize + large_body.size());
         EXPECT_EQ(len, expected_len);
     } catch (const std::bad_alloc&) {
         // 内存不足时跳过 — 平台限制
@@ -371,4 +363,4 @@ TEST(LargeBodySecurityTest, FragmentAssemblerHandlesLargeAssembly) {
     }
 }
 
-}  // namespace net::packet::test
+} // namespace net::packet::test

@@ -14,11 +14,10 @@
 namespace {
 
 bool production_auth_required(const std::string& mode) {
-    return mode == "external-jwt" || mode == "production" || mode == "prod" ||
-           mode == "jwt";
+    return mode == "external-jwt" || mode == "production" || mode == "prod" || mode == "jwt";
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char* argv[]) {
     [[maybe_unused]] const v2::platform::HighResTimer hi_res_timer;
@@ -56,9 +55,8 @@ int main(int argc, char* argv[]) {
         options.jwks_ttl = std::chrono::duration_cast<std::chrono::seconds>(config.jwt.jwks_ttl);
         options.jwks_stale_grace =
             std::chrono::duration_cast<std::chrono::seconds>(config.jwt.jwks_stale_grace);
-        options.jwks_minimum_refresh_interval =
-            std::chrono::duration_cast<std::chrono::seconds>(
-                config.jwt.jwks_minimum_refresh_interval);
+        options.jwks_minimum_refresh_interval = std::chrono::duration_cast<std::chrono::seconds>(
+            config.jwt.jwks_minimum_refresh_interval);
         options.jwks_max_keys = config.jwt.jwks_max_keys;
         options.jwt_issuer = config.jwt.issuer.empty() ? "boost-gateway" : config.jwt.issuer;
         options.jwt_audience = config.jwt.audience;

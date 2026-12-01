@@ -23,27 +23,33 @@ namespace asio = boost::asio;
 using tcp = asio::ip::tcp;
 
 class TransportExecutor {
-public:
-    TransportExecutor() : state_(std::make_shared<State>()), worker_([state = state_] {
-        for (;;) {
-            std::function<void()> task;
-            {
-                std::unique_lock<std::mutex> lock(state->mutex);
-                state->cv.wait(lock, [&] { return state->stopping || !state->tasks.empty(); });
-                if (state->stopping) return;
-                task = std::move(state->tasks.front());
-                state->tasks.pop_front();
-            }
-            task();
-        }
-    }) {}
+  public:
+    TransportExecutor()
+        : state_(std::make_shared<State>()), worker_([state = state_] {
+              for (;;) {
+                  std::function<void()> task;
+                  {
+                      std::unique_lock<std::mutex> lock(state->mutex);
+                      state->cv.wait(lock,
+                                     [&] { return state->stopping || !state->tasks.empty(); });
+                      if (state->stopping)
+                          return;
+                      task = std::move(state->tasks.front());
+                      state->tasks.pop_front();
+                  }
+                  task();
+              }
+          }) {}
 
-    ~TransportExecutor() { shutdown(); }
+    ~TransportExecutor() {
+        shutdown();
+    }
 
     void post(std::function<void()> task) {
         {
             std::lock_guard<std::mutex> lock(state_->mutex);
-            if (state_->stopping) return;
+            if (state_->stopping)
+                return;
             state_->tasks.push_back(std::move(task));
         }
         state_->cv.notify_one();
@@ -56,12 +62,15 @@ public:
             state_->tasks.clear();
         }
         state_->cv.notify_all();
-        if (!worker_.joinable()) return;
-        if (worker_.get_id() == std::this_thread::get_id()) worker_.detach();
-        else worker_.join();
+        if (!worker_.joinable())
+            return;
+        if (worker_.get_id() == std::this_thread::get_id())
+            worker_.detach();
+        else
+            worker_.join();
     }
 
-private:
+  private:
     struct State {
         std::mutex mutex;
         std::condition_variable cv;
@@ -85,7 +94,7 @@ class TcpTransport final : public ITransport {
         std::atomic<bool> callbacks_enabled{true};
     };
 
-public:
+  public:
     TcpTransport() : state_(std::make_shared<State>()) {}
 
     ~TcpTransport() override {
@@ -107,7 +116,9 @@ public:
         join_read_thread();
     }
 
-    bool is_connected() const override { return state_->connected; }
+    bool is_connected() const override {
+        return state_->connected;
+    }
 
     bool send(const std::vector<char>& data) override {
         return send_state(state_, data);
@@ -126,28 +137,29 @@ public:
             close_connection(state);
             join_read_thread();
             bool ok = connect_state(state, host, port, std::chrono::seconds(5));
-            if (ok) start_async_read(state);
-            if (state->callbacks_enabled && callback) callback(ok);
+            if (ok)
+                start_async_read(state);
+            if (state->callbacks_enabled && callback)
+                callback(ok);
         });
     }
 
-    void async_send(const std::string& data,
-                    std::function<void(bool)> callback) override {
+    void async_send(const std::string& data, std::function<void(bool)> callback) override {
         auto state = state_;
         executor_.post([state, data, callback = std::move(callback)]() {
             std::vector<char> buf(data.begin(), data.end());
             bool ok = send_state(state, buf);
-            if (state->callbacks_enabled && callback) callback(ok);
+            if (state->callbacks_enabled && callback)
+                callback(ok);
         });
     }
 
-    void set_async_receive_callback(
-        std::function<void(const std::string&)> callback) override {
+    void set_async_receive_callback(std::function<void(const std::string&)> callback) override {
         std::lock_guard<std::mutex> lock(state_->callback_mutex);
         state_->async_receive_callback = std::move(callback);
     }
 
-private:
+  private:
     static void close_connection(const std::shared_ptr<State>& state) {
         state->connected = false;
         std::lock_guard<std::mutex> lock(state->socket_mutex);
@@ -156,10 +168,10 @@ private:
         state->io_context.stop();
     }
 
-    static bool connect_state(const std::shared_ptr<State>& state,
-                              const std::string& host, std::uint16_t port,
-                              std::chrono::milliseconds timeout) {
-        if (state->shutting_down) return false;
+    static bool connect_state(const std::shared_ptr<State>& state, const std::string& host,
+                              std::uint16_t port, std::chrono::milliseconds timeout) {
+        if (state->shutting_down)
+            return false;
         const auto endpoint = tcp::endpoint(asio::ip::make_address(host), port);
         auto deadline = std::chrono::steady_clock::now() + timeout;
         while (!state->shutting_down && std::chrono::steady_clock::now() < deadline) {
@@ -183,20 +195,22 @@ private:
         return false;
     }
 
-    static bool send_state(const std::shared_ptr<State>& state,
-                           const std::vector<char>& data) {
+    static bool send_state(const std::shared_ptr<State>& state, const std::vector<char>& data) {
         std::lock_guard<std::mutex> lock(state->socket_mutex);
-        if (!state->connected || !state->socket.is_open()) return false;
+        if (!state->connected || !state->socket.is_open())
+            return false;
         boost::system::error_code ec;
         asio::write(state->socket, asio::buffer(data.data(), data.size()), ec);
-        if (ec) state->connected = false;
+        if (ec)
+            state->connected = false;
         return !ec;
     }
 
     static std::vector<char> receive_state(const std::shared_ptr<State>& state,
                                            std::chrono::milliseconds timeout) {
         std::lock_guard<std::mutex> lock(state->socket_mutex);
-        if (!state->connected || !state->socket.is_open()) return {};
+        if (!state->connected || !state->socket.is_open())
+            return {};
 
         int fd = state->socket.native_handle();
         fd_set read_fds;
@@ -207,7 +221,8 @@ private:
         struct timeval tv {};
         tv.tv_sec = static_cast<long>(secs.count());
         tv.tv_usec = static_cast<long>(usecs.count());
-        if (::select(fd + 1, &read_fds, nullptr, nullptr, &tv) <= 0) return {};
+        if (::select(fd + 1, &read_fds, nullptr, nullptr, &tv) <= 0)
+            return {};
 
         boost::system::error_code ec;
         auto available = state->socket.available(ec);
@@ -215,7 +230,8 @@ private:
             state->connected = false;
             return {};
         }
-        if (available == 0) available = 4096;
+        if (available == 0)
+            available = 4096;
         std::vector<char> buf(available);
         auto n = state->socket.read_some(asio::buffer(buf.data(), buf.size()), ec);
         if (ec) {
@@ -231,7 +247,8 @@ private:
         async_read_thread_ = std::thread([state] {
             while (!state->shutting_down && state->connected) {
                 auto data = receive_state(state, std::chrono::milliseconds(100));
-                if (data.empty()) continue;
+                if (data.empty())
+                    continue;
                 std::function<void(const std::string&)> callback;
                 {
                     std::lock_guard<std::mutex> lock(state->callback_mutex);
@@ -245,7 +262,8 @@ private:
     }
 
     void join_read_thread() {
-        if (!async_read_thread_.joinable()) return;
+        if (!async_read_thread_.joinable())
+            return;
         if (async_read_thread_.get_id() == std::this_thread::get_id()) {
             async_read_thread_.detach();
         } else {
@@ -263,6 +281,6 @@ std::unique_ptr<ITransport> make_tcp_transport() {
     return std::make_unique<TcpTransport>();
 }
 
-}  // namespace transport
-}  // namespace sdk
-}  // namespace boost_gateway
+} // namespace transport
+} // namespace sdk
+} // namespace boost_gateway

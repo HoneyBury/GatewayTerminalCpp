@@ -46,7 +46,7 @@ struct BackendConnectionOptions {
 };
 
 class BackendConnection {
-public:
+  public:
     enum class Availability {
         kConnected,
         kBusy,
@@ -70,13 +70,11 @@ public:
 
     bool connect();
 
-    [[nodiscard]] std::optional<BackendEnvelope> send_request(
-        BackendEnvelope request);
+    [[nodiscard]] std::optional<BackendEnvelope> send_request(BackendEnvelope request);
 
     /// Send a request with automatic retry on transient failures.
     /// Retries use exponential backoff with jitter.
-    [[nodiscard]] std::optional<BackendEnvelope> send_request_with_retry(
-        BackendEnvelope request);
+    [[nodiscard]] std::optional<BackendEnvelope> send_request_with_retry(BackendEnvelope request);
 
     /// Try to acquire a bulkhead permit. Returns false if max_concurrent_requests
     /// is exceeded (non-blocking).
@@ -90,21 +88,26 @@ public:
     [[nodiscard]] bool is_connected() const;
     // Pool selection must not block behind an in-flight synchronous RPC.
     [[nodiscard]] Availability availability() const;
-    [[nodiscard]] FailureStage last_failure_stage() const noexcept { return last_failure_stage_; }
-    [[nodiscard]] std::uint32_t active_requests() const noexcept { return active_requests_; }
+    [[nodiscard]] FailureStage last_failure_stage() const noexcept {
+        return last_failure_stage_;
+    }
+    [[nodiscard]] std::uint32_t active_requests() const noexcept {
+        return active_requests_;
+    }
 
     /// Returns true if the connection is secured with TLS.
-    [[nodiscard]] bool is_tls_enabled() const { return options_.tls_config.has_value(); }
+    [[nodiscard]] bool is_tls_enabled() const {
+        return options_.tls_config.has_value();
+    }
 
-private:
+  private:
     bool tls_handshake();
 
     std::optional<BackendEnvelope> do_send(BackendEnvelope request);
 
-    std::optional<BackendEnvelope> attempt_send_with_retry(
-        BackendEnvelope request,
-        std::uint32_t remaining_retries,
-        std::chrono::milliseconds backoff);
+    std::optional<BackendEnvelope> attempt_send_with_retry(BackendEnvelope request,
+                                                           std::uint32_t remaining_retries,
+                                                           std::chrono::milliseconds backoff);
 
     BackendConnectionOptions options_;
     boost::asio::io_context io_context_;
@@ -116,4 +119,4 @@ private:
     std::atomic<std::uint32_t> active_requests_{0};
 };
 
-}  // namespace v2::service
+} // namespace v2::service

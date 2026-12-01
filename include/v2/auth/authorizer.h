@@ -14,16 +14,21 @@ enum class Role : std::uint8_t {
 };
 
 inline auto role_from_string(const std::string& s) -> Role {
-    if (s == "admin") return Role::kAdmin;
-    if (s == "observer") return Role::kObserver;
-    return Role::kPlayer;  // default
+    if (s == "admin")
+        return Role::kAdmin;
+    if (s == "observer")
+        return Role::kObserver;
+    return Role::kPlayer; // default
 }
 
 inline auto to_string(Role role) -> const char* {
     switch (role) {
-        case Role::kAdmin: return "admin";
-        case Role::kObserver: return "observer";
-        case Role::kPlayer: return "player";
+    case Role::kAdmin:
+        return "admin";
+    case Role::kObserver:
+        return "observer";
+    case Role::kPlayer:
+        return "player";
     }
     return "player";
 }
@@ -31,8 +36,10 @@ inline auto to_string(Role role) -> const char* {
 // ── Authorizer ───────────────────────────────────────────────────────────
 
 class Authorizer {
-public:
-    Authorizer() { init_defaults(); }
+  public:
+    Authorizer() {
+        init_defaults();
+    }
 
     /// Check if a role is allowed to send a specific protocol message.
     [[nodiscard]] bool is_allowed(Role role, std::uint16_t protocol_message_id) const;
@@ -52,11 +59,11 @@ public:
         return auth;
     }
 
-private:
+  private:
     void init_defaults();
 
     // One set per role: allowed protocol message IDs
-    std::unordered_set<std::uint16_t> rules_[3];  // player, admin, observer
+    std::unordered_set<std::uint16_t> rules_[3]; // player, admin, observer
 };
 
 // ── Default rules ────────────────────────────────────────────────────────
@@ -67,44 +74,43 @@ inline void Authorizer::init_defaults() {
     // Player: all game messages
     auto& p = rules_[static_cast<int>(Role::kPlayer)];
     p = {
-        1,     // kHeartbeatRequest
-        1001,  // kEchoRequest
-        2001,  // kLoginRequest
-        2003,  // kRegisterRequest
-        3001,  // kRoomCreateRequest
-        3003,  // kRoomJoinRequest
-        3005,  // kRoomLeaveRequest
-        3007,  // kRoomReadyRequest
-        3010,  // kRoomListRequest
-        3012,  // kRoomDetailRequest
-        3014,  // kRoomKickRequest
-        3016,  // kRoomTransferOwnerRequest
-        4001,  // kBattleStartRequest
-        4003,  // kBattleInputRequest
-        4007,  // kBattleStateRequest
-        4009,  // kReplayLoadRequest
-        6001,  // kMatchJoinRequest
-        6004,  // kMatchLeaveRequest
-        6006,  // kMatchStatusRequest
-        7001,  // kLeaderboardSubmitRequest
-        7003,  // kLeaderboardTopRequest
-        7005,  // kLeaderboardRankRequest
+        1,    // kHeartbeatRequest
+        1001, // kEchoRequest
+        2001, // kLoginRequest
+        2003, // kRegisterRequest
+        3001, // kRoomCreateRequest
+        3003, // kRoomJoinRequest
+        3005, // kRoomLeaveRequest
+        3007, // kRoomReadyRequest
+        3010, // kRoomListRequest
+        3012, // kRoomDetailRequest
+        3014, // kRoomKickRequest
+        3016, // kRoomTransferOwnerRequest
+        4001, // kBattleStartRequest
+        4003, // kBattleInputRequest
+        4007, // kBattleStateRequest
+        4009, // kReplayLoadRequest
+        6001, // kMatchJoinRequest
+        6004, // kMatchLeaveRequest
+        6006, // kMatchStatusRequest
+        7001, // kLeaderboardSubmitRequest
+        7003, // kLeaderboardTopRequest
+        7005, // kLeaderboardRankRequest
     };
 
     // Admin: all messages + admin commands
     auto& a = rules_[static_cast<int>(Role::kAdmin)];
     a = p;
-    a.insert({5001, 5002, 5003, 5004});  // admin commands
+    a.insert({5001, 5002, 5003, 5004}); // admin commands
 
     // Observer: read-only
     auto& o = rules_[static_cast<int>(Role::kObserver)];
-    o = {1, 1001, 2001};  // heartbeat, echo, login only
+    o = {1, 1001, 2001}; // heartbeat, echo, login only
 }
 
-inline bool Authorizer::is_allowed(Role role,
-                                   std::uint16_t protocol_message_id) const {
+inline bool Authorizer::is_allowed(Role role, std::uint16_t protocol_message_id) const {
     const auto& set = rules_[static_cast<int>(role)];
     return set.count(protocol_message_id) > 0;
 }
 
-}  // namespace v2::auth
+} // namespace v2::auth

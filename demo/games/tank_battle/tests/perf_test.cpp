@@ -5,8 +5,8 @@
 // Thresholds are intentionally conservative for CI/developer machines.
 
 #include "demo/games/tank_battle/server/tank_simulation/tank_world.h"
-#include "v2/realtime/instance_runtime.h"
 #include "v2/realtime/instance_plugin.h"
+#include "v2/realtime/instance_runtime.h"
 
 #include <nlohmann/json.hpp>
 
@@ -23,7 +23,7 @@ namespace {
 // ─── Perf Helper: TankPlugin wrapper ──────────────────────────────────
 
 class PerfTankPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         auto* world = new tank::TankWorld();
         std::vector<std::string> user_ids;
@@ -46,12 +46,12 @@ public:
                          const v2::realtime::PlayerContext& /*player*/) override {}
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext& ctx,
-                                        const v2::realtime::InputEnvelope& input) override {
+                                       const v2::realtime::InputEnvelope& input) override {
         return {.accepted = true, .ack_seq = 1};
     }
 
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& ctx,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         auto* world = static_cast<tank::TankWorld*>(ctx.plugin_state);
         if (world) {
             // Convert inputs to tank format
@@ -71,7 +71,7 @@ public:
     }
 
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& ctx,
-                                           bool /*is_resume*/) noexcept override {
+                                          bool /*is_resume*/) noexcept override {
         auto* world = static_cast<tank::TankWorld*>(ctx.plugin_state);
         v2::realtime::Snapshot snap;
         snap.payload_type = "tank.snapshot";
@@ -82,8 +82,9 @@ public:
         return snap;
     }
 
-    std::string build_settlement(v2::realtime::InstanceContext& ctx,
-                                  const v2::realtime::SettlementContext& /*sctx*/) noexcept override {
+    std::string
+    build_settlement(v2::realtime::InstanceContext& ctx,
+                     const v2::realtime::SettlementContext& /*sctx*/) noexcept override {
         auto* world = static_cast<tank::TankWorld*>(ctx.plugin_state);
         if (world) {
             return world->build_settlement().dump();
@@ -91,8 +92,9 @@ public:
         return R"({"error":"no_world"})";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext& ctx,
-                                                  const v2::realtime::PlayerContext& /*player*/) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext& ctx,
+                          const v2::realtime::PlayerContext& /*player*/) noexcept override {
         return build_snapshot(ctx, true);
     }
 };
@@ -112,8 +114,7 @@ struct PerfResult {
     double avg_inputs_per_tick;
 };
 
-PerfResult run_benchmark(std::uint32_t num_instances,
-                          std::uint32_t ticks_per_instance) {
+PerfResult run_benchmark(std::uint32_t num_instances, std::uint32_t ticks_per_instance) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank", &create_perf_plugin);
 
@@ -141,16 +142,16 @@ PerfResult run_benchmark(std::uint32_t num_instances,
             input.instance_id = inst_id;
             input.user_id = "alice_" + std::to_string(i);
             input.seq = t + 1;
-            input.payload = R"({"actions":[{"type":"move","dx":)" +
-                std::to_string(move_dist(rng)) + R"(,"dy":)" +
-                std::to_string(move_dist(rng)) + "}]}";
+            input.payload = R"({"actions":[{"type":"move","dx":)" + std::to_string(move_dist(rng)) +
+                            R"(,"dy":)" + std::to_string(move_dist(rng)) + "}]}";
             tick_inputs[t].push_back(std::move(input));
         }
     }
 
     // Warmup — one tick on all instances
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     runtime.tick_all(now);
     runtime.tick_all(now + 33);
 
@@ -178,7 +179,8 @@ PerfResult run_benchmark(std::uint32_t num_instances,
         .total_duration_ms = total_ms,
         .avg_tick_duration_us = (total_ms * 1000.0) / (num_instances * ticks_per_instance),
         .ticks_per_second = (num_instances * ticks_per_instance) / (total_ms / 1000.0),
-        .avg_inputs_per_tick = static_cast<double>(total_inputs) / (num_instances * ticks_per_instance),
+        .avg_inputs_per_tick =
+            static_cast<double>(total_inputs) / (num_instances * ticks_per_instance),
     };
 }
 
@@ -193,7 +195,7 @@ nlohmann::json result_to_json(const PerfResult& r) {
     };
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 int main() {
     nlohmann::json report;
@@ -201,7 +203,10 @@ int main() {
     std::vector<nlohmann::json> results;
 
     // Benchmarks: 2 instances x 300 ticks, 20 x 300, 100 x 100
-    struct BenchSpec { std::uint32_t instances; std::uint32_t ticks; };
+    struct BenchSpec {
+        std::uint32_t instances;
+        std::uint32_t ticks;
+    };
     BenchSpec specs[] = {{2, 300}, {20, 300}, {100, 100}, {500, 50}};
 
     for (const auto& spec : specs) {
@@ -209,17 +214,19 @@ int main() {
         auto j = result_to_json(r);
 
         // Conservative thresholds for CI/dev machines (~30 Hz tick rate)
-        double min_tps = (spec.instances == 2) ? 200.0 :
-                         (spec.instances == 20) ? 500.0 :
-                         (spec.instances == 500) ? 100.0 : 200.0;
+        double min_tps = (spec.instances == 2)     ? 200.0
+                         : (spec.instances == 20)  ? 500.0
+                         : (spec.instances == 500) ? 100.0
+                                                   : 200.0;
         j["passed"] = r.ticks_per_second >= min_tps;
         j["min_ticks_per_second"] = min_tps;
         results.push_back(j);
     }
 
     report["results"] = results;
-    report["all_passed"] = std::all_of(results.begin(), results.end(),
-        [](const nlohmann::json& j) { return j.value("passed", false); });
+    report["all_passed"] = std::all_of(results.begin(), results.end(), [](const nlohmann::json& j) {
+        return j.value("passed", false);
+    });
 
     std::cout << report.dump(2) << std::endl;
     return report["all_passed"] ? 0 : 1;

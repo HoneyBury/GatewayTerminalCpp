@@ -8,13 +8,13 @@
 #include "v2/battle/runtime_components.h"
 #include "v2/ecs/world.h"
 
-using v2::ecs::EntityHandle;
-using v2::ecs::FrameContext;
-using v2::ecs::SimpleWorld;
 using v2::aoi::AoiSystem;
 using v2::aoi::AoiViewComponent;
 using v2::battle::BattleParticipantComponent;
 using v2::battle::PositionComponent;
+using v2::ecs::EntityHandle;
+using v2::ecs::FrameContext;
+using v2::ecs::SimpleWorld;
 
 namespace {
 
@@ -57,7 +57,7 @@ bool ContainsId(const std::vector<v2::ecs::EntityId>& entities, v2::ecs::EntityI
     return std::find(entities.begin(), entities.end(), id) != entities.end();
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ─── Visibility: entities in range ──────────────────────────────────
 
@@ -113,8 +113,8 @@ TEST(V2AoiSystemTest, OfflineParticipantNotIncluded) {
     auto world = std::make_unique<SimpleWorld>();
     world->add_system(std::make_unique<AoiSystem>(1000, 1000, 100, 150));
 
-    auto e1 = CreatePlayer(*world, 50, 50);             // online
-    auto e2 = CreateOfflinePlayer(*world, 100, 100);    // offline
+    auto e1 = CreatePlayer(*world, 50, 50);          // online
+    auto e2 = CreateOfflinePlayer(*world, 100, 100); // offline
 
     Tick(*world);
 

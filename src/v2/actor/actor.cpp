@@ -25,8 +25,7 @@ void Actor::tell_after(const ActorRef& target, Message message, std::size_t disp
     target.tell_after(std::move(message), dispatch_delay);
 }
 
-void Actor::tell_after(const ActorRef& target,
-                       Message message,
+void Actor::tell_after(const ActorRef& target, Message message,
                        std::chrono::steady_clock::duration delay) const {
     if (!target.is_valid()) {
         return;
@@ -36,8 +35,7 @@ void Actor::tell_after(const ActorRef& target,
     target.tell_after(std::move(message), delay);
 }
 
-ScheduleId Actor::schedule_after(const ActorRef& target,
-                                 Message message,
+ScheduleId Actor::schedule_after(const ActorRef& target, Message message,
                                  std::chrono::steady_clock::duration delay) {
     if (!target.is_valid()) {
         return 0;
@@ -49,8 +47,7 @@ ScheduleId Actor::schedule_after(const ActorRef& target,
     return schedule_id;
 }
 
-ScheduleId Actor::schedule_after(const ActorRef& target,
-                                 Message message,
+ScheduleId Actor::schedule_after(const ActorRef& target, Message message,
                                  std::chrono::steady_clock::time_point ready_at) {
     if (!target.is_valid()) {
         return 0;
@@ -62,8 +59,7 @@ ScheduleId Actor::schedule_after(const ActorRef& target,
     return schedule_id;
 }
 
-ScheduleId Actor::schedule_every(const ActorRef& target,
-                                 Message message,
+ScheduleId Actor::schedule_every(const ActorRef& target, Message message,
                                  std::chrono::steady_clock::duration initial_delay,
                                  std::chrono::steady_clock::duration interval) {
     if (!target.is_valid()) {
@@ -76,8 +72,7 @@ ScheduleId Actor::schedule_every(const ActorRef& target,
     return schedule_id;
 }
 
-ScheduleId Actor::schedule_every(const ActorRef& target,
-                                 Message message,
+ScheduleId Actor::schedule_every(const ActorRef& target, Message message,
                                  std::chrono::steady_clock::duration initial_delay,
                                  std::chrono::steady_clock::duration interval,
                                  std::size_t max_repetitions) {
@@ -92,14 +87,12 @@ ScheduleId Actor::schedule_every(const ActorRef& target,
     return schedule_id;
 }
 
-v2::runtime::ScheduleHandle Actor::schedule_owned(const ActorRef& target,
-                                                  Message message,
+v2::runtime::ScheduleHandle Actor::schedule_owned(const ActorRef& target, Message message,
                                                   std::chrono::steady_clock::duration interval) {
     return schedule_owned(target, std::move(message), interval, interval);
 }
 
-v2::runtime::ScheduleHandle Actor::schedule_owned(const ActorRef& target,
-                                                  Message message,
+v2::runtime::ScheduleHandle Actor::schedule_owned(const ActorRef& target, Message message,
                                                   std::chrono::steady_clock::duration initial_delay,
                                                   std::chrono::steady_clock::duration interval) {
     if (!target.is_valid()) {
@@ -142,4 +135,4 @@ void Actor::cancel_all_owned_schedules() {
     owned_schedules_.clear();
 }
 
-}  // namespace v2::actor
+} // namespace v2::actor

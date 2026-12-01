@@ -9,7 +9,7 @@
 namespace v2::room {
 
 class RoomBackendService {
-public:
+  public:
     explicit RoomBackendService(std::uint16_t port);
     RoomBackendService(std::uint16_t port, std::uint32_t battle_max_frames);
     RoomBackendService(std::uint16_t port, std::uint32_t battle_max_frames,
@@ -21,9 +21,9 @@ public:
     [[nodiscard]] std::uint16_t local_port() const;
     void set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config);
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::room
+} // namespace v2::room

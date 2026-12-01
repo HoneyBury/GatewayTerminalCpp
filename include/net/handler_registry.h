@@ -10,7 +10,7 @@ namespace net {
 
 // Convenience helper for services to declare and register handlers in bulk.
 class HandlerRegistry {
-public:
+  public:
     using Handler = MessageDispatcher::Handler;
 
     HandlerRegistry& add(std::uint16_t message_id, Handler handler) {
@@ -24,7 +24,7 @@ public:
         }
     }
 
-private:
+  private:
     struct Entry {
         std::uint16_t message_id;
         Handler handler;
@@ -32,4 +32,4 @@ private:
     std::vector<Entry> entries_;
 };
 
-}  // namespace net
+} // namespace net

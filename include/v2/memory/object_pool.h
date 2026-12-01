@@ -7,9 +7,8 @@
 
 namespace v2::memory {
 
-template <typename T, std::size_t BlockSize = 256>
-class ObjectPool {
-public:
+template <typename T, std::size_t BlockSize = 256> class ObjectPool {
+  public:
     explicit ObjectPool(std::size_t max_blocks = 0) : max_blocks_(max_blocks) {}
     ~ObjectPool();
 
@@ -28,17 +27,20 @@ public:
 
     [[nodiscard]] std::size_t total_allocated() const noexcept;
 
-    [[nodiscard]] std::size_t exhausted_count() const noexcept { return exhausted_count_; }
+    [[nodiscard]] std::size_t exhausted_count() const noexcept {
+        return exhausted_count_;
+    }
 
-    [[nodiscard]] std::size_t max_blocks() const noexcept { return max_blocks_; }
+    [[nodiscard]] std::size_t max_blocks() const noexcept {
+        return max_blocks_;
+    }
 
-private:
+  private:
     struct Node {
         Node* next;
     };
 
-    static_assert(sizeof(T) >= sizeof(Node),
-                  "ObjectPool requires T to be at least pointer-sized");
+    static_assert(sizeof(T) >= sizeof(Node), "ObjectPool requires T to be at least pointer-sized");
 
     void allocate_block();
 
@@ -55,15 +57,13 @@ private:
 // Implementation
 // -----------------------------------------------------------------------
 
-template <typename T, std::size_t BlockSize>
-ObjectPool<T, BlockSize>::~ObjectPool() {
+template <typename T, std::size_t BlockSize> ObjectPool<T, BlockSize>::~ObjectPool() {
     for (auto* block : blocks_) {
         ::operator delete(block);
     }
 }
 
-template <typename T, std::size_t BlockSize>
-T* ObjectPool<T, BlockSize>::acquire() {
+template <typename T, std::size_t BlockSize> T* ObjectPool<T, BlockSize>::acquire() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!free_list_) {
         if (max_blocks_ > 0 && blocks_.size() >= max_blocks_) {
@@ -92,8 +92,7 @@ void ObjectPool<T, BlockSize>::release(T* ptr) noexcept {
     ++available_;
 }
 
-template <typename T, std::size_t BlockSize>
-void ObjectPool<T, BlockSize>::prefill(std::size_t n) {
+template <typename T, std::size_t BlockSize> void ObjectPool<T, BlockSize>::prefill(std::size_t n) {
     std::lock_guard<std::mutex> lock(mutex_);
     while (available_ < n) {
         allocate_block();
@@ -112,8 +111,7 @@ std::size_t ObjectPool<T, BlockSize>::total_allocated() const noexcept {
     return total_allocated_;
 }
 
-template <typename T, std::size_t BlockSize>
-void ObjectPool<T, BlockSize>::allocate_block() {
+template <typename T, std::size_t BlockSize> void ObjectPool<T, BlockSize>::allocate_block() {
     // Caller must hold mutex_.
     auto* block = static_cast<T*>(::operator new(sizeof(T) * BlockSize));
     blocks_.push_back(block);
@@ -127,4 +125,4 @@ void ObjectPool<T, BlockSize>::allocate_block() {
     total_allocated_ += BlockSize;
 }
 
-}  // namespace v2::memory
+} // namespace v2::memory

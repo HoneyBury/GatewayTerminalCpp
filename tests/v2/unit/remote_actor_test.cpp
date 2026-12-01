@@ -7,22 +7,22 @@
 #include <vector>
 
 #include "v2/runtime/actor_system.h"
-#include "v3/cluster/remote_actor.h"
 #include "v3/cluster/consistent_hash.h"
+#include "v3/cluster/remote_actor.h"
 
 using namespace v3::cluster;
 
 // ─── RemoteActorRef ──────────────────────────────────────────────────────
 
 TEST(RemoteActorTest, LocalRefIsLocal) {
-    NodeId node{.host="10.0.0.1", .node_name="node-1"};
+    NodeId node{.host = "10.0.0.1", .node_name = "node-1"};
     RemoteActorRef ref(v2::actor::ActorRef{}, node);
     EXPECT_TRUE(ref.is_local());
     EXPECT_EQ(ref.node().node_name, "node-1");
 }
 
 TEST(RemoteActorTest, RemoteRefIsNotLocal) {
-    NodeId node{.host="10.0.0.2", .node_name="node-2"};
+    NodeId node{.host = "10.0.0.2", .node_name = "node-2"};
     auto ref = RemoteActorRef::remote(42, node);
     EXPECT_FALSE(ref.is_local());
     EXPECT_EQ(ref.remote_id(), 42U);
@@ -64,7 +64,7 @@ TEST(RemoteActorTest, DeserializeRejectsTruncatedEnvelope) {
 
 TEST(ActorLocationTest, RegisterAndLocate) {
     ActorLocationRegistry registry;
-    NodeId node{.host="10.0.0.1", .node_name="node-1"};
+    NodeId node{.host = "10.0.0.1", .node_name = "node-1"};
     registry.register_actor(100, node);
     EXPECT_EQ(registry.actor_count(), 1U);
 
@@ -75,8 +75,8 @@ TEST(ActorLocationTest, RegisterAndLocate) {
 
 TEST(ActorLocationTest, RelocateMovesActor) {
     ActorLocationRegistry registry;
-    NodeId n1{.host="10.0.0.1", .node_name="node-1"};
-    NodeId n2{.host="10.0.0.2", .node_name="node-2"};
+    NodeId n1{.host = "10.0.0.1", .node_name = "node-1"};
+    NodeId n2{.host = "10.0.0.2", .node_name = "node-2"};
 
     registry.register_actor(200, n1);
     registry.relocate(200, n2);
@@ -88,7 +88,7 @@ TEST(ActorLocationTest, RelocateMovesActor) {
 
 TEST(ActorLocationTest, UnregisterRemovesActor) {
     ActorLocationRegistry registry;
-    NodeId node{.host="10.0.0.1", .node_name="node-1"};
+    NodeId node{.host = "10.0.0.1", .node_name = "node-1"};
     registry.register_actor(300, node);
     registry.unregister_actor(300);
     EXPECT_FALSE(registry.locate(300).has_value());
@@ -97,8 +97,8 @@ TEST(ActorLocationTest, UnregisterRemovesActor) {
 
 TEST(ActorLocationTest, ActorsOnNodeCount) {
     ActorLocationRegistry registry;
-    NodeId n1{.host="10.0.0.1", .node_name="node-1"};
-    NodeId n2{.host="10.0.0.2", .node_name="node-2"};
+    NodeId n1{.host = "10.0.0.1", .node_name = "node-1"};
+    NodeId n2{.host = "10.0.0.2", .node_name = "node-2"};
 
     registry.register_actor(1, n1);
     registry.register_actor(2, n1);
@@ -135,7 +135,7 @@ TEST(ConsistentHashTest, LookupDistributesKeysAcrossNodes) {
     }
 
     // Each node should get roughly 1/3 of keys (± reasonable margin)
-    EXPECT_GE(counts.size(), 2U);  // at least 2 nodes got keys
+    EXPECT_GE(counts.size(), 2U); // at least 2 nodes got keys
     for (auto& [node, count] : counts) {
         EXPECT_GT(count, 100) << node << " has too few keys";
         EXPECT_LT(count, 600) << node << " has too many keys";
@@ -145,10 +145,10 @@ TEST(ConsistentHashTest, LookupDistributesKeysAcrossNodes) {
 TEST(ConsistentHashTest, VirtualNodeCount) {
     ConsistentHashRing ring(ConsistentHashRing::Config{.virtual_nodes = 100});
     ring.add_node("node-a");
-    EXPECT_EQ(ring.size(), 100U);  // 100 virtual nodes
+    EXPECT_EQ(ring.size(), 100U); // 100 virtual nodes
 
     ring.add_node("node-b");
-    EXPECT_EQ(ring.size(), 200U);  // 200 virtual nodes total
+    EXPECT_EQ(ring.size(), 200U); // 200 virtual nodes total
 }
 
 TEST(ConsistentHashTest, RemoveNodeCleansVirtualNodes) {
@@ -178,7 +178,7 @@ TEST(ConsistentHashTest, LookupNReturnsReplicas) {
 
     auto replicas = ring.lookup_n("battle_0001", 2);
     ASSERT_EQ(replicas.size(), 2U);
-    EXPECT_NE(replicas[0], replicas[1]);  // different nodes
+    EXPECT_NE(replicas[0], replicas[1]); // different nodes
 }
 
 // ─── ShardRouter ─────────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ TEST(ShardRouterTest, RoomAndBattleRouting) {
 
     auto r1 = router.route_room("room_alpha");
     auto r2 = router.route_room("room_alpha");
-    EXPECT_EQ(r1, r2);  // same room always same node
+    EXPECT_EQ(r1, r2); // same room always same node
 
     auto b1 = router.route_battle("battle_001");
     EXPECT_FALSE(b1.empty());
@@ -200,7 +200,7 @@ TEST(ShardRouterTest, AddRemoveBackend) {
     ShardRouter router;
     router.add_backend("b1");
     router.add_backend("b2");
-    EXPECT_EQ(router.room_ring().size(), 300U);  // 2 × 150 virtual nodes
+    EXPECT_EQ(router.room_ring().size(), 300U); // 2 × 150 virtual nodes
 
     router.remove_backend("b1");
     EXPECT_EQ(router.room_ring().size(), 150U);
@@ -212,9 +212,8 @@ namespace {
 
 /// Test actor that records string payloads from received messages.
 class TellTestActor final : public v2::actor::Actor {
-public:
-    explicit TellTestActor(std::vector<std::string>& received)
-        : received_(received) {}
+  public:
+    explicit TellTestActor(std::vector<std::string>& received) : received_(received) {}
 
     void on_message(v2::actor::Message&& message) override {
         if (const auto* text = std::get_if<std::string>(&message.payload)) {
@@ -222,17 +221,16 @@ public:
         }
     }
 
-private:
+  private:
     std::vector<std::string>& received_;
 };
 
-}  // anonymous namespace
+} // anonymous namespace
 
 TEST(RemoteActorTest, TellLocalDeliversToLocalRef) {
     std::vector<std::string> received;
     v2::runtime::ActorSystem actor_system;
-    auto actor_ref = actor_system.create_actor(
-        std::make_unique<TellTestActor>(received));
+    auto actor_ref = actor_system.create_actor(std::make_unique<TellTestActor>(received));
 
     NodeId node{.host = "127.0.0.1", .node_name = "local-node"};
     RemoteActorRef remote_ref(actor_ref, node);
@@ -268,12 +266,11 @@ TEST(RemoteActorTest, TellRemoteWithTransportRoutes) {
     NodeId captured_node;
     std::string captured_data;
 
-    transport.set_sender(
-        [&](const NodeId& node, const std::string& data) -> bool {
-            captured_node = node;
-            captured_data = data;
-            return true;
-        });
+    transport.set_sender([&](const NodeId& node, const std::string& data) -> bool {
+        captured_node = node;
+        captured_data = data;
+        return true;
+    });
 
     RemoteActorRef::set_default_transport(&transport);
 

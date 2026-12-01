@@ -22,7 +22,7 @@ struct ServiceInstance {
 };
 
 class ServiceRegistry {
-public:
+  public:
     void register_instance(ServiceInstance instance) {
         std::unique_lock lock(mutex_);
         instances_.push_back(std::move(instance));
@@ -59,9 +59,9 @@ public:
         return instances_.size();
     }
 
-private:
+  private:
     mutable std::shared_mutex mutex_;
     std::vector<ServiceInstance> instances_;
 };
 
-}  // namespace net
+} // namespace net

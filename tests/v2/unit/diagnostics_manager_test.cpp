@@ -51,26 +51,23 @@ TEST(DiagnosticsManagerTest, BackendMetricsFlowThrough) {
     ASSERT_EQ(snap.backends.size(), 3u);
 
     // Login
-    auto login_it =
-        std::find_if(snap.backends.begin(), snap.backends.end(),
-                     [](const BackendEntry& e) { return e.service_name == "login"; });
+    auto login_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                 [](const BackendEntry& e) { return e.service_name == "login"; });
     ASSERT_NE(login_it, snap.backends.end());
     EXPECT_EQ(login_it->metrics.total_requests, 1u);
     EXPECT_EQ(login_it->metrics.total_successes, 1u);
     EXPECT_EQ(login_it->metrics.total_timeouts, 0u);
 
     // Room
-    auto room_it =
-        std::find_if(snap.backends.begin(), snap.backends.end(),
-                     [](const BackendEntry& e) { return e.service_name == "room"; });
+    auto room_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                [](const BackendEntry& e) { return e.service_name == "room"; });
     ASSERT_NE(room_it, snap.backends.end());
     EXPECT_EQ(room_it->metrics.total_requests, 1u);
     EXPECT_EQ(room_it->metrics.total_timeouts, 1u);
 
     // Battle
-    auto battle_it = std::find_if(
-        snap.backends.begin(), snap.backends.end(),
-        [](const BackendEntry& e) { return e.service_name == "battle"; });
+    auto battle_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                  [](const BackendEntry& e) { return e.service_name == "battle"; });
     ASSERT_NE(battle_it, snap.backends.end());
     EXPECT_EQ(battle_it->metrics.total_unavailable, 1u);
     EXPECT_EQ(battle_it->metrics.total_errors, 1u);
@@ -85,19 +82,15 @@ TEST(DiagnosticsManagerTest, ServiceRegistryFlowThrough) {
     auto registry = std::make_shared<v2::service::ServiceRegistry>();
 
     // Register backends and trigger heartbeats so they are healthy
-    registry->register_instance(v2::service::ServiceId::kLogin, "192.168.1.10",
-                                8081);
+    registry->register_instance(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
     registry->heartbeat(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
 
-    registry->register_instance(v2::service::ServiceId::kRoom, "192.168.1.20",
-                                8082);
+    registry->register_instance(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
     registry->heartbeat(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
 
     // Mark Battle as unhealthy
-    registry->register_instance(v2::service::ServiceId::kBattle, "192.168.1.30",
-                                8083);
-    registry->mark_unhealthy(v2::service::ServiceId::kBattle, "192.168.1.30",
-                             8083);
+    registry->register_instance(v2::service::ServiceId::kBattle, "192.168.1.30", 8083);
+    registry->mark_unhealthy(v2::service::ServiceId::kBattle, "192.168.1.30", 8083);
 
     // Ensure Login has a metric entry so it appears in backends
     metrics->record_request(v2::service::ServiceId::kLogin);
@@ -113,26 +106,23 @@ TEST(DiagnosticsManagerTest, ServiceRegistryFlowThrough) {
     ASSERT_EQ(snap.backends.size(), 3u);
 
     // Login should be healthy with 1 healthy instance
-    auto login_it =
-        std::find_if(snap.backends.begin(), snap.backends.end(),
-                     [](const BackendEntry& e) { return e.service_name == "login"; });
+    auto login_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                 [](const BackendEntry& e) { return e.service_name == "login"; });
     ASSERT_NE(login_it, snap.backends.end());
     EXPECT_TRUE(login_it->healthy);
     EXPECT_EQ(login_it->healthy_instances, 1u);
     EXPECT_EQ(login_it->unhealthy_instances, 0u);
 
     // Room should be healthy
-    auto room_it =
-        std::find_if(snap.backends.begin(), snap.backends.end(),
-                     [](const BackendEntry& e) { return e.service_name == "room"; });
+    auto room_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                [](const BackendEntry& e) { return e.service_name == "room"; });
     ASSERT_NE(room_it, snap.backends.end());
     EXPECT_TRUE(room_it->healthy);
     EXPECT_EQ(room_it->healthy_instances, 1u);
 
     // Battle should be unhealthy
-    auto battle_it = std::find_if(
-        snap.backends.begin(), snap.backends.end(),
-        [](const BackendEntry& e) { return e.service_name == "battle"; });
+    auto battle_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                  [](const BackendEntry& e) { return e.service_name == "battle"; });
     ASSERT_NE(battle_it, snap.backends.end());
     EXPECT_FALSE(battle_it->healthy);
     EXPECT_EQ(battle_it->healthy_instances, 0u);
@@ -278,15 +268,12 @@ TEST(DiagnosticsManagerTest, OverallHealthyFalseWhenBackendUnhealthy) {
     auto registry = std::make_shared<v2::service::ServiceRegistry>();
 
     // Register a login backend and keep it healthy
-    registry->register_instance(v2::service::ServiceId::kLogin, "192.168.1.10",
-                                8081);
+    registry->register_instance(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
     registry->heartbeat(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
 
     // Register and mark a room backend as unhealthy
-    registry->register_instance(v2::service::ServiceId::kRoom, "192.168.1.20",
-                                8082);
-    registry->mark_unhealthy(v2::service::ServiceId::kRoom, "192.168.1.20",
-                             8082);
+    registry->register_instance(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
+    registry->mark_unhealthy(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
 
     // Ensure both have metrics
     metrics->record_request(v2::service::ServiceId::kLogin);
@@ -302,15 +289,13 @@ TEST(DiagnosticsManagerTest, OverallHealthyFalseWhenBackendUnhealthy) {
     EXPECT_FALSE(snap.summary.overall_healthy);
 
     // Verify individual backend health
-    auto login_it =
-        std::find_if(snap.backends.begin(), snap.backends.end(),
-                     [](const BackendEntry& e) { return e.service_name == "login"; });
+    auto login_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                 [](const BackendEntry& e) { return e.service_name == "login"; });
     ASSERT_NE(login_it, snap.backends.end());
     EXPECT_TRUE(login_it->healthy);
 
-    auto room_it =
-        std::find_if(snap.backends.begin(), snap.backends.end(),
-                     [](const BackendEntry& e) { return e.service_name == "room"; });
+    auto room_it = std::find_if(snap.backends.begin(), snap.backends.end(),
+                                [](const BackendEntry& e) { return e.service_name == "room"; });
     ASSERT_NE(room_it, snap.backends.end());
     EXPECT_FALSE(room_it->healthy);
 }
@@ -377,5 +362,5 @@ TEST(DiagnosticsManagerTest, ToJsonNoBackendsIsValid) {
     EXPECT_NE(json.find("\"io_cores\":["), std::string::npos);
 }
 
-}  // namespace
-}  // namespace v2::diagnostics
+} // namespace
+} // namespace v2::diagnostics

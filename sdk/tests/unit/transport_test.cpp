@@ -1,9 +1,9 @@
 // SDK v4.2.1 C3: Transport abstraction + ConnectionPool tests.
-#include <gtest/gtest.h>
 #include "boost_gateway/sdk/transport/transport.h"
+#include <gtest/gtest.h>
 
-#include <boost/asio.hpp>
 #include <atomic>
+#include <boost/asio.hpp>
 #include <future>
 #include <memory>
 #include <thread>
@@ -18,7 +18,7 @@ TEST(TransportTest, ConnectFailsGracefully) {
     EXPECT_FALSE(t->is_connected());
     EXPECT_FALSE(t->connect("127.0.0.1", 1, 100ms));
     EXPECT_FALSE(t->is_connected());
-    t->disconnect();  // safe to disconnect unconnected
+    t->disconnect(); // safe to disconnect unconnected
 }
 
 TEST(TransportTest, SendFailsWhenDisconnected) {
@@ -35,8 +35,7 @@ TEST(TransportTest, ReceiveEmptyWhenDisconnected) {
 
 TEST(TransportTest, ConnectedTransportMayBeDestroyedWithoutExplicitDisconnect) {
     boost::asio::io_context io;
-    boost::asio::ip::tcp::acceptor acceptor(
-        io, {boost::asio::ip::tcp::v4(), 0});
+    boost::asio::ip::tcp::acceptor acceptor(io, {boost::asio::ip::tcp::v4(), 0});
     std::thread server([&] {
         boost::asio::ip::tcp::socket socket(io);
         acceptor.accept(socket);
@@ -51,8 +50,7 @@ TEST(TransportTest, ConnectedTransportMayBeDestroyedWithoutExplicitDisconnect) {
 
 TEST(TransportTest, AsyncReceiveCallbackMayDestroyTransport) {
     boost::asio::io_context io;
-    boost::asio::ip::tcp::acceptor acceptor(
-        io, {boost::asio::ip::tcp::v4(), 0});
+    boost::asio::ip::tcp::acceptor acceptor(io, {boost::asio::ip::tcp::v4(), 0});
     std::promise<void> send_data;
     auto send_future = send_data.get_future();
     std::thread server([&] {
@@ -84,16 +82,14 @@ TEST(TransportTest, AsyncReceiveCallbackMayDestroyTransport) {
 
 TEST(TransportTest, DestructionCancelsInflightAsyncConnectWithoutCallback) {
     boost::asio::io_context io;
-    boost::asio::ip::tcp::acceptor unused_port(io,
-                                                {boost::asio::ip::tcp::v4(), 0});
+    boost::asio::ip::tcp::acceptor unused_port(io, {boost::asio::ip::tcp::v4(), 0});
     const auto port = unused_port.local_endpoint().port();
     unused_port.close();
     std::atomic<bool> callback_called{false};
     const auto started = std::chrono::steady_clock::now();
     {
         auto transport = make_tcp_transport();
-        transport->async_connect("127.0.0.1", port,
-                                 [&](bool) { callback_called = true; });
+        transport->async_connect("127.0.0.1", port, [&](bool) { callback_called = true; });
         std::this_thread::sleep_for(50ms);
     }
     EXPECT_FALSE(callback_called);
@@ -170,7 +166,7 @@ TEST(ConnectionPoolTest, RespectsMaxConnections) {
 
     auto* c = pool.acquire();
     EXPECT_NE(c, nullptr);
-    EXPECT_EQ(c, a);  // should get the released transport back
+    EXPECT_EQ(c, a); // should get the released transport back
 
     releaser.join();
     pool.release(c);

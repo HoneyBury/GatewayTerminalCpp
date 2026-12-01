@@ -12,7 +12,7 @@
 namespace v2::config {
 
 class ConfigWatcher {
-public:
+  public:
     using ReloadCallback = std::function<void()>;
 
     ConfigWatcher(std::filesystem::path path, ReloadCallback on_reload);
@@ -26,7 +26,7 @@ public:
     void start(std::chrono::milliseconds interval = std::chrono::milliseconds(5000));
     void stop();
 
-private:
+  private:
     void arm_timer();
     void check_and_reload();
 
@@ -40,4 +40,4 @@ private:
     bool running_ = false;
 };
 
-}  // namespace v2::config
+} // namespace v2::config

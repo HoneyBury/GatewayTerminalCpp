@@ -27,14 +27,12 @@ namespace {
 std::pair<std::string, std::vector<std::string>> long_running_process() {
     // sleep 9999
     return {"/bin/sh", {"-c", "sleep 9999"}};
-
 }
 
 // Returns (executable, {args}) for a process that exits immediately
 // with a non-zero exit code.
 std::pair<std::string, std::vector<std::string>> failing_process() {
     return {"/bin/sh", {"-c", "exit 42"}};
-
 }
 
 // Wait for process state to settle (e.g., for crash detection).
@@ -42,12 +40,12 @@ void settle(std::chrono::milliseconds duration = std::chrono::milliseconds(500))
     std::this_thread::sleep_for(duration);
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ─── ProcessSupervisorTest fixture ─────────────────────────────────
 
 class ProcessSupervisorTest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
         // Nothing special needed.
     }
@@ -69,8 +67,8 @@ TEST_F(ProcessSupervisorTest, StartAndStopChild) {
     config.executable = exe;
     config.args = args;
     config.restart_delay_ms = 1000;
-    config.max_restarts = 0;       // don't restart for this test
-    config.health_check_port = 0;  // skip TCP health check
+    config.max_restarts = 0;      // don't restart for this test
+    config.health_check_port = 0; // skip TCP health check
 
     supervisor.add_process(config);
 
@@ -97,11 +95,10 @@ TEST_F(ProcessSupervisorTest, CrashAndAutoRestart) {
 
     std::atomic<int> crash_count{0};
     std::string last_crashed_name;
-    supervisor.set_crash_callback(
-        [&](const std::string& name, int /*exit_code*/) {
-            crash_count.fetch_add(1);
-            last_crashed_name = name;
-        });
+    supervisor.set_crash_callback([&](const std::string& name, int /*exit_code*/) {
+        crash_count.fetch_add(1);
+        last_crashed_name = name;
+    });
 
     // Use a process that exits immediately with an error.
     const auto [exe, args] = failing_process();
@@ -110,8 +107,8 @@ TEST_F(ProcessSupervisorTest, CrashAndAutoRestart) {
     config.name = "crasher";
     config.executable = exe;
     config.args = args;
-    config.restart_delay_ms = 300;   // fast restart for testing
-    config.max_restarts = 3;          // allow restarts
+    config.restart_delay_ms = 300; // fast restart for testing
+    config.max_restarts = 3;       // allow restarts
     config.health_check_port = 0;
 
     supervisor.add_process(config);
@@ -144,9 +141,7 @@ TEST_F(ProcessSupervisorTest, MaxRestartsEnforcement) {
 
     std::atomic<int> crash_count{0};
     supervisor.set_crash_callback(
-        [&](const std::string& /*name*/, int /*exit_code*/) {
-            crash_count.fetch_add(1);
-        });
+        [&](const std::string& /*name*/, int /*exit_code*/) { crash_count.fetch_add(1); });
 
     // Use a process that exits immediately.
     const auto [exe, args] = failing_process();
@@ -156,7 +151,7 @@ TEST_F(ProcessSupervisorTest, MaxRestartsEnforcement) {
     config.executable = exe;
     config.args = args;
     config.restart_delay_ms = 200;
-    config.max_restarts = 2;         // only 2 restarts allowed
+    config.max_restarts = 2; // only 2 restarts allowed
     config.health_check_port = 0;
 
     supervisor.add_process(config);

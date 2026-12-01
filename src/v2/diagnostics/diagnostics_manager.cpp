@@ -17,37 +17,36 @@ std::string json_escape(const std::string& s) {
     out.reserve(s.size() + 2);
     for (auto ch : s) {
         switch (ch) {
-            case '"':
-                out += "\\\"";
-                break;
-            case '\\':
-                out += "\\\\";
-                break;
-            case '\b':
-                out += "\\b";
-                break;
-            case '\f':
-                out += "\\f";
-                break;
-            case '\n':
-                out += "\\n";
-                break;
-            case '\r':
-                out += "\\r";
-                break;
-            case '\t':
-                out += "\\t";
-                break;
-            default:
-                if (static_cast<unsigned char>(ch) < 0x20) {
-                    char buf[8];
-                    snprintf(buf, sizeof(buf), "\\u%04x",
-                             static_cast<unsigned>(ch));
-                    out += buf;
-                } else {
-                    out += ch;
-                }
-                break;
+        case '"':
+            out += "\\\"";
+            break;
+        case '\\':
+            out += "\\\\";
+            break;
+        case '\b':
+            out += "\\b";
+            break;
+        case '\f':
+            out += "\\f";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            if (static_cast<unsigned char>(ch) < 0x20) {
+                char buf[8];
+                snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(ch));
+                out += buf;
+            } else {
+                out += ch;
+            }
+            break;
         }
     }
     return out;
@@ -56,8 +55,7 @@ std::string json_escape(const std::string& s) {
 std::string json_uint64(std::uint64_t v) {
     // Use a simple approach: format as unsigned long long.
     char buf[32];
-    snprintf(buf, sizeof(buf), "%llu",
-             static_cast<unsigned long long>(v));
+    snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(v));
     return buf;
 }
 
@@ -67,7 +65,9 @@ std::string json_size_t(std::size_t v) {
     return buf;
 }
 
-std::string json_bool(bool v) { return v ? "true" : "false"; }
+std::string json_bool(bool v) {
+    return v ? "true" : "false";
+}
 
 // ── JSON helpers for snapshot types ────────────────────
 
@@ -83,20 +83,17 @@ std::string metrics_to_json(const v2::gateway::BackendMetricsSnapshot& m) {
            ",\"total_latency_us\":" + json_uint64(m.total_latency_us) +
            ",\"latency_sample_count\":" + json_uint64(m.latency_sample_count) +
            ",\"avg_latency_us\":" +
-           json_uint64(m.latency_sample_count > 0
-                           ? m.total_latency_us / m.latency_sample_count
-                           : 0) +
+           json_uint64(m.latency_sample_count > 0 ? m.total_latency_us / m.latency_sample_count
+                                                  : 0) +
            ",\"p50_latency_us\":" +
            json_uint64(v2::gateway::backend_latency_percentile_us(m, 0.50)) +
            ",\"p90_latency_us\":" +
            json_uint64(v2::gateway::backend_latency_percentile_us(m, 0.90)) +
            ",\"p99_latency_us\":" +
-           json_uint64(v2::gateway::backend_latency_percentile_us(m, 0.99)) +
-           "}";
+           json_uint64(v2::gateway::backend_latency_percentile_us(m, 0.99)) + "}";
 }
 
-std::string dispatch_stats_to_json(
-    const v2::gateway::GatewayServerShadowBridge::DispatchStats& d) {
+std::string dispatch_stats_to_json(const v2::gateway::GatewayServerShadowBridge::DispatchStats& d) {
     return "{"
            "\"mirrored_packets\":" +
            json_uint64(d.mirrored_packets) +
@@ -105,32 +102,27 @@ std::string dispatch_stats_to_json(
            ",\"inline_writes\":" + json_uint64(d.inline_writes) + "}";
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ── DiagnosticsManager implementation ──────────────────
 
-void DiagnosticsManager::set_backend_metrics(
-    std::shared_ptr<v2::gateway::BackendMetrics> m) {
+void DiagnosticsManager::set_backend_metrics(std::shared_ptr<v2::gateway::BackendMetrics> m) {
     backend_metrics_ = std::move(m);
 }
 
-void DiagnosticsManager::set_service_registry(
-    std::shared_ptr<v2::service::ServiceRegistry> r) {
+void DiagnosticsManager::set_service_registry(std::shared_ptr<v2::service::ServiceRegistry> r) {
     service_registry_ = std::move(r);
 }
 
-void DiagnosticsManager::set_io_core_provider(
-    std::function<std::vector<IoCoreEntry>()> provider) {
+void DiagnosticsManager::set_io_core_provider(std::function<std::vector<IoCoreEntry>()> provider) {
     io_core_provider_ = std::move(provider);
 }
 
-void DiagnosticsManager::set_shadow_bridge_provider(
-    std::function<ShadowBridgeEntry()> provider) {
+void DiagnosticsManager::set_shadow_bridge_provider(std::function<ShadowBridgeEntry()> provider) {
     shadow_bridge_provider_ = std::move(provider);
 }
 
-void DiagnosticsManager::wire_from_demo_server(
-    const v2::gateway::DemoServerDiagnostics& diag) {
+void DiagnosticsManager::wire_from_demo_server(const v2::gateway::DemoServerDiagnostics& diag) {
     // Convert io_cores from DemoServerIoCoreSnapshot to IoCoreEntry
     std::vector<IoCoreEntry> cores;
     cores.reserve(diag.io_cores.size());
@@ -152,7 +144,7 @@ void DiagnosticsManager::wire_from_demo_server(
     // Note: this is a one-time snapshot, not a live connection.
     // We store the metrics as a provider lambda that returns the entries.
     auto snapshot_backends = diag.backend_metrics;
-    (void)snapshot_backends;  // consumed below via service_registry integration
+    (void)snapshot_backends; // consumed below via service_registry integration
 }
 
 void DiagnosticsManager::wire_from_shadow_bridge(
@@ -246,16 +238,12 @@ std::string DiagnosticsManager::to_text(const DiagnosticsSnapshot& snap) const {
     std::ostringstream os;
 
     os << "--- System Summary ---\n";
-    os << "overall_healthy: " << (snap.summary.overall_healthy ? "true" : "false")
-       << "\n";
+    os << "overall_healthy: " << (snap.summary.overall_healthy ? "true" : "false") << "\n";
     os << "total_active_sessions: " << snap.summary.total_active_sessions << "\n";
-    os << "total_accepted_sessions: " << snap.summary.total_accepted_sessions
-       << "\n";
-    os << "total_outbound_dispatches: " << snap.summary.total_outbound_dispatches
-       << "\n";
+    os << "total_accepted_sessions: " << snap.summary.total_accepted_sessions << "\n";
+    os << "total_outbound_dispatches: " << snap.summary.total_outbound_dispatches << "\n";
     os << "io_core_count: " << snap.summary.io_core_count << "\n";
-    os << "registered_backend_count: " << snap.summary.registered_backend_count
-       << "\n";
+    os << "registered_backend_count: " << snap.summary.registered_backend_count << "\n";
     os << "healthy_backend_count: " << snap.summary.healthy_backend_count << "\n";
     os << "messages_per_second: " << snap.summary.messages_per_second << "\n";
 
@@ -268,23 +256,17 @@ std::string DiagnosticsManager::to_text(const DiagnosticsSnapshot& snap) const {
             os << "  healthy: " << (b.healthy ? "true" : "false") << "\n";
             os << "  healthy_instances: " << b.healthy_instances << "\n";
             os << "  unhealthy_instances: " << b.unhealthy_instances << "\n";
-            os << "  metrics(total_requests): " << b.metrics.total_requests
-               << "\n";
-            os << "  metrics(total_successes): " << b.metrics.total_successes
-               << "\n";
-            os << "  metrics(total_timeouts): " << b.metrics.total_timeouts
-               << "\n";
-            os << "  metrics(total_unavailable): " << b.metrics.total_unavailable
-               << "\n";
+            os << "  metrics(total_requests): " << b.metrics.total_requests << "\n";
+            os << "  metrics(total_successes): " << b.metrics.total_successes << "\n";
+            os << "  metrics(total_timeouts): " << b.metrics.total_timeouts << "\n";
+            os << "  metrics(total_unavailable): " << b.metrics.total_unavailable << "\n";
             os << "  metrics(total_errors): " << b.metrics.total_errors << "\n";
             os << "  metrics(total_degraded): " << b.metrics.total_degraded << "\n";
             os << "  metrics(total_latency_us): " << b.metrics.total_latency_us << "\n";
-            os << "  metrics(latency_sample_count): "
-               << b.metrics.latency_sample_count << "\n";
+            os << "  metrics(latency_sample_count): " << b.metrics.latency_sample_count << "\n";
             if (b.metrics.latency_sample_count > 0) {
                 os << "  metrics(avg_latency_us): "
-                   << (b.metrics.total_latency_us / b.metrics.latency_sample_count)
-                   << "\n";
+                   << (b.metrics.total_latency_us / b.metrics.latency_sample_count) << "\n";
             }
         }
     }
@@ -295,24 +277,22 @@ std::string DiagnosticsManager::to_text(const DiagnosticsSnapshot& snap) const {
     } else {
         for (const auto& c : snap.io_cores) {
             os << "core[" << c.core_id << "]: active=" << c.active_sessions
-               << " accepted=" << c.accepted_sessions
-               << " dispatched=" << c.outbound_dispatches << "\n";
+               << " accepted=" << c.accepted_sessions << " dispatched=" << c.outbound_dispatches
+               << "\n";
         }
     }
 
     os << "\n--- Shadow Bridge ---\n";
     os << "enabled: " << (snap.shadow_bridge.enabled ? "true" : "false") << "\n";
-    os << "emit_responses: " << (snap.shadow_bridge.emit_responses ? "true"
-                                                                   : "false")
+    os << "emit_responses: " << (snap.shadow_bridge.emit_responses ? "true" : "false") << "\n";
+    os << "dispatch_stats(mirrored_packets): " << snap.shadow_bridge.dispatch_stats.mirrored_packets
        << "\n";
-    os << "dispatch_stats(mirrored_packets): "
-       << snap.shadow_bridge.dispatch_stats.mirrored_packets << "\n";
-    os << "dispatch_stats(emitted_writes): "
-       << snap.shadow_bridge.dispatch_stats.emitted_writes << "\n";
-    os << "dispatch_stats(scheduled_writes): "
-       << snap.shadow_bridge.dispatch_stats.scheduled_writes << "\n";
-    os << "dispatch_stats(inline_writes): "
-       << snap.shadow_bridge.dispatch_stats.inline_writes << "\n";
+    os << "dispatch_stats(emitted_writes): " << snap.shadow_bridge.dispatch_stats.emitted_writes
+       << "\n";
+    os << "dispatch_stats(scheduled_writes): " << snap.shadow_bridge.dispatch_stats.scheduled_writes
+       << "\n";
+    os << "dispatch_stats(inline_writes): " << snap.shadow_bridge.dispatch_stats.inline_writes
+       << "\n";
     os << "tracked_sessions: " << snap.shadow_bridge.tracked_sessions << "\n";
     os << "active_sessions: " << snap.shadow_bridge.active_sessions << "\n";
 
@@ -347,13 +327,13 @@ std::string DiagnosticsManager::to_json(const DiagnosticsSnapshot& snap) const {
             ","
             "\"healthy_backend_count\":" +
             json_size_t(snap.summary.healthy_backend_count) +
-            ",\"messages_per_second\":" +
-            std::to_string(snap.summary.messages_per_second) + "}";
+            ",\"messages_per_second\":" + std::to_string(snap.summary.messages_per_second) + "}";
 
     // backends
     json += ",\n  \"backends\":[";
     for (std::size_t i = 0; i < snap.backends.size(); ++i) {
-        if (i > 0) json += ",";
+        if (i > 0)
+            json += ",";
         const auto& b = snap.backends[i];
         json += "{"
                 "\"service_name\":\"" +
@@ -376,7 +356,8 @@ std::string DiagnosticsManager::to_json(const DiagnosticsSnapshot& snap) const {
     // io_cores
     json += ",\n  \"io_cores\":[";
     for (std::size_t i = 0; i < snap.io_cores.size(); ++i) {
-        if (i > 0) json += ",";
+        if (i > 0)
+            json += ",";
         const auto& c = snap.io_cores[i];
         json += "{"
                 "\"core_id\":" +
@@ -414,4 +395,4 @@ std::string DiagnosticsManager::to_json(const DiagnosticsSnapshot& snap) const {
     return json;
 }
 
-}  // namespace v2::diagnostics
+} // namespace v2::diagnostics

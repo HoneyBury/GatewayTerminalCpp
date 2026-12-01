@@ -11,7 +11,7 @@ namespace sdk {
 namespace transport {
 
 class ConnectionPool::Impl {
-public:
+  public:
     Impl(PoolConfig config, TransportFactory factory)
         : config_(std::move(config)), factory_(std::move(factory)) {}
 
@@ -33,7 +33,8 @@ public:
 
         // Create a new transport if under the max.
         auto transport = factory_();
-        if (!transport) return nullptr;
+        if (!transport)
+            return nullptr;
 
         // If host/port were set via connect_all, connect the new transport.
         if (!host_.empty() && port_ > 0) {
@@ -51,7 +52,8 @@ public:
     void release(ITransport* transport) {
         std::lock_guard lock(mutex_);
         auto it = std::find(in_use_.begin(), in_use_.end(), transport);
-        if (it == in_use_.end()) return;
+        if (it == in_use_.end())
+            return;
         in_use_.erase(it);
         idle_.push_back(transport);
         cv_.notify_one();
@@ -64,7 +66,8 @@ public:
         std::lock_guard lock(mutex_);
         for (std::size_t i = owned_.size(); i < config_.max_connections; ++i) {
             auto transport = factory_();
-            if (!transport) return false;
+            if (!transport)
+                return false;
             if (!transport->connect(host, port, config_.connect_timeout)) {
                 return false;
             }
@@ -100,7 +103,7 @@ public:
         return owned_.size();
     }
 
-private:
+  private:
     PoolConfig config_;
     TransportFactory factory_;
     mutable std::mutex mutex_;
@@ -117,15 +120,25 @@ ConnectionPool::ConnectionPool(PoolConfig config, TransportFactory factory)
 
 ConnectionPool::~ConnectionPool() = default;
 
-ITransport* ConnectionPool::acquire() { return impl_->acquire(); }
-void ConnectionPool::release(ITransport* transport) { impl_->release(transport); }
+ITransport* ConnectionPool::acquire() {
+    return impl_->acquire();
+}
+void ConnectionPool::release(ITransport* transport) {
+    impl_->release(transport);
+}
 bool ConnectionPool::connect_all(const std::string& host, std::uint16_t port) {
     return impl_->connect_all(host, port);
 }
-void ConnectionPool::disconnect_all() { impl_->disconnect_all(); }
-std::size_t ConnectionPool::available() const { return impl_->available(); }
-std::size_t ConnectionPool::total() const { return impl_->total(); }
+void ConnectionPool::disconnect_all() {
+    impl_->disconnect_all();
+}
+std::size_t ConnectionPool::available() const {
+    return impl_->available();
+}
+std::size_t ConnectionPool::total() const {
+    return impl_->total();
+}
 
-}  // namespace transport
-}  // namespace sdk
-}  // namespace boost_gateway
+} // namespace transport
+} // namespace sdk
+} // namespace boost_gateway

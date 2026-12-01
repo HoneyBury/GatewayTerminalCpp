@@ -34,7 +34,7 @@ namespace v2::service {
 ///   registrar->stop();
 /// @endcode
 class ServiceRegistrar {
-public:
+  public:
     /// Construct a registrar.
     /// @param router             The ClusterRouter to register with.
     /// @param service_name       Service type (e.g. "login", "room").
@@ -42,13 +42,9 @@ public:
     /// @param port               Port of this service instance.
     /// @param node_name          Unique node name (defaults to "host:port").
     /// @param heartbeat_interval Interval between heartbeat updates.
-    ServiceRegistrar(
-        v3::cluster::ClusterRouter& router,
-        std::string service_name,
-        std::string host,
-        std::uint16_t port,
-        std::string node_name = "",
-        std::chrono::milliseconds heartbeat_interval = std::chrono::seconds(5));
+    ServiceRegistrar(v3::cluster::ClusterRouter& router, std::string service_name, std::string host,
+                     std::uint16_t port, std::string node_name = "",
+                     std::chrono::milliseconds heartbeat_interval = std::chrono::seconds(5));
 
     ~ServiceRegistrar();
 
@@ -70,16 +66,24 @@ public:
     void set_health_check_fn(std::function<bool()> fn);
 
     /// Returns true if the instance is currently registered.
-    bool is_registered() const { return registered_.load(std::memory_order_acquire); }
+    bool is_registered() const {
+        return registered_.load(std::memory_order_acquire);
+    }
 
     /// Returns true if the instance is registered and believed healthy.
     bool is_healthy() const;
 
-    const std::string& service_name() const { return service_name_; }
-    const std::string& host() const { return host_; }
-    std::uint16_t port() const { return port_; }
+    const std::string& service_name() const {
+        return service_name_;
+    }
+    const std::string& host() const {
+        return host_;
+    }
+    std::uint16_t port() const {
+        return port_;
+    }
 
-private:
+  private:
     void heartbeat_loop();
 
     v3::cluster::ClusterRouter& router_;
@@ -97,4 +101,4 @@ private:
     std::chrono::steady_clock::time_point last_heartbeat_;
 };
 
-}  // namespace v2::service
+} // namespace v2::service

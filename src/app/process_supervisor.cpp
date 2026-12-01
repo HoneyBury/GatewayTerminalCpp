@@ -11,16 +11,16 @@
 #include <stdexcept>
 #include <system_error>
 
-#include <csignal>
+#include <arpa/inet.h>
 #include <cerrno>
+#include <csignal>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <spawn.h>
+#include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <spawn.h>
 
 extern "C" char** environ;
 
@@ -34,13 +34,17 @@ namespace {
 
 // RAII wrapper for TCP socket on POSIX.
 class TcpSocket {
-public:
+  public:
     TcpSocket() : sock_(-1) {}
-    ~TcpSocket() { if (sock_ >= 0) ::close(sock_); }
+    ~TcpSocket() {
+        if (sock_ >= 0)
+            ::close(sock_);
+    }
 
     bool connect(const std::string& host, std::uint16_t port, int timeout_ms) {
         sock_ = socket(AF_INET, SOCK_STREAM, 0);
-        if (sock_ < 0) return false;
+        if (sock_ < 0)
+            return false;
 
         // Set non-blocking.
         int flags = fcntl(sock_, F_GETFL, 0);
@@ -63,7 +67,8 @@ public:
         tv.tv_usec = (timeout_ms % 1000) * 1000;
 
         int ret = select(sock_ + 1, nullptr, &write_set, nullptr, &tv);
-        if (ret <= 0) return false;
+        if (ret <= 0)
+            return false;
 
         int so_error = 0;
         socklen_t len = sizeof(so_error);
@@ -71,11 +76,11 @@ public:
         return so_error == 0;
     }
 
-private:
+  private:
     int sock_;
 };
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ===================================================================
 // Constructor / Destructor
@@ -99,8 +104,7 @@ void ProcessSupervisor::add_process(const ProcessConfig& config) {
     state->config = config;
     state->pid = -1;
     processes_.push_back(std::move(state));
-    LOG_INFO("ProcessSupervisor: registered process '{}' ({})",
-             config.name, config.executable);
+    LOG_INFO("ProcessSupervisor: registered process '{}' ({})", config.name, config.executable);
 }
 
 void ProcessSupervisor::set_crash_callback(CrashCallback cb) {
@@ -117,8 +121,7 @@ bool ProcessSupervisor::health_check(const ProcessConfig& config) {
     }
 
     int timeout_ms = static_cast<int>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            config.health_check_timeout).count());
+        std::chrono::duration_cast<std::chrono::milliseconds>(config.health_check_timeout).count());
 
     TcpSocket sock;
     return sock.connect("127.0.0.1", config.health_check_port, timeout_ms);
@@ -153,12 +156,9 @@ bool ProcessSupervisor::start_all() {
             continue;
         }
 
-        LOG_INFO("ProcessSupervisor: started '{}' (PID {})",
-                 state->config.name,
-                 state->pid);
+        LOG_INFO("ProcessSupervisor: started '{}' (PID {})", state->config.name, state->pid);
 
-        state->monitor_thread = std::thread(&ProcessSupervisor::monitor_routine,
-                                             this, state);
+        state->monitor_thread = std::thread(&ProcessSupervisor::monitor_routine, this, state);
     }
 
     return all_ok;
@@ -221,7 +221,8 @@ void ProcessSupervisor::wait() {
 
 bool ProcessSupervisor::restart_process(const std::string& name) {
     for (auto& state : processes_) {
-        if (state->config.name != name) continue;
+        if (state->config.name != name)
+            continue;
 
         terminate_process(state->config, *state);
 
@@ -241,8 +242,7 @@ bool ProcessSupervisor::restart_process(const std::string& name) {
         }
 
         state->running.store(true);
-        state->monitor_thread = std::thread(&ProcessSupervisor::monitor_routine,
-                                             this, state);
+        state->monitor_thread = std::thread(&ProcessSupervisor::monitor_routine, this, state);
         LOG_INFO("ProcessSupervisor: restarted '{}' (PID {})", name, state->pid);
         return true;
     }
@@ -297,8 +297,7 @@ void ProcessSupervisor::monitor_routine(std::shared_ptr<ProcessState> state) {
                 exit_code = -WTERMSIG(status);
             }
 
-            LOG_WARN("ProcessSupervisor: '{}' exited with code {}",
-                     config.name, exit_code);
+            LOG_WARN("ProcessSupervisor: '{}' exited with code {}", config.name, exit_code);
 
             state->running.store(false);
 
@@ -309,31 +308,27 @@ void ProcessSupervisor::monitor_routine(std::shared_ptr<ProcessState> state) {
             if (!state->stopping.load() && !supervisor_stopping_.load()) {
                 state->restart_attempts++;
 
-                if (config.max_restarts > 0 &&
-                    state->restart_attempts > config.max_restarts) {
-                    LOG_ERROR("ProcessSupervisor: '{}' exceeded max restarts ({})",
-                              config.name, config.max_restarts);
+                if (config.max_restarts > 0 && state->restart_attempts > config.max_restarts) {
+                    LOG_ERROR("ProcessSupervisor: '{}' exceeded max restarts ({})", config.name,
+                              config.max_restarts);
                     break;
                 }
 
-                LOG_INFO("ProcessSupervisor: restarting '{}' in {} ms (attempt {}/{})",
-                         config.name, config.restart_delay_ms,
-                         state->restart_attempts,
+                LOG_INFO("ProcessSupervisor: restarting '{}' in {} ms (attempt {}/{})", config.name,
+                         config.restart_delay_ms, state->restart_attempts,
                          config.max_restarts > 0 ? config.max_restarts : -1);
 
-                std::this_thread::sleep_for(
-                    std::chrono::milliseconds(config.restart_delay_ms));
+                std::this_thread::sleep_for(std::chrono::milliseconds(config.restart_delay_ms));
 
-                if (state->stopping.load() || supervisor_stopping_.load()) break;
+                if (state->stopping.load() || supervisor_stopping_.load())
+                    break;
 
                 bool restarted = spawn_posix(config, *state);
                 if (restarted) {
                     state->running.store(true);
-                    LOG_INFO("ProcessSupervisor: restarted '{}' (PID {})",
-                             config.name, state->pid);
+                    LOG_INFO("ProcessSupervisor: restarted '{}' (PID {})", config.name, state->pid);
                 } else {
-                    LOG_ERROR("ProcessSupervisor: restart failed for '{}'",
-                              config.name);
+                    LOG_ERROR("ProcessSupervisor: restart failed for '{}'", config.name);
                     break;
                 }
             } else {
@@ -357,14 +352,14 @@ void ProcessSupervisor::monitor_routine(std::shared_ptr<ProcessState> state) {
 // terminate_process
 // ===================================================================
 
-void ProcessSupervisor::terminate_process(
-    const ProcessConfig& config, ProcessState& state) {
+void ProcessSupervisor::terminate_process(const ProcessConfig& config, ProcessState& state) {
 
     LOG_INFO("ProcessSupervisor: terminating '{}'", config.name);
 
     const pid_t pid = state.pid;
     state.stopping.store(true);
-    if (pid <= 0) return;
+    if (pid <= 0)
+        return;
 
     // 1. Graceful signal the whole process group.
     const pid_t process_group = -pid;
@@ -399,8 +394,7 @@ void ProcessSupervisor::terminate_process(
 // Process spawning (POSIX)
 // ===================================================================
 
-bool ProcessSupervisor::spawn_posix(
-    const ProcessConfig& config, ProcessState& state) {
+bool ProcessSupervisor::spawn_posix(const ProcessConfig& config, ProcessState& state) {
 
     std::vector<const char*> argv;
     argv.push_back(config.executable.c_str());
@@ -421,8 +415,8 @@ bool ProcessSupervisor::spawn_posix(
     }
 
     if (pid < 0) {
-        LOG_ERROR("ProcessSupervisor: fork failed for '{}' (error {})",
-                  config.name, strerror(errno));
+        LOG_ERROR("ProcessSupervisor: fork failed for '{}' (error {})", config.name,
+                  strerror(errno));
         return false;
     }
 
@@ -431,12 +425,12 @@ bool ProcessSupervisor::spawn_posix(
     // The child also calls setpgid(), but doing so in the parent closes the
     // fork/exec race before lifecycle signals target the new process group.
     if (::setpgid(pid, pid) < 0 && errno != EACCES && errno != ESRCH) {
-        LOG_WARN("ProcessSupervisor: setpgid failed for '{}' (PID {}, error {})",
-                 config.name, pid, strerror(errno));
+        LOG_WARN("ProcessSupervisor: setpgid failed for '{}' (PID {}, error {})", config.name, pid,
+                 strerror(errno));
     }
 
     LOG_DEBUG("ProcessSupervisor: spawned '{}' (PID {})", config.name, state.pid);
     return true;
 }
 
-}  // namespace app
+} // namespace app

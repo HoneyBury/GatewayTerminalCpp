@@ -14,9 +14,9 @@
 namespace {
 
 // Helper to create a BackendEnvelope for register_account requests
-v2::service::BackendEnvelope make_register_request(
-    const std::string& user_id, const std::string& credential,
-    const std::string& display_name = "") {
+v2::service::BackendEnvelope make_register_request(const std::string& user_id,
+                                                   const std::string& credential,
+                                                   const std::string& display_name = "") {
     v2::service::BackendEnvelope env;
     env.kind = v2::service::MessageKind::kRequest;
     nlohmann::json body{
@@ -35,11 +35,10 @@ bool is_success(const v2::service::BackendEnvelope& resp) {
 }
 
 bool is_error(const v2::service::BackendEnvelope& resp, std::int32_t expected_code = -1004) {
-    return resp.kind == v2::service::MessageKind::kError &&
-           resp.error_code == expected_code;
+    return resp.kind == v2::service::MessageKind::kError && resp.error_code == expected_code;
 }
 
-}  // namespace
+} // namespace
 
 // ─── Unit tests for identity register_account ───────────────────────
 
@@ -51,7 +50,7 @@ TEST(IdentityRegisterTest, RegisterNewAccount) {
     //
     // P1 scope: verify the service can start and accept register requests.
     v2::login::LoginBackendOptions options;
-    options.port = 0;  // bind to random port
+    options.port = 0; // bind to random port
     options.production_auth_required = false;
 
     v2::login::LoginBackendService service(std::move(options));
@@ -82,8 +81,8 @@ TEST(IdentityRegisterTest, UsernameValidation) {
     test_valid("test-user", true);
     test_valid("a", true);
     test_valid("", false);
-    test_valid("user name", false);  // space not allowed
-    test_valid("user.name", false);  // dot not allowed
+    test_valid("user name", false); // space not allowed
+    test_valid("user.name", false); // dot not allowed
 }
 
 TEST(IdentityRegisterTest, CredentialValidation) {
@@ -92,9 +91,7 @@ TEST(IdentityRegisterTest, CredentialValidation) {
     EXPECT_TRUE(std::string().empty());
 
     // Production mode: >= 6 chars
-    auto prod_ok = [](const std::string& cred) {
-        return !cred.empty() && cred.size() >= 6;
-    };
+    auto prod_ok = [](const std::string& cred) { return !cred.empty() && cred.size() >= 6; };
     EXPECT_FALSE(prod_ok(""));
     EXPECT_FALSE(prod_ok("ab"));
     EXPECT_FALSE(prod_ok("abcde"));

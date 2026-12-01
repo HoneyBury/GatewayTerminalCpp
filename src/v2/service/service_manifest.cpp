@@ -19,9 +19,9 @@ ServiceManifest gateway_manifest() {
         .service_id = ServiceId::kGateway,
         .description = "Client ingress: session, rate-limiting, protocol codec, outbound writes",
         .owned_state = {"session", "ingress_rate_limit", "client_connection"},
-        .handled_messages = {"login_request", "room_create", "room_join", "room_ready",
-                             "room_list", "room_detail", "battle_start", "battle_input",
-                             "battle_state", "battle_end", "frame_ack"},
+        .handled_messages = {"login_request", "room_create", "room_join", "room_ready", "room_list",
+                             "room_detail", "battle_start", "battle_input", "battle_state",
+                             "battle_end", "frame_ack"},
         .read_only_state = {},
     };
 }
@@ -31,8 +31,8 @@ ServiceManifest login_manifest() {
         .service_id = ServiceId::kLogin,
         .description = "Authentication: token validation, player identity, session binding",
         .owned_state = {"player_auth", "player_profile"},
-        .handled_messages = {"login_request", "register_account", "token_validate",
-                             "session_bind", "session_close"},
+        .handled_messages = {"login_request", "register_account", "token_validate", "session_bind",
+                             "session_close"},
         .read_only_state = {},
     };
 }
@@ -40,11 +40,11 @@ ServiceManifest login_manifest() {
 ServiceManifest room_manifest() {
     return ServiceManifest{
         .service_id = ServiceId::kRoom,
-        .description = "Room management: create, join, ready, list/detail, admin, battle initiation",
+        .description =
+            "Room management: create, join, ready, list/detail, admin, battle initiation",
         .owned_state = {"room", "room_membership", "readiness"},
-        .handled_messages = {"room_create", "room_join", "room_ready", "room_list",
-                             "room_detail", "room_kick", "room_transfer_owner",
-                             "room_start_battle"},
+        .handled_messages = {"room_create", "room_join", "room_ready", "room_list", "room_detail",
+                             "room_kick", "room_transfer_owner", "room_start_battle"},
         .read_only_state = {"player_auth"},
     };
 }
@@ -85,4 +85,4 @@ ServiceId handler_of(const std::string& message_type) {
     return ServiceId::kGateway;
 }
 
-}  // namespace v2::service
+} // namespace v2::service

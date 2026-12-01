@@ -24,8 +24,7 @@ std::array<std::byte, kFrameLengthHeaderSize> encode_length(std::uint32_t length
 }
 
 std::uint32_t decode_length(const std::array<std::byte, kFrameLengthHeaderSize>& header) {
-    return (static_cast<std::uint32_t>(header[0])) |
-           (static_cast<std::uint32_t>(header[1]) << 8) |
+    return (static_cast<std::uint32_t>(header[0])) | (static_cast<std::uint32_t>(header[1]) << 8) |
            (static_cast<std::uint32_t>(header[2]) << 16) |
            (static_cast<std::uint32_t>(header[3]) << 24);
 }
@@ -34,15 +33,12 @@ asio::ip::tcp::socket& underlying_socket(asio::ip::tcp::socket& socket) {
     return socket;
 }
 
-asio::ip::tcp::socket& underlying_socket(
-    asio::ssl::stream<asio::ip::tcp::socket&>& stream) {
+asio::ip::tcp::socket& underlying_socket(asio::ssl::stream<asio::ip::tcp::socket&>& stream) {
     return stream.next_layer();
 }
 
 template <typename Stream>
-bool read_exactly_with_timeout(Stream& stream,
-                               void* data,
-                               std::size_t length,
+bool read_exactly_with_timeout(Stream& stream, void* data, std::size_t length,
                                std::chrono::milliseconds timeout,
                                const FrameOperationCancelled& cancelled) {
     auto& socket = underlying_socket(stream);
@@ -57,9 +53,7 @@ bool read_exactly_with_timeout(Stream& stream,
     auto* out = static_cast<char*>(data);
     while (total < length) {
         const auto now = std::chrono::steady_clock::now();
-        if (now >= deadline ||
-            (cancelled && cancelled()) ||
-            !socket.is_open()) {
+        if (now >= deadline || (cancelled && cancelled()) || !socket.is_open()) {
             socket.non_blocking(false, ec);
             return false;
         }
@@ -84,9 +78,7 @@ bool read_exactly_with_timeout(Stream& stream,
 }
 
 template <typename Stream>
-bool write_exactly_with_timeout(Stream& stream,
-                                const void* data,
-                                std::size_t length,
+bool write_exactly_with_timeout(Stream& stream, const void* data, std::size_t length,
                                 std::chrono::milliseconds timeout,
                                 const FrameOperationCancelled& cancelled) {
     auto& socket = underlying_socket(stream);
@@ -100,15 +92,13 @@ bool write_exactly_with_timeout(Stream& stream,
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     const auto* input = static_cast<const char*>(data);
     while (total < length) {
-        if (std::chrono::steady_clock::now() >= deadline ||
-            (cancelled && cancelled()) ||
+        if (std::chrono::steady_clock::now() >= deadline || (cancelled && cancelled()) ||
             !socket.is_open()) {
             socket.non_blocking(false, ec);
             return false;
         }
 
-        const auto written = stream.write_some(
-            asio::buffer(input + total, length - total), ec);
+        const auto written = stream.write_some(asio::buffer(input + total, length - total), ec);
         if (!ec) {
             total += written;
             if (written == 0) {
@@ -129,7 +119,7 @@ bool write_exactly_with_timeout(Stream& stream,
     return true;
 }
 
-}  // namespace
+} // namespace
 
 std::string encode_frame(const BackendEnvelope& envelope) {
     const auto json = to_json(envelope);
@@ -151,63 +141,56 @@ std::optional<BackendEnvelope> read_frame(asio::ip::tcp::socket& socket,
                                           std::chrono::milliseconds timeout,
                                           FrameOperationCancelled cancelled) {
     std::array<std::byte, kFrameLengthHeaderSize> header{};
-    if (!read_exactly_with_timeout(
-            socket, header.data(), kFrameLengthHeaderSize, timeout, cancelled)) {
+    if (!read_exactly_with_timeout(socket, header.data(), kFrameLengthHeaderSize, timeout,
+                                   cancelled)) {
         return std::nullopt;
     }
 
     const auto payload_length = decode_length(header);
-    if (payload_length == 0 || payload_length > 1024 * 1024) return std::nullopt;
+    if (payload_length == 0 || payload_length > 1024 * 1024)
+        return std::nullopt;
 
     std::string json_bytes(payload_length, '\0');
-    if (!read_exactly_with_timeout(
-            socket, json_bytes.data(), payload_length, timeout, cancelled)) {
+    if (!read_exactly_with_timeout(socket, json_bytes.data(), payload_length, timeout, cancelled)) {
         return std::nullopt;
     }
 
     return from_json(json_bytes);
 }
 
-bool write_frame(asio::ip::tcp::socket& socket,
-                 const BackendEnvelope& envelope,
-                 std::chrono::milliseconds timeout,
-                 FrameOperationCancelled cancelled) {
+bool write_frame(asio::ip::tcp::socket& socket, const BackendEnvelope& envelope,
+                 std::chrono::milliseconds timeout, FrameOperationCancelled cancelled) {
     const auto frame = encode_frame(envelope);
-    return write_exactly_with_timeout(
-        socket, frame.data(), frame.size(), timeout, cancelled);
+    return write_exactly_with_timeout(socket, frame.data(), frame.size(), timeout, cancelled);
 }
 
 // ── SSL stream overloads ──────────────────────────────────────────────
 
-std::optional<BackendEnvelope> read_frame(
-    asio::ssl::stream<asio::ip::tcp::socket&>& stream,
-    std::chrono::milliseconds timeout,
-    FrameOperationCancelled cancelled) {
+std::optional<BackendEnvelope> read_frame(asio::ssl::stream<asio::ip::tcp::socket&>& stream,
+                                          std::chrono::milliseconds timeout,
+                                          FrameOperationCancelled cancelled) {
     std::array<std::byte, kFrameLengthHeaderSize> header{};
-    if (!read_exactly_with_timeout(
-            stream, header.data(), kFrameLengthHeaderSize, timeout, cancelled)) {
+    if (!read_exactly_with_timeout(stream, header.data(), kFrameLengthHeaderSize, timeout,
+                                   cancelled)) {
         return std::nullopt;
     }
 
     const auto payload_length = decode_length(header);
-    if (payload_length == 0 || payload_length > 1024 * 1024) return std::nullopt;
+    if (payload_length == 0 || payload_length > 1024 * 1024)
+        return std::nullopt;
 
     std::string json_bytes(payload_length, '\0');
-    if (!read_exactly_with_timeout(
-            stream, json_bytes.data(), payload_length, timeout, cancelled)) {
+    if (!read_exactly_with_timeout(stream, json_bytes.data(), payload_length, timeout, cancelled)) {
         return std::nullopt;
     }
 
     return from_json(json_bytes);
 }
 
-bool write_frame(asio::ssl::stream<asio::ip::tcp::socket&>& stream,
-                 const BackendEnvelope& envelope,
-                 std::chrono::milliseconds timeout,
-                 FrameOperationCancelled cancelled) {
+bool write_frame(asio::ssl::stream<asio::ip::tcp::socket&>& stream, const BackendEnvelope& envelope,
+                 std::chrono::milliseconds timeout, FrameOperationCancelled cancelled) {
     const auto frame = encode_frame(envelope);
-    return write_exactly_with_timeout(
-        stream, frame.data(), frame.size(), timeout, cancelled);
+    return write_exactly_with_timeout(stream, frame.data(), frame.size(), timeout, cancelled);
 }
 
-}  // namespace v2::service
+} // namespace v2::service

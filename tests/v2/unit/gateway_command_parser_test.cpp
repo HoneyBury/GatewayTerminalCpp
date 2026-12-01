@@ -3,7 +3,8 @@
 #include "v2/gateway/gateway_command_parser.h"
 
 TEST(V2GatewayCommandParserTest, ParsesLoginBodyIntoStructuredFields) {
-    const auto parsed = v2::gateway::parse_login_command_body("player_01|token:player_01|PlayerOne");
+    const auto parsed =
+        v2::gateway::parse_login_command_body("player_01|token:player_01|PlayerOne");
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ(parsed->user_id, "player_01");
     EXPECT_EQ(parsed->token, "token:player_01");
@@ -56,15 +57,13 @@ TEST(V2GatewayCommandParserTest, ParsesBattleStartAndInputBodies) {
     EXPECT_TRUE(v2::gateway::validate_battle_input_command_body(*input));
     EXPECT_FALSE(v2::gateway::parse_battle_input_command_body("").has_value());
 
-    const auto scored = v2::gateway::parse_battle_input_command_body(
-        "score=42,frame=7:attack:bob");
+    const auto scored = v2::gateway::parse_battle_input_command_body("score=42,frame=7:attack:bob");
     ASSERT_TRUE(scored.has_value());
     EXPECT_EQ(scored->score, 42);
     EXPECT_EQ(scored->submitted_frame, 7U);
     EXPECT_EQ(scored->input_data, "attack:bob");
 
-    const auto framed = v2::gateway::parse_battle_input_command_body(
-        "frame=8:move:right");
+    const auto framed = v2::gateway::parse_battle_input_command_body("frame=8:move:right");
     ASSERT_TRUE(framed.has_value());
     EXPECT_EQ(framed->score, 0);
     EXPECT_EQ(framed->submitted_frame, 8U);
@@ -91,7 +90,8 @@ TEST(V2GatewayCommandParserTest, ParsesFinishVariantsAsStructuredReasons) {
     EXPECT_TRUE(timeout->is_finish_request);
     EXPECT_EQ(timeout->finish_reason, v2::battle::BattleFinishReason::kTimeout);
 
-    const auto user_requested = v2::gateway::parse_battle_input_command_body("finish:user_requested");
+    const auto user_requested =
+        v2::gateway::parse_battle_input_command_body("finish:user_requested");
     ASSERT_TRUE(user_requested.has_value());
     EXPECT_TRUE(user_requested->is_finish_request);
     EXPECT_EQ(user_requested->finish_reason, v2::battle::BattleFinishReason::kUserRequested);

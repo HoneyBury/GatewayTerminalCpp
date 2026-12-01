@@ -4,12 +4,9 @@
 namespace v2::data {
 
 CachedBattleDataStore::CachedBattleDataStore(
-    std::shared_ptr<v2::gateway::BattleArchiveSink> delegate,
-    std::size_t cache_size)
-    : delegate_(std::move(delegate))
-    , replay_cache_(cache_size)
-    , result_cache_(cache_size)
-    , snapshot_cache_(cache_size) {
+    std::shared_ptr<v2::gateway::BattleArchiveSink> delegate, std::size_t cache_size)
+    : delegate_(std::move(delegate)), replay_cache_(cache_size), result_cache_(cache_size),
+      snapshot_cache_(cache_size) {
     write_behind_ = std::make_unique<WriteBehindDataStore>(delegate_);
 }
 
@@ -30,8 +27,7 @@ bool CachedBattleDataStore::save_replay(const std::string& battle_id,
     return true;
 }
 
-std::optional<std::string> CachedBattleDataStore::load_replay(
-    const std::string& battle_id) {
+std::optional<std::string> CachedBattleDataStore::load_replay(const std::string& battle_id) {
     auto cached = replay_cache_.get(battle_id);
     if (cached != nullptr) {
         return *cached;
@@ -54,8 +50,7 @@ bool CachedBattleDataStore::save_result(const std::string& battle_id,
     return true;
 }
 
-std::optional<std::string> CachedBattleDataStore::load_result(
-    const std::string& battle_id) {
+std::optional<std::string> CachedBattleDataStore::load_result(const std::string& battle_id) {
     auto cached = result_cache_.get(battle_id);
     if (cached != nullptr) {
         return *cached;
@@ -78,8 +73,7 @@ bool CachedBattleDataStore::save_snapshot(const std::string& battle_id,
     return true;
 }
 
-std::optional<std::string> CachedBattleDataStore::load_snapshot(
-    const std::string& battle_id) {
+std::optional<std::string> CachedBattleDataStore::load_snapshot(const std::string& battle_id) {
     auto cached = snapshot_cache_.get(battle_id);
     if (cached != nullptr) {
         return *cached;
@@ -104,4 +98,4 @@ void CachedBattleDataStore::flush() {
     write_behind_->flush();
 }
 
-}  // namespace v2::data
+} // namespace v2::data

@@ -18,7 +18,7 @@ namespace v2::perf {
 namespace {
 
 class CounterRegistry {
-public:
+  public:
     void register_counter(PerfCounter* counter) {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = std::find(counters_.begin(), counters_.end(), counter);
@@ -42,20 +42,15 @@ public:
             if (snap.count > 0) {
                 SPDLOG_INFO("[PERF] {}: count={} min={:.1f}us max={:.1f}us "
                             "avg={:.1f}us p50={:.1f}us p99={:.1f}us",
-                            counter->name(),
-                            snap.count,
-                            snap.min_us,
-                            snap.max_us,
-                            snap.avg_us,
-                            snap.p50_us,
-                            snap.p99_us);
+                            counter->name(), snap.count, snap.min_us, snap.max_us, snap.avg_us,
+                            snap.p50_us, snap.p99_us);
             }
             counter->reset();
         }
         return counters_.size();
     }
 
-private:
+  private:
     std::mutex mutex_;
     std::vector<PerfCounter*> counters_;
 };
@@ -65,21 +60,19 @@ CounterRegistry& global_registry() {
     return registry;
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ============================================================================
 // PerfCounter
 // ============================================================================
 
-PerfCounter::PerfCounter(const char* name) noexcept
-    : name_(name) {
+PerfCounter::PerfCounter(const char* name) noexcept : name_(name) {
     storage_.samples.reserve(kMaxSamples);
     register_perf_counter(this);
 }
 
 std::uint64_t PerfCounter::record() noexcept {
-    return static_cast<std::uint64_t>(
-        std::chrono::steady_clock::now().time_since_epoch().count());
+    return static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
 }
 
 double PerfCounter::latency_us(std::uint64_t start) const noexcept {
@@ -124,8 +117,10 @@ PerfSnapshot PerfCounter::snapshot() const noexcept {
 
         auto p50_idx = static_cast<std::size_t>(sorted.size() * 0.50);
         auto p99_idx = static_cast<std::size_t>(sorted.size() * 0.99);
-        if (p50_idx >= sorted.size()) p50_idx = sorted.size() - 1;
-        if (p99_idx >= sorted.size()) p99_idx = sorted.size() - 1;
+        if (p50_idx >= sorted.size())
+            p50_idx = sorted.size() - 1;
+        if (p99_idx >= sorted.size())
+            p99_idx = sorted.size() - 1;
 
         snap.p50_us = sorted[p50_idx];
         snap.p99_us = sorted[p99_idx];
@@ -173,4 +168,4 @@ void periodic_perf_report() noexcept {
     }
 }
 
-}  // namespace v2::perf
+} // namespace v2::perf

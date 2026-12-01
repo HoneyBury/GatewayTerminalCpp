@@ -42,9 +42,9 @@ to_typed_envelope(const BackendEnvelope& envelope);
 [[nodiscard]] std::optional<DecodedHandlerPayload>
 decode_handler_payload(const BackendEnvelope& envelope);
 
-[[nodiscard]] BackendEnvelope wrap_typed_response_if_needed(
-    const std::optional<v3::proto::TypedEnvelope>& request_envelope,
-    BackendEnvelope response,
-    v3::proto::EnvelopeMessageKind response_kind);
+[[nodiscard]] BackendEnvelope
+wrap_typed_response_if_needed(const std::optional<v3::proto::TypedEnvelope>& request_envelope,
+                              BackendEnvelope response,
+                              v3::proto::EnvelopeMessageKind response_kind);
 
-}  // namespace v2::service
+} // namespace v2::service

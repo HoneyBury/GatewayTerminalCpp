@@ -31,7 +31,7 @@ namespace v2::aoi {
 using ActorRefList = std::shared_ptr<const std::vector<v2::actor::ActorRef>>;
 
 class AoiGrid {
-public:
+  public:
     AoiGrid() = default;
 
     // Not copyable / movable.
@@ -62,17 +62,20 @@ public:
 
     // ── Configuration ────────────────────────────────────────────────────
 
-    void set_batch_window_ms(std::uint32_t ms) noexcept { batch_window_ms_ = ms; }
-    void set_batch_threshold(std::uint32_t count) noexcept { batch_threshold_ = count; }
+    void set_batch_window_ms(std::uint32_t ms) noexcept {
+        batch_window_ms_ = ms;
+    }
+    void set_batch_threshold(std::uint32_t count) noexcept {
+        batch_threshold_ = count;
+    }
 
-private:
+  private:
     // Protects the write path (shared_mutex so there is no contention with
     // readers — readers never acquire this lock).
     mutable std::shared_mutex write_mutex_;
 
     // The RCU-protected observer list.
-    ActorRefList observers_{
-        std::make_shared<const std::vector<v2::actor::ActorRef>>()};
+    ActorRefList observers_{std::make_shared<const std::vector<v2::actor::ActorRef>>()};
 
     // ── Write coalescing state (protected by write_mutex_) ───────────────
 
@@ -83,4 +86,4 @@ private:
     std::uint32_t batch_threshold_ = 10;
 };
 
-}  // namespace v2::aoi
+} // namespace v2::aoi

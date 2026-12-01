@@ -15,13 +15,13 @@ namespace v2::persistence {
 
 /// Snapshot of write-behind engine health and throughput.
 struct WriteBehindMetrics {
-    std::uint64_t pending_count = 0;   ///< Tasks currently in the queue
-    std::uint64_t dropped_count = 0;   ///< Tasks dropped due to retry exhaustion
-    std::uint64_t retry_count = 0;     ///< Total retry attempts made
-    std::uint64_t success_count = 0;   ///< Tasks completed successfully
-    std::uint64_t fail_count = 0;      ///< Tasks that ultimately failed
-    double avg_latency_ms = 0.0;       ///< Average execution latency per task
-    bool degraded = false;             ///< Engine is in graceful-degradation mode
+    std::uint64_t pending_count = 0; ///< Tasks currently in the queue
+    std::uint64_t dropped_count = 0; ///< Tasks dropped due to retry exhaustion
+    std::uint64_t retry_count = 0;   ///< Total retry attempts made
+    std::uint64_t success_count = 0; ///< Tasks completed successfully
+    std::uint64_t fail_count = 0;    ///< Tasks that ultimately failed
+    double avg_latency_ms = 0.0;     ///< Average execution latency per task
+    bool degraded = false;           ///< Engine is in graceful-degradation mode
 };
 
 /// A general-purpose write-behind engine with exponential backoff retry,
@@ -30,7 +30,7 @@ struct WriteBehindMetrics {
 ///
 /// Thread-safe: all public methods may be called from any thread.
 class WriteBehindEngine {
-public:
+  public:
     struct Options {
         /// Maximum queue depth before try_push() refuses new work.
         std::size_t max_queue_size = 10000;
@@ -76,7 +76,7 @@ public:
     /// Atomic snapshot of internal metrics.
     WriteBehindMetrics get_metrics() const;
 
-private:
+  private:
     struct TaskEntry {
         std::function<bool()> task;
         int retries_left;
@@ -106,4 +106,4 @@ private:
     bool worker_idle_ = true;
 };
 
-}  // namespace v2::persistence
+} // namespace v2::persistence

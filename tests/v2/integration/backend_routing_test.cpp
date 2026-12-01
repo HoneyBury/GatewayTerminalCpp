@@ -4,10 +4,10 @@
 #include "v2/gateway/demo_server.h"
 #include "v2/gateway/gateway_service_bridge.h"
 #include "v2/leaderboard/leaderboard_service.h"
+#include "v2/match/matchmaking_service.h"
 #include "v2/service/backend_connection.h"
 #include "v2/service/backend_envelope.h"
 #include "v2/service/backend_server.h"
-#include "v2/match/matchmaking_service.h"
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/raft.h"
 #include "v3/cluster/raft_state_codec.h"
@@ -82,9 +82,8 @@ class ScopedBackendRaftStorage {
 };
 
 class ScopedEnvironmentOverride {
-public:
-    ScopedEnvironmentOverride(const char* name, const char* value)
-        : name_(name) {
+  public:
+    ScopedEnvironmentOverride(const char* name, const char* value) : name_(name) {
         if (const char* previous = std::getenv(name)) {
             previous_value_ = previous;
         }
@@ -106,7 +105,7 @@ public:
     ScopedEnvironmentOverride(const ScopedEnvironmentOverride&) = delete;
     ScopedEnvironmentOverride& operator=(const ScopedEnvironmentOverride&) = delete;
 
-private:
+  private:
     void set(const char* value) {
 #if defined(_WIN32)
         _putenv_s(name_.c_str(), value);
@@ -120,7 +119,7 @@ private:
 };
 
 class DisableRedisAutoConnectForTest {
-public:
+  public:
     DisableRedisAutoConnectForTest() {
         if (const char* value = std::getenv("BOOST_DISABLE_REDIS_AUTO_CONNECT")) {
             previous_value_ = value;
@@ -130,18 +129,16 @@ public:
 
     ~DisableRedisAutoConnectForTest() {
         if (previous_value_.has_value()) {
-            set_environment_variable("BOOST_DISABLE_REDIS_AUTO_CONNECT",
-                                     previous_value_->c_str());
+            set_environment_variable("BOOST_DISABLE_REDIS_AUTO_CONNECT", previous_value_->c_str());
         } else {
             unset_environment_variable("BOOST_DISABLE_REDIS_AUTO_CONNECT");
         }
     }
 
     DisableRedisAutoConnectForTest(const DisableRedisAutoConnectForTest&) = delete;
-    DisableRedisAutoConnectForTest& operator=(
-        const DisableRedisAutoConnectForTest&) = delete;
+    DisableRedisAutoConnectForTest& operator=(const DisableRedisAutoConnectForTest&) = delete;
 
-private:
+  private:
     static void set_environment_variable(const char* name, const char* value) {
 #if defined(_WIN32)
         _putenv_s(name, value);
@@ -190,9 +187,8 @@ struct FakeOtlpCollector {
         boost::system::error_code ignored_ec;
         if (acceptor.is_open()) {
             tcp::socket wake_socket(io_context);
-            wake_socket.connect(
-                tcp::endpoint(asio::ip::make_address("127.0.0.1"), port()),
-                ignored_ec);
+            wake_socket.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), port()),
+                                ignored_ec);
             wake_socket.close(ignored_ec);
         }
         if (thread.joinable()) {
@@ -206,7 +202,7 @@ struct FakeOtlpCollector {
         return acceptor.local_endpoint().port();
     }
 
-private:
+  private:
     void run() {
         while (running) {
             boost::system::error_code ec;
@@ -301,7 +297,8 @@ struct BackendProcess {
     }
 
     void stop() {
-        if (server) server->stop();
+        if (server)
+            server->stop();
     }
 };
 
@@ -322,10 +319,11 @@ struct BridgeGateway {
             };
 
             backend_conn = std::make_unique<v2::service::BackendConnection>(opts);
-            if (!backend_conn->connect()) return false;
+            if (!backend_conn->connect())
+                return false;
 
-            acceptor = std::make_unique<tcp::acceptor>(
-                io_context, tcp::endpoint(tcp::v4(), own_port));
+            acceptor =
+                std::make_unique<tcp::acceptor>(io_context, tcp::endpoint(tcp::v4(), own_port));
 
             running = true;
             thread = std::thread([this] {
@@ -345,21 +343,26 @@ struct BridgeGateway {
             acceptor->close(ec);
         }
         io_context.stop();
-        if (thread.joinable()) thread.join();
-        if (backend_conn) backend_conn->close();
+        if (thread.joinable())
+            thread.join();
+        if (backend_conn)
+            backend_conn->close();
     }
 
     [[nodiscard]] std::uint16_t local_port() const {
-        if (!acceptor || !acceptor->is_open()) return 0;
+        if (!acceptor || !acceptor->is_open())
+            return 0;
         return acceptor->local_endpoint().port();
     }
 
-private:
+  private:
     void do_accept() {
-        if (!running) return;
+        if (!running)
+            return;
         auto socket = std::make_shared<tcp::socket>(io_context);
         acceptor->async_accept(*socket, [this, socket](boost::system::error_code ec) {
-            if (!ec && running) handle_client(std::move(socket));
+            if (!ec && running)
+                handle_client(std::move(socket));
             do_accept();
         });
     }
@@ -369,32 +372,33 @@ private:
             // Read client length-prefixed packet
             net::packet::LengthHeader header{};
             boost::system::error_code ec;
-            asio::read(*socket, asio::buffer(header),
-                       asio::transfer_exactly(sizeof(header)), ec);
-            if (ec) break;
+            asio::read(*socket, asio::buffer(header), asio::transfer_exactly(sizeof(header)), ec);
+            if (ec)
+                break;
 
             const auto payload_length = net::packet::decode_length(header);
-            if (payload_length == 0 || payload_length > 1024 * 1024) break;
+            if (payload_length == 0 || payload_length > 1024 * 1024)
+                break;
 
             std::vector<char> payload(payload_length);
-            asio::read(*socket, asio::buffer(payload),
-                       asio::transfer_exactly(payload_length), ec);
-            if (ec) break;
+            asio::read(*socket, asio::buffer(payload), asio::transfer_exactly(payload_length), ec);
+            if (ec)
+                break;
 
             auto packet = net::packet::decode_payload(payload);
 
             // Map message_id to message_type string
             std::string message_type;
             switch (packet.message_id) {
-                case net::protocol::kLoginRequest:
-                    message_type = "login_request";
-                    break;
-                case 0:  // test: use reject_empty handler
-                    message_type = "reject_empty";
-                    break;
-                default:
-                    message_type = "unknown";
-                    break;
+            case net::protocol::kLoginRequest:
+                message_type = "login_request";
+                break;
+            case 0: // test: use reject_empty handler
+                message_type = "reject_empty";
+                break;
+            default:
+                message_type = "unknown";
+                break;
             }
 
             // Forward to backend via BackendEnvelope
@@ -422,17 +426,18 @@ private:
                     response_body = response->payload;
                 }
 
-                auto outbound = net::packet::encode(
-                    response_msg_id, packet.request_id, response_error, response_body);
+                auto outbound = net::packet::encode(response_msg_id, packet.request_id,
+                                                    response_error, response_body);
                 asio::write(*socket, asio::buffer(outbound), ec);
-                if (ec) break;
+                if (ec)
+                    break;
             } else {
                 // Backend timeout/unavailable
                 auto outbound = net::packet::encode(
-                    net::protocol::kErrorResponse, packet.request_id,
-                    -2002, "backend_unavailable");
+                    net::protocol::kErrorResponse, packet.request_id, -2002, "backend_unavailable");
                 asio::write(*socket, asio::buffer(outbound), ec);
-                if (ec) break;
+                if (ec)
+                    break;
             }
         }
     }
@@ -441,7 +446,7 @@ private:
 // ─── TestClient (reuse pattern from demo_server_smoke_test) ───────
 
 class TestClient {
-public:
+  public:
     TestClient() : socket_(io_context_) {}
 
     void connect(std::uint16_t port) {
@@ -454,15 +459,13 @@ public:
         socket_.close(ignored_ec);
     }
 
-    net::packet::DecodedPacket exchange(std::uint16_t message_id,
-                                        std::uint32_t request_id,
+    net::packet::DecodedPacket exchange(std::uint16_t message_id, std::uint32_t request_id,
                                         const std::string& body) {
         send(message_id, request_id, body);
         return read();
     }
 
-    void send(std::uint16_t message_id, std::uint32_t request_id,
-              const std::string& body) {
+    void send(std::uint16_t message_id, std::uint32_t request_id, const std::string& body) {
         auto outbound = net::packet::encode(message_id, request_id, 0, body);
         asio::write(socket_, asio::buffer(outbound));
     }
@@ -486,7 +489,7 @@ public:
         }
     }
 
-private:
+  private:
     asio::io_context io_context_;
     tcp::socket socket_;
 };
@@ -558,11 +561,12 @@ struct LoginBackendProcess {
     }
 
     void stop() {
-        if (server) server->stop();
+        if (server)
+            server->stop();
     }
 };
 
-}  // namespace
+} // namespace
 
 // ─── Tests ────────────────────────────────────────────────────────
 
@@ -578,8 +582,8 @@ TEST(V2BackendRoutingTest, BasicRoundTrip) {
     TestClient client;
     client.connect(gateway.local_port());
 
-    auto response = client.exchange(net::protocol::kLoginRequest, 1,
-                                    "alice|token:alice_secret|Alice");
+    auto response =
+        client.exchange(net::protocol::kLoginRequest, 1, "alice|token:alice_secret|Alice");
     EXPECT_EQ(response.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(response.body, "login_ok:alice");
 
@@ -604,8 +608,7 @@ TEST(V2BackendRoutingTest, BackendUnreachable) {
     TestClient client;
     client.connect(gateway.local_port());
 
-    auto response = client.exchange(net::protocol::kLoginRequest, 2,
-                                    "bob|token:bob_secret|Bob");
+    auto response = client.exchange(net::protocol::kLoginRequest, 2, "bob|token:bob_secret|Bob");
     // Should get an error since backend is no longer running
     EXPECT_EQ(response.message_id, net::protocol::kErrorResponse);
 
@@ -647,12 +650,9 @@ TEST(V2BackendRoutingTest, GatewayServiceBridgePreservesErrorPayload) {
             .host = "127.0.0.1",
             .port = backend.port,
         },
-        std::nullopt, std::nullopt,
-        std::nullopt, std::nullopt, metrics);
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "reject_empty",
-                               "");
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "reject_empty", "");
     EXPECT_FALSE(result.success);
     EXPECT_EQ(result.error, v2::service::ServiceErrorCode::kInvalidRequest);
     EXPECT_EQ(result.response_payload, "rejected");
@@ -663,12 +663,11 @@ TEST(V2BackendRoutingTest, GatewayServiceBridgePreservesErrorPayload) {
 
 // ─── S2: DemoServer + GatewayServiceBridge tests ──────────────────
 
-#define SKIP_IF_V2_RUNTIME_UNAVAILABLE(server_ptr, startup_error)          \
-    do {                                                                   \
-        if (!(server_ptr)) {                                               \
-            GTEST_SKIP() << "socket bind unavailable in this environment: " \
-                         << (startup_error);                               \
-        }                                                                  \
+#define SKIP_IF_V2_RUNTIME_UNAVAILABLE(server_ptr, startup_error)                                  \
+    do {                                                                                           \
+        if (!(server_ptr)) {                                                                       \
+            GTEST_SKIP() << "socket bind unavailable in this environment: " << (startup_error);    \
+        }                                                                                          \
     } while (false)
 
 TEST(V2BackendRoutingTest, LoginViaBridgeSuccess) {
@@ -681,12 +680,14 @@ TEST(V2BackendRoutingTest, LoginViaBridgeSuccess) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -696,8 +697,8 @@ TEST(V2BackendRoutingTest, LoginViaBridgeSuccess) {
     TestClient client;
     client.connect(server->local_port());
 
-    auto response = client.exchange(net::protocol::kLoginRequest, 1,
-                                    "alice|token:alice_secret|Alice");
+    auto response =
+        client.exchange(net::protocol::kLoginRequest, 1, "alice|token:alice_secret|Alice");
     EXPECT_EQ(response.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(response.body, "login_ok:alice");
 
@@ -716,12 +717,14 @@ TEST(V2BackendRoutingTest, LoginViaBridgeInvalidToken) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -748,12 +751,14 @@ TEST(V2BackendRoutingTest, LoginViaBridgeBackendUnreachable) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = 19999,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = 19999,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -763,8 +768,8 @@ TEST(V2BackendRoutingTest, LoginViaBridgeBackendUnreachable) {
     TestClient client;
     client.connect(server->local_port());
 
-    auto response = client.exchange(net::protocol::kLoginRequest, 3,
-                                    "alice|token:alice_secret|Alice");
+    auto response =
+        client.exchange(net::protocol::kLoginRequest, 3, "alice|token:alice_secret|Alice");
     EXPECT_EQ(response.message_id, net::protocol::kErrorResponse);
 
     client.close();
@@ -781,12 +786,14 @@ TEST(V2BackendRoutingTest, LoginViaBridgeDuplicateLogin) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -799,14 +806,14 @@ TEST(V2BackendRoutingTest, LoginViaBridgeDuplicateLogin) {
     session2.connect(server->local_port());
 
     // First login succeeds
-    auto login1 = session1.exchange(net::protocol::kLoginRequest, 10,
-                                    "alice|token:alice_secret|Alice");
+    auto login1 =
+        session1.exchange(net::protocol::kLoginRequest, 10, "alice|token:alice_secret|Alice");
     EXPECT_EQ(login1.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(login1.body, "login_ok:alice");
 
     // Second login with same user_id triggers duplicate detection
-    auto login2 = session2.exchange(net::protocol::kLoginRequest, 11,
-                                    "alice|token:alice_secret|Alice");
+    auto login2 =
+        session2.exchange(net::protocol::kLoginRequest, 11, "alice|token:alice_secret|Alice");
     EXPECT_EQ(login2.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(login2.body, "login_ok:alice");
 
@@ -843,11 +850,10 @@ struct RoomBackendProcess {
 
     bool all_ready(const RoomState& room) {
         return room.members.size() >= 2 &&
-               std::all_of(room.members.begin(), room.members.end(),
-                           [&](const std::string& uid) {
-                               auto it = room.ready_state.find(uid);
-                               return it != room.ready_state.end() && it->second;
-                           });
+               std::all_of(room.members.begin(), room.members.end(), [&](const std::string& uid) {
+                   auto it = room.ready_state.find(uid);
+                   return it != room.ready_state.end() && it->second;
+               });
     }
 
     bool start() {
@@ -915,7 +921,7 @@ struct RoomBackendProcess {
             v2::service::BackendEnvelope resp;
             resp.kind = v2::service::MessageKind::kResponse;
             resp.payload = R"({"status":"ok","room_id":")" + room_id + R"(","member_count":)" +
-                std::to_string(room->members.size()) + "}";
+                           std::to_string(room->members.size()) + "}";
             return resp;
         };
 
@@ -945,8 +951,8 @@ struct RoomBackendProcess {
             bool all_r = all_ready(*room);
             v2::service::BackendEnvelope resp;
             resp.kind = v2::service::MessageKind::kResponse;
-            resp.payload = R"({"status":"ok","room_id":")" + room_id +
-                R"(","all_ready":)" + (all_r ? "true" : "false") + "}";
+            resp.payload = R"({"status":"ok","room_id":")" + room_id + R"(","all_ready":)" +
+                           (all_r ? "true" : "false") + "}";
             return resp;
         };
 
@@ -973,7 +979,8 @@ struct RoomBackendProcess {
             }
 
             nlohmann::json player_ids = nlohmann::json::array();
-            for (const auto& m : room->members) player_ids.push_back(m);
+            for (const auto& m : room->members)
+                player_ids.push_back(m);
 
             nlohmann::json forward_payload{
                 {"battle_id", "battle_" + room_id},
@@ -986,11 +993,12 @@ struct RoomBackendProcess {
                 {"status", "ok"},
                 {"room_id", room_id},
                 {"player_ids", player_ids},
-                {"forward", nlohmann::json{
-                    {"target", "battle"},
-                    {"message_type", "battle_create"},
-                    {"payload", std::move(forward_payload)},
-                }},
+                {"forward",
+                 nlohmann::json{
+                     {"target", "battle"},
+                     {"message_type", "battle_create"},
+                     {"payload", std::move(forward_payload)},
+                 }},
             };
             v2::service::BackendEnvelope resp;
             resp.kind = v2::service::MessageKind::kResponse;
@@ -1004,7 +1012,10 @@ struct RoomBackendProcess {
         return port > 0;
     }
 
-    void stop() { if (server) server->stop(); }
+    void stop() {
+        if (server)
+            server->stop();
+    }
 };
 
 struct BattleBackendProcess {
@@ -1033,10 +1044,8 @@ struct BattleBackendProcess {
 
     bool wait_for_blocked_battle_input() {
         std::unique_lock lock(input_gate_mutex_);
-        return input_gate_cv_.wait_for(
-            lock,
-            std::chrono::seconds(5),
-            [this]() { return battle_input_entered_; });
+        return input_gate_cv_.wait_for(lock, std::chrono::seconds(5),
+                                       [this]() { return battle_input_entered_; });
     }
 
     void release_battle_inputs() {
@@ -1065,7 +1074,8 @@ struct BattleBackendProcess {
             std::uint32_t max_frames = doc.value("max_frames", 0);
             std::vector<std::string> player_ids;
             if (doc.contains("player_ids") && doc["player_ids"].is_array()) {
-                for (const auto& p : doc["player_ids"]) player_ids.push_back(p.get<std::string>());
+                for (const auto& p : doc["player_ids"])
+                    player_ids.push_back(p.get<std::string>());
             }
 
             std::lock_guard<std::mutex> lock(mutex_);
@@ -1077,7 +1087,8 @@ struct BattleBackendProcess {
                 return resp;
             }
 
-            auto world = v2::battle::create_battle_world(battle_id, room_id, player_ids, max_frames);
+            auto world =
+                v2::battle::create_battle_world(battle_id, room_id, player_ids, max_frames);
             battles_[battle_id] = {std::move(world), battle_id, room_id};
 
             nlohmann::json push{
@@ -1106,10 +1117,8 @@ struct BattleBackendProcess {
                 if (block_battle_input_) {
                     battle_input_entered_ = true;
                     input_gate_cv_.notify_all();
-                    (void)input_gate_cv_.wait_for(
-                        lock,
-                        std::chrono::seconds(5),
-                        [this]() { return release_battle_input_; });
+                    (void)input_gate_cv_.wait_for(lock, std::chrono::seconds(5),
+                                                  [this]() { return release_battle_input_; });
                 }
             }
             auto doc = nlohmann::json::parse(request.payload, nullptr, false);
@@ -1128,7 +1137,8 @@ struct BattleBackendProcess {
             std::string battle_id = doc.value("battle_id", "");
             if (battle_id.empty()) {
                 std::lock_guard<std::mutex> lock(mutex_);
-                if (!battles_.empty()) battle_id = battles_.begin()->first;
+                if (!battles_.empty())
+                    battle_id = battles_.begin()->first;
             }
 
             std::lock_guard<std::mutex> lock(mutex_);
@@ -1142,20 +1152,22 @@ struct BattleBackendProcess {
             }
 
             auto* world = it->second.world.get();
-            auto input_result = v2::battle::battle_world_process_input(
-                *world, user_id, input_data, score, submitted_frame);
+            auto input_result = v2::battle::battle_world_process_input(*world, user_id, input_data,
+                                                                       score, submitted_frame);
             if (!input_result.accepted) {
                 v2::service::BackendEnvelope resp;
                 resp.kind = v2::service::MessageKind::kError;
                 resp.error_code = -3002;
-                resp.payload = R"({"status":"error","reason":")" + input_result.reject_reason + "\"}";
+                resp.payload =
+                    R"({"status":"error","reason":")" + input_result.reject_reason + "\"}";
                 return resp;
             }
 
             auto current_frame = v2::battle::battle_world_frame_number(*world);
             auto next_frame = current_frame + 1;
             auto frame_result = v2::battle::battle_world_advance_frame(
-                *world, next_frame, "input:" + user_id + ":" + std::to_string(input_result.input_seq));
+                *world, next_frame,
+                "input:" + user_id + ":" + std::to_string(input_result.input_seq));
 
             nlohmann::json pushes = nlohmann::json::array();
             nlohmann::json frame_push{
@@ -1209,7 +1221,8 @@ struct BattleBackendProcess {
             std::string battle_id = doc.value("battle_id", "");
             if (battle_id.empty()) {
                 std::lock_guard<std::mutex> lock(mutex_);
-                if (!battles_.empty()) battle_id = battles_.begin()->first;
+                if (!battles_.empty())
+                    battle_id = battles_.begin()->first;
             }
 
             std::lock_guard<std::mutex> lock(mutex_);
@@ -1223,8 +1236,8 @@ struct BattleBackendProcess {
             }
 
             auto* world = it->second.world.get();
-            v2::battle::battle_world_set_lifecycle(
-                *world, v2::battle::BattleLifecycleState::kFinished);
+            v2::battle::battle_world_set_lifecycle(*world,
+                                                   v2::battle::BattleLifecycleState::kFinished);
 
             nlohmann::json push{
                 {"kind", "battle_finished"},
@@ -1253,7 +1266,8 @@ struct BattleBackendProcess {
 
     void stop() {
         release_battle_inputs();
-        if (server) server->stop();
+        if (server)
+            server->stop();
     }
 };
 
@@ -1271,16 +1285,19 @@ TEST(V2BackendRoutingTest, RoomCreateViaBridgeSuccess) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = login_backend.port,
-            },
-            .room_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = room_backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = login_backend.port,
+                },
+            .room_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = room_backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -1291,8 +1308,8 @@ TEST(V2BackendRoutingTest, RoomCreateViaBridgeSuccess) {
     client.connect(server->local_port());
 
     // Login first
-    auto login = client.exchange(net::protocol::kLoginRequest, 100,
-                                 "alice|token:alice_secret|Alice");
+    auto login =
+        client.exchange(net::protocol::kLoginRequest, 100, "alice|token:alice_secret|Alice");
     EXPECT_EQ(login.message_id, net::protocol::kLoginResponse);
 
     // Create room
@@ -1318,16 +1335,19 @@ TEST(V2BackendRoutingTest, RoomJoinViaBridgeSuccess) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = login_backend.port,
-            },
-            .room_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = room_backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = login_backend.port,
+                },
+            .room_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = room_backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -1371,16 +1391,19 @@ TEST(V2BackendRoutingTest, RoomReadyViaBridgeSuccess) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = login_backend.port,
-            },
-            .room_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = room_backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = login_backend.port,
+                },
+            .room_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = room_backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -1417,20 +1440,24 @@ TEST(V2BackendRoutingTest, BattleStartCascadeViaBridge) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = login_backend.port,
-            },
-            .room_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = room_backend.port,
-            },
-            .battle_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = battle_backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = login_backend.port,
+                },
+            .room_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = room_backend.port,
+                },
+            .battle_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = battle_backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -1478,8 +1505,7 @@ TEST(V2BackendRoutingTest, BattleStartCascadeViaBridge) {
 TEST(V2BackendRoutingTest, BattleInputFrameAdvanceViaBridge) {
     app::logging::init("project_tests");
     ScopedEnvironmentOverride route_workers("V2_BATTLE_ROUTE_WORKERS", "1");
-    ScopedEnvironmentOverride route_queue_capacity(
-        "V2_BATTLE_ROUTE_QUEUE_CAPACITY", "1");
+    ScopedEnvironmentOverride route_queue_capacity("V2_BATTLE_ROUTE_QUEUE_CAPACITY", "1");
 
     LoginBackendProcess login_backend;
     RoomBackendProcess room_backend;
@@ -1492,20 +1518,24 @@ TEST(V2BackendRoutingTest, BattleInputFrameAdvanceViaBridge) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = login_backend.port,
-            },
-            .room_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = room_backend.port,
-            },
-            .battle_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = battle_backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = login_backend.port,
+                },
+            .room_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = room_backend.port,
+                },
+            .battle_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = battle_backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -1555,8 +1585,7 @@ TEST(V2BackendRoutingTest, BattleInputFrameAdvanceViaBridge) {
 
     alice.send(net::protocol::kBattleInputRequest, 106, "frame=3:move:12,20");
     bool queue_filled = false;
-    const auto queue_deadline = std::chrono::steady_clock::now() +
-        std::chrono::seconds(5);
+    const auto queue_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (std::chrono::steady_clock::now() < queue_deadline) {
         if (server->diagnostics().battle_route.queued_tasks == 1U) {
             queue_filled = true;
@@ -1578,8 +1607,7 @@ TEST(V2BackendRoutingTest, BattleInputFrameAdvanceViaBridge) {
     EXPECT_EQ(overload.message_id, net::protocol::kErrorResponse);
     EXPECT_EQ(overload.request_id, 107U);
     EXPECT_EQ(overload.error_code,
-              static_cast<std::int32_t>(
-                  net::protocol::ErrorCode::kBattleRouteOverloaded));
+              static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleRouteOverloaded));
     EXPECT_EQ(overload.body, "battle_route_overloaded");
 
     const auto overloaded_diag = server->diagnostics().battle_route;
@@ -1608,20 +1636,24 @@ TEST(V2BackendRoutingTest, BattleFinishViaBridge) {
     std::string startup_error;
     try {
         v2::gateway::DemoServerOptions options{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = login_backend.port,
-            },
-            .room_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = room_backend.port,
-            },
-            .battle_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = battle_backend.port,
-            },
+            .login_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = login_backend.port,
+                },
+            .room_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = room_backend.port,
+                },
+            .battle_backend_config =
+                v2::gateway::GatewayServiceBridge::BackendConfig{
+                    .host = "127.0.0.1",
+                    .port = battle_backend.port,
+                },
         };
-        server = std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
+        server =
+            std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server->start();
     } catch (const std::exception& ex) {
         startup_error = ex.what();
@@ -1688,13 +1720,12 @@ TEST(V2BackendRoutingTest, ClusterRouterDiscoveryRoutesToBackend) {
         /*room_config=*/std::nullopt,
         /*battle_config=*/std::nullopt,
         /*matchmaking_config=*/std::nullopt,
-        /*leaderboard_config=*/std::nullopt,
-        metrics);
+        /*leaderboard_config=*/std::nullopt, metrics);
     bridge.set_cluster_router(router);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
-                               R"({"user_id":"alice","token":"alice_secret","display_name":"Alice"})");
+    auto result =
+        bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                     R"({"user_id":"alice","token":"alice_secret","display_name":"Alice"})");
     EXPECT_TRUE(result.success) << "error=" << static_cast<int>(result.error);
     EXPECT_FALSE(result.response_payload.empty());
 
@@ -1717,12 +1748,11 @@ TEST(V2BackendRoutingTest, ClusterRouterUnreachableMarkedUnhealthy) {
     });
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
     bridge.set_cluster_router(router);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"bob","token":"t","display_name":"B"})");
     EXPECT_FALSE(result.success);
     EXPECT_EQ(router->healthy_count("login"), 0U);
@@ -1743,12 +1773,11 @@ TEST(V2BackendRoutingTest, ClusterRouterFallbackToStaticConfig) {
             .host = "127.0.0.1",
             .port = backend.port,
         },
-        std::nullopt, std::nullopt,
-        std::nullopt, std::nullopt, metrics);
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
-                               R"({"user_id":"alice","token":"alice_secret","display_name":"Alice"})");
+    auto result =
+        bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                     R"({"user_id":"alice","token":"alice_secret","display_name":"Alice"})");
     EXPECT_TRUE(result.success) << "error=" << static_cast<int>(result.error);
 
     bridge.shutdown();
@@ -1774,24 +1803,22 @@ TEST(V2BackendRoutingTest, ShardRouterRoutesWithShardKey) {
     shard_router->add_backend("login-shard-1");
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
     // Route with a shard_key (simulating room_id-based affinity)
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
-                               R"({"user_id":"carol","token":"t3","display_name":"Carol"})",
-                               "room_alpha");
+    auto result =
+        bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                     R"({"user_id":"carol","token":"t3","display_name":"Carol"})", "room_alpha");
     EXPECT_TRUE(result.success) << "error=" << static_cast<int>(result.error);
     EXPECT_FALSE(result.response_payload.empty());
 
     // Same shard_key should route to same backend (connection reused)
-    auto result2 = bridge.route(v2::service::ServiceId::kLogin,
-                                "login_request",
-                                R"({"user_id":"dave","token":"t4","display_name":"Dave"})",
-                                "room_alpha");
+    auto result2 =
+        bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                     R"({"user_id":"dave","token":"t4","display_name":"Dave"})", "room_alpha");
     EXPECT_TRUE(result2.success) << "error=" << static_cast<int>(result2.error);
 
     bridge.shutdown();
@@ -1825,32 +1852,27 @@ TEST(V2BackendRoutingTest, ShardRouterConsistentAffinityAcrossBackends) {
     shard_router->add_backend("login-B");
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
     // Route multiple times with same shard_key — all should succeed
     for (int i = 0; i < 5; ++i) {
-        auto result = bridge.route(v2::service::ServiceId::kLogin,
-                                   "login_request",
-                                   R"({"user_id":"eve","token":"t5","display_name":"Eve"})",
-                                   "battle_42");
+        auto result =
+            bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                         R"({"user_id":"eve","token":"t5","display_name":"Eve"})", "battle_42");
         EXPECT_TRUE(result.success)
             << "iteration=" << i << " error=" << static_cast<int>(result.error);
     }
 
     // Different shard keys should also work
-    auto r1 = bridge.route(v2::service::ServiceId::kLogin,
-                           "login_request",
-                           R"({"user_id":"frank","token":"t6","display_name":"Frank"})",
-                           "room_x");
+    auto r1 = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                           R"({"user_id":"frank","token":"t6","display_name":"Frank"})", "room_x");
     EXPECT_TRUE(r1.success) << "error=" << static_cast<int>(r1.error);
 
-    auto r2 = bridge.route(v2::service::ServiceId::kLogin,
-                           "login_request",
-                           R"({"user_id":"grace","token":"t7","display_name":"Grace"})",
-                           "room_y");
+    auto r2 = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                           R"({"user_id":"grace","token":"t7","display_name":"Grace"})", "room_y");
     EXPECT_TRUE(r2.success) << "error=" << static_cast<int>(r2.error);
 
     // Both backends still healthy
@@ -1878,14 +1900,13 @@ TEST(V2BackendRoutingTest, ShardRouterWithoutShardKeyFallsBackToRoundRobin) {
     shard_router->add_backend("login-rr");
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
     // Route WITHOUT shard_key — falls back to round-robin discovery
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"hank","token":"t8","display_name":"Hank"})");
     EXPECT_TRUE(result.success) << "error=" << static_cast<int>(result.error);
 
@@ -1922,17 +1943,16 @@ TEST(V2BackendRoutingTest, ClusterRouterKeepsShardAffinityPerBackendNode) {
     shard_router->add_backend("login-B");
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
     std::optional<std::string> sticky_backend_id;
     for (int i = 0; i < 5; ++i) {
-        auto result = bridge.route(v2::service::ServiceId::kLogin,
-                                   "login_request",
-                                   R"({"user_id":"eve","token":"t5","display_name":"Eve"})",
-                                   "battle_42");
+        auto result =
+            bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                         R"({"user_id":"eve","token":"t5","display_name":"Eve"})", "battle_42");
         ASSERT_TRUE(result.success) << "iteration=" << i;
         auto doc = nlohmann::json::parse(result.response_payload, nullptr, false);
         ASSERT_FALSE(doc.is_discarded());
@@ -1947,8 +1967,7 @@ TEST(V2BackendRoutingTest, ClusterRouterKeepsShardAffinityPerBackendNode) {
 
     std::unordered_set<std::string> seen_backends;
     for (int i = 0; i < 256 && seen_backends.size() < 2U; ++i) {
-        auto result = bridge.route(v2::service::ServiceId::kLogin,
-                                   "login_request",
+        auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                    R"({"user_id":"frank","token":"t6","display_name":"Frank"})",
                                    "room_" + std::to_string(i) + "_" + std::to_string(i * 17 + 3));
         ASSERT_TRUE(result.success) << "shard=" << i;
@@ -1986,14 +2005,13 @@ TEST(V2BackendRoutingTest, ClusterRouterRoundRobinUsesMultipleBackendNodes) {
     });
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                                             std::nullopt, metrics);
     bridge.set_cluster_router(router);
 
     std::unordered_set<std::string> seen_backends;
     for (int i = 0; i < 6; ++i) {
-        auto result = bridge.route(v2::service::ServiceId::kLogin,
-                                   "login_request",
+        auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                    R"({"user_id":"hank","token":"t8","display_name":"Hank"})");
         ASSERT_TRUE(result.success) << "iteration=" << i;
         auto doc = nlohmann::json::parse(result.response_payload, nullptr, false);
@@ -2169,14 +2187,14 @@ TEST(V2BackendRoutingTest, SecurityPolicyAllowsPlaintextWhenGlobalTlsDisabled) {
     policy.require_tls = false;
 
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port},
-        std::nullopt, std::nullopt);
+        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port}, std::nullopt,
+        std::nullopt);
     bridge.set_feature_flags(flags);
     bridge.set_security_policy(policy);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
-                               R"({"user_id":"tls_fallback","token":"token:tls_fallback","display_name":"TLS Fallback"})");
+    auto result = bridge.route(
+        v2::service::ServiceId::kLogin, "login_request",
+        R"({"user_id":"tls_fallback","token":"token:tls_fallback","display_name":"TLS Fallback"})");
     EXPECT_TRUE(result.success);
 
     bridge.shutdown();
@@ -2360,8 +2378,8 @@ TEST(V2BackendRoutingTest, RaftCapabilityHandlerRequiresExplicitProtobufMessage)
     request.target_service = v2::service::ServiceId::kGateway;
     request.kind = v2::service::MessageKind::kRequest;
     request.message_type = "raft_capabilities";
-    request.payload = v3::cluster::serialize_raft_capability_request(
-        v3::cluster::RaftCapabilityRequest{
+    request.payload =
+        v3::cluster::serialize_raft_capability_request(v3::cluster::RaftCapabilityRequest{
             .node_id = "peer-capabilities",
             .supported_protocol_versions = {1U},
         });
@@ -2507,8 +2525,7 @@ TEST(V2BackendRoutingTest, LeaderboardReplicatesCommittedScoresAcrossRaftFollowe
     submit_request.target_service = v2::service::ServiceId::kGateway;
     submit_request.kind = v2::service::MessageKind::kRequest;
     submit_request.message_type = "leaderboard_submit";
-    submit_request.payload =
-        R"({"user_id":"alice","display_name":"Alice","score":1500})";
+    submit_request.payload = R"({"user_id":"alice","display_name":"Alice","score":1500})";
 
     auto submit_response = leader_conn.send_request(submit_request);
     ASSERT_TRUE(submit_response.has_value());
@@ -2625,11 +2642,13 @@ TEST(V2BackendRoutingTest, MatchmakingReplicatesQueuedPlayersAndMatchesAcrossFol
         request.target_service = v2::service::ServiceId::kGateway;
         request.kind = v2::service::MessageKind::kRequest;
         request.message_type = "match_join";
-        request.payload = nlohmann::json{
-            {"user_id", user_id},
-            {"mmr", mmr},
-            {"mode", "1v1"},
-        }.dump();
+        request.payload =
+            nlohmann::json{
+                {"user_id", user_id},
+                {"mmr", mmr},
+                {"mode", "1v1"},
+            }
+                .dump();
         return leader_conn.send_request(request);
     };
 
@@ -2755,18 +2774,21 @@ TEST(V2BackendRoutingTest, MatchmakingReplicatesExpiredQueuePurgeAcrossFollowers
     ASSERT_TRUE(leader_conn.connect());
 
     const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count();
+                            std::chrono::steady_clock::now().time_since_epoch())
+                            .count();
 
     v2::service::BackendEnvelope join_request;
     join_request.target_service = v2::service::ServiceId::kGateway;
     join_request.kind = v2::service::MessageKind::kRequest;
     join_request.message_type = "match_join";
-    join_request.payload = nlohmann::json{
-        {"user_id", "stale-player"},
-        {"mmr", 1000},
-        {"mode", "1v1"},
-        {"queued_at_ms", static_cast<std::uint64_t>(now_ms - 200)},
-    }.dump();
+    join_request.payload =
+        nlohmann::json{
+            {"user_id", "stale-player"},
+            {"mmr", 1000},
+            {"mode", "1v1"},
+            {"queued_at_ms", static_cast<std::uint64_t>(now_ms - 200)},
+        }
+            .dump();
 
     auto join_response = leader_conn.send_request(join_request);
     ASSERT_TRUE(join_response.has_value());
@@ -2791,8 +2813,7 @@ TEST(V2BackendRoutingTest, MatchmakingReplicatesExpiredQueuePurgeAcrossFollowers
         if (status_response.has_value() &&
             status_response->kind == v2::service::MessageKind::kResponse) {
             auto doc = nlohmann::json::parse(status_response->payload, nullptr, false);
-            if (!doc.is_discarded() &&
-                !doc.value("matched", false) &&
+            if (!doc.is_discarded() && !doc.value("matched", false) &&
                 doc.value("queue_size", 1) == 0) {
                 break;
             }
@@ -2817,8 +2838,7 @@ TEST(V2BackendRoutingTest, LeaderboardRestoresCommittedScoresAfterRestart) {
     app::logging::init("project_tests");
     DisableRedisAutoConnectForTest redis_guard;
 
-    const auto storage_root =
-        std::filesystem::temp_directory_path() / "boost_lb_restart_test";
+    const auto storage_root = std::filesystem::temp_directory_path() / "boost_lb_restart_test";
     std::error_code ec;
     std::filesystem::remove_all(storage_root, ec);
     std::filesystem::create_directories(storage_root, ec);
@@ -2854,8 +2874,7 @@ TEST(V2BackendRoutingTest, LeaderboardRestoresCommittedScoresAfterRestart) {
         submit_request.target_service = v2::service::ServiceId::kGateway;
         submit_request.kind = v2::service::MessageKind::kRequest;
         submit_request.message_type = "leaderboard_submit";
-        submit_request.payload =
-            R"({"user_id":"alice","display_name":"Alice","score":1700})";
+        submit_request.payload = R"({"user_id":"alice","display_name":"Alice","score":1700})";
 
         auto submit_response = conn.send_request(submit_request);
         ASSERT_TRUE(submit_response.has_value());
@@ -2943,8 +2962,7 @@ TEST(V2BackendRoutingTest, MatchmakingRejectsFutureRaftStateBeforeListening) {
 TEST(V2BackendRoutingTest, MatchmakingRestoresCommittedMatchAfterRestart) {
     app::logging::init("project_tests");
 
-    const auto storage_root =
-        std::filesystem::temp_directory_path() / "boost_match_restart_test";
+    const auto storage_root = std::filesystem::temp_directory_path() / "boost_match_restart_test";
     std::error_code ec;
     std::filesystem::remove_all(storage_root, ec);
     std::filesystem::create_directories(storage_root, ec);
@@ -2985,11 +3003,13 @@ TEST(V2BackendRoutingTest, MatchmakingRestoresCommittedMatchAfterRestart) {
             request.target_service = v2::service::ServiceId::kGateway;
             request.kind = v2::service::MessageKind::kRequest;
             request.message_type = "match_join";
-            request.payload = nlohmann::json{
-                {"user_id", user_id},
-                {"mmr", mmr},
-                {"mode", "1v1"},
-            }.dump();
+            request.payload =
+                nlohmann::json{
+                    {"user_id", user_id},
+                    {"mmr", mmr},
+                    {"mode", "1v1"},
+                }
+                    .dump();
             return conn.send_request(request);
         };
 
@@ -3006,8 +3026,7 @@ TEST(V2BackendRoutingTest, MatchmakingRestoresCommittedMatchAfterRestart) {
 
         for (int i = 0; i < 40; ++i) {
             auto status = conn.send_request(status_request);
-            if (status.has_value() &&
-                status->kind == v2::service::MessageKind::kResponse) {
+            if (status.has_value() && status->kind == v2::service::MessageKind::kResponse) {
                 auto doc = nlohmann::json::parse(status->payload, nullptr, false);
                 if (!doc.is_discarded() && doc.value("matched", false)) {
                     break;
@@ -3233,12 +3252,11 @@ TEST(V2BackendRoutingTest, OtelExporterReceivesSpanOnSuccessfulRoute) {
         v3::tracing::OtlpExporter::Config{.service_name = "gateway-test"});
 
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port},
-        std::nullopt, std::nullopt);
+        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port}, std::nullopt,
+        std::nullopt);
     bridge.set_otel_exporter(exporter);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"zoe","token":"t10","display_name":"Zoe"})");
     EXPECT_TRUE(result.success);
 
@@ -3259,12 +3277,11 @@ TEST(V2BackendRoutingTest, OtelExporterReceivesSpanOnFailedRoute) {
 
     // Point at a port that nothing listens on — route will fail.
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", 19998},
-        std::nullopt, std::nullopt);
+        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", 19998}, std::nullopt,
+        std::nullopt);
     bridge.set_otel_exporter(exporter);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"zoe","token":"t10","display_name":"Zoe"})");
     EXPECT_FALSE(result.success);
 
@@ -3285,12 +3302,11 @@ TEST(V2BackendRoutingTest, OtelExporterSpanHasCorrectOperationName) {
         v3::tracing::OtlpExporter::Config{.service_name = "gateway-test"});
 
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port},
-        std::nullopt, std::nullopt);
+        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port}, std::nullopt,
+        std::nullopt);
     bridge.set_otel_exporter(exporter);
 
-    auto route_result = bridge.route(v2::service::ServiceId::kLogin,
-                                     "room_create",
+    auto route_result = bridge.route(v2::service::ServiceId::kLogin, "room_create",
                                      R"({"user_id":"alice","room_id":"room_001"})");
     EXPECT_FALSE(route_result.success);
 
@@ -3311,21 +3327,18 @@ TEST(V2BackendRoutingTest, OtelExporterPostsSpanToCollectorEndpoint) {
     FakeOtlpCollector collector;
     ASSERT_TRUE(collector.start());
 
-    auto exporter = std::make_shared<v3::tracing::OtlpExporter>(
-        v3::tracing::OtlpExporter::Config{
-            .service_name = "gateway-test",
-            .export_endpoint =
-                "http://127.0.0.1:" + std::to_string(collector.port()) + "/v1/traces",
-            .max_batch_size = 1,
-        });
+    auto exporter = std::make_shared<v3::tracing::OtlpExporter>(v3::tracing::OtlpExporter::Config{
+        .service_name = "gateway-test",
+        .export_endpoint = "http://127.0.0.1:" + std::to_string(collector.port()) + "/v1/traces",
+        .max_batch_size = 1,
+    });
 
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port},
-        std::nullopt, std::nullopt);
+        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port}, std::nullopt,
+        std::nullopt);
     bridge.set_otel_exporter(exporter);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"zoe","token":"t10","display_name":"Zoe"})");
     EXPECT_TRUE(result.success);
 
@@ -3367,11 +3380,10 @@ TEST(V2BackendRoutingTest, OtelExporterNoCrashWhenNotConfigured) {
 
     // No exporter configured — route must still succeed without crash.
     v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port},
-        std::nullopt, std::nullopt);
+        v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port}, std::nullopt,
+        std::nullopt);
 
-    auto result = bridge.route(v2::service::ServiceId::kLogin,
-                               "login_request",
+    auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"zoe","token":"t10","display_name":"Zoe"})");
     EXPECT_TRUE(result.success);
 

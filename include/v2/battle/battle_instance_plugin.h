@@ -11,7 +11,7 @@
 namespace v2::battle {
 
 class BattleInstancePlugin final : public v2::realtime::InstancePlugin {
-public:
+  public:
     ~BattleInstancePlugin() override = default;
 
     void on_instance_created(v2::realtime::InstanceContext& instance_ctx) override;
@@ -22,17 +22,19 @@ public:
                          const v2::realtime::PlayerContext& player) override;
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext& instance_ctx,
-                                        const v2::realtime::InputEnvelope& input) override;
+                                       const v2::realtime::InputEnvelope& input) override;
 
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& instance_ctx,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override;
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override;
 
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& instance_ctx,
-                                           bool is_resume = false) noexcept override;
-    std::string build_settlement(v2::realtime::InstanceContext& instance_ctx,
-                                  const v2::realtime::SettlementContext& settlement_ctx) noexcept override;
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
-                                                  const v2::realtime::PlayerContext& player) noexcept override;
+                                          bool is_resume = false) noexcept override;
+    std::string
+    build_settlement(v2::realtime::InstanceContext& instance_ctx,
+                     const v2::realtime::SettlementContext& settlement_ctx) noexcept override;
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
+                          const v2::realtime::PlayerContext& player) noexcept override;
 
     // ─── Public state accessors ──────────────────────────────────────────
     //
@@ -49,4 +51,4 @@ public:
     [[nodiscard]] static const State& get_state(const v2::realtime::InstanceContext& instance_ctx);
 };
 
-}  // namespace v2::battle
+} // namespace v2::battle

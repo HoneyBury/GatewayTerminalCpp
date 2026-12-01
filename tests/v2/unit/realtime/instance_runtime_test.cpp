@@ -20,7 +20,7 @@ namespace {
 // A minimal plugin for testing the runtime lifecycle.
 
 class EchoPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         // Store a simple counter as plugin state
         ctx.plugin_state = this;
@@ -33,13 +33,14 @@ public:
                          const v2::realtime::PlayerContext& /*player*/) override {}
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext& ctx,
-                                        const v2::realtime::InputEnvelope& input) override {
+                                       const v2::realtime::InputEnvelope& input) override {
         last_input_ = input.payload;
-        return v2::realtime::InputResult{.accepted = true, .ack_seq = static_cast<std::uint64_t>(++ack_counter_)};
+        return v2::realtime::InputResult{.accepted = true,
+                                         .ack_seq = static_cast<std::uint64_t>(++ack_counter_)};
     }
 
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& ctx,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         tick_count_++;
         v2::realtime::TickStats stats;
         stats.frame_number = frame_ctx.frame_number;
@@ -49,7 +50,7 @@ public:
     }
 
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& ctx,
-                                           bool is_resume) noexcept override {
+                                          bool is_resume) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "echo.snapshot";
         snap.payload = "tick:" + std::to_string(tick_count_);
@@ -58,12 +59,13 @@ public:
     }
 
     std::string build_settlement(v2::realtime::InstanceContext& ctx,
-                                  const v2::realtime::SettlementContext& sctx) noexcept override {
+                                 const v2::realtime::SettlementContext& sctx) noexcept override {
         return R"({"status":"ok","total_frames":)" + std::to_string(sctx.total_frames) + "}";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext& ctx,
-                                                  const v2::realtime::PlayerContext& player) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext& ctx,
+                          const v2::realtime::PlayerContext& player) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "echo.resume";
         snap.payload = "resume:" + player.user_id;
@@ -89,19 +91,21 @@ struct ConcurrentTickState {
 };
 
 class ConcurrentTickPlugin final : public v2::realtime::InstancePlugin {
-public:
+  public:
     explicit ConcurrentTickPlugin(std::shared_ptr<ConcurrentTickState> state)
         : state_(std::move(state)) {}
 
     void on_instance_created(v2::realtime::InstanceContext&) override {}
-    void on_player_join(v2::realtime::InstanceContext&, const v2::realtime::PlayerContext&) override {}
-    void on_player_leave(v2::realtime::InstanceContext&, const v2::realtime::PlayerContext&) override {}
+    void on_player_join(v2::realtime::InstanceContext&,
+                        const v2::realtime::PlayerContext&) override {}
+    void on_player_leave(v2::realtime::InstanceContext&,
+                         const v2::realtime::PlayerContext&) override {}
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
-                                        const v2::realtime::InputEnvelope&) override {
+                                       const v2::realtime::InputEnvelope&) override {
         return {.accepted = true, .ack_seq = 1};
     }
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         std::unique_lock<std::mutex> lock(state_->mutex);
         state_->entered.fetch_add(1, std::memory_order_release);
         state_->cv.notify_all();
@@ -119,12 +123,13 @@ public:
                                  const v2::realtime::SettlementContext&) noexcept override {
         return "{}";
     }
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext&,
-                                                  const v2::realtime::PlayerContext&) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext&) noexcept override {
         return {};
     }
 
-private:
+  private:
     std::shared_ptr<ConcurrentTickState> state_;
 };
 
@@ -139,7 +144,7 @@ std::atomic<int> owning_plugin_destructions{0};
 std::atomic<bool> owning_plugin_throw_on_create{false};
 
 class OwningPlugin final : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         ctx.plugin_state = new int(42);
         owning_plugin_allocations.fetch_add(1, std::memory_order_relaxed);
@@ -158,20 +163,26 @@ public:
                         const v2::realtime::PlayerContext&) override {}
     void on_player_leave(v2::realtime::InstanceContext&,
                          const v2::realtime::PlayerContext&) override {}
-    v2::realtime::InputResult on_input(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::InputEnvelope&) override { return {.accepted = true}; }
-    v2::realtime::TickStats on_tick(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::FrameContext&) noexcept override { return {}; }
-    v2::realtime::Snapshot build_snapshot(
-        v2::realtime::InstanceContext&, bool) noexcept override { return {}; }
-    std::string build_settlement(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::SettlementContext&) noexcept override { return "{}"; }
-    v2::realtime::Snapshot build_resume_snapshot(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::PlayerContext&) noexcept override { return {}; }
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
+                                       const v2::realtime::InputEnvelope&) override {
+        return {.accepted = true};
+    }
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
+                                    const v2::realtime::FrameContext&) noexcept override {
+        return {};
+    }
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&, bool) noexcept override {
+        return {};
+    }
+    std::string build_settlement(v2::realtime::InstanceContext&,
+                                 const v2::realtime::SettlementContext&) noexcept override {
+        return "{}";
+    }
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext&) noexcept override {
+        return {};
+    }
 };
 
 std::unique_ptr<v2::realtime::InstancePlugin> create_owning_plugin() {
@@ -196,7 +207,7 @@ struct PlayerLifecycleState {
 std::shared_ptr<PlayerLifecycleState> player_lifecycle_state;
 
 class PlayerLifecyclePlugin final : public v2::realtime::InstancePlugin {
-public:
+  public:
     explicit PlayerLifecyclePlugin(std::shared_ptr<PlayerLifecycleState> state)
         : state_(std::move(state)) {}
 
@@ -204,8 +215,8 @@ public:
 
     void on_player_join(v2::realtime::InstanceContext& ctx,
                         const v2::realtime::PlayerContext& player) override {
-        state_->join_saw_player_absent.store(
-            ctx.find_player(player.user_id) == nullptr, std::memory_order_relaxed);
+        state_->join_saw_player_absent.store(ctx.find_player(player.user_id) == nullptr,
+                                             std::memory_order_relaxed);
         state_->joins.fetch_add(1, std::memory_order_relaxed);
         if (state_->throw_on_join.load(std::memory_order_relaxed)) {
             throw std::runtime_error("join failure");
@@ -214,47 +225,43 @@ public:
 
     void on_player_leave(v2::realtime::InstanceContext& ctx,
                          const v2::realtime::PlayerContext& player) override {
-        state_->leave_saw_player_present.store(
-            ctx.find_player(player.user_id) != nullptr, std::memory_order_relaxed);
+        state_->leave_saw_player_present.store(ctx.find_player(player.user_id) != nullptr,
+                                               std::memory_order_relaxed);
         state_->leaves.fetch_add(1, std::memory_order_relaxed);
         if (state_->throw_on_leave.load(std::memory_order_relaxed)) {
             throw std::runtime_error("leave failure");
         }
     }
 
-    v2::realtime::InputResult on_input(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::InputEnvelope& input) override {
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
+                                       const v2::realtime::InputEnvelope& input) override {
         return {.accepted = true, .ack_seq = input.seq};
     }
 
-    v2::realtime::TickStats on_tick(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::FrameContext& frame_ctx) noexcept override {
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         return {
             .frame_number = frame_ctx.frame_number,
             .inputs_processed = static_cast<std::uint32_t>(frame_ctx.inputs_this_tick.size()),
         };
     }
 
-    v2::realtime::Snapshot build_snapshot(
-        v2::realtime::InstanceContext&, bool) noexcept override {
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&, bool) noexcept override {
         return {};
     }
 
-    std::string build_settlement(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::SettlementContext&) noexcept override {
+    std::string build_settlement(v2::realtime::InstanceContext&,
+                                 const v2::realtime::SettlementContext&) noexcept override {
         return "{}";
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::PlayerContext& player) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext& player) noexcept override {
         return {.payload = player.user_id, .is_resume = true};
     }
 
-private:
+  private:
     std::shared_ptr<PlayerLifecycleState> state_;
 };
 
@@ -262,7 +269,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_player_lifecycle_plugin() {
     return std::make_unique<PlayerLifecyclePlugin>(player_lifecycle_state);
 }
 
-}  // namespace
+} // namespace
 
 // ─── Tests ──────────────────────────────────────────────────────────
 
@@ -276,8 +283,7 @@ TEST(InstanceRuntimeTest, CreateAndDestroyInstance) {
     auto id = runtime.create_instance("inst_001", "room_001", "echo", {player});
     EXPECT_EQ(id, "inst_001");
     EXPECT_EQ(runtime.instance_count(), 1);
-    EXPECT_EQ(runtime.get_instance_state("inst_001"),
-              v2::realtime::InstanceState::kWaitingPlayers);
+    EXPECT_EQ(runtime.get_instance_state("inst_001"), v2::realtime::InstanceState::kWaitingPlayers);
 
     runtime.destroy_instance("inst_001");
     EXPECT_EQ(runtime.instance_count(), 0);
@@ -344,7 +350,7 @@ TEST(InstanceRuntimeTest, CreateDuplicateInstanceFails) {
     EXPECT_EQ(id1, "inst_001");
 
     auto id2 = runtime.create_instance("inst_001", "room_002", "echo", {player});
-    EXPECT_TRUE(id2.empty());  // duplicate
+    EXPECT_TRUE(id2.empty()); // duplicate
 }
 
 TEST(InstanceRuntimeTest, ConcurrentDuplicateCreationKeepsSingleInstance) {
@@ -367,16 +373,13 @@ TEST(InstanceRuntimeTest, ConcurrentDuplicateCreationKeepsSingleInstance) {
     first.join();
     second.join();
 
-    EXPECT_EQ(static_cast<int>(!first_result.empty()) +
-                  static_cast<int>(!second_result.empty()),
+    EXPECT_EQ(static_cast<int>(!first_result.empty()) + static_cast<int>(!second_result.empty()),
               1);
     EXPECT_EQ(runtime.instance_count(), 1);
-    const auto allocations =
-        owning_plugin_allocations.load(std::memory_order_relaxed);
+    const auto allocations = owning_plugin_allocations.load(std::memory_order_relaxed);
     EXPECT_GE(allocations, 1);
     EXPECT_LE(allocations, 2);
-    EXPECT_EQ(owning_plugin_destructions.load(std::memory_order_relaxed),
-              allocations - 1);
+    EXPECT_EQ(owning_plugin_destructions.load(std::memory_order_relaxed), allocations - 1);
 }
 
 TEST(InstanceRuntimeTest, NullPluginFactoryFailsWithoutCreatingInstance) {
@@ -420,7 +423,8 @@ TEST(InstanceRuntimeTest, SubmitAndProcessInput) {
 
     // Tick the instance
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     auto stats = runtime.tick_instance("inst_001", 1, now);
 
     EXPECT_EQ(stats.frame_number, 1);
@@ -448,20 +452,18 @@ TEST(InstanceRuntimeTest, InstanceLifecycleStateTransitions) {
     player.user_id = "alice";
 
     auto id = runtime.create_instance("inst_001", "room_001", "echo", {player});
-    EXPECT_EQ(runtime.get_instance_state(id),
-              v2::realtime::InstanceState::kWaitingPlayers);
+    EXPECT_EQ(runtime.get_instance_state(id), v2::realtime::InstanceState::kWaitingPlayers);
 
     // First tick transitions to running
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     runtime.tick_instance("inst_001", 1, now);
-    EXPECT_EQ(runtime.get_instance_state(id),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state(id), v2::realtime::InstanceState::kRunning);
 
     // Finish transitions to finished
     runtime.finish_instance("inst_001");
-    EXPECT_EQ(runtime.get_instance_state(id),
-              v2::realtime::InstanceState::kFinished);
+    EXPECT_EQ(runtime.get_instance_state(id), v2::realtime::InstanceState::kFinished);
 }
 
 TEST(InstanceRuntimeTest, EventCallbacksMayReenterRuntimeQueries) {
@@ -497,14 +499,11 @@ TEST(InstanceRuntimeTest, EventCallbacksMayMutatePlayerLifecycle) {
     std::atomic<bool> detached{false};
     ASSERT_TRUE(runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
         if (event.type == v2::realtime::InstanceEvent::Type::kInstanceCreated) {
-            attached.store(
-                runtime.attach_player(event.instance_id, bob).applied,
-                std::memory_order_relaxed);
-        } else if (event.type ==
-                   v2::realtime::InstanceEvent::Type::kSnapshotAvailable) {
-            detached.store(
-                runtime.detach_player(event.instance_id, "bob").applied,
-                std::memory_order_relaxed);
+            attached.store(runtime.attach_player(event.instance_id, bob).applied,
+                           std::memory_order_relaxed);
+        } else if (event.type == v2::realtime::InstanceEvent::Type::kSnapshotAvailable) {
+            detached.store(runtime.detach_player(event.instance_id, "bob").applied,
+                           std::memory_order_relaxed);
         }
     }));
 
@@ -520,27 +519,24 @@ TEST(InstanceRuntimeTest, EventCallbacksMayMutatePlayerLifecycle) {
 TEST(InstanceRuntimeTest, ThrowingEventCallbackIsIsolated) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("echo", &create_echo_plugin);
-    ASSERT_TRUE(runtime.set_event_callback([](const v2::realtime::InstanceEvent&) {
-        throw std::runtime_error("callback failure");
-    }));
+    ASSERT_TRUE(runtime.set_event_callback(
+        [](const v2::realtime::InstanceEvent&) { throw std::runtime_error("callback failure"); }));
 
     v2::realtime::PlayerContext player;
     player.user_id = "alice";
     EXPECT_EQ(runtime.create_instance("inst", "room", "echo", {player}), "inst");
     const auto stats = runtime.tick_instance("inst", 1, 1);
     EXPECT_EQ(stats.frame_number, 1U);
-    EXPECT_EQ(runtime.get_instance_state("inst"),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("inst"), v2::realtime::InstanceState::kRunning);
 }
 
 TEST(InstanceRuntimeTest, EventCallbackConfigurationFreezesAfterFirstInstance) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("echo", &create_echo_plugin);
     std::atomic<int> callbacks{0};
-    ASSERT_TRUE(runtime.set_event_callback(
-        [&](const v2::realtime::InstanceEvent&) {
-            callbacks.fetch_add(1, std::memory_order_relaxed);
-        }));
+    ASSERT_TRUE(runtime.set_event_callback([&](const v2::realtime::InstanceEvent&) {
+        callbacks.fetch_add(1, std::memory_order_relaxed);
+    }));
     v2::realtime::PlayerContext player;
     player.user_id = "alice";
     ASSERT_FALSE(runtime.create_instance("inst", "room", "echo", {player}).empty());
@@ -568,8 +564,7 @@ TEST(InstanceRuntimeTest, EventCallbackConfigurationFreezesAfterFirstInstance) {
 
     EXPECT_EQ(rejected_updates.load(std::memory_order_relaxed), 1000);
     EXPECT_EQ(callbacks.load(std::memory_order_relaxed), 1000);
-    EXPECT_EQ(runtime.get_instance_state("inst"),
-              v2::realtime::InstanceState::kRunning);
+    EXPECT_EQ(runtime.get_instance_state("inst"), v2::realtime::InstanceState::kRunning);
 }
 
 TEST(InstanceRuntimeTest, AttachAndDetachPlayerRunHooksAndEmitEvents) {
@@ -601,10 +596,8 @@ TEST(InstanceRuntimeTest, AttachAndDetachPlayerRunHooksAndEmitEvents) {
 
     EXPECT_EQ(player_lifecycle_state->joins.load(std::memory_order_relaxed), 1);
     EXPECT_EQ(player_lifecycle_state->leaves.load(std::memory_order_relaxed), 1);
-    EXPECT_TRUE(player_lifecycle_state->join_saw_player_absent.load(
-        std::memory_order_relaxed));
-    EXPECT_TRUE(player_lifecycle_state->leave_saw_player_present.load(
-        std::memory_order_relaxed));
+    EXPECT_TRUE(player_lifecycle_state->join_saw_player_absent.load(std::memory_order_relaxed));
+    EXPECT_TRUE(player_lifecycle_state->leave_saw_player_present.load(std::memory_order_relaxed));
     ASSERT_EQ(events.size(), 2U);
     EXPECT_EQ(events[0], v2::realtime::InstanceEvent::Type::kPlayerJoined);
     EXPECT_EQ(events[1], v2::realtime::InstanceEvent::Type::kPlayerLeft);
@@ -619,21 +612,16 @@ TEST(InstanceRuntimeTest, PlayerLifecycleRejectsInvalidTransitions) {
     alice.user_id = "alice";
     ASSERT_FALSE(runtime.create_instance("inst", "room", "lifecycle", {alice}).empty());
 
-    EXPECT_EQ(runtime.attach_player("missing", alice).reject_reason,
-              "instance_not_found");
+    EXPECT_EQ(runtime.attach_player("missing", alice).reject_reason, "instance_not_found");
     EXPECT_EQ(runtime.attach_player("inst", {}).reject_reason, "empty_user_id");
-    EXPECT_EQ(runtime.attach_player("inst", alice).reject_reason,
-              "player_already_attached");
-    EXPECT_EQ(runtime.detach_player("inst", "bob").reject_reason,
-              "player_not_attached");
+    EXPECT_EQ(runtime.attach_player("inst", alice).reject_reason, "player_already_attached");
+    EXPECT_EQ(runtime.detach_player("inst", "bob").reject_reason, "player_not_attached");
 
     runtime.finish_instance("inst");
     v2::realtime::PlayerContext bob;
     bob.user_id = "bob";
-    EXPECT_EQ(runtime.attach_player("inst", bob).reject_reason,
-              "instance_not_active");
-    EXPECT_EQ(runtime.detach_player("inst", "alice").reject_reason,
-              "instance_not_active");
+    EXPECT_EQ(runtime.attach_player("inst", bob).reject_reason, "instance_not_active");
+    EXPECT_EQ(runtime.detach_player("inst", "alice").reject_reason, "instance_not_active");
     player_lifecycle_state.reset();
 }
 
@@ -661,8 +649,7 @@ TEST(InstanceRuntimeTest, DetachDropsOnlyThatPlayersQueuedInputs) {
     alice.user_id = "alice";
     v2::realtime::PlayerContext bob;
     bob.user_id = "bob";
-    ASSERT_FALSE(runtime.create_instance(
-        "inst", "room", "lifecycle", {alice, bob}).empty());
+    ASSERT_FALSE(runtime.create_instance("inst", "room", "lifecycle", {alice, bob}).empty());
 
     v2::realtime::InputEnvelope input;
     input.instance_id = "inst";
@@ -738,7 +725,8 @@ TEST(InstanceRuntimeTest, InputQueueLimit) {
 
     // Tick to drain the queue
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     auto stats = runtime.tick_instance("inst_001", 1, now);
 
     // After tick, queue is drained and new inputs should be accepted
@@ -789,7 +777,8 @@ TEST(InstanceRuntimeTest, ResumeAfterDisconnect) {
 
     // Tick to advance state
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     runtime.tick_instance("inst_001", 1, now);
 
     // Get resume snapshot (simulating reconnect)
@@ -830,7 +819,8 @@ TEST(InstanceRuntimeTest, CanSubmitInputAfterResume) {
 
     // Tick
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     runtime.tick_instance("inst_001", 1, now);
 
     // "Disconnect" happens here — in the real system the session drops
@@ -843,7 +833,7 @@ TEST(InstanceRuntimeTest, CanSubmitInputAfterResume) {
     v2::realtime::InputEnvelope input;
     input.instance_id = "inst_001";
     input.user_id = "alice";
-    input.seq = 10;  // new seq after resume
+    input.seq = 10; // new seq after resume
     input.payload_type = "echo.input";
     input.payload = R"({"action":"move"})";
 
@@ -897,7 +887,8 @@ TEST(InstanceRuntimeTest, MultipleInstancesDontInterfere) {
 
     // Tick both
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
     runtime.tick_all(now);
 
     EXPECT_EQ(runtime.instance_count(), 2);
@@ -915,7 +906,8 @@ TEST(InstanceRuntimeTest, TicksDifferentInstancesConcurrently) {
     ASSERT_FALSE(runtime.create_instance("b", "room_b", "concurrent", {player}).empty());
 
     const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count();
     std::barrier start(3);
     std::thread first([&] {
         start.arrive_and_wait();

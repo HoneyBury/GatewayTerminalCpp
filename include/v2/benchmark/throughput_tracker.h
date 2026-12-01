@@ -16,15 +16,12 @@ struct ThroughputSnapshot {
 };
 
 class ThroughputTracker {
-public:
+  public:
     // window_seconds: sliding window duration
     // buckets: number of sub-buckets within the window (controls granularity)
-    explicit ThroughputTracker(std::uint64_t window_seconds = 5,
-                               std::size_t buckets = 10)
-        : window_seconds_(window_seconds)
-        , bucket_count_(buckets > 0 ? buckets : 1)
-        , interval_per_bucket_(std::chrono::milliseconds(window_seconds * 1000) / bucket_count_)
-    {
+    explicit ThroughputTracker(std::uint64_t window_seconds = 5, std::size_t buckets = 10)
+        : window_seconds_(window_seconds), bucket_count_(buckets > 0 ? buckets : 1),
+          interval_per_bucket_(std::chrono::milliseconds(window_seconds * 1000) / bucket_count_) {
         counts_.fill(0);
         timestamps_.fill(SteadyClock::now());
     }
@@ -53,17 +50,17 @@ public:
         total_count_.store(0, std::memory_order_relaxed);
     }
 
-private:
+  private:
     using SteadyClock = std::chrono::steady_clock;
     using TimePoint = SteadyClock::time_point;
 
     void advance() const noexcept {
         const auto now = SteadyClock::now();
         const auto elapsed = now - timestamps_[head_];
-        if (elapsed < interval_per_bucket_) return;
+        if (elapsed < interval_per_bucket_)
+            return;
 
-        const auto buckets_to_advance =
-            static_cast<std::size_t>(elapsed / interval_per_bucket_);
+        const auto buckets_to_advance = static_cast<std::size_t>(elapsed / interval_per_bucket_);
         const auto advance_count = std::min(buckets_to_advance, bucket_count_);
 
         for (std::size_t i = 0; i < advance_count; ++i) {
@@ -83,8 +80,8 @@ private:
         ThroughputSnapshot snap;
         snap.total_count = total_count_.load(std::memory_order_relaxed);
         snap.window_seconds = window_seconds_;
-        snap.rate_per_second = static_cast<double>(window_total) /
-                               static_cast<double>(window_seconds_);
+        snap.rate_per_second =
+            static_cast<double>(window_total) / static_cast<double>(window_seconds_);
         return snap;
     }
 
@@ -99,4 +96,4 @@ private:
     std::atomic<std::uint64_t> total_count_{0};
 };
 
-}  // namespace v2::benchmark
+} // namespace v2::benchmark

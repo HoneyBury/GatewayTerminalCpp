@@ -44,8 +44,8 @@ auto make_raft_rpc_sender() {
 
         std::string message_type;
         try {
-            message_type = v3::cluster::raft_rpc_message_type(
-                v3::cluster::detect_raft_rpc_kind(data));
+            message_type =
+                v3::cluster::raft_rpc_message_type(v3::cluster::detect_raft_rpc_kind(data));
         } catch (const std::exception&) {
             return {};
         }
@@ -86,65 +86,73 @@ MatchMode parse_mode(const std::string& mode_str) {
 
 v3::cluster::RaftMatchMode to_raft_mode(MatchMode mode) {
     switch (mode) {
-        case MatchMode::k1v1:
-            return v3::cluster::RaftMatchMode::kOneVsOne;
-        case MatchMode::k2v2:
-            return v3::cluster::RaftMatchMode::kTwoVsTwo;
-        case MatchMode::k4v4:
-            return v3::cluster::RaftMatchMode::kFourVsFour;
+    case MatchMode::k1v1:
+        return v3::cluster::RaftMatchMode::kOneVsOne;
+    case MatchMode::k2v2:
+        return v3::cluster::RaftMatchMode::kTwoVsTwo;
+    case MatchMode::k4v4:
+        return v3::cluster::RaftMatchMode::kFourVsFour;
     }
     throw std::invalid_argument("unsupported matchmaking mode");
 }
 
 MatchMode from_raft_mode(v3::cluster::RaftMatchMode mode) {
     switch (mode) {
-        case v3::cluster::RaftMatchMode::kOneVsOne:
-            return MatchMode::k1v1;
-        case v3::cluster::RaftMatchMode::kTwoVsTwo:
-            return MatchMode::k2v2;
-        case v3::cluster::RaftMatchMode::kFourVsFour:
-            return MatchMode::k4v4;
+    case v3::cluster::RaftMatchMode::kOneVsOne:
+        return MatchMode::k1v1;
+    case v3::cluster::RaftMatchMode::kTwoVsTwo:
+        return MatchMode::k2v2;
+    case v3::cluster::RaftMatchMode::kFourVsFour:
+        return MatchMode::k4v4;
     }
     throw std::invalid_argument("unsupported Raft matchmaking mode");
 }
 
 std::string make_join_command(const MatchPlayer& player, v3::cluster::RaftWireFormat format) {
-    return v3::cluster::serialize_raft_command(v3::cluster::RaftCommand{
-        .kind = v3::cluster::RaftCommandKind::kMatchJoin,
-        .user_id = player.user_id,
-        .mode = to_raft_mode(player.mode),
-        .mmr = player.mmr,
-        .queued_at_ms = player.queued_at_ms,
-    }, format);
+    return v3::cluster::serialize_raft_command(
+        v3::cluster::RaftCommand{
+            .kind = v3::cluster::RaftCommandKind::kMatchJoin,
+            .user_id = player.user_id,
+            .mode = to_raft_mode(player.mode),
+            .mmr = player.mmr,
+            .queued_at_ms = player.queued_at_ms,
+        },
+        format);
 }
 
 std::string make_leave_command(const std::string& user_id, MatchMode mode,
                                v3::cluster::RaftWireFormat format) {
-    return v3::cluster::serialize_raft_command(v3::cluster::RaftCommand{
-        .kind = v3::cluster::RaftCommandKind::kMatchLeave,
-        .user_id = user_id,
-        .mode = to_raft_mode(mode),
-    }, format);
+    return v3::cluster::serialize_raft_command(
+        v3::cluster::RaftCommand{
+            .kind = v3::cluster::RaftCommandKind::kMatchLeave,
+            .user_id = user_id,
+            .mode = to_raft_mode(mode),
+        },
+        format);
 }
 
 std::string make_match_found_command(const MatchResult& result,
                                      v3::cluster::RaftWireFormat format) {
-    return v3::cluster::serialize_raft_command(v3::cluster::RaftCommand{
-        .kind = v3::cluster::RaftCommandKind::kMatchFound,
-        .match_id = result.match_id,
-        .mode = to_raft_mode(result.mode),
-        .avg_mmr = result.avg_mmr,
-        .user_ids = result.player_ids,
-    }, format);
+    return v3::cluster::serialize_raft_command(
+        v3::cluster::RaftCommand{
+            .kind = v3::cluster::RaftCommandKind::kMatchFound,
+            .match_id = result.match_id,
+            .mode = to_raft_mode(result.mode),
+            .avg_mmr = result.avg_mmr,
+            .user_ids = result.player_ids,
+        },
+        format);
 }
 
 std::string make_purge_command(MatchMode mode, const std::vector<std::string>& user_ids,
                                v3::cluster::RaftWireFormat format) {
-    return v3::cluster::serialize_raft_command(v3::cluster::RaftCommand{
-        .kind = v3::cluster::RaftCommandKind::kMatchPurge,
-        .mode = to_raft_mode(mode),
-        .user_ids = user_ids,
-    }, format);
+    return v3::cluster::serialize_raft_command(
+        v3::cluster::RaftCommand{
+            .kind = v3::cluster::RaftCommandKind::kMatchPurge,
+            .mode = to_raft_mode(mode),
+            .user_ids = user_ids,
+        },
+        format);
 }
 
 // MatchQueue
@@ -364,9 +372,8 @@ class MatchmakingService::Impl {
                 if (!raft_node_->is_leader() || user_ids.empty()) {
                     return;
                 }
-                const auto appended =
-                    raft_node_->append_command(
-                        make_purge_command(mode, user_ids, raft_node_->active_writer_format()));
+                const auto appended = raft_node_->append_command(
+                    make_purge_command(mode, user_ids, raft_node_->active_writer_format()));
                 (void)appended;
                 return;
             }
@@ -563,8 +570,7 @@ class MatchmakingService::Impl {
         return resp;
     }
 
-    v2::service::BackendEnvelope handle_raft_capabilities(
-        const v2::service::BackendEnvelope& req) {
+    v2::service::BackendEnvelope handle_raft_capabilities(const v2::service::BackendEnvelope& req) {
         if (!raft_node_) {
             return make_error(-1003, "raft_not_initialized");
         }
@@ -732,12 +738,14 @@ class MatchmakingService::Impl {
     bool apply_raft_entry(const std::string& encoded) {
         const auto command = v3::cluster::parse_raft_command(encoded);
         if (command.kind == v3::cluster::RaftCommandKind::kMatchJoin) {
-            apply_match_join(MatchPlayer{
-                .user_id = command.user_id,
-                .mmr = command.mmr,
-                .queued_at_ms = command.queued_at_ms,
-                .mode = from_raft_mode(command.mode),
-            }, false);
+            apply_match_join(
+                MatchPlayer{
+                    .user_id = command.user_id,
+                    .mmr = command.mmr,
+                    .queued_at_ms = command.queued_at_ms,
+                    .mode = from_raft_mode(command.mode),
+                },
+                false);
             return true;
         }
         if (command.kind == v3::cluster::RaftCommandKind::kMatchLeave) {

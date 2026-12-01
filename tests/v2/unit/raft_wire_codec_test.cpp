@@ -296,35 +296,35 @@ TEST(RaftWireCodecTest, EnabledClusterUsesProtobufForVoteAndAppendRpc) {
     std::atomic_bool saw_protobuf_append{false};
     node.set_rpc_sender([&](const RaftNodeId& target, const std::string& payload) {
         switch (detect_raft_rpc_kind(payload)) {
-            case RaftRpcKind::kCapabilityRequest:
-                return serialize_raft_capability_reply(RaftCapabilityReply{
-                    .node_id = target.id,
-                    .selected_protocol_version = 1U,
-                    .protobuf_supported = true,
-                });
-            case RaftRpcKind::kRequestVote: {
-                const auto format = detect_raft_wire_format(payload);
-                saw_protobuf_vote = format == RaftWireFormat::kProtobufV1;
-                const auto request = parse_request_vote(payload);
-                return serialize_request_vote_reply(
-                    RequestVoteReply{.term = request.term, .vote_granted = true}, format);
-            }
-            case RaftRpcKind::kAppendEntries: {
-                const auto format = detect_raft_wire_format(payload);
-                saw_protobuf_append = format == RaftWireFormat::kProtobufV1;
-                const auto request = parse_append_entries(payload);
-                return serialize_append_entries_reply(
-                    AppendEntriesReply{
-                        .term = request.term,
-                        .success = true,
-                        .match_index = request.prev_log_index + request.entries.size(),
-                    },
-                    format);
-            }
-            case RaftRpcKind::kRequestVoteReply:
-            case RaftRpcKind::kAppendEntriesReply:
-            case RaftRpcKind::kCapabilityReply:
-                return std::string{};
+        case RaftRpcKind::kCapabilityRequest:
+            return serialize_raft_capability_reply(RaftCapabilityReply{
+                .node_id = target.id,
+                .selected_protocol_version = 1U,
+                .protobuf_supported = true,
+            });
+        case RaftRpcKind::kRequestVote: {
+            const auto format = detect_raft_wire_format(payload);
+            saw_protobuf_vote = format == RaftWireFormat::kProtobufV1;
+            const auto request = parse_request_vote(payload);
+            return serialize_request_vote_reply(
+                RequestVoteReply{.term = request.term, .vote_granted = true}, format);
+        }
+        case RaftRpcKind::kAppendEntries: {
+            const auto format = detect_raft_wire_format(payload);
+            saw_protobuf_append = format == RaftWireFormat::kProtobufV1;
+            const auto request = parse_append_entries(payload);
+            return serialize_append_entries_reply(
+                AppendEntriesReply{
+                    .term = request.term,
+                    .success = true,
+                    .match_index = request.prev_log_index + request.entries.size(),
+                },
+                format);
+        }
+        case RaftRpcKind::kRequestVoteReply:
+        case RaftRpcKind::kAppendEntriesReply:
+        case RaftRpcKind::kCapabilityReply:
+            return std::string{};
         }
         return std::string{};
     });

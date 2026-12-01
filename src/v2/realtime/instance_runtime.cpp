@@ -1,6 +1,6 @@
-#include "v2/perf/hot_path.h"
 #include "v2/realtime/instance_runtime.h"
 #include "app/audit_log.h"
+#include "v2/perf/hot_path.h"
 
 #include <algorithm>
 #include <atomic>
@@ -48,12 +48,10 @@ struct InternalInstance {
 // ─── Runtime implementation ─────────────────────────────────────────
 
 class InstanceRuntime::Impl {
-public:
-    explicit Impl(RuntimeConfig config)
-        : config_(config) {}
+  public:
+    explicit Impl(RuntimeConfig config) : config_(config) {}
 
-    void register_plugin(const std::string& instance_type,
-                         InstancePluginFactory factory) {
+    void register_plugin(const std::string& instance_type, InstancePluginFactory factory) {
         std::lock_guard<std::mutex> lock(mutex_);
         plugin_factories_[instance_type] = factory;
     }
@@ -61,20 +59,18 @@ public:
     BOOST_COLD_PATH
     bool set_event_callback(InstanceEventCallback callback) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (callback_frozen_) return false;
+        if (callback_frozen_)
+            return false;
         event_callback_ = std::move(callback);
         return true;
     }
 
     BOOST_COLD_PATH
-    std::string create_instance(
-        const std::string& instance_id,
-        const std::string& room_id,
-        const std::string& instance_type,
-        const std::vector<PlayerContext>& players,
-        std::uint32_t tick_interval_ms,
-        std::uint32_t max_frames,
-        std::uint32_t resume_window_ms) {
+    std::string create_instance(const std::string& instance_id, const std::string& room_id,
+                                const std::string& instance_type,
+                                const std::vector<PlayerContext>& players,
+                                std::uint32_t tick_interval_ms, std::uint32_t max_frames,
+                                std::uint32_t resume_window_ms) {
         InstancePluginFactory factory = nullptr;
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -84,16 +80,15 @@ public:
                 return {};
             }
             if (instances_.size() >= config_.max_instances) {
-                AUDIT_LOG("instance_create_failure",
-                          "reason=max_instances_reached count=" +
-                          std::to_string(instances_.size()));
+                AUDIT_LOG("instance_create_failure", "reason=max_instances_reached count=" +
+                                                         std::to_string(instances_.size()));
                 return {};
             }
             const auto factory_it = plugin_factories_.find(instance_type);
             if (factory_it == plugin_factories_.end()) {
                 AUDIT_LOG("instance_create_failure",
                           "instance_id=" + instance_id +
-                          " reason=unknown_plugin_type type=" + instance_type);
+                              " reason=unknown_plugin_type type=" + instance_type);
                 return {};
             }
             factory = factory_it->second;
@@ -105,7 +100,8 @@ public:
         }
 
         auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
+                          std::chrono::system_clock::now().time_since_epoch())
+                          .count();
 
         auto inst = std::make_shared<InternalInstance>();
         inst->ctx.instance_id = instance_id;
@@ -130,15 +126,15 @@ public:
         try {
             inst->plugin->on_instance_created(inst->ctx);
         } catch (const std::exception& e) {
-            AUDIT_LOG("instance_create_failure",
-                      "instance_id=" + instance_id +
-                      " reason=plugin_on_instance_created_exception what=" +
-                      std::string(e.what()));
+            AUDIT_LOG(
+                "instance_create_failure",
+                "instance_id=" + instance_id +
+                    " reason=plugin_on_instance_created_exception what=" + std::string(e.what()));
             return {};
         } catch (...) {
             AUDIT_LOG("instance_create_failure",
                       "instance_id=" + instance_id +
-                      " reason=plugin_on_instance_created_unknown_exception");
+                          " reason=plugin_on_instance_created_unknown_exception");
             return {};
         }
 
@@ -150,18 +146,16 @@ public:
                 return {};
             }
             if (instances_.size() >= config_.max_instances) {
-                AUDIT_LOG("instance_create_failure",
-                          "reason=max_instances_reached count=" +
-                          std::to_string(instances_.size()));
+                AUDIT_LOG("instance_create_failure", "reason=max_instances_reached count=" +
+                                                         std::to_string(instances_.size()));
                 return {};
             }
             instances_.emplace(instance_id, inst);
             callback_frozen_ = true;
         }
 
-        AUDIT_LOG("instance_created",
-                  "instance_id=" + instance_id + " type=" + instance_type +
-                  " players=" + std::to_string(players.size()));
+        AUDIT_LOG("instance_created", "instance_id=" + instance_id + " type=" + instance_type +
+                                          " players=" + std::to_string(players.size()));
 
         InstanceEvent created_event;
         created_event.type = InstanceEvent::Type::kInstanceCreated;
@@ -177,7 +171,8 @@ public:
         {
             std::lock_guard<std::mutex> lock(mutex_);
             auto it = instances_.find(instance_id);
-            if (it == instances_.end()) return;
+            if (it == instances_.end())
+                return;
             removed = it->second;
             removed->registered.store(false, std::memory_order_release);
             instances_.erase(it);
@@ -210,14 +205,12 @@ public:
             try {
                 inst->plugin->on_player_join(inst->ctx, player);
             } catch (const std::exception& e) {
-                AUDIT_LOG("plugin_on_player_join_exception",
-                          "instance_id=" + instance_id +
-                          " user_id=" + player.user_id +
-                          " what=" + std::string(e.what()));
+                AUDIT_LOG("plugin_on_player_join_exception", "instance_id=" + instance_id +
+                                                                 " user_id=" + player.user_id +
+                                                                 " what=" + std::string(e.what()));
             } catch (...) {
                 AUDIT_LOG("plugin_on_player_join_unknown_exception",
-                          "instance_id=" + instance_id +
-                          " user_id=" + player.user_id);
+                          "instance_id=" + instance_id + " user_id=" + player.user_id);
             }
             inst->ctx.players.push_back(player);
             inst->player_input_state.try_emplace(player.user_id);
@@ -249,9 +242,7 @@ public:
             }
             const auto player_it = std::find_if(
                 inst->ctx.players.begin(), inst->ctx.players.end(),
-                [&user_id](const PlayerContext& player) {
-                    return player.user_id == user_id;
-                });
+                [&user_id](const PlayerContext& player) { return player.user_id == user_id; });
             if (player_it == inst->ctx.players.end()) {
                 return {.applied = false, .reject_reason = "player_not_attached"};
             }
@@ -259,14 +250,12 @@ public:
             try {
                 inst->plugin->on_player_leave(inst->ctx, player);
             } catch (const std::exception& e) {
-                AUDIT_LOG("plugin_on_player_leave_exception",
-                          "instance_id=" + instance_id +
-                          " user_id=" + user_id +
-                          " what=" + std::string(e.what()));
+                AUDIT_LOG("plugin_on_player_leave_exception", "instance_id=" + instance_id +
+                                                                  " user_id=" + user_id +
+                                                                  " what=" + std::string(e.what()));
             } catch (...) {
                 AUDIT_LOG("plugin_on_player_leave_unknown_exception",
-                          "instance_id=" + instance_id +
-                          " user_id=" + user_id);
+                          "instance_id=" + instance_id + " user_id=" + user_id);
             }
             inst->ctx.players.erase(player_it);
             inst->player_input_state.erase(user_id);
@@ -345,29 +334,28 @@ public:
         try {
             return inst->plugin->on_input(inst->ctx, input);
         } catch (const std::exception& e) {
-            AUDIT_LOG("plugin_on_input_exception",
-                      "instance_id=" + input.instance_id +
-                          " user_id=" + input.user_id +
-                          " what=" + std::string(e.what()));
+            AUDIT_LOG("plugin_on_input_exception", "instance_id=" + input.instance_id +
+                                                       " user_id=" + input.user_id +
+                                                       " what=" + std::string(e.what()));
         } catch (...) {
             AUDIT_LOG("plugin_on_input_unknown_exception",
-                      "instance_id=" + input.instance_id +
-                          " user_id=" + input.user_id);
+                      "instance_id=" + input.instance_id + " user_id=" + input.user_id);
         }
         return InputResult{.accepted = false, .reject_reason = "input_processing_failed"};
     }
 
     BOOST_COLD_PATH
-    void finish_instance(const std::string& instance_id,
-                         FinishReason reason) {
+    void finish_instance(const std::string& instance_id, FinishReason reason) {
         const auto inst = find_instance_shared(instance_id);
-        if (!inst) return;
+        if (!inst)
+            return;
         SettlementContext settlement_ctx;
         {
             std::lock_guard<std::mutex> lock(inst->mutex);
-            if (!inst->registered.load(std::memory_order_acquire)) return;
-            if (inst->state == InstanceState::kFinished ||
-                inst->state == InstanceState::kClosed) return;
+            if (!inst->registered.load(std::memory_order_acquire))
+                return;
+            if (inst->state == InstanceState::kFinished || inst->state == InstanceState::kClosed)
+                return;
 
             inst->state = InstanceState::kFinishing;
             settlement_ctx.instance_id = instance_id;
@@ -376,26 +364,25 @@ public:
             settlement_ctx.total_frames = inst->current_frame;
 
             try {
-                settlement_ctx.result_payload = inst->plugin->build_settlement(
-                    inst->ctx, settlement_ctx);
+                settlement_ctx.result_payload =
+                    inst->plugin->build_settlement(inst->ctx, settlement_ctx);
             } catch (const std::exception& e) {
-                AUDIT_LOG("instance_settlement_failure",
-                          "instance_id=" + instance_id +
-                          " reason=plugin_build_settlement_exception what=" +
-                          std::string(e.what()));
+                AUDIT_LOG(
+                    "instance_settlement_failure",
+                    "instance_id=" + instance_id +
+                        " reason=plugin_build_settlement_exception what=" + std::string(e.what()));
                 settlement_ctx.result_payload = R"({"error":"settlement_failed"})";
             } catch (...) {
                 AUDIT_LOG("instance_settlement_failure",
                           "instance_id=" + instance_id +
-                          " reason=plugin_build_settlement_unknown_exception");
+                              " reason=plugin_build_settlement_unknown_exception");
                 settlement_ctx.result_payload = R"({"error":"settlement_failed"})";
             }
 
             inst->state = InstanceState::kFinished;
-            AUDIT_LOG("instance_finished",
-                      "instance_id=" + instance_id +
-                      " reason=" + to_string(reason) +
-                      " frames=" + std::to_string(inst->current_frame));
+            AUDIT_LOG("instance_finished", "instance_id=" + instance_id +
+                                               " reason=" + to_string(reason) +
+                                               " frames=" + std::to_string(inst->current_frame));
         }
 
         InstanceEvent finished_event;
@@ -406,15 +393,17 @@ public:
     }
 
     BOOST_COLD_PATH
-    Snapshot get_resume_snapshot(const std::string& instance_id,
-                                 const std::string& user_id) {
+    Snapshot get_resume_snapshot(const std::string& instance_id, const std::string& user_id) {
         const auto inst = find_instance_shared(instance_id);
-        if (!inst) return {};
+        if (!inst)
+            return {};
         std::lock_guard<std::mutex> lock(inst->mutex);
-        if (!inst->registered.load(std::memory_order_acquire)) return {};
+        if (!inst->registered.load(std::memory_order_acquire))
+            return {};
 
         auto* player = inst->ctx.find_player(user_id);
-        if (player == nullptr) return {};
+        if (player == nullptr)
+            return {};
 
         // Build resume snapshot with error isolation
         // Note: build_resume_snapshot is noexcept by contract, but we
@@ -422,41 +411,39 @@ public:
         try {
             return inst->plugin->build_resume_snapshot(inst->ctx, *player);
         } catch (const std::exception& e) {
-            AUDIT_LOG("instance_resume_snapshot_failure",
-                      "instance_id=" + instance_id +
-                      " user_id=" + user_id +
-                      " reason=plugin_build_resume_snapshot_exception what=" +
-                      std::string(e.what()));
+            AUDIT_LOG(
+                "instance_resume_snapshot_failure",
+                "instance_id=" + instance_id + " user_id=" + user_id +
+                    " reason=plugin_build_resume_snapshot_exception what=" + std::string(e.what()));
             return {};
         } catch (...) {
             AUDIT_LOG("instance_resume_snapshot_failure",
-                      "instance_id=" + instance_id +
-                      " user_id=" + user_id +
-                      " reason=plugin_build_resume_snapshot_unknown_exception");
+                      "instance_id=" + instance_id + " user_id=" + user_id +
+                          " reason=plugin_build_resume_snapshot_unknown_exception");
             return {};
         }
     }
 
     BOOST_HOT_PATH
-    TickStats tick_instance(const std::string& instance_id,
-                            std::uint32_t frame_number,
+    TickStats tick_instance(const std::string& instance_id, std::uint32_t frame_number,
                             std::int64_t tick_start_ms) {
         const auto inst = find_instance_shared(instance_id);
         if (!inst) {
-            return TickStats{.frame_number = frame_number, .should_finish = true,
-                            .finish_reason = FinishReason::kError};
+            return TickStats{.frame_number = frame_number,
+                             .should_finish = true,
+                             .finish_reason = FinishReason::kError};
         }
         return tick_instance(inst, frame_number, tick_start_ms);
     }
 
     BOOST_HOT_PATH
     TickStats tick_instance(const std::shared_ptr<InternalInstance>& inst,
-                            std::uint32_t frame_number,
-                            std::int64_t tick_start_ms) {
+                            std::uint32_t frame_number, std::int64_t tick_start_ms) {
         std::unique_lock<std::mutex> lock(inst->mutex);
         if (!inst->registered.load(std::memory_order_acquire)) {
-            return TickStats{.frame_number = frame_number, .should_finish = true,
-                            .finish_reason = FinishReason::kError};
+            return TickStats{.frame_number = frame_number,
+                             .should_finish = true,
+                             .finish_reason = FinishReason::kError};
         }
         const auto& instance_id = inst->ctx.instance_id;
 
@@ -489,21 +476,18 @@ public:
                     auto& ps = inst->player_input_state[input.user_id];
                     ps.last_acked_frame = frame_number;
 
-                    input.seq = result.ack_seq;  // update to ack seq
+                    input.seq = result.ack_seq; // update to ack seq
                     frame_ctx.inputs_this_tick.push_back(std::move(input));
                 }
             } catch (const std::exception& e) {
                 AUDIT_LOG("plugin_on_input_exception",
-                          "instance_id=" + instance_id +
-                          " user_id=" + input.user_id +
-                          " seq=" + std::to_string(input.seq) +
-                          " what=" + std::string(e.what()));
+                          "instance_id=" + instance_id + " user_id=" + input.user_id + " seq=" +
+                              std::to_string(input.seq) + " what=" + std::string(e.what()));
                 // Input is rejected, not added to inputs_this_tick
             } catch (...) {
                 AUDIT_LOG("plugin_on_input_unknown_exception",
-                          "instance_id=" + instance_id +
-                          " user_id=" + input.user_id +
-                          " seq=" + std::to_string(input.seq));
+                          "instance_id=" + instance_id + " user_id=" + input.user_id +
+                              " seq=" + std::to_string(input.seq));
                 // Input is rejected, not added to inputs_this_tick
             }
 
@@ -516,10 +500,9 @@ public:
         try {
             tick_result = inst->plugin->on_tick(inst->ctx, frame_ctx);
         } catch (const std::exception& e) {
-            AUDIT_LOG("plugin_on_tick_exception",
-                      "instance_id=" + instance_id +
-                      " frame=" + std::to_string(frame_number) +
-                      " what=" + std::string(e.what()));
+            AUDIT_LOG("plugin_on_tick_exception", "instance_id=" + instance_id +
+                                                      " frame=" + std::to_string(frame_number) +
+                                                      " what=" + std::string(e.what()));
             tick_result = TickStats{
                 .frame_number = frame_number,
                 .should_finish = true,
@@ -527,8 +510,7 @@ public:
             };
         } catch (...) {
             AUDIT_LOG("plugin_on_tick_unknown_exception",
-                      "instance_id=" + instance_id +
-                      " frame=" + std::to_string(frame_number));
+                      "instance_id=" + instance_id + " frame=" + std::to_string(frame_number));
             tick_result = TickStats{
                 .frame_number = frame_number,
                 .should_finish = true,
@@ -537,8 +519,7 @@ public:
         }
 
         // Check frame limit
-        if (inst->ctx.max_frames > 0 &&
-            frame_number >= inst->ctx.max_frames &&
+        if (inst->ctx.max_frames > 0 && frame_number >= inst->ctx.max_frames &&
             !tick_result.should_finish) {
             tick_result.should_finish = true;
             tick_result.finish_reason = FinishReason::kFrameLimit;
@@ -551,9 +532,8 @@ public:
             snapshot = inst->plugin->build_snapshot(inst->ctx);
         } catch (const std::exception& e) {
             AUDIT_LOG("plugin_build_snapshot_exception",
-                      "instance_id=" + instance_id +
-                      " frame=" + std::to_string(frame_number) +
-                      " what=" + std::string(e.what()));
+                      "instance_id=" + instance_id + " frame=" + std::to_string(frame_number) +
+                          " what=" + std::string(e.what()));
             snapshot = Snapshot{
                 .frame_number = frame_number,
                 .payload_type = "error",
@@ -561,8 +541,7 @@ public:
             };
         } catch (...) {
             AUDIT_LOG("plugin_build_snapshot_unknown_exception",
-                      "instance_id=" + instance_id +
-                      " frame=" + std::to_string(frame_number));
+                      "instance_id=" + instance_id + " frame=" + std::to_string(frame_number));
             snapshot = Snapshot{
                 .frame_number = frame_number,
                 .payload_type = "error",
@@ -630,7 +609,8 @@ public:
 
     InstanceState get_instance_state(const std::string& instance_id) const {
         const auto inst = find_instance_shared(instance_id);
-        if (!inst) return InstanceState::kClosed;
+        if (!inst)
+            return InstanceState::kClosed;
         std::lock_guard<std::mutex> lock(inst->mutex);
         if (!inst->registered.load(std::memory_order_acquire)) {
             return InstanceState::kClosed;
@@ -651,7 +631,8 @@ public:
         result.reserve(instances.size());
         for (const auto& inst : instances) {
             std::lock_guard<std::mutex> lock(inst->mutex);
-            if (!inst->registered.load(std::memory_order_acquire)) continue;
+            if (!inst->registered.load(std::memory_order_acquire))
+                continue;
             InstanceSnapshot snap;
             snap.instance_id = inst->ctx.instance_id;
             snap.instance_type = inst->ctx.instance_type;
@@ -675,7 +656,7 @@ public:
         return config_.max_instances;
     }
 
-private:
+  private:
     RuntimeConfig config_;
     mutable std::mutex mutex_;
     std::unordered_map<std::string, std::shared_ptr<InternalInstance>> instances_;
@@ -690,13 +671,13 @@ private:
     }
 
     void emit_event(InstanceEvent event) {
-        if (!event_callback_) return;
+        if (!event_callback_)
+            return;
         try {
             event_callback_(event);
         } catch (const std::exception& e) {
             AUDIT_LOG("instance_event_callback_exception",
-                      "instance_id=" + event.instance_id +
-                      " what=" + std::string(e.what()));
+                      "instance_id=" + event.instance_id + " what=" + std::string(e.what()));
         } catch (...) {
             AUDIT_LOG("instance_event_callback_unknown_exception",
                       "instance_id=" + event.instance_id);
@@ -712,7 +693,7 @@ InstanceRuntime::InstanceRuntime(RuntimeConfig config)
 InstanceRuntime::~InstanceRuntime() = default;
 
 void InstanceRuntime::register_plugin(const std::string& instance_type,
-                                       InstancePluginFactory factory) {
+                                      InstancePluginFactory factory) {
     impl_->register_plugin(instance_type, factory);
 }
 
@@ -721,29 +702,24 @@ bool InstanceRuntime::set_event_callback(InstanceEventCallback callback) {
 }
 
 std::string InstanceRuntime::create_instance(
-    const std::string& instance_id,
-    const std::string& room_id,
-    const std::string& instance_type,
-    const std::vector<PlayerContext>& players,
-    std::uint32_t tick_interval_ms,
-    std::uint32_t max_frames,
-    std::uint32_t resume_window_ms) {
-    return impl_->create_instance(
-        instance_id, room_id, instance_type, players,
-        tick_interval_ms, max_frames, resume_window_ms);
+    const std::string& instance_id, const std::string& room_id, const std::string& instance_type,
+    const std::vector<PlayerContext>& players, std::uint32_t tick_interval_ms,
+    std::uint32_t max_frames, std::uint32_t resume_window_ms) {
+    return impl_->create_instance(instance_id, room_id, instance_type, players, tick_interval_ms,
+                                  max_frames, resume_window_ms);
 }
 
 void InstanceRuntime::destroy_instance(const std::string& instance_id) {
     impl_->destroy_instance(instance_id);
 }
 
-PlayerLifecycleResult InstanceRuntime::attach_player(
-    const std::string& instance_id, const PlayerContext& player) {
+PlayerLifecycleResult InstanceRuntime::attach_player(const std::string& instance_id,
+                                                     const PlayerContext& player) {
     return impl_->attach_player(instance_id, player);
 }
 
-PlayerLifecycleResult InstanceRuntime::detach_player(
-    const std::string& instance_id, const std::string& user_id) {
+PlayerLifecycleResult InstanceRuntime::detach_player(const std::string& instance_id,
+                                                     const std::string& user_id) {
     return impl_->detach_player(instance_id, user_id);
 }
 
@@ -755,20 +731,18 @@ InputResult InstanceRuntime::process_input_immediate(const InputEnvelope& input)
     return impl_->process_input_immediate(input);
 }
 
-void InstanceRuntime::finish_instance(const std::string& instance_id,
-                                       FinishReason reason) {
+void InstanceRuntime::finish_instance(const std::string& instance_id, FinishReason reason) {
     impl_->finish_instance(instance_id, reason);
 }
 
-Snapshot InstanceRuntime::get_resume_snapshot(
-    const std::string& instance_id, const std::string& user_id) {
+Snapshot InstanceRuntime::get_resume_snapshot(const std::string& instance_id,
+                                              const std::string& user_id) {
     return impl_->get_resume_snapshot(instance_id, user_id);
 }
 
 BOOST_HOT_PATH
-TickStats InstanceRuntime::tick_instance(
-    const std::string& instance_id, std::uint32_t frame_number,
-    std::int64_t tick_start_ms) {
+TickStats InstanceRuntime::tick_instance(const std::string& instance_id, std::uint32_t frame_number,
+                                         std::int64_t tick_start_ms) {
     return impl_->tick_instance(instance_id, frame_number, tick_start_ms);
 }
 
@@ -796,4 +770,4 @@ std::size_t InstanceRuntime::instance_capacity() const {
     return impl_->instance_capacity();
 }
 
-}  // namespace v2::realtime
+} // namespace v2::realtime

@@ -1,7 +1,7 @@
-#include <cstdlib>
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string>
@@ -16,9 +16,9 @@
 #ifdef BOOST_BUILD_GRPC
 #include "v2/grpc/grpc_adapter.h"
 #endif
-#include "v2/io/io_engine.h"
 #include "v2/gateway/runtime.h"
 #include "v2/gateway/session_adapter.h"
+#include "v2/io/io_engine.h"
 #include "v2/platform/highres_timer.h"
 
 namespace {
@@ -29,18 +29,14 @@ void handle_signal(int) {
     g_keep_running.store(false, std::memory_order_relaxed);
 }
 
-void print_exchange(v2::gateway::SessionAdapter& adapter,
-                    v2::gateway::ClientEnvelope envelope,
+void print_exchange(v2::gateway::SessionAdapter& adapter, v2::gateway::ClientEnvelope envelope,
                     const char* label) {
     const auto writes = adapter.handle_incoming(std::move(envelope));
     fmt::print("{}\n", label);
     for (const auto& write : writes) {
-        fmt::print("  session={} msg={} req={} err={} body={}\n",
-                   write.envelope.session_id,
-                   write.envelope.protocol_message_id,
-                   write.envelope.request_id,
-                   write.envelope.error_code,
-                   write.envelope.body);
+        fmt::print("  session={} msg={} req={} err={} body={}\n", write.envelope.session_id,
+                   write.envelope.protocol_message_id, write.envelope.request_id,
+                   write.envelope.error_code, write.envelope.body);
     }
 }
 
@@ -116,8 +112,7 @@ bool has_flag(int argc, char* argv[], const char* flag) {
 }
 
 std::optional<v2::gateway::GatewayServiceBridge::BackendConfig>
-parse_backend_config(int argc, char* argv[],
-                     const char* host_flag, const char* port_flag) {
+parse_backend_config(int argc, char* argv[], const char* host_flag, const char* port_flag) {
     std::string host = "127.0.0.1";
     std::uint16_t port = 0;
     bool has_host = false;
@@ -146,7 +141,7 @@ parse_backend_config(int argc, char* argv[],
     return std::nullopt;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char* argv[]) {
     const v2::platform::HighResTimer hi_res_timer;
@@ -262,19 +257,18 @@ int main(int argc, char* argv[]) {
         const auto enable_grpc = has_flag(argc, argv, "--enable-grpc") || grpc_port.has_value();
         const auto acceptor_core = parse_acceptor_core(argc, argv);
         const auto http_port = parse_http_port(argc, argv);
-        const auto login_backend_config = parse_backend_config(
-            argc, argv, "--login-host", "--login-port");
-        const auto room_backend_config = parse_backend_config(
-            argc, argv, "--room-host", "--room-port");
-        const auto battle_backend_config = parse_backend_config(
-            argc, argv, "--battle-host", "--battle-port");
-        const auto matchmaking_backend_config = parse_backend_config(
-            argc, argv, "--matchmaking-host", "--matchmaking-port");
-        const auto leaderboard_backend_config = parse_backend_config(
-            argc, argv, "--leaderboard-host", "--leaderboard-port");
+        const auto login_backend_config =
+            parse_backend_config(argc, argv, "--login-host", "--login-port");
+        const auto room_backend_config =
+            parse_backend_config(argc, argv, "--room-host", "--room-port");
+        const auto battle_backend_config =
+            parse_backend_config(argc, argv, "--battle-host", "--battle-port");
+        const auto matchmaking_backend_config =
+            parse_backend_config(argc, argv, "--matchmaking-host", "--matchmaking-port");
+        const auto leaderboard_backend_config =
+            parse_backend_config(argc, argv, "--leaderboard-host", "--leaderboard-port");
         auto io_engine = std::make_unique<v2::io::AsioIoEngine>(io_cores);
-        v2::gateway::DemoServer server(gateway_port,
-                                       {},
+        v2::gateway::DemoServer server(gateway_port, {},
                                        v2::gateway::DemoServerOptions{
                                            .acceptor_core_id = acceptor_core,
                                            .http_management_port = http_port,
@@ -308,15 +302,13 @@ int main(int argc, char* argv[]) {
         std::signal(SIGTERM, handle_signal);
         const auto print_diagnostics_json = has_flag(argc, argv, "--diagnostics-json");
         fmt::print("v2 gateway demo listening on port {} with {} io cores acceptor_core={}\n",
-                   server.local_port(),
-                   server.io_core_count(),
+                   server.local_port(), server.io_core_count(),
                    server.acceptor_core_id().value_or(0));
         for (const auto& snapshot : server.io_core_snapshot()) {
-            fmt::print("  io_core={} active_sessions={} accepted_sessions={} outbound_dispatches={}\n",
-                       snapshot.core_id,
-                       snapshot.active_sessions,
-                       snapshot.accepted_sessions,
-                       snapshot.outbound_dispatches);
+            fmt::print(
+                "  io_core={} active_sessions={} accepted_sessions={} outbound_dispatches={}\n",
+                snapshot.core_id, snapshot.active_sessions, snapshot.accepted_sessions,
+                snapshot.outbound_dispatches);
         }
         if (http_port.has_value()) {
             fmt::print("v2 gateway diagnostics HTTP listening on port {}\n", *http_port);

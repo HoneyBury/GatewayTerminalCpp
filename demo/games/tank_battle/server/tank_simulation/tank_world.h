@@ -1,10 +1,10 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
-#include <vector>
-#include <unordered_map>
 #include <nlohmann/json.hpp>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace tank {
 
@@ -38,10 +38,18 @@ inline void direction_to_delta(Direction dir, int& dx, int& dy) {
     dx = 0;
     dy = 0;
     switch (dir) {
-        case Direction::kUp:    dy = -1; break;
-        case Direction::kRight: dx = 1;  break;
-        case Direction::kDown:  dy = 1;  break;
-        case Direction::kLeft:  dx = -1; break;
+    case Direction::kUp:
+        dy = -1;
+        break;
+    case Direction::kRight:
+        dx = 1;
+        break;
+    case Direction::kDown:
+        dy = 1;
+        break;
+    case Direction::kLeft:
+        dx = -1;
+        break;
     }
 }
 
@@ -51,8 +59,12 @@ struct Position {
     int x = 0;
     int y = 0;
 
-    bool operator==(const Position& o) const { return x == o.x && y == o.y; }
-    bool operator!=(const Position& o) const { return !(*this == o); }
+    bool operator==(const Position& o) const {
+        return x == o.x && y == o.y;
+    }
+    bool operator!=(const Position& o) const {
+        return !(*this == o);
+    }
 };
 
 // ─── Action types ───────────────────────────────────────────────────
@@ -92,9 +104,9 @@ struct BulletState {
 // ─── World event (for snapshot) ─────────────────────────────────────
 
 struct WorldEvent {
-    std::string type;         // "bullet_hit", "tank_destroyed", "tick"
-    std::string actor;        // user_id or bullet_id
-    std::string target;       // user_id
+    std::string type;   // "bullet_hit", "tank_destroyed", "tick"
+    std::string actor;  // user_id or bullet_id
+    std::string target; // user_id
     int damage = 0;
     int frame = 0;
 };
@@ -117,7 +129,7 @@ struct WorldSnapshot {
 
 struct InputAction {
     ActionType type;
-    int dx = 0;        // for move
+    int dx = 0; // for move
     int dy = 0;
     int direction = 0; // for fire (0/90/180/270)
 };
@@ -141,14 +153,12 @@ struct SpawnPoint {
 // Same sequence of PlayerInputs produces identical WorldSnapshots.
 
 class TankWorld {
-public:
+  public:
     TankWorld();
 
     // Initialise the world with players and optional map/wall layout.
-    void init(const std::vector<std::string>& player_ids,
-              int max_frames = 0,
-              int map_width = kMapWidth,
-              int map_height = kMapHeight);
+    void init(const std::vector<std::string>& player_ids, int max_frames = 0,
+              int map_width = kMapWidth, int map_height = kMapHeight);
 
     // Process a batch of player inputs and advance one tick.
     // Returns true if the world is still running, false if finished.
@@ -168,11 +178,21 @@ public:
 
     // ─── Queries ─────────────────────────────────────────────────
 
-    [[nodiscard]] const WorldSnapshot& snapshot() const { return snapshot_; }
-    [[nodiscard]] int frame() const { return current_frame_; }
-    [[nodiscard]] bool is_finished() const { return finished_; }
-    [[nodiscard]] const std::vector<TankState>& tanks() const { return tanks_; }
-    [[nodiscard]] const std::vector<BulletState>& bullets() const { return bullets_; }
+    [[nodiscard]] const WorldSnapshot& snapshot() const {
+        return snapshot_;
+    }
+    [[nodiscard]] int frame() const {
+        return current_frame_;
+    }
+    [[nodiscard]] bool is_finished() const {
+        return finished_;
+    }
+    [[nodiscard]] const std::vector<TankState>& tanks() const {
+        return tanks_;
+    }
+    [[nodiscard]] const std::vector<BulletState>& bullets() const {
+        return bullets_;
+    }
 
     // Find a tank by user_id (for anti-cheat / plugin queries)
     TankState* find_tank(const std::string& user_id);
@@ -181,7 +201,7 @@ public:
     // Get a JSON settlement payload
     [[nodiscard]] nlohmann::json build_settlement() const;
 
-private:
+  private:
     int current_frame_ = 0;
     int max_frames_ = 0;
     int map_width_ = kMapWidth;
@@ -207,4 +227,4 @@ private:
     void clear_pending_events();
 };
 
-}  // namespace tank
+} // namespace tank

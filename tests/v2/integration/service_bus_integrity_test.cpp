@@ -6,11 +6,11 @@
 #include "app/logging.h"
 #include "net/protocol.h"
 #include "v2/auth/jwt_validator.h"
+#include "v2/battle/battle_backend_service.h"
 #include "v2/gateway/demo_server.h"
 #include "v2/gateway/gateway_service_bridge.h"
 #include "v2/gateway/session_adapter.h"
 #include "v2/leaderboard/leaderboard_service.h"
-#include "v2/battle/battle_backend_service.h"
 #include "v2/login/login_backend_service.h"
 #include "v2/match/matchmaking_service.h"
 #include "v2/room/room_backend_service.h"
@@ -19,8 +19,8 @@
 #include "v2/service/backend_frame_codec.h"
 #include "v2/service/backend_server.h"
 #include "v2/service/circuit_breaker.h"
-#include "v2/service/service_registry.h"
 #include "v2/service/error_codes.h"
+#include "v2/service/service_registry.h"
 #include "v2/tracing/trace_context.h"
 #include "v3/proto/envelope_codec.h"
 
@@ -46,17 +46,19 @@ namespace asio = boost::asio;
 using tcp = asio::ip::tcp;
 
 struct LoggingBootstrap {
-    LoggingBootstrap() { app::logging::init("project_tests"); }
+    LoggingBootstrap() {
+        app::logging::init("project_tests");
+    }
 };
 
 const LoggingBootstrap kLoggingBootstrap{};
 
 class ScopedTempDirectory {
-public:
+  public:
     explicit ScopedTempDirectory(std::string prefix)
         : path_(std::filesystem::temp_directory_path() /
-                (std::move(prefix) + std::to_string(
-                    std::chrono::steady_clock::now().time_since_epoch().count()))) {
+                (std::move(prefix) +
+                 std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {
         std::filesystem::create_directories(path_);
     }
 
@@ -65,9 +67,11 @@ public:
         std::filesystem::remove_all(path_, error);
     }
 
-    [[nodiscard]] const std::filesystem::path& path() const { return path_; }
+    [[nodiscard]] const std::filesystem::path& path() const {
+        return path_;
+    }
 
-private:
+  private:
     std::filesystem::path path_;
 };
 
@@ -112,8 +116,7 @@ WwIDAQAB
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-v2::service::BackendEnvelope payload_envelope(
-    const std::string& payload) {
+v2::service::BackendEnvelope payload_envelope(const std::string& payload) {
     v2::service::BackendEnvelope env;
     env.correlation_id = v2::service::generate_correlation_id();
     env.kind = v2::service::MessageKind::kRequest;
@@ -160,7 +163,7 @@ TEST(ServiceBusIntegrity, EnvelopeIsValidRejectsInvalid) {
     EXPECT_TRUE(v2::service::is_valid(valid));
 
     v2::service::BackendEnvelope invalid;
-    invalid.correlation_id = 0;  // zero correlation_id
+    invalid.correlation_id = 0; // zero correlation_id
     EXPECT_FALSE(v2::service::is_valid(invalid));
 }
 
@@ -176,7 +179,7 @@ TEST(ServiceBusIntegrity, ErrorEnvelopePreservesErrorCode) {
     v2::service::BackendEnvelope error;
     error.correlation_id = 42;
     error.kind = v2::service::MessageKind::kError;
-    error.error_code = -2003;  // room_not_found
+    error.error_code = -2003; // room_not_found
     error.payload = "error_detail";
 
     auto json = v2::service::to_json(error);
@@ -202,8 +205,7 @@ TEST(ServiceBusIntegrity, LoginBackendRoundTrip) {
         }
         v2::service::BackendEnvelope resp;
         resp.kind = v2::service::MessageKind::kResponse;
-        resp.payload = R"({"status":"ok","user_id":")" +
-                       doc.value("user_id", "") + "\"}";
+        resp.payload = R"({"status":"ok","user_id":")" + doc.value("user_id", "") + "\"}";
         return resp;
     };
 
@@ -212,8 +214,8 @@ TEST(ServiceBusIntegrity, LoginBackendRoundTrip) {
     auto port = server.local_port();
 
     // Connect and send request
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-    .host = "127.0.0.1", .port = port});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = port});
     ASSERT_TRUE(conn.connect());
     auto req = payload_envelope(R"({"user_id":"alice","token":"jwt_token"})");
     req.message_type = "login_request";
@@ -248,11 +250,10 @@ TEST(ServiceBusIntegrity, BackendServerStopJoinsIdleSessionBeforeSocketCleanup) 
         std::move(handlers));
     server.start();
 
-    v2::service::BackendConnection connection(
-        v2::service::BackendConnectionOptions{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-        });
+    v2::service::BackendConnection connection(v2::service::BackendConnectionOptions{
+        .host = "127.0.0.1",
+        .port = server.local_port(),
+    });
     ASSERT_TRUE(connection.connect());
     auto request = payload_envelope("idle-after-response");
     request.message_type = "echo";
@@ -294,18 +295,15 @@ TEST(ServiceBusIntegrity, BackendServerStopCancelsWriteToNonReadingPeer) {
 
     asio::io_context client_io;
     tcp::socket client(client_io);
-    client.connect(tcp::endpoint(
-        asio::ip::make_address("127.0.0.1"), server.local_port()));
+    client.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), server.local_port()));
     v2::service::BackendEnvelope request = payload_envelope("request-large-response");
     request.message_type = "large_response";
     ASSERT_TRUE(v2::service::write_frame(client, request));
 
     {
         std::unique_lock lock(handler_mutex);
-        ASSERT_TRUE(handler_cv.wait_for(
-            lock,
-            std::chrono::seconds(5),
-            [&]() { return handler_entered; }));
+        ASSERT_TRUE(
+            handler_cv.wait_for(lock, std::chrono::seconds(5), [&]() { return handler_entered; }));
     }
 
     const auto started_at = std::chrono::steady_clock::now();
@@ -336,11 +334,10 @@ TEST(ServiceBusIntegrity, BackendServerReapsCompletedSessionThreadsWhileRunning)
     server.start();
 
     for (int index = 0; index < 32; ++index) {
-        v2::service::BackendConnection connection(
-            v2::service::BackendConnectionOptions{
-                .host = "127.0.0.1",
-                .port = server.local_port(),
-            });
+        v2::service::BackendConnection connection(v2::service::BackendConnectionOptions{
+            .host = "127.0.0.1",
+            .port = server.local_port(),
+        });
         ASSERT_TRUE(connection.connect());
         auto request = payload_envelope("reap-" + std::to_string(index));
         request.message_type = "echo";
@@ -349,11 +346,10 @@ TEST(ServiceBusIntegrity, BackendServerReapsCompletedSessionThreadsWhileRunning)
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
 
-    v2::service::BackendConnection active(
-        v2::service::BackendConnectionOptions{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-        });
+    v2::service::BackendConnection active(v2::service::BackendConnectionOptions{
+        .host = "127.0.0.1",
+        .port = server.local_port(),
+    });
     ASSERT_TRUE(active.connect());
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     EXPECT_LE(server.tracked_session_thread_count(), 2U);
@@ -392,8 +388,7 @@ TEST(ServiceBusIntegrity, BackendServerStopIsSafeDuringSessionThreadReaping) {
             asio::io_context io;
             tcp::socket socket(io);
             boost::system::error_code ec;
-            socket.connect(
-                tcp::endpoint(asio::ip::make_address("127.0.0.1"), port), ec);
+            socket.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), port), ec);
             socket.close(ec);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
@@ -424,16 +419,15 @@ TEST(ServiceBusIntegrity, LoginBackendErrorPropagation) {
     server.start();
     auto port = server.local_port();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-    .host = "127.0.0.1", .port = port});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = port});
     ASSERT_TRUE(conn.connect());
     auto req = payload_envelope(R"({"user_id":"bad","token":""})");
     req.message_type = "login_request";
     auto resp = conn.send_request(req);
     EXPECT_TRUE(resp.has_value());
     // Backend should return error (kind=kError or specific error_code)
-    EXPECT_TRUE(resp->kind == v2::service::MessageKind::kError ||
-                resp->error_code != 0);
+    EXPECT_TRUE(resp->kind == v2::service::MessageKind::kError || resp->error_code != 0);
 
     server.stop();
 }
@@ -461,15 +455,16 @@ TEST(ServiceBusIntegrity, LoginBackendAcceptsRs256JwtAndValidatesToken) {
     auto token = signer.generate(payload);
     ASSERT_FALSE(token.empty());
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     auto login_req = payload_envelope(nlohmann::json{
         {"user_id", "alice"},
         {"token", token},
         {"display_name", "Alice"},
-    }.dump());
+    }
+                                          .dump());
     login_req.message_type = "login_request";
     login_req.target_service = v2::service::ServiceId::kLogin;
 
@@ -499,8 +494,8 @@ TEST(ServiceBusIntegrity, LoginBackendAcceptsRs256JwtAndValidatesToken) {
     ASSERT_FALSE(bad_validate_doc.is_discarded());
     EXPECT_FALSE(bad_validate_doc.value("valid", true));
 
-    auto refresh_req = payload_envelope(
-        nlohmann::json{{"user_id", "alice"}, {"token", token}}.dump());
+    auto refresh_req =
+        payload_envelope(nlohmann::json{{"user_id", "alice"}, {"token", token}}.dump());
     refresh_req.message_type = "token_refresh";
     refresh_req.target_service = v2::service::ServiceId::kLogin;
     auto refresh_resp = conn.send_request(refresh_req);
@@ -514,31 +509,28 @@ TEST(ServiceBusIntegrity, LoginBackendAcceptsRs256JwtAndValidatesToken) {
 }
 
 TEST(ServiceBusIntegrity, LoginBackendProductionModeRequiresJwtVerifier) {
-    EXPECT_THROW(
-        v2::login::LoginBackendService(v2::login::LoginBackendOptions{
-            .port = 0,
-            .production_auth_required = true,
-        }),
-        std::invalid_argument);
+    EXPECT_THROW(v2::login::LoginBackendService(v2::login::LoginBackendOptions{
+                     .port = 0,
+                     .production_auth_required = true,
+                 }),
+                 std::invalid_argument);
 
-    EXPECT_THROW(
-        v2::login::LoginBackendService(v2::login::LoginBackendOptions{
-            .port = 0,
-            .production_auth_required = true,
-            .jwt_secret = "production-secret",
-            .jwt_issuer = "boost-gateway",
-            .jwt_audience = "game-client",
-        }),
-        std::invalid_argument);
+    EXPECT_THROW(v2::login::LoginBackendService(v2::login::LoginBackendOptions{
+                     .port = 0,
+                     .production_auth_required = true,
+                     .jwt_secret = "production-secret",
+                     .jwt_issuer = "boost-gateway",
+                     .jwt_audience = "game-client",
+                 }),
+                 std::invalid_argument);
 
-    EXPECT_NO_THROW(
-        v2::login::LoginBackendService(v2::login::LoginBackendOptions{
-            .port = 0,
-            .production_auth_required = true,
-            .jwt_public_key_pem = kRs256PublicKey,
-            .jwt_issuer = "boost-gateway",
-            .jwt_audience = "game-client",
-        }));
+    EXPECT_NO_THROW(v2::login::LoginBackendService(v2::login::LoginBackendOptions{
+        .port = 0,
+        .production_auth_required = true,
+        .jwt_public_key_pem = kRs256PublicKey,
+        .jwt_issuer = "boost-gateway",
+        .jwt_audience = "game-client",
+    }));
 }
 
 TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
@@ -551,8 +543,8 @@ TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
     });
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v2::auth::JwtValidator signer({
@@ -561,10 +553,10 @@ TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
         .issuer = "boost-gateway",
         .audience = "game-client",
     });
-    const auto now = static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count());
+    const auto now =
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count());
     v2::auth::JwtPayload valid_payload;
     valid_payload.sub = "alice";
     valid_payload.role = "player";
@@ -574,8 +566,8 @@ TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
     const auto valid_token = signer.generate(valid_payload);
     ASSERT_FALSE(valid_token.empty());
 
-    auto login_req = payload_envelope(
-        nlohmann::json{{"user_id", "alice"}, {"token", valid_token}}.dump());
+    auto login_req =
+        payload_envelope(nlohmann::json{{"user_id", "alice"}, {"token", valid_token}}.dump());
     login_req.message_type = "login_request";
     login_req.target_service = v2::service::ServiceId::kLogin;
     auto login_resp = conn.send_request(login_req);
@@ -583,7 +575,7 @@ TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
     EXPECT_EQ(login_resp->kind, v2::service::MessageKind::kResponse);
 
     auto expect_external_identity_rejection = [&conn](const std::string& message_type,
-                                                       nlohmann::json payload) {
+                                                      nlohmann::json payload) {
         auto request = payload_envelope(payload.dump());
         request.message_type = message_type;
         request.target_service = v2::service::ServiceId::kLogin;
@@ -594,18 +586,18 @@ TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
         ASSERT_FALSE(body.is_discarded());
         EXPECT_EQ(body.value("reason", ""), "external_identity_provider_required");
     };
-    expect_external_identity_rejection(
-        "register_account", {{"user_id", "alice"}, {"credential", "not-used"}});
+    expect_external_identity_rejection("register_account",
+                                       {{"user_id", "alice"}, {"credential", "not-used"}});
     expect_external_identity_rejection("guest_login", nlohmann::json::object());
-    expect_external_identity_rejection(
-        "token_refresh", {{"user_id", "alice"}, {"token", valid_token}});
+    expect_external_identity_rejection("token_refresh",
+                                       {{"user_id", "alice"}, {"token", valid_token}});
 
     v2::auth::JwtPayload missing_expiration = valid_payload;
     missing_expiration.exp = 0;
     const auto timeless_token = signer.generate(missing_expiration);
     ASSERT_FALSE(timeless_token.empty());
-    auto timeless_login = payload_envelope(
-        nlohmann::json{{"user_id", "alice"}, {"token", timeless_token}}.dump());
+    auto timeless_login =
+        payload_envelope(nlohmann::json{{"user_id", "alice"}, {"token", timeless_token}}.dump());
     timeless_login.message_type = "login_request";
     timeless_login.target_service = v2::service::ServiceId::kLogin;
     auto timeless_response = conn.send_request(timeless_login);
@@ -635,7 +627,8 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
             resp.error_code = -2002;
             return resp;
         }
-        rooms[room_id] = {{"owner", doc.value("user_id", "")}, {"members", nlohmann::json::array({doc["user_id"]})}};
+        rooms[room_id] = {{"owner", doc.value("user_id", "")},
+                          {"members", nlohmann::json::array({doc["user_id"]})}};
         v2::service::BackendEnvelope resp;
         resp.kind = v2::service::MessageKind::kResponse;
         resp.payload = R"({"status":"ok","room_id":")" + room_id + "\"}";
@@ -676,8 +669,8 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
     v2::service::BackendServer server(0, std::move(handlers));
     server.start();
     auto port = server.local_port();
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-    .host = "127.0.0.1", .port = port});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = port});
     ASSERT_TRUE(conn.connect());
 
     // Create room
@@ -746,18 +739,17 @@ TEST(ServiceBusIntegrity, ServiceRegistryPurgeExpired) {
     EXPECT_GE(registry->instance_count(), 1U);
 
     [[maybe_unused]] auto purged = registry->purge_expired();
-    EXPECT_GE(registry->instance_count(), 0U);  // purge removes expired entries
+    EXPECT_GE(registry->instance_count(), 0U); // purge removes expired entries
 }
 
 // ─── Circuit breaker integrity ──────────────────────────────────────────
 
 TEST(ServiceBusIntegrity, CircuitBreakerTriState) {
-    v2::service::CircuitBreaker breaker(
-        v2::service::CircuitBreakerOptions{
-            .failure_threshold = 2,
-            .timeout = std::chrono::milliseconds(100),
-            .half_open_max_requests = 1,
-        });
+    v2::service::CircuitBreaker breaker(v2::service::CircuitBreakerOptions{
+        .failure_threshold = 2,
+        .timeout = std::chrono::milliseconds(100),
+        .half_open_max_requests = 1,
+    });
 
     // Initially closed — allows requests
     EXPECT_TRUE(breaker.allow_request());
@@ -765,15 +757,15 @@ TEST(ServiceBusIntegrity, CircuitBreakerTriState) {
     // Two failures trip the breaker
     breaker.on_failure();
     breaker.on_failure();
-    EXPECT_FALSE(breaker.allow_request());  // Open
+    EXPECT_FALSE(breaker.allow_request()); // Open
 
     // Wait for timeout → transitions to half-open
     std::this_thread::sleep_for(std::chrono::milliseconds(150));
-    EXPECT_TRUE(breaker.allow_request());  // Half-open, allows probe
+    EXPECT_TRUE(breaker.allow_request()); // Half-open, allows probe
 
     // Success resets
     breaker.on_success();
-    EXPECT_TRUE(breaker.allow_request());  // Closed again
+    EXPECT_TRUE(breaker.allow_request()); // Closed again
 }
 
 // ─── Trace context propagation ──────────────────────────────────────────
@@ -824,8 +816,7 @@ TEST(ServiceBusIntegrity, GatewayBridgeRoutePropagatesTraceAndErrorCode) {
 
         v2::service::BackendEnvelope resp;
         resp.kind = v2::service::MessageKind::kError;
-        resp.error_code = static_cast<std::int32_t>(
-            v2::service::ServiceErrorCode::kInvalidRequest);
+        resp.error_code = static_cast<std::int32_t>(v2::service::ServiceErrorCode::kInvalidRequest);
         resp.payload = R"({"error":"invalid_request"})";
         resp.trace_id = req.trace_id;
         resp.span_id = req.span_id;
@@ -835,17 +826,14 @@ TEST(ServiceBusIntegrity, GatewayBridgeRoutePropagatesTraceAndErrorCode) {
     v2::service::BackendServer server(0, std::move(handlers));
     server.start();
 
-    v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-        });
+    v2::gateway::GatewayServiceBridge bridge(v2::gateway::GatewayServiceBridge::BackendConfig{
+        .host = "127.0.0.1",
+        .port = server.local_port(),
+    });
     bridge.set_trace_context(kTraceId, kSpanId);
 
-    const auto result = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"bad","token":""})");
+    const auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                     R"({"user_id":"bad","token":""})");
 
     bridge.shutdown();
     server.stop();
@@ -864,8 +852,8 @@ TEST(ServiceBusIntegrity, GatewayBridgeRoutePropagatesTraceAndErrorCode) {
 TEST(ServiceBusIntegrity, GatewayBridgeTypedEnvelopePreservesTraceAndError) {
     constexpr std::uint64_t kTraceId = 0x2233445566778899ULL;
     constexpr std::uint64_t kSpanId = 0xAABBCCDDEEFF0011ULL;
-    constexpr auto kErrorCode = static_cast<std::int32_t>(
-        v2::service::ServiceErrorCode::kInvalidRequest);
+    constexpr auto kErrorCode =
+        static_cast<std::int32_t>(v2::service::ServiceErrorCode::kInvalidRequest);
 
     std::mutex observed_mutex;
     v2::service::BackendEnvelope observed_request;
@@ -884,8 +872,7 @@ TEST(ServiceBusIntegrity, GatewayBridgeTypedEnvelopePreservesTraceAndError) {
         response_meta.trace_id = req.trace_id;
         response_meta.span_id = req.span_id;
         const auto typed_response_payload = v3::proto::encode_typed_envelope(
-            response_meta,
-            v3::proto::EnvelopeMessageKind::kLoginResponse,
+            response_meta, v3::proto::EnvelopeMessageKind::kLoginResponse,
             {{"error", "invalid_request"}});
 
         {
@@ -907,11 +894,10 @@ TEST(ServiceBusIntegrity, GatewayBridgeTypedEnvelopePreservesTraceAndError) {
     v2::service::BackendServer server(0, std::move(handlers));
     server.start();
 
-    v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-        });
+    v2::gateway::GatewayServiceBridge bridge(v2::gateway::GatewayServiceBridge::BackendConfig{
+        .host = "127.0.0.1",
+        .port = server.local_port(),
+    });
     bridge.set_trace_context(kTraceId, kSpanId);
 
     v3::proto::EnvelopeMeta meta;
@@ -920,14 +906,9 @@ TEST(ServiceBusIntegrity, GatewayBridgeTypedEnvelopePreservesTraceAndError) {
     meta.trace_id = kTraceId;
     meta.span_id = kSpanId;
     const auto payload = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kLoginRequest,
-        {{"user_id", "bad"}, {"token", ""}});
+        meta, v3::proto::EnvelopeMessageKind::kLoginRequest, {{"user_id", "bad"}, {"token", ""}});
 
-    const auto result = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        payload);
+    const auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request", payload);
 
     bridge.shutdown();
     server.stop();
@@ -948,7 +929,8 @@ TEST(ServiceBusIntegrity, GatewayBridgeTypedEnvelopePreservesTraceAndError) {
     EXPECT_EQ(observed_typed_request->meta.span_id, kSpanId);
 
     ASSERT_TRUE(observed_typed_response.has_value());
-    EXPECT_EQ(observed_typed_response->message_kind, v3::proto::EnvelopeMessageKind::kLoginResponse);
+    EXPECT_EQ(observed_typed_response->message_kind,
+              v3::proto::EnvelopeMessageKind::kLoginResponse);
     EXPECT_EQ(observed_typed_response->meta.correlation_id, result.correlation_id);
     EXPECT_EQ(observed_typed_response->meta.trace_id, kTraceId);
     EXPECT_EQ(observed_typed_response->meta.span_id, kSpanId);
@@ -956,16 +938,13 @@ TEST(ServiceBusIntegrity, GatewayBridgeTypedEnvelopePreservesTraceAndError) {
 }
 
 TEST(ServiceBusIntegrity, GatewayBridgeRecoversAfterBackendConfigUpdate) {
-    v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = 1,
-        });
+    v2::gateway::GatewayServiceBridge bridge(v2::gateway::GatewayServiceBridge::BackendConfig{
+        .host = "127.0.0.1",
+        .port = 1,
+    });
 
-    const auto unavailable = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"alice","token":"token:alice"})");
+    const auto unavailable = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                          R"({"user_id":"alice","token":"token:alice"})");
     EXPECT_FALSE(unavailable.success);
     EXPECT_EQ(unavailable.error, v2::service::ServiceErrorCode::kUnavailable);
 
@@ -979,17 +958,14 @@ TEST(ServiceBusIntegrity, GatewayBridgeRecoversAfterBackendConfigUpdate) {
     v2::service::BackendServer server(0, std::move(handlers));
     server.start();
 
-    bridge.update_backend_config(
-        v2::service::ServiceId::kLogin,
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-        });
+    bridge.update_backend_config(v2::service::ServiceId::kLogin,
+                                 v2::gateway::GatewayServiceBridge::BackendConfig{
+                                     .host = "127.0.0.1",
+                                     .port = server.local_port(),
+                                 });
 
-    const auto recovered = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"alice","token":"token:alice"})");
+    const auto recovered = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                        R"({"user_id":"alice","token":"token:alice"})");
 
     bridge.shutdown();
     server.stop();
@@ -1025,10 +1001,8 @@ TEST(ServiceBusIntegrity, GatewayBridgeTimeoutClosesStaleConnectionAndRecovers) 
         },
         std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
 
-    const auto timed_out = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"alice","token":"token:alice"})");
+    const auto timed_out = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                        R"({"user_id":"alice","token":"token:alice"})");
     EXPECT_FALSE(timed_out.success);
     EXPECT_EQ(timed_out.error, v2::service::ServiceErrorCode::kTimeout);
     EXPECT_EQ(stale_requests.load(), 2);
@@ -1048,19 +1022,16 @@ TEST(ServiceBusIntegrity, GatewayBridgeTimeoutClosesStaleConnectionAndRecovers) 
     v2::service::BackendServer recovered_server(0, std::move(recovered_handlers));
     recovered_server.start();
 
-    bridge.update_backend_config(
-        v2::service::ServiceId::kLogin,
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = recovered_server.local_port(),
-            .timeout = std::chrono::milliseconds(50),
-            .connect_timeout = std::chrono::milliseconds(100),
-        });
+    bridge.update_backend_config(v2::service::ServiceId::kLogin,
+                                 v2::gateway::GatewayServiceBridge::BackendConfig{
+                                     .host = "127.0.0.1",
+                                     .port = recovered_server.local_port(),
+                                     .timeout = std::chrono::milliseconds(50),
+                                     .connect_timeout = std::chrono::milliseconds(100),
+                                 });
 
-    const auto recovered = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"alice","token":"token:alice"})");
+    const auto recovered = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                        R"({"user_id":"alice","token":"token:alice"})");
 
     bridge.shutdown();
     stale_server.stop();
@@ -1101,16 +1072,14 @@ TEST(ServiceBusIntegrity, GatewayBridgeRecoversAfterServerClosesIdlePool) {
         std::nullopt, std::nullopt, std::nullopt, std::nullopt, metrics);
 
     for (int request = 0; request < 8; ++request) {
-        const auto result = bridge.route(
-            v2::service::ServiceId::kLogin,
-            "login_request",
-            "warm-" + std::to_string(request));
+        const auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                         "warm-" + std::to_string(request));
         ASSERT_TRUE(result.success) << "request=" << request;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(80));
 
-    const auto recovered = bridge.route(
-        v2::service::ServiceId::kLogin, "login_request", "after-idle");
+    const auto recovered =
+        bridge.route(v2::service::ServiceId::kLogin, "login_request", "after-idle");
     const auto snapshot = metrics->snapshot(v2::service::ServiceId::kLogin);
 
     bridge.shutdown();
@@ -1132,8 +1101,8 @@ TEST(ServiceBusIntegrity, GatewayBridgeCircuitBreakerHalfOpenProbeRecovers) {
         v2::service::BackendEnvelope resp;
         if (request_index <= 2) {
             resp.kind = v2::service::MessageKind::kError;
-            resp.error_code = static_cast<std::int32_t>(
-                v2::service::ServiceErrorCode::kInvalidRequest);
+            resp.error_code =
+                static_cast<std::int32_t>(v2::service::ServiceErrorCode::kInvalidRequest);
         } else {
             resp.kind = v2::service::MessageKind::kResponse;
             resp.payload = R"({"status":"ok"})";
@@ -1143,46 +1112,40 @@ TEST(ServiceBusIntegrity, GatewayBridgeCircuitBreakerHalfOpenProbeRecovers) {
     v2::service::BackendServer server(0, std::move(handlers));
     server.start();
 
-    v2::gateway::GatewayServiceBridge bridge(
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-            .timeout = std::chrono::milliseconds(50),
-            .connect_timeout = std::chrono::milliseconds(100),
-        });
-    bridge.configure_circuit_breaker(
-        v2::service::ServiceId::kLogin,
-        v2::service::CircuitBreakerOptions{
-            .failure_threshold = 2,
-            .timeout = std::chrono::milliseconds(30),
-            .half_open_max_requests = 1,
-        });
+    v2::gateway::GatewayServiceBridge bridge(v2::gateway::GatewayServiceBridge::BackendConfig{
+        .host = "127.0.0.1",
+        .port = server.local_port(),
+        .timeout = std::chrono::milliseconds(50),
+        .connect_timeout = std::chrono::milliseconds(100),
+    });
+    bridge.configure_circuit_breaker(v2::service::ServiceId::kLogin,
+                                     v2::service::CircuitBreakerOptions{
+                                         .failure_threshold = 2,
+                                         .timeout = std::chrono::milliseconds(30),
+                                         .half_open_max_requests = 1,
+                                     });
 
-    EXPECT_FALSE(bridge.route(v2::service::ServiceId::kLogin,
-                              "login_request",
-                              R"({"user_id":"bad","token":""})").success);
-    EXPECT_FALSE(bridge.route(v2::service::ServiceId::kLogin,
-                              "login_request",
-                              R"({"user_id":"bad","token":""})").success);
+    EXPECT_FALSE(bridge
+                     .route(v2::service::ServiceId::kLogin, "login_request",
+                            R"({"user_id":"bad","token":""})")
+                     .success);
+    EXPECT_FALSE(bridge
+                     .route(v2::service::ServiceId::kLogin, "login_request",
+                            R"({"user_id":"bad","token":""})")
+                     .success);
 
-    const auto open_result = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"bad","token":""})");
+    const auto open_result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                          R"({"user_id":"bad","token":""})");
     EXPECT_FALSE(open_result.success);
     EXPECT_EQ(open_result.error, v2::service::ServiceErrorCode::kCircuitOpen);
     EXPECT_EQ(handled_requests.load(), 2);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(40));
 
-    const auto probe = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"alice","token":"token:alice"})");
-    const auto after_closed = bridge.route(
-        v2::service::ServiceId::kLogin,
-        "login_request",
-        R"({"user_id":"alice","token":"token:alice"})");
+    const auto probe = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                    R"({"user_id":"alice","token":"token:alice"})");
+    const auto after_closed = bridge.route(v2::service::ServiceId::kLogin, "login_request",
+                                           R"({"user_id":"alice","token":"token:alice"})");
 
     bridge.shutdown();
     server.stop();
@@ -1199,35 +1162,30 @@ TEST(ServiceBusIntegrity, GatewayBridgeBusinessRejectDoesNotOpenCircuit) {
         ++handled_requests;
         v2::service::BackendEnvelope resp;
         resp.kind = v2::service::MessageKind::kError;
-        resp.error_code = static_cast<std::int32_t>(
-            v2::service::ServiceErrorCode::kRejected);
+        resp.error_code = static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRejected);
         resp.payload = R"({"status":"error","reason":"not_all_ready"})";
         return resp;
     };
     v2::service::BackendServer server(0, std::move(handlers));
     server.start();
 
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt,
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = server.local_port(),
-            .timeout = std::chrono::milliseconds(50),
-            .connect_timeout = std::chrono::milliseconds(100),
-        });
-    bridge.configure_circuit_breaker(
-        v2::service::ServiceId::kRoom,
-        v2::service::CircuitBreakerOptions{
-            .failure_threshold = 2,
-            .timeout = std::chrono::milliseconds(30),
-            .half_open_max_requests = 1,
-        });
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt,
+                                             v2::gateway::GatewayServiceBridge::BackendConfig{
+                                                 .host = "127.0.0.1",
+                                                 .port = server.local_port(),
+                                                 .timeout = std::chrono::milliseconds(50),
+                                                 .connect_timeout = std::chrono::milliseconds(100),
+                                             });
+    bridge.configure_circuit_breaker(v2::service::ServiceId::kRoom,
+                                     v2::service::CircuitBreakerOptions{
+                                         .failure_threshold = 2,
+                                         .timeout = std::chrono::milliseconds(30),
+                                         .half_open_max_requests = 1,
+                                     });
 
     for (int i = 0; i < 5; ++i) {
-        const auto result = bridge.route(
-            v2::service::ServiceId::kRoom,
-            "room_start_battle",
-            R"({"user_id":"alice","room_id":"room_1"})");
+        const auto result = bridge.route(v2::service::ServiceId::kRoom, "room_start_battle",
+                                         R"({"user_id":"alice","room_id":"room_1"})");
         EXPECT_FALSE(result.success);
         EXPECT_EQ(result.error, v2::service::ServiceErrorCode::kRejected);
         EXPECT_NE(result.response_payload.find("not_all_ready"), std::string::npos);
@@ -1243,28 +1201,24 @@ TEST(ServiceBusIntegrity, BattleBusinessRejectDoesNotOpenCircuit) {
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt,
-        std::nullopt,
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = service.local_port(),
-            .timeout = std::chrono::milliseconds(50),
-            .connect_timeout = std::chrono::milliseconds(100),
-        });
-    bridge.configure_circuit_breaker(
-        v2::service::ServiceId::kBattle,
-        v2::service::CircuitBreakerOptions{
-            .failure_threshold = 2,
-            .timeout = std::chrono::milliseconds(30),
-            .half_open_max_requests = 1,
-        });
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt,
+                                             v2::gateway::GatewayServiceBridge::BackendConfig{
+                                                 .host = "127.0.0.1",
+                                                 .port = service.local_port(),
+                                                 .timeout = std::chrono::milliseconds(50),
+                                                 .connect_timeout = std::chrono::milliseconds(100),
+                                             });
+    bridge.configure_circuit_breaker(v2::service::ServiceId::kBattle,
+                                     v2::service::CircuitBreakerOptions{
+                                         .failure_threshold = 2,
+                                         .timeout = std::chrono::milliseconds(30),
+                                         .half_open_max_requests = 1,
+                                     });
 
     for (int i = 0; i < 5; ++i) {
-        const auto result = bridge.route(
-            v2::service::ServiceId::kBattle,
-            "battle_input",
-            R"({"user_id":"alice","battle_id":"missing","input_data":"move:1,2"})");
+        const auto result =
+            bridge.route(v2::service::ServiceId::kBattle, "battle_input",
+                         R"({"user_id":"alice","battle_id":"missing","input_data":"move:1,2"})");
         EXPECT_FALSE(result.success);
         EXPECT_EQ(result.error, v2::service::ServiceErrorCode::kRejected);
         const auto payload = nlohmann::json::parse(result.response_payload);
@@ -1329,21 +1283,19 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughMatchBackend) {
     service.set_matchmaking_config(cfg);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
     meta.correlation_id = 100;
     meta.source_service = "gateway";
     meta.target_service = "match";
-    auto encoded = v3::proto::encode_match_join_request(
-        meta,
-        v3::proto::MatchJoinRequestPayload{
-            .user_id = "alice",
-            .mmr = 1000,
-            .mode = "1v1",
-        });
+    auto encoded = v3::proto::encode_match_join_request(meta, v3::proto::MatchJoinRequestPayload{
+                                                                  .user_id = "alice",
+                                                                  .mmr = 1000,
+                                                                  .mode = "1v1",
+                                                              });
 
     auto req = payload_envelope(encoded);
     req.message_type = "match_join";
@@ -1365,22 +1317,17 @@ TEST(ServiceBusIntegrity, GatewayBridgeRoundTripsThroughMatchBackend) {
     service.set_matchmaking_config(cfg);
     service.start();
 
-    v2::gateway::GatewayServiceBridge bridge(
-        std::nullopt,
-        std::nullopt,
-        std::nullopt,
-        v2::gateway::GatewayServiceBridge::BackendConfig{
-            .host = "127.0.0.1",
-            .port = service.local_port(),
-            .timeout = std::chrono::milliseconds(5000),
-            .connect_timeout = std::chrono::milliseconds(1000),
-        },
-        std::nullopt);
+    v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt,
+                                             v2::gateway::GatewayServiceBridge::BackendConfig{
+                                                 .host = "127.0.0.1",
+                                                 .port = service.local_port(),
+                                                 .timeout = std::chrono::milliseconds(5000),
+                                                 .connect_timeout = std::chrono::milliseconds(1000),
+                                             },
+                                             std::nullopt);
 
-    auto result = bridge.route(
-        v2::service::ServiceId::kMatchmaking,
-        "match_join",
-        R"({"user_id":"alice","mmr":1200,"mode":"1v1"})");
+    auto result = bridge.route(v2::service::ServiceId::kMatchmaking, "match_join",
+                               R"({"user_id":"alice","mmr":1200,"mode":"1v1"})");
 
     bridge.shutdown();
     service.stop();
@@ -1402,7 +1349,7 @@ TEST(ServiceBusIntegrity, GatewayActorMatchJoinRoundTripsThroughMatchBackend) {
     v2::runtime::ActorSystem actor_system;
 
     class CollectingSink final : public v2::gateway::DownstreamSessionWriteSink {
-    public:
+      public:
         void deliver(v2::gateway::SessionWrite write) override {
             writes.push_back(std::move(write));
         }
@@ -1412,9 +1359,7 @@ TEST(ServiceBusIntegrity, GatewayActorMatchJoinRoundTripsThroughMatchBackend) {
     v2::gateway::SessionAdapter adapter(actor_system, &downstream);
     v2::gateway::Runtime runtime(actor_system, adapter);
     auto bridge = std::make_unique<v2::gateway::GatewayServiceBridge>(
-        std::nullopt,
-        std::nullopt,
-        std::nullopt,
+        std::nullopt, std::nullopt, std::nullopt,
         v2::gateway::GatewayServiceBridge::BackendConfig{
             .host = "127.0.0.1",
             .port = service.local_port(),
@@ -1432,13 +1377,12 @@ TEST(ServiceBusIntegrity, GatewayActorMatchJoinRoundTripsThroughMatchBackend) {
         .display_name = "Alice",
     });
 
-    auto writes = adapter.handle_incoming(
-        v2::gateway::ClientEnvelope{
-            .session_id = 1,
-            .protocol_message_id = ::net::protocol::kMatchJoinRequest,
-            .request_id = 2,
-            .body = "alice|1200|1v1",
-        });
+    auto writes = adapter.handle_incoming(v2::gateway::ClientEnvelope{
+        .session_id = 1,
+        .protocol_message_id = ::net::protocol::kMatchJoinRequest,
+        .request_id = 2,
+        .body = "alice|1200|1v1",
+    });
 
     ASSERT_FALSE(writes.empty());
     const auto& response = writes.back().envelope;
@@ -1453,8 +1397,8 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLeaderboardBackend) {
     v2::leaderboard::LeaderboardService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
@@ -1462,12 +1406,11 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLeaderboardBackend) {
     meta.source_service = "gateway";
     meta.target_service = "leaderboard";
     auto encoded = v3::proto::encode_leaderboard_submit_request(
-        meta,
-        v3::proto::LeaderboardSubmitRequestPayload{
-            .user_id = "alice",
-            .display_name = "Alice",
-            .score = 1200,
-        });
+        meta, v3::proto::LeaderboardSubmitRequestPayload{
+                  .user_id = "alice",
+                  .display_name = "Alice",
+                  .score = 1200,
+              });
 
     auto req = payload_envelope(encoded);
     req.message_type = "leaderboard_submit";
@@ -1486,8 +1429,8 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLoginBackend) {
     v2::login::LoginBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
@@ -1495,8 +1438,7 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLoginBackend) {
     meta.source_service = "gateway";
     meta.target_service = "login";
     auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kLoginRequest,
+        meta, v3::proto::EnvelopeMessageKind::kLoginRequest,
         {{"user_id", "alice"}, {"token", "token:alice"}, {"display_name", "Alice"}});
 
     auto req = payload_envelope(encoded);
@@ -1515,8 +1457,8 @@ TEST(ServiceBusIntegrity, LoginBackendReleasesSessionAndTokenOnClose) {
     v2::login::LoginBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     auto send = [&conn](const std::string& message_type, nlohmann::json payload) {
@@ -1530,8 +1472,7 @@ TEST(ServiceBusIntegrity, LoginBackendReleasesSessionAndTokenOnClose) {
         }
     };
 
-    send("login_request",
-         {{"user_id", "resource_user"}, {"token", "token:resource_user"}});
+    send("login_request", {{"user_id", "resource_user"}, {"token", "token:resource_user"}});
     auto bound = service.resource_stats();
     EXPECT_EQ(bound.active_session_count, 1U);
     EXPECT_EQ(bound.retained_token_count, 1U);
@@ -1548,18 +1489,17 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughGuestLoginBackend) {
     v2::login::LoginBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
     meta.correlation_id = 3001;
     meta.source_service = "gateway";
     meta.target_service = "login";
-    auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kGuestLoginRequest,
-        {{"display_name", "Guest Alice"}});
+    auto encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kGuestLoginRequest,
+                                         {{"display_name", "Guest Alice"}});
 
     auto req = payload_envelope(encoded);
     req.message_type = "guest_login";
@@ -1579,8 +1519,8 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLoginTokenValidate) {
     v2::login::LoginBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
@@ -1588,8 +1528,7 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLoginTokenValidate) {
     meta.source_service = "gateway";
     meta.target_service = "login";
     auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kTokenValidateRequest,
+        meta, v3::proto::EnvelopeMessageKind::kTokenValidateRequest,
         {{"user_id", "alice"}, {"token", "token:alice"}});
 
     auto req = payload_envelope(encoded);
@@ -1608,18 +1547,17 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLoginTokenRefresh) {
     v2::login::LoginBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
     meta.correlation_id = 302;
     meta.source_service = "gateway";
     meta.target_service = "login";
-    auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kTokenRefreshRequest,
-        {{"user_id", "alice"}, {"token", "token:alice"}});
+    auto encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kTokenRefreshRequest,
+                                         {{"user_id", "alice"}, {"token", "token:alice"}});
 
     auto req = payload_envelope(encoded);
     req.message_type = "token_refresh";
@@ -1637,18 +1575,17 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughRoomBackend) {
     v2::room::RoomBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
     meta.correlation_id = 400;
     meta.source_service = "gateway";
     meta.target_service = "room";
-    auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kRoomCreateRequest,
-        {{"user_id", "alice"}, {"room_id", "room_42"}});
+    auto encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kRoomCreateRequest,
+                                         {{"user_id", "alice"}, {"room_id", "room_42"}});
 
     auto req = payload_envelope(encoded);
     req.message_type = "room_create";
@@ -1666,8 +1603,8 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughRoomLeave) {
     v2::room::RoomBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     auto create_req = payload_envelope(R"({"user_id":"alice","room_id":"room_leave_1"})");
@@ -1678,10 +1615,9 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughRoomLeave) {
     meta.correlation_id = 401;
     meta.source_service = "gateway";
     meta.target_service = "room";
-    auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kRoomLeaveRequest,
-        {{"user_id", "alice"}, {"room_id", "room_leave_1"}});
+    auto encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kRoomLeaveRequest,
+                                         {{"user_id", "alice"}, {"room_id", "room_leave_1"}});
 
     auto req = payload_envelope(encoded);
     req.message_type = "room_leave";
@@ -1699,8 +1635,8 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughRoomGovernanceRequests) 
     v2::room::RoomBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     auto create_req = payload_envelope(R"({"user_id":"alice","room_id":"room_gov_1"})");
@@ -1717,8 +1653,7 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughRoomGovernanceRequests) 
     meta.target_service = "room";
 
     auto list_encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kRoomListRequest,
+        meta, v3::proto::EnvelopeMessageKind::kRoomListRequest,
         {{"visibility", "public"}, {"page", 1}, {"page_size", 20}});
     auto list_req = payload_envelope(list_encoded);
     list_req.message_type = "room_list";
@@ -1729,8 +1664,7 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughRoomGovernanceRequests) 
     EXPECT_EQ(list_decoded->message_kind, v3::proto::EnvelopeMessageKind::kRoomListResponse);
 
     auto kick_encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kRoomKickRequest,
+        meta, v3::proto::EnvelopeMessageKind::kRoomKickRequest,
         {{"user_id", "alice"}, {"room_id", "room_gov_1"}, {"target_user_id", "bob"}});
     auto kick_req = payload_envelope(kick_encoded);
     kick_req.message_type = "room_kick";
@@ -1748,11 +1682,12 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughBattleBackend) {
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
-    v2::service::BackendEnvelope create_req = payload_envelope(R"({"battle_id":"battle_1","room_id":"room_1","player_ids":["alice","bob"],"max_frames":3})");
+    v2::service::BackendEnvelope create_req = payload_envelope(
+        R"({"battle_id":"battle_1","room_id":"room_1","player_ids":["alice","bob"],"max_frames":3})");
     create_req.message_type = "battle_create";
     auto create_resp = conn.send_request(create_req);
     ASSERT_TRUE(create_resp.has_value());
@@ -1761,10 +1696,12 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughBattleBackend) {
     meta.correlation_id = 500;
     meta.source_service = "gateway";
     meta.target_service = "battle";
-    auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kBattleInputRequest,
-        {{"user_id", "alice"}, {"battle_id", "battle_1"}, {"input_data", "move:1,2"}, {"submitted_frame", 1}});
+    auto encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kBattleInputRequest,
+                                         {{"user_id", "alice"},
+                                          {"battle_id", "battle_1"},
+                                          {"input_data", "move:1,2"},
+                                          {"submitted_frame", 1}});
 
     auto req = payload_envelope(encoded);
     req.message_type = "battle_input";
@@ -1789,18 +1726,20 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughBattleCreateAndFinish) {
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     v3::proto::EnvelopeMeta meta;
     meta.correlation_id = 501;
     meta.source_service = "gateway";
     meta.target_service = "battle";
-    auto create_encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kBattleCreateRequest,
-        {{"battle_id", "battle_typed_1"}, {"room_id", "room_typed_1"}, {"player_ids", nlohmann::json::array({"alice", "bob"})}, {"max_frames", 3}});
+    auto create_encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kBattleCreateRequest,
+                                         {{"battle_id", "battle_typed_1"},
+                                          {"room_id", "room_typed_1"},
+                                          {"player_ids", nlohmann::json::array({"alice", "bob"})},
+                                          {"max_frames", 3}});
 
     auto create_req = payload_envelope(create_encoded);
     create_req.message_type = "battle_create";
@@ -1811,8 +1750,7 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughBattleCreateAndFinish) {
     EXPECT_EQ(create_decoded->message_kind, v3::proto::EnvelopeMessageKind::kBattleCreateResponse);
 
     auto finish_encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kBattleFinishRequest,
+        meta, v3::proto::EnvelopeMessageKind::kBattleFinishRequest,
         {{"user_id", "alice"}, {"battle_id", "battle_typed_1"}, {"reason", "finished"}});
 
     auto finish_req = payload_envelope(finish_encoded);
@@ -1845,8 +1783,8 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     // More than one day of minute-aligned canary battles must leave only the
@@ -1859,7 +1797,8 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
             {"room_id", "reap_room_" + std::to_string(i)},
             {"player_ids", {"alice", "bob"}},
             {"max_frames", 64},
-        }.dump());
+        }
+                                           .dump());
         create.message_type = "battle_create";
         auto created = conn.send_request(create);
         ASSERT_TRUE(created.has_value()) << battle_id;
@@ -1870,7 +1809,8 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
             {"battle_id", battle_id},
             {"input_data", "move:1,2"},
             {"submitted_frame", 1},
-        }.dump());
+        }
+                                           .dump());
         finish.message_type = "battle_input";
         auto input = conn.send_request(finish);
         ASSERT_TRUE(input.has_value()) << battle_id;
@@ -1880,7 +1820,8 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
             {"user_id", "alice"},
             {"battle_id", battle_id},
             {"reason", "surrender"},
-        }.dump());
+        }
+                                                   .dump());
         finish_request.message_type = "battle_finish";
         auto finished = conn.send_request(finish_request);
         ASSERT_TRUE(finished.has_value()) << battle_id;
@@ -1898,8 +1839,7 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
     EXPECT_EQ(stats.pending_settlements, 0U);
     EXPECT_EQ(stats.completed_replays, 100U);
 
-    auto latest_replay = payload_envelope(
-        R"({"battle_id":"reap_battle_2047"})");
+    auto latest_replay = payload_envelope(R"({"battle_id":"reap_battle_2047"})");
     latest_replay.message_type = "replay_load";
     auto latest = conn.send_request(latest_replay);
     ASSERT_TRUE(latest.has_value());
@@ -1908,8 +1848,7 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
     EXPECT_EQ(latest_body["replay"].value("battle_id", ""), "reap_battle_2047");
     EXPECT_EQ(latest_body["replay"].value("frame_count", 0), 1);
 
-    auto evicted_replay = payload_envelope(
-        R"({"battle_id":"reap_battle_0"})");
+    auto evicted_replay = payload_envelope(R"({"battle_id":"reap_battle_0"})");
     evicted_replay.message_type = "replay_load";
     auto evicted = conn.send_request(evicted_replay);
     ASSERT_TRUE(evicted.has_value());
@@ -1922,23 +1861,24 @@ TEST(ServiceBusIntegrity, BattleBackendReapsFrameLimitFinishedResources) {
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
-    auto create = payload_envelope(R"({"battle_id":"frame_limit_reap","room_id":"frame_limit_room","player_ids":["alice","bob"],"max_frames":1})");
+    auto create = payload_envelope(
+        R"({"battle_id":"frame_limit_reap","room_id":"frame_limit_room","player_ids":["alice","bob"],"max_frames":1})");
     create.message_type = "battle_create";
     auto created = conn.send_request(create);
     ASSERT_TRUE(created.has_value());
     ASSERT_EQ(created->kind, v2::service::MessageKind::kResponse);
 
-    auto input = payload_envelope(R"({"user_id":"alice","battle_id":"frame_limit_reap","input_data":"move:1,2","submitted_frame":1})");
+    auto input = payload_envelope(
+        R"({"user_id":"alice","battle_id":"frame_limit_reap","input_data":"move:1,2","submitted_frame":1})");
     input.message_type = "battle_input";
     auto finished = conn.send_request(input);
     ASSERT_TRUE(finished.has_value());
     ASSERT_EQ(finished->kind, v2::service::MessageKind::kResponse);
-    EXPECT_TRUE(nlohmann::json::parse(finished->payload)
-                    .value("should_finish", false));
+    EXPECT_TRUE(nlohmann::json::parse(finished->payload).value("should_finish", false));
 
     const auto stats = service.resource_stats();
     EXPECT_EQ(stats.runtime_instances, 0U);
@@ -1951,7 +1891,8 @@ TEST(ServiceBusIntegrity, BattleBackendReapsFrameLimitFinishedResources) {
     EXPECT_EQ(stats.pending_snapshots, 0U);
     EXPECT_EQ(stats.pending_settlements, 0U);
 
-    auto state_create = payload_envelope(R"({"battle_id":"state_limit_reap","room_id":"state_limit_room","player_ids":["alice","bob"],"max_frames":1})");
+    auto state_create = payload_envelope(
+        R"({"battle_id":"state_limit_reap","room_id":"state_limit_room","player_ids":["alice","bob"],"max_frames":1})");
     state_create.message_type = "battle_create";
     auto state_created = conn.send_request(state_create);
     ASSERT_TRUE(state_created.has_value());
@@ -1984,8 +1925,8 @@ TEST(ServiceBusIntegrity, BattleBackendPersistsReplayBeforeReapingMemory) {
     service.set_replay_storage_dir(temp_dir.path().string());
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
     constexpr int kBattleCount = 110;
@@ -1996,7 +1937,8 @@ TEST(ServiceBusIntegrity, BattleBackendPersistsReplayBeforeReapingMemory) {
             {"room_id", "persisted_reap_room_" + std::to_string(i)},
             {"player_ids", {"alice", "bob"}},
             {"max_frames", 64},
-        }.dump());
+        }
+                                           .dump());
         create.message_type = "battle_create";
         auto created = conn.send_request(create);
         ASSERT_TRUE(created.has_value()) << battle_id;
@@ -2007,7 +1949,8 @@ TEST(ServiceBusIntegrity, BattleBackendPersistsReplayBeforeReapingMemory) {
             {"battle_id", battle_id},
             {"input_data", "move:1,2"},
             {"submitted_frame", 1},
-        }.dump());
+        }
+                                           .dump());
         finish.message_type = "battle_input";
         auto input = conn.send_request(finish);
         ASSERT_TRUE(input.has_value()) << battle_id;
@@ -2017,7 +1960,8 @@ TEST(ServiceBusIntegrity, BattleBackendPersistsReplayBeforeReapingMemory) {
             {"user_id", "alice"},
             {"battle_id", battle_id},
             {"reason", "surrender"},
-        }.dump());
+        }
+                                                   .dump());
         finish_request.message_type = "battle_finish";
         auto finished = conn.send_request(finish_request);
         ASSERT_TRUE(finished.has_value()) << battle_id;
@@ -2029,15 +1973,13 @@ TEST(ServiceBusIntegrity, BattleBackendPersistsReplayBeforeReapingMemory) {
     EXPECT_EQ(stats.active_replays, 0U);
     EXPECT_EQ(stats.completed_replays, 100U);
 
-    auto persisted_replay = payload_envelope(
-        R"({"battle_id":"persisted_reap_battle_0"})");
+    auto persisted_replay = payload_envelope(R"({"battle_id":"persisted_reap_battle_0"})");
     persisted_replay.message_type = "replay_load";
     auto persisted = conn.send_request(persisted_replay);
     ASSERT_TRUE(persisted.has_value());
     ASSERT_EQ(persisted->kind, v2::service::MessageKind::kResponse);
     const auto persisted_body = nlohmann::json::parse(persisted->payload);
-    EXPECT_EQ(persisted_body["replay"].value("battle_id", ""),
-              "persisted_reap_battle_0");
+    EXPECT_EQ(persisted_body["replay"].value("battle_id", ""), "persisted_reap_battle_0");
     EXPECT_EQ(persisted_body["replay"].value("frame_count", 0), 1);
 
     service.stop();
@@ -2047,11 +1989,12 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughReplayLoad) {
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
-    auto create_req = payload_envelope(R"({"battle_id":"battle_replay_1","room_id":"room_replay_1","player_ids":["alice","bob"],"max_frames":3})");
+    auto create_req = payload_envelope(
+        R"({"battle_id":"battle_replay_1","room_id":"room_replay_1","player_ids":["alice","bob"],"max_frames":3})");
     create_req.message_type = "battle_create";
     ASSERT_TRUE(conn.send_request(create_req).has_value());
 
@@ -2059,16 +2002,16 @@ TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughReplayLoad) {
     meta.correlation_id = 502;
     meta.source_service = "gateway";
     meta.target_service = "battle";
-    auto encoded = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kReplayLoadRequest,
-        {{"battle_id", "battle_replay_1"}});
+    auto encoded =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kReplayLoadRequest,
+                                         {{"battle_id", "battle_replay_1"}});
 
     auto req = payload_envelope(encoded);
     req.message_type = "replay_load";
     auto resp = conn.send_request(req);
     ASSERT_TRUE(resp.has_value());
-    EXPECT_TRUE(resp->kind == v2::service::MessageKind::kResponse || resp->kind == v2::service::MessageKind::kError);
+    EXPECT_TRUE(resp->kind == v2::service::MessageKind::kResponse ||
+                resp->kind == v2::service::MessageKind::kError);
     if (resp->kind == v2::service::MessageKind::kResponse) {
         auto decoded = v3::proto::decode_typed_envelope(resp->payload);
         ASSERT_TRUE(decoded.has_value());
@@ -2083,8 +2026,8 @@ TEST(ServiceBusIntegrity, BattleBackendAllowsParallelInputsForDifferentBattles) 
     v2::battle::BattleBackendService service(0);
     service.start();
 
-    v2::service::BackendConnection setup_conn(v2::service::BackendConnectionOptions{
-        .host = "127.0.0.1", .port = service.local_port()});
+    v2::service::BackendConnection setup_conn(
+        v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(setup_conn.connect());
 
     constexpr int kBattleCount = 8;
@@ -2095,7 +2038,8 @@ TEST(ServiceBusIntegrity, BattleBackendAllowsParallelInputsForDifferentBattles) 
             {"room_id", "parallel_room_" + std::to_string(i)},
             {"player_ids", {"alice_" + std::to_string(i), "bob_" + std::to_string(i)}},
             {"max_frames", 64},
-        }.dump());
+        }
+                                               .dump());
         create_req.message_type = "battle_create";
         auto create_resp = setup_conn.send_request(create_req);
         ASSERT_TRUE(create_resp.has_value()) << battle_id;
@@ -2126,8 +2070,7 @@ TEST(ServiceBusIntegrity, BattleBackendAllowsParallelInputsForDifferentBattles) 
             meta.target_service = "battle";
             const auto battle_id = "parallel_battle_" + std::to_string(i);
             auto encoded = v3::proto::encode_typed_envelope(
-                meta,
-                v3::proto::EnvelopeMessageKind::kBattleInputRequest,
+                meta, v3::proto::EnvelopeMessageKind::kBattleInputRequest,
                 {{"user_id", "alice_" + std::to_string(i)},
                  {"battle_id", battle_id},
                  {"input_data", "move:1,2"},
@@ -2165,4 +2108,4 @@ TEST(ServiceBusIntegrity, BattleBackendAllowsParallelInputsForDifferentBattles) 
     service.stop();
 }
 
-}  // namespace
+} // namespace

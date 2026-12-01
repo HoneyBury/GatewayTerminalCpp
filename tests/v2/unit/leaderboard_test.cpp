@@ -40,7 +40,7 @@ TEST(LeaderboardTest, EntryDefaults) {
 // ── RedisLeaderboard graceful degradation (no Redis) ──────────────────────
 
 class RedisLeaderboardDegradedTest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
         v3::persistence::RedisLeaderboard::Config cfg;
         cfg.redis.host = "127.0.0.1";
@@ -76,9 +76,10 @@ TEST_F(RedisLeaderboardDegradedTest, SizeReturnsZero) {
 // ── RedisLeaderboard live tests (requires Redis) ──────────────────────────
 
 class RedisLeaderboardLiveTest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
-        if (!redis_available) GTEST_SKIP() << "Redis not running";
+        if (!redis_available)
+            GTEST_SKIP() << "Redis not running";
         v3::persistence::RedisLeaderboard::Config cfg;
         cfg.key = unique_key();
         lb_ = std::make_unique<v3::persistence::RedisLeaderboard>(std::move(cfg));
@@ -91,8 +92,8 @@ protected:
 
     static std::string unique_key() {
         static int counter = 0;
-        static const auto run_id = std::to_string(
-            std::chrono::steady_clock::now().time_since_epoch().count());
+        static const auto run_id =
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
         return "test:lb:" + run_id + ":" + std::to_string(++counter);
     }
 

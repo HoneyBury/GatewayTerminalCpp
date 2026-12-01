@@ -27,21 +27,21 @@
 namespace v3::tracing {
 
 struct SpanRecord {
-    std::string trace_id_hex;       // 32 hex chars (128-bit W3C)
-    std::string span_id_hex;        // 16 hex chars
+    std::string trace_id_hex; // 32 hex chars (128-bit W3C)
+    std::string span_id_hex;  // 16 hex chars
     std::string parent_span_id_hex;
     std::string operation_name;
     std::uint64_t start_time_unix_ns = 0;
     std::uint64_t duration_ns = 0;
-    std::string status;             // "ok", "error"
-    std::string service_name;       // "gateway", "login", etc.
+    std::string status;       // "ok", "error"
+    std::string service_name; // "gateway", "login", etc.
 };
 
 class OtlpExporter {
-public:
+  public:
     struct Config {
         std::string service_name = "boost-gateway";
-        std::string export_endpoint;  // e.g. "http://jaeger:4318/v1/traces"
+        std::string export_endpoint; // e.g. "http://jaeger:4318/v1/traces"
         std::size_t max_batch_size = 256;
         std::chrono::milliseconds export_interval{5000};
     };
@@ -62,8 +62,7 @@ public:
     OtlpExporter(const OtlpExporter&) = delete;
     OtlpExporter& operator=(const OtlpExporter&) = delete;
 
-    void export_span(const v2::tracing::Span& span,
-                     const std::string& service_name = "");
+    void export_span(const v2::tracing::Span& span, const std::string& service_name = "");
 
     void set_export_fn(ExportFn fn);
 
@@ -73,12 +72,10 @@ public:
     [[nodiscard]] std::size_t buffer_size() const;
     [[nodiscard]] Metrics metrics() const;
 
-private:
+  private:
     [[nodiscard]] std::string to_hex(std::uint64_t val, int width) const;
-    [[nodiscard]] std::string service_name(
-        const std::string& override_name) const;
-    [[nodiscard]] std::string serialize_records(
-        const std::vector<SpanRecord>& records) const;
+    [[nodiscard]] std::string service_name(const std::string& override_name) const;
+    [[nodiscard]] std::string serialize_records(const std::vector<SpanRecord>& records) const;
     [[nodiscard]] bool post_json(const std::string& json_payload) const;
     [[nodiscard]] bool attempt_export(std::vector<SpanRecord> batch, const ExportFn& export_fn);
 
@@ -99,12 +96,9 @@ namespace http = beast::http;
 using tcp = boost::asio::ip::tcp;
 
 inline OtlpExporter::OtlpExporter(Config config)
-    : config_(std::move(config)),
-      last_export_(std::chrono::steady_clock::now()) {
+    : config_(std::move(config)), last_export_(std::chrono::steady_clock::now()) {
     if (!config_.export_endpoint.empty()) {
-        export_fn_ = [this](const std::string& payload) {
-            return post_json(payload);
-        };
+        export_fn_ = [this](const std::string& payload) { return post_json(payload); };
     }
 }
 
@@ -119,21 +113,20 @@ inline std::string OtlpExporter::to_hex(std::uint64_t val, int width) const {
     return result;
 }
 
-inline std::string OtlpExporter::service_name(
-    const std::string& override_name) const {
+inline std::string OtlpExporter::service_name(const std::string& override_name) const {
     return override_name.empty() ? config_.service_name : override_name;
 }
 
-inline void OtlpExporter::export_span(
-    const v2::tracing::Span& span, const std::string& svc) {
+inline void OtlpExporter::export_span(const v2::tracing::Span& span, const std::string& svc) {
     SpanRecord rec;
     rec.trace_id_hex = to_hex(span.trace_id, 32);
     rec.span_id_hex = to_hex(span.span_id, 16);
     rec.parent_span_id_hex = to_hex(span.parent_span_id, 16);
     rec.operation_name = span.operation_name;
 
-    const auto start_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-        span.start_time.time_since_epoch()).count();
+    const auto start_ns =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(span.start_time.time_since_epoch())
+            .count();
     rec.start_time_unix_ns = static_cast<std::uint64_t>(start_ns);
     rec.duration_ns = static_cast<std::uint64_t>(span.duration_us() * 1000);
     rec.status = span.finished ? "ok" : "error";
@@ -146,10 +139,8 @@ inline void OtlpExporter::export_span(
         buffer_.push_back(std::move(rec));
         ++enqueued_spans_;
         const auto now = std::chrono::steady_clock::now();
-        const bool batch_full =
-            export_fn_ && buffer_.size() >= config_.max_batch_size;
-        const bool interval_elapsed =
-            export_fn_ && (now - last_export_ >= config_.export_interval);
+        const bool batch_full = export_fn_ && buffer_.size() >= config_.max_batch_size;
+        const bool interval_elapsed = export_fn_ && (now - last_export_ >= config_.export_interval);
         if (batch_full || interval_elapsed) {
             batch = std::move(buffer_);
             buffer_.clear();
@@ -206,14 +197,12 @@ inline bool OtlpExporter::attempt_export(std::vector<SpanRecord> batch, const Ex
         return true;
     }
     ++failed_batches_;
-    buffer_.insert(buffer_.begin(),
-                   std::make_move_iterator(batch.begin()),
+    buffer_.insert(buffer_.begin(), std::make_move_iterator(batch.begin()),
                    std::make_move_iterator(batch.end()));
     return false;
 }
 
-inline std::string OtlpExporter::serialize_records(
-    const std::vector<SpanRecord>& records) const {
+inline std::string OtlpExporter::serialize_records(const std::vector<SpanRecord>& records) const {
     nlohmann::json spans = nlohmann::json::array();
     for (const auto& rec : records) {
         spans.push_back({
@@ -323,4 +312,4 @@ inline bool OtlpExporter::post_json(const std::string& json_payload) const {
     }
 }
 
-}  // namespace v3::tracing
+} // namespace v3::tracing

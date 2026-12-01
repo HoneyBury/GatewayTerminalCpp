@@ -1,7 +1,7 @@
 #pragma once
 
-#include <vector>
 #include <mutex>
+#include <vector>
 
 #include "v2/actor/actor_ref.h"
 #include "v2/gateway/gateway_actor.h"
@@ -10,7 +10,7 @@
 namespace v2::gateway {
 
 class SessionAdapter final : public SessionWriteSink {
-public:
+  public:
     explicit SessionAdapter(v2::runtime::ActorSystem& actor_system,
                             DownstreamSessionWriteSink* downstream = nullptr)
         : actor_system_(actor_system), downstream_(downstream) {}
@@ -20,7 +20,7 @@ public:
 
     void push(SessionWrite write) override;
 
-private:
+  private:
     v2::runtime::ActorSystem& actor_system_;
     v2::actor::ActorRef gateway_actor_;
     std::vector<SessionWrite> outbox_;
@@ -28,4 +28,4 @@ private:
     DownstreamSessionWriteSink* downstream_ = nullptr;
 };
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

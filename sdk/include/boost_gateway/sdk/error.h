@@ -18,16 +18,23 @@ enum class SdkError : std::int32_t {
 
 inline const char* to_string(SdkError err) {
     switch (err) {
-        case SdkError::kOk: return "ok";
-        case SdkError::kNotConnected: return "not_connected";
-        case SdkError::kTimeout: return "timeout";
-        case SdkError::kSendFailed: return "send_failed";
-        case SdkError::kReadFailed: return "read_failed";
-        case SdkError::kInvalidResponse: return "invalid_response";
-        case SdkError::kMalformedBody: return "malformed_body";
+    case SdkError::kOk:
+        return "ok";
+    case SdkError::kNotConnected:
+        return "not_connected";
+    case SdkError::kTimeout:
+        return "timeout";
+    case SdkError::kSendFailed:
+        return "send_failed";
+    case SdkError::kReadFailed:
+        return "read_failed";
+    case SdkError::kInvalidResponse:
+        return "invalid_response";
+    case SdkError::kMalformedBody:
+        return "malformed_body";
     }
     return "unknown";
 }
 
-}  // namespace sdk
-}  // namespace boost_gateway
+} // namespace sdk
+} // namespace boost_gateway

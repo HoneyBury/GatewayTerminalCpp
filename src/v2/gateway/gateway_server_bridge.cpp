@@ -9,17 +9,15 @@
 
 namespace v2::gateway {
 
-GatewayServerShadowBridge::MirrorPolicy make_shadow_bridge_policy(
-    const app::config::GatewayAppConfig& config) noexcept {
+GatewayServerShadowBridge::MirrorPolicy
+make_shadow_bridge_policy(const app::config::GatewayAppConfig& config) noexcept {
     return GatewayServerShadowBridge::MirrorPolicy(
-        config.v2_shadow_bridge_login,
-        config.v2_shadow_bridge_room,
-        config.v2_shadow_bridge_battle,
+        config.v2_shadow_bridge_login, config.v2_shadow_bridge_room, config.v2_shadow_bridge_battle,
         config.v2_shadow_bridge_echo);
 }
 
-GatewayServerShadowBridge::EmitPolicy make_shadow_bridge_emit_policy(
-    const app::config::GatewayAppConfig& config) noexcept {
+GatewayServerShadowBridge::EmitPolicy
+make_shadow_bridge_emit_policy(const app::config::GatewayAppConfig& config) noexcept {
     return GatewayServerShadowBridge::EmitPolicy(
         config.v2_shadow_bridge_emit_battle_input_push,
         config.v2_shadow_bridge_emit_battle_state_started,
@@ -30,23 +28,24 @@ GatewayServerShadowBridge::EmitPolicy make_shadow_bridge_emit_policy(
 
 bool GatewayServerShadowBridge::should_forward(std::uint16_t message_id) const noexcept {
     switch (message_id) {
-        case net::protocol::kLoginRequest:
-            return mirror_policy_.login;
-        case net::protocol::kRoomCreateRequest:
-        case net::protocol::kRoomJoinRequest:
-        case net::protocol::kRoomReadyRequest:
-            return mirror_policy_.room;
-        case net::protocol::kBattleStartRequest:
-        case net::protocol::kBattleInputRequest:
-            return mirror_policy_.battle;
-        case net::protocol::kEchoRequest:
-            return mirror_policy_.echo;
-        default:
-            return false;
+    case net::protocol::kLoginRequest:
+        return mirror_policy_.login;
+    case net::protocol::kRoomCreateRequest:
+    case net::protocol::kRoomJoinRequest:
+    case net::protocol::kRoomReadyRequest:
+        return mirror_policy_.room;
+    case net::protocol::kBattleStartRequest:
+    case net::protocol::kBattleInputRequest:
+        return mirror_policy_.battle;
+    case net::protocol::kEchoRequest:
+        return mirror_policy_.echo;
+    default:
+        return false;
     }
 }
 
-bool GatewayServerShadowBridge::should_emit(std::uint16_t message_id, std::string_view body) const noexcept {
+bool GatewayServerShadowBridge::should_emit(std::uint16_t message_id,
+                                            std::string_view body) const noexcept {
     if (message_id == net::protocol::kBattleInputPush) {
         return emit_policy_.battle_input_push;
     }
@@ -107,7 +106,8 @@ void GatewayServerShadowBridge::set_write_scheduler(SessionWriteScheduler schedu
     write_scheduler_ = std::move(scheduler);
 }
 
-GatewayServerShadowBridge::DispatchStats GatewayServerShadowBridge::dispatch_stats() const noexcept {
+GatewayServerShadowBridge::DispatchStats
+GatewayServerShadowBridge::dispatch_stats() const noexcept {
     return DispatchStats{
         .mirrored_packets = mirrored_packets_.load(std::memory_order_relaxed),
         .emitted_writes = emitted_writes_.load(std::memory_order_relaxed),
@@ -206,18 +206,14 @@ void GatewayServerShadowBridge::deliver(SessionWrite write) {
 
     emitted_writes_.fetch_add(1, std::memory_order_relaxed);
 
-    dispatch_write(
-        session,
-        [session, envelope = std::move(write.envelope)]() mutable {
-            session->send(envelope.protocol_message_id,
-                          envelope.request_id,
-                          envelope.error_code,
-                          std::move(envelope.body),
-                          envelope.flags);
-        });
+    dispatch_write(session, [session, envelope = std::move(write.envelope)]() mutable {
+        session->send(envelope.protocol_message_id, envelope.request_id, envelope.error_code,
+                      std::move(envelope.body), envelope.flags);
+    });
 }
 
-SessionId GatewayServerShadowBridge::get_or_create_session_id(const std::shared_ptr<net::Session>& session) {
+SessionId
+GatewayServerShadowBridge::get_or_create_session_id(const std::shared_ptr<net::Session>& session) {
     auto it = session_ids_by_ptr_.find(session.get());
     if (it != session_ids_by_ptr_.end()) {
         return it->second;
@@ -229,4 +225,4 @@ SessionId GatewayServerShadowBridge::get_or_create_session_id(const std::shared_
     return session_id;
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

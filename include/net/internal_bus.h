@@ -18,7 +18,7 @@ namespace asio = boost::asio;
 using tcp = asio::ip::tcp;
 
 class InternalBus : public std::enable_shared_from_this<InternalBus> {
-public:
+  public:
     InternalBus(asio::io_context& io, ServiceRegistry& registry, MessageDispatcher& dispatcher)
         : io_(io), registry_(registry), dispatcher_(dispatcher) {}
 
@@ -33,22 +33,25 @@ public:
     }
 
     void stop_all() {
-        for (auto& c : connectors_) c->stop();
+        for (auto& c : connectors_)
+            c->stop();
         connectors_.clear();
     }
 
-private:
+  private:
     struct BackendConnector : std::enable_shared_from_this<BackendConnector> {
-        BackendConnector(asio::io_context& io, std::string host, std::uint16_t port,
-                        ServiceId sid, MessageDispatcher& disp)
-            : resolver_(io), socket_(io), host_(std::move(host)),
-              port_(std::to_string(port)), service_id_(sid), dispatcher_(disp) {}
+        BackendConnector(asio::io_context& io, std::string host, std::uint16_t port, ServiceId sid,
+                         MessageDispatcher& disp)
+            : resolver_(io), socket_(io), host_(std::move(host)), port_(std::to_string(port)),
+              service_id_(sid), dispatcher_(disp) {}
 
         void start() {
             auto self = shared_from_this();
-            resolver_.async_resolve(host_, port_,
+            resolver_.async_resolve(
+                host_, port_,
                 [self](boost::system::error_code ec, tcp::resolver::results_type eps) {
-                    if (!ec) self->do_connect(*eps.begin());
+                    if (!ec)
+                        self->do_connect(*eps.begin());
                 });
         }
 
@@ -61,48 +64,55 @@ private:
             auto pkt = packet::encode(msg_id, req_id, err, body);
             bool writing = !write_queue_.empty();
             write_queue_.push_back(std::move(pkt));
-            if (!writing) do_write();
+            if (!writing)
+                do_write();
         }
 
-    private:
+      private:
         void do_connect(const tcp::endpoint& ep) {
             auto self = shared_from_this();
             socket_.async_connect(ep, [self](boost::system::error_code ec) {
-                if (!ec) self->do_read_header();
+                if (!ec)
+                    self->do_read_header();
             });
         }
 
         void do_read_header() {
             auto self = shared_from_this();
             asio::async_read(socket_, asio::buffer(read_header_),
-                [self](boost::system::error_code ec, std::size_t) {
-                    if (ec) return;
-                    auto len = packet::decode_length(self->read_header_);
-                    self->read_body_.assign(len, '\0');
-                    self->do_read_body(len);
-                });
+                             [self](boost::system::error_code ec, std::size_t) {
+                                 if (ec)
+                                     return;
+                                 auto len = packet::decode_length(self->read_header_);
+                                 self->read_body_.assign(len, '\0');
+                                 self->do_read_body(len);
+                             });
         }
 
         void do_read_body(std::uint32_t len) {
             auto self = shared_from_this();
             asio::async_read(socket_, asio::buffer(read_body_, len),
-                [self](boost::system::error_code ec, std::size_t) {
-                    if (ec) return;
-                    auto decoded = packet::decode_payload(self->read_body_);
-                    self->dispatcher_.dispatch(nullptr, decoded.message_id, decoded.request_id,
-                                               decoded.error_code, std::move(decoded.body));
-                    self->do_read_header();
-                });
+                             [self](boost::system::error_code ec, std::size_t) {
+                                 if (ec)
+                                     return;
+                                 auto decoded = packet::decode_payload(self->read_body_);
+                                 self->dispatcher_.dispatch(nullptr, decoded.message_id,
+                                                            decoded.request_id, decoded.error_code,
+                                                            std::move(decoded.body));
+                                 self->do_read_header();
+                             });
         }
 
         void do_write() {
             auto self = shared_from_this();
             asio::async_write(socket_, asio::buffer(write_queue_.front()),
-                [self](boost::system::error_code ec, std::size_t) {
-                    if (ec) return;
-                    self->write_queue_.pop_front();
-                    if (!self->write_queue_.empty()) self->do_write();
-                });
+                              [self](boost::system::error_code ec, std::size_t) {
+                                  if (ec)
+                                      return;
+                                  self->write_queue_.pop_front();
+                                  if (!self->write_queue_.empty())
+                                      self->do_write();
+                              });
         }
 
         tcp::resolver resolver_;
@@ -122,4 +132,4 @@ private:
     std::vector<std::shared_ptr<BackendConnector>> connectors_;
 };
 
-}  // namespace net
+} // namespace net

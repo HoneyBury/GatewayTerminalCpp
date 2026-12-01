@@ -5,9 +5,9 @@
 
 #include "v2/memory/cache_line.h"
 
-using v2::memory::kCacheLineSize;
 using v2::memory::CacheLinePad;
 using v2::memory::HotCold;
+using v2::memory::kCacheLineSize;
 
 TEST(V2CacheLineTest, CacheLineSizeIs64) {
     EXPECT_EQ(kCacheLineSize, 64U);
@@ -24,7 +24,7 @@ TEST(V2CacheLineTest, CacheLinePadHasCorrectAlignment) {
 TEST(V2CacheLineTest, HotColdDefaultConstruction) {
     HotCold<int, double> hc;
     EXPECT_EQ(hc.hot(), 0);
-    EXPECT_EQ(hc.hot(), 0.0);  // default double
+    EXPECT_EQ(hc.hot(), 0.0); // default double
 }
 
 // Actually test separately:

@@ -28,74 +28,67 @@ TEST_F(MultiProcessFixture, SurrenderSettlementDeliveredToBothPlayers) {
 
     // ── Login both players ─────────────────────────────────────────
     auto resp = alice->exchange(net::protocol::kLoginRequest, rid++,
-                                "alice_settle|token:as|AliceSettle",
-                                kDefaultTimeout);
+                                "alice_settle|token:as|AliceSettle", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kLoginResponse);
 
-    resp = bob->exchange(net::protocol::kLoginRequest, rid++,
-                         "bob_settle|token:bs|BobSettle",
+    resp = bob->exchange(net::protocol::kLoginRequest, rid++, "bob_settle|token:bs|BobSettle",
                          kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kLoginResponse);
 
     // ── Create room, join, ready ───────────────────────────────────
-    resp = alice->exchange(net::protocol::kRoomCreateRequest, rid++,
-                           "settle_room", kDefaultTimeout);
+    resp =
+        alice->exchange(net::protocol::kRoomCreateRequest, rid++, "settle_room", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kRoomCreateResponse);
 
-    resp = bob->exchange(net::protocol::kRoomJoinRequest, rid++,
-                         "settle_room", kDefaultTimeout);
+    resp = bob->exchange(net::protocol::kRoomJoinRequest, rid++, "settle_room", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kRoomJoinResponse);
 
-    resp = alice->exchange(net::protocol::kRoomReadyRequest, rid++,
-                           "true", kDefaultTimeout);
+    resp = alice->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kRoomReadyResponse);
 
-    resp = bob->exchange(net::protocol::kRoomReadyRequest, rid++,
-                         "true", kDefaultTimeout);
+    resp = bob->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kRoomReadyResponse);
 
     // ── Start battle ───────────────────────────────────────────────
-    resp = alice->exchange(net::protocol::kBattleStartRequest, rid++,
-                           "settle_room", kDefaultTimeout);
+    resp =
+        alice->exchange(net::protocol::kBattleStartRequest, rid++, "settle_room", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kBattleStartResponse);
 
     // Drain initial battle-started pushes.
     // In local mode the body is "battle_state:kind=started:room_id=...:battle_id=..."
-    // In bridge mode the body is JSON like {"kind":"battle_started","battle_id":"...","room_id":"..."}
-    auto push_a = alice->expect_message(net::protocol::kBattleStatePush,
-                                        kDefaultTimeout);
+    // In bridge mode the body is JSON like
+    // {"kind":"battle_started","battle_id":"...","room_id":"..."}
+    auto push_a = alice->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
     EXPECT_TRUE(push_a.body.find("battle_state") != std::string::npos ||
                 push_a.body.find("battle_started") != std::string::npos)
         << "Alice battle-started push body: '" << push_a.body << "'";
-    auto push_b = bob->expect_message(net::protocol::kBattleStatePush,
-                                      kDefaultTimeout);
+    auto push_b = bob->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
     EXPECT_TRUE(push_b.body.find("battle_state") != std::string::npos ||
                 push_b.body.find("battle_started") != std::string::npos)
         << "Bob battle-started push body: '" << push_b.body << "'";
 
     // ── Submit an input to advance a frame ─────────────────────────
-    resp = alice->exchange(net::protocol::kBattleInputRequest, rid++,
-                           "move:10,20", kDefaultTimeout);
+    resp =
+        alice->exchange(net::protocol::kBattleInputRequest, rid++, "move:10,20", kDefaultTimeout);
     EXPECT_EQ(resp.message_id, net::protocol::kBattleInputResponse)
         << "body=" << resp.body << " error_code=" << resp.error_code;
 
     // Drain frame-advance pushes.
     // In local mode the body is "battle_state:kind=frame:room_id=...:battle_id=...:frame=..."
-    // In bridge mode the body is JSON like {"kind":"frame_advanced","battle_id":"...","frame_number":...}
-    push_a = alice->expect_message(net::protocol::kBattleStatePush,
-                                   kDefaultTimeout);
+    // In bridge mode the body is JSON like
+    // {"kind":"frame_advanced","battle_id":"...","frame_number":...}
+    push_a = alice->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
     EXPECT_TRUE(push_a.body.find("battle_state") != std::string::npos ||
                 push_a.body.find("frame_advanced") != std::string::npos)
         << "Alice frame-advance push body: '" << push_a.body << "'";
-    push_b = bob->expect_message(net::protocol::kBattleStatePush,
-                                 kDefaultTimeout);
+    push_b = bob->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
     EXPECT_TRUE(push_b.body.find("battle_state") != std::string::npos ||
                 push_b.body.find("frame_advanced") != std::string::npos)
         << "Bob frame-advance push body: '" << push_b.body << "'";
 
     // ── Surrender (triggers settlement) ────────────────────────────
-    resp = alice->exchange(net::protocol::kBattleInputRequest, rid++,
-                           "finish:surrender", kDefaultTimeout);
+    resp = alice->exchange(net::protocol::kBattleInputRequest, rid++, "finish:surrender",
+                           kDefaultTimeout);
 
     // Collect all subsequent pushes for both players until we see
     // a "finished" push from each. In local mode there are separate
@@ -109,29 +102,25 @@ TEST_F(MultiProcessFixture, SurrenderSettlementDeliveredToBothPlayers) {
            std::chrono::steady_clock::now() < settle_deadline) {
         if (!alice_got_finished) {
             try {
-                auto p = alice->expect_message(
-                    net::protocol::kBattleStatePush, 5s);
+                auto p = alice->expect_message(net::protocol::kBattleStatePush, 5s);
                 if (p.body.find("finished") != std::string::npos) {
                     alice_got_finished = true;
                     // Verify finish push contains reason.
                     EXPECT_NE(p.body.find("reason"), std::string::npos)
-                        << "Alice finished push missing 'reason' field: "
-                        << p.body;
+                        << "Alice finished push missing 'reason' field: " << p.body;
                 }
             } catch (const std::exception&) {
-                alice_got_finished = true;  // timeout → move on
+                alice_got_finished = true; // timeout → move on
             }
         }
         if (!bob_got_finished) {
             try {
-                auto p = bob->expect_message(
-                    net::protocol::kBattleStatePush, 5s);
+                auto p = bob->expect_message(net::protocol::kBattleStatePush, 5s);
                 if (p.body.find("finished") != std::string::npos) {
                     bob_got_finished = true;
                     // Verify finish push contains reason.
                     EXPECT_NE(p.body.find("reason"), std::string::npos)
-                        << "Bob finished push missing 'reason' field: "
-                        << p.body;
+                        << "Bob finished push missing 'reason' field: " << p.body;
                 }
             } catch (const std::exception&) {
                 bob_got_finished = true;
@@ -139,19 +128,17 @@ TEST_F(MultiProcessFixture, SurrenderSettlementDeliveredToBothPlayers) {
         }
     }
 
-    EXPECT_TRUE(alice_got_finished)
-        << "Alice did not receive finished push";
-    EXPECT_TRUE(bob_got_finished)
-        << "Bob did not receive finished push";
+    EXPECT_TRUE(alice_got_finished) << "Alice did not receive finished push";
+    EXPECT_TRUE(bob_got_finished) << "Bob did not receive finished push";
 
     // ── After settlement, verify battle-input is rejected ──────────
-    auto after = alice->exchange(net::protocol::kBattleInputRequest, rid++,
-                                "move:99,99", kDefaultTimeout);
+    auto after =
+        alice->exchange(net::protocol::kBattleInputRequest, rid++, "move:99,99", kDefaultTimeout);
     EXPECT_TRUE(after.message_id == net::protocol::kErrorResponse ||
                 after.body.find("finished") != std::string::npos ||
                 after.body.find("settlement") != std::string::npos)
-        << "Expected error after battle finished, got msg_id="
-        << after.message_id << " body=" << after.body;
+        << "Expected error after battle finished, got msg_id=" << after.message_id
+        << " body=" << after.body;
 
     alice->close();
     bob->close();
@@ -169,19 +156,29 @@ TEST_F(MultiProcessFixture, FrameLimitSettlementDelivered) {
     auto p1 = make_client();
     auto p2 = make_client();
 
-    ASSERT_EQ(p1->exchange(net::protocol::kLoginRequest, rid++,
-                "p1_frame|token:p1f|P1", kDefaultTimeout).message_id, net::protocol::kLoginResponse);
-    ASSERT_EQ(p2->exchange(net::protocol::kLoginRequest, rid++,
-                "p2_frame|token:p2f|P2", kDefaultTimeout).message_id, net::protocol::kLoginResponse);
-    ASSERT_EQ(p1->exchange(net::protocol::kRoomCreateRequest, rid++,
-                "frame_room", kDefaultTimeout).message_id, net::protocol::kRoomCreateResponse);
-    ASSERT_EQ(p2->exchange(net::protocol::kRoomJoinRequest, rid++,
-                "frame_room", kDefaultTimeout).message_id, net::protocol::kRoomJoinResponse);
-    ASSERT_EQ(p1->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout).message_id, net::protocol::kRoomReadyResponse);
-    ASSERT_EQ(p2->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout).message_id, net::protocol::kRoomReadyResponse);
+    ASSERT_EQ(
+        p1->exchange(net::protocol::kLoginRequest, rid++, "p1_frame|token:p1f|P1", kDefaultTimeout)
+            .message_id,
+        net::protocol::kLoginResponse);
+    ASSERT_EQ(
+        p2->exchange(net::protocol::kLoginRequest, rid++, "p2_frame|token:p2f|P2", kDefaultTimeout)
+            .message_id,
+        net::protocol::kLoginResponse);
+    ASSERT_EQ(p1->exchange(net::protocol::kRoomCreateRequest, rid++, "frame_room", kDefaultTimeout)
+                  .message_id,
+              net::protocol::kRoomCreateResponse);
+    ASSERT_EQ(p2->exchange(net::protocol::kRoomJoinRequest, rid++, "frame_room", kDefaultTimeout)
+                  .message_id,
+              net::protocol::kRoomJoinResponse);
+    ASSERT_EQ(
+        p1->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout).message_id,
+        net::protocol::kRoomReadyResponse);
+    ASSERT_EQ(
+        p2->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout).message_id,
+        net::protocol::kRoomReadyResponse);
 
-    auto start = p1->exchange(net::protocol::kBattleStartRequest, rid++,
-                              "frame_room", kDefaultTimeout);
+    auto start =
+        p1->exchange(net::protocol::kBattleStartRequest, rid++, "frame_room", kDefaultTimeout);
     EXPECT_EQ(start.message_id, net::protocol::kBattleStartResponse);
 
     // Drain start pushes.
@@ -194,8 +191,7 @@ TEST_F(MultiProcessFixture, FrameLimitSettlementDelivered) {
     for (int i = 0; i < 10; ++i) {
         // Use send+read instead of exchange so pushes arriving before the
         // input response do not get consumed and lost for expect_message.
-        p1->send(net::protocol::kBattleInputRequest, rid++,
-                 "move:" + std::to_string(i) + ",0");
+        p1->send(net::protocol::kBattleInputRequest, rid++, "move:" + std::to_string(i) + ",0");
         input_resp = p1->read(kDefaultTimeout);
 
         // If a push arrived before the input response, handle it now.
@@ -205,13 +201,11 @@ TEST_F(MultiProcessFixture, FrameLimitSettlementDelivered) {
                 got_settlement = true;
                 // Drain matching push from p2
                 try {
-                    auto pb = p2->expect_message(
-                        net::protocol::kBattleStatePush, 8s);
+                    auto pb = p2->expect_message(net::protocol::kBattleStatePush, 8s);
                     EXPECT_NE(pb.body.find("finished") == std::string::npos &&
                                   pb.body.find("settlement") == std::string::npos,
                               true)
-                        << "Player2 did not receive finish/settlement push, got: "
-                        << pb.body;
+                        << "Player2 did not receive finish/settlement push, got: " << pb.body;
                 } catch (const std::exception&) {
                 }
                 break;
@@ -231,8 +225,7 @@ TEST_F(MultiProcessFixture, FrameLimitSettlementDelivered) {
                 EXPECT_NE(pb.body.find("finished") == std::string::npos &&
                               pb.body.find("settlement") == std::string::npos,
                           true)
-                    << "Player2 did not receive finish/settlement push, got: "
-                    << pb.body;
+                    << "Player2 did not receive finish/settlement push, got: " << pb.body;
                 break;
             }
         } catch (const std::exception&) {

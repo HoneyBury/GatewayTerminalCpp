@@ -21,7 +21,7 @@ namespace v2::persistence {
 /// Connections are checked out via the RAII Handle class and
 /// automatically returned on destruction.
 class StorageEngineSQLite {
-public:
+  public:
     struct Options {
         std::string db_path = "runtime/data/gateway.db";
         int min_connections = 2;
@@ -33,7 +33,7 @@ public:
     /// RAII handle that returns the sqlite3 connection to the pool on
     /// destruction.
     class Handle {
-    public:
+      public:
         Handle() = default;
         ~Handle();
 
@@ -43,10 +43,14 @@ public:
         Handle(Handle&& other) noexcept;
         Handle& operator=(Handle&& other) noexcept;
 
-        explicit operator bool() const noexcept { return db_ != nullptr; }
-        sqlite3* get() const noexcept { return db_; }
+        explicit operator bool() const noexcept {
+            return db_ != nullptr;
+        }
+        sqlite3* get() const noexcept {
+            return db_;
+        }
 
-    private:
+      private:
         friend class StorageEngineSQLite;
         Handle(sqlite3* db, StorageEngineSQLite* pool);
         sqlite3* db_ = nullptr;
@@ -66,12 +70,10 @@ public:
     /// @param sql        SQL text
     /// @param bind_fn    Optional binder (receives sqlite3_stmt*)
     /// @param row_fn     Optional row handler; return false to stop iteration.
-    bool execute(
-        const std::string& sql,
-        std::function<void(sqlite3_stmt*)> bind_fn = nullptr,
-        std::function<bool(sqlite3_stmt*)> row_fn = nullptr);
+    bool execute(const std::string& sql, std::function<void(sqlite3_stmt*)> bind_fn = nullptr,
+                 std::function<bool(sqlite3_stmt*)> row_fn = nullptr);
 
-private:
+  private:
     void release(sqlite3* db);
     sqlite3* create_connection();
     bool configure_wal(sqlite3* db);
@@ -85,6 +87,6 @@ private:
     bool stopped_ = false;
 };
 
-}  // namespace v2::persistence
+} // namespace v2::persistence
 
-#endif  // HAS_SQLITE
+#endif // HAS_SQLITE

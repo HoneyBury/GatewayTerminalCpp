@@ -1,7 +1,7 @@
 #pragma once
 
-#include "net/protocol.h"
 #include "net/packet_compressor.h"
+#include "net/protocol.h"
 
 #include <algorithm>
 #include <array>
@@ -25,9 +25,8 @@ constexpr std::size_t kRequestIdSize = 4;
 constexpr std::size_t kSequenceNumberSize = 4;
 constexpr std::size_t kErrorCodeSize = 4;
 constexpr std::size_t kFlagsSize = 1;
-constexpr std::size_t kFixedMetadataSize =
-    kProtocolVersionSize + kMessageIdSize + kRequestIdSize +
-    kSequenceNumberSize + kErrorCodeSize + kFlagsSize;
+constexpr std::size_t kFixedMetadataSize = kProtocolVersionSize + kMessageIdSize + kRequestIdSize +
+                                           kSequenceNumberSize + kErrorCodeSize + kFlagsSize;
 
 // Byte offsets within the fixed metadata for direct access.
 // Useful for low-level packet inspection without full decode.
@@ -43,7 +42,7 @@ namespace flags {
 constexpr std::uint8_t kNone = 0x00;
 constexpr std::uint8_t kCompressed = 0x01;
 constexpr std::uint8_t kEncrypted = 0x02;
-}  // namespace flags
+} // namespace flags
 
 /// Lightweight read-only view over decoded packet metadata.
 /// Used for version checks and early validation without owning the payload.
@@ -74,12 +73,9 @@ using LengthHeader = std::array<unsigned char, kLengthHeaderSize>;
 /// Encode a packet into wire format.
 /// New callers should prefer encode_with_compress() for transparent
 /// compression of large payloads.
-inline std::string encode(std::uint16_t message_id,
-                          std::uint32_t request_id,
-                          std::int32_t error_code,
-                          std::string_view body,
-                          std::uint8_t flags = flags::kNone,
-                          std::uint32_t sequence_number = 0,
+inline std::string encode(std::uint16_t message_id, std::uint32_t request_id,
+                          std::int32_t error_code, std::string_view body,
+                          std::uint8_t flags = flags::kNone, std::uint32_t sequence_number = 0,
                           std::uint8_t version = net::protocol::kProtocolVersion) {
     const auto body_length = static_cast<std::uint32_t>(kFixedMetadataSize + body.size());
 
@@ -123,7 +119,8 @@ inline std::string encode(std::uint16_t message_id,
     // Body
     if (!body.empty()) {
         std::copy(body.begin(), body.end(),
-                  packet.begin() + static_cast<std::ptrdiff_t>(kLengthHeaderSize + kFixedMetadataSize));
+                  packet.begin() +
+                      static_cast<std::ptrdiff_t>(kLengthHeaderSize + kFixedMetadataSize));
     }
 
     return packet;
@@ -132,10 +129,8 @@ inline std::string encode(std::uint16_t message_id,
 /// Encode with automatic compression of large payloads.
 /// If the body exceeds kCompressionThreshold and compression is available,
 /// the body is compressed and flags::kCompressed is set automatically.
-inline std::string encode_with_compress(std::uint16_t message_id,
-                                        std::uint32_t request_id,
-                                        std::int32_t error_code,
-                                        std::string_view body,
+inline std::string encode_with_compress(std::uint16_t message_id, std::uint32_t request_id,
+                                        std::int32_t error_code, std::string_view body,
                                         std::uint8_t flags = flags::kNone,
                                         std::uint32_t sequence_number = 0,
                                         std::uint8_t version = net::protocol::kProtocolVersion) {
@@ -150,15 +145,14 @@ inline std::string encode_with_compress(std::uint16_t message_id,
         }
     }
 
-    return encode(message_id, request_id, error_code, mutable_body,
-                  out_flags, sequence_number, version);
+    return encode(message_id, request_id, error_code, mutable_body, out_flags, sequence_number,
+                  version);
 }
 
 inline std::uint32_t decode_length(const LengthHeader& header) {
     return (static_cast<std::uint32_t>(header[0]) << 24U) |
            (static_cast<std::uint32_t>(header[1]) << 16U) |
-           (static_cast<std::uint32_t>(header[2]) << 8U) |
-           static_cast<std::uint32_t>(header[3]);
+           (static_cast<std::uint32_t>(header[2]) << 8U) | static_cast<std::uint32_t>(header[3]);
 }
 
 /// Parse a packet view (lightweight, no body copy) from raw payload bytes.
@@ -176,20 +170,25 @@ inline PacketView parse_packet_view(const std::vector<char>& payload) {
 
     view.request_id =
         (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kRequestIdOffset])) << 24U) |
-        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kRequestIdOffset + 1])) << 16U) |
-        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kRequestIdOffset + 2])) << 8U) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kRequestIdOffset + 1]))
+         << 16U) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kRequestIdOffset + 2]))
+         << 8U) |
         static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kRequestIdOffset + 3]));
 
     view.sequence_number =
         (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kSeqNumOffset])) << 24U) |
-        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kSeqNumOffset + 1])) << 16U) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kSeqNumOffset + 1]))
+         << 16U) |
         (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kSeqNumOffset + 2])) << 8U) |
         static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kSeqNumOffset + 3]));
 
     const auto error_code_unsigned =
         (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kErrorCodeOffset])) << 24U) |
-        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kErrorCodeOffset + 1])) << 16U) |
-        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kErrorCodeOffset + 2])) << 8U) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kErrorCodeOffset + 1]))
+         << 16U) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kErrorCodeOffset + 2]))
+         << 8U) |
         static_cast<std::uint32_t>(static_cast<unsigned char>(payload[kErrorCodeOffset + 3]));
     view.error_code = static_cast<std::int32_t>(error_code_unsigned);
 
@@ -202,7 +201,7 @@ inline PacketView parse_packet_view(const std::vector<char>& payload) {
 inline int check_version(const PacketView& view) noexcept {
     if (view.version < net::protocol::kProtocolMinVersion ||
         view.version > net::protocol::kProtocolMaxVersion) {
-        return -1;  // kErrVersionMismatch
+        return -1; // kErrVersionMismatch
     }
     return 0;
 }
@@ -221,7 +220,8 @@ inline DecodedPacket decode_payload(const std::vector<char>& payload) {
         view.sequence_number,
         view.error_code,
         view.flags,
-        std::string(payload.begin() + static_cast<std::ptrdiff_t>(kFixedMetadataSize), payload.end())};
+        std::string(payload.begin() + static_cast<std::ptrdiff_t>(kFixedMetadataSize),
+                    payload.end())};
 }
 
-}  // namespace net::packet
+} // namespace net::packet

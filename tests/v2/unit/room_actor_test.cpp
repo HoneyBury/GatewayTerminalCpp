@@ -10,7 +10,7 @@
 namespace {
 
 class RecordingRoomSink final : public v2::room::RoomEventSink {
-public:
+  public:
     void push(v2::room::RoomEvent event) override {
         events.push_back(std::move(event));
     }
@@ -18,15 +18,14 @@ public:
     std::vector<v2::room::RoomEvent> events;
 };
 
-template <typename Payload>
-v2::actor::Message make_room_message(Payload payload) {
+template <typename Payload> v2::actor::Message make_room_message(Payload payload) {
     v2::actor::Message message;
     message.header.kind = v2::actor::MessageKind::kUser;
     message.payload = std::move(payload);
     return message;
 }
 
-}  // namespace
+} // namespace
 
 TEST(V2RoomActorTest, CreateJoinAndReadyTracksOwnerAndMembers) {
     v2::runtime::ActorSystem actor_system;
@@ -214,7 +213,8 @@ TEST(V2RoomActorTest, BattleStartedBlocksRestartUntilBattleEnded) {
     EXPECT_FALSE(actor_ptr->state().members[0].ready);
     EXPECT_FALSE(actor_ptr->state().members[1].ready);
     ASSERT_EQ(sink.events.size(), 2U);
-    const auto* settlement = std::get_if<v2::room::BattleSettlementAppliedMsg>(&sink.events.front());
+    const auto* settlement =
+        std::get_if<v2::room::BattleSettlementAppliedMsg>(&sink.events.front());
     ASSERT_NE(settlement, nullptr);
     EXPECT_EQ(settlement->room_id, "room_epsilon");
     EXPECT_EQ(settlement->battle_id, "battle_0001");
@@ -522,7 +522,8 @@ TEST(V2RoomActorTest, TransferOwnerToValidMember) {
     EXPECT_EQ(actor_system.dispatch_all(), 3U);
     EXPECT_EQ(actor_ptr->state().owner_user_id, "member");
     ASSERT_EQ(sink.events.size(), 1U);
-    const auto* transfer_event = std::get_if<v2::room::RoomOwnerTransferredMsg>(&sink.events.front());
+    const auto* transfer_event =
+        std::get_if<v2::room::RoomOwnerTransferredMsg>(&sink.events.front());
     ASSERT_NE(transfer_event, nullptr);
     EXPECT_EQ(transfer_event->old_owner_user_id, "owner");
     EXPECT_EQ(transfer_event->new_owner_user_id, "member");

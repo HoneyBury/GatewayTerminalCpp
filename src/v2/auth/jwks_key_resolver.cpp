@@ -43,9 +43,8 @@ struct ParsedUri {
 };
 
 std::string lowercase(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-    });
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     return value;
 }
 
@@ -91,9 +90,8 @@ ParsedUri parse_uri(const std::string& uri) {
     if (parsed.port.empty()) {
         parsed.port = parsed.scheme == "https" ? "443" : "80";
     }
-    if (!std::all_of(parsed.port.begin(), parsed.port.end(), [](unsigned char ch) {
-            return std::isdigit(ch) != 0;
-        })) {
+    if (!std::all_of(parsed.port.begin(), parsed.port.end(),
+                     [](unsigned char ch) { return std::isdigit(ch) != 0; })) {
         throw std::invalid_argument("JWKS URI port is invalid");
     }
     return parsed;
@@ -108,10 +106,9 @@ void validate_http_options(const JwksHttpOptions& options, const ParsedUri& uri)
         !(uri.scheme == "http" && options.allow_loopback_http && is_loopback_host(uri.host))) {
         throw std::invalid_argument("JWKS URI must use HTTPS");
     }
-    const auto allowed = std::any_of(options.allowed_hosts.begin(), options.allowed_hosts.end(),
-                                     [&](const std::string& host) {
-                                         return lowercase(host) == uri.host;
-                                     });
+    const auto allowed =
+        std::any_of(options.allowed_hosts.begin(), options.allowed_hosts.end(),
+                    [&](const std::string& host) { return lowercase(host) == uri.host; });
     if (!allowed) {
         throw std::invalid_argument("JWKS URI host is not allowlisted");
     }
@@ -121,8 +118,7 @@ void validate_http_options(const JwksHttpOptions& options, const ParsedUri& uri)
 }
 
 template <typename Stream>
-std::string read_response(Stream& stream, const ParsedUri& uri,
-                          const JwksHttpOptions& options) {
+std::string read_response(Stream& stream, const ParsedUri& uri, const JwksHttpOptions& options) {
     http::request<http::empty_body> request{http::verb::get, uri.target, 11};
     request.set(http::field::host, uri.host);
     request.set(http::field::user_agent, "BoostGateway-JWKS/3.6");
@@ -165,9 +161,9 @@ std::vector<unsigned char> decode_base64url(const std::string& input) {
     }
     encoded.append((4 - remainder) % 4, '=');
     std::vector<unsigned char> decoded((encoded.size() / 4) * 3);
-    const auto count = EVP_DecodeBlock(decoded.data(),
-                                       reinterpret_cast<const unsigned char*>(encoded.data()),
-                                       static_cast<int>(encoded.size()));
+    const auto count =
+        EVP_DecodeBlock(decoded.data(), reinterpret_cast<const unsigned char*>(encoded.data()),
+                        static_cast<int>(encoded.size()));
     if (count < 0) {
         throw std::invalid_argument("JWK base64url decode failed");
     }
@@ -241,9 +237,8 @@ std::unordered_map<std::string, std::string> parse_jwks(const std::string& docum
     std::unordered_map<std::string, std::string> keys;
     for (const auto& key : root.at("keys")) {
         if (!key.is_object() || !key.contains("kid") || !key.at("kid").is_string() ||
-            !key.contains("kty") || !key.at("kty").is_string() ||
-            !key.contains("n") || !key.at("n").is_string() ||
-            !key.contains("e") || !key.at("e").is_string()) {
+            !key.contains("kty") || !key.at("kty").is_string() || !key.contains("n") ||
+            !key.at("n").is_string() || !key.contains("e") || !key.at("e").is_string()) {
             throw std::invalid_argument("JWKS key is missing required RSA fields");
         }
         const auto kid = key.at("kid").get<std::string>();
@@ -251,7 +246,8 @@ std::unordered_map<std::string, std::string> parse_jwks(const std::string& docum
             (key.contains("alg") && key.at("alg").get<std::string>() != "RS256") ||
             (key.contains("use") && key.at("use").get<std::string>() != "sig") ||
             key.contains("d") || key.contains("p") || key.contains("q")) {
-            throw std::invalid_argument("JWKS key metadata is incompatible with RS256 verification");
+            throw std::invalid_argument(
+                "JWKS key metadata is incompatible with RS256 verification");
         }
         if (key.contains("key_ops")) {
             if (!key.at("key_ops").is_array() || key.at("key_ops").size() != 1 ||
@@ -455,13 +451,13 @@ JwtKeyResolverMetrics JwksKeyResolver::metrics() const {
     result.unknown_kid_rejections = unknown_kid_rejections_;
     if (!snapshot_)
         return result;
-    const auto age = std::chrono::duration_cast<std::chrono::seconds>(
-        options_.now() - snapshot_->fetched_at);
+    const auto age =
+        std::chrono::duration_cast<std::chrono::seconds>(options_.now() - snapshot_->fetched_at);
     result.snapshot_available = true;
     result.snapshot_stale = age > options_.ttl;
     result.snapshot_age_seconds = std::max<std::int64_t>(0, age.count());
-    result.last_success_epoch_seconds = std::chrono::duration_cast<std::chrono::seconds>(
-        last_success_.time_since_epoch()).count();
+    result.last_success_epoch_seconds =
+        std::chrono::duration_cast<std::chrono::seconds>(last_success_.time_since_epoch()).count();
     result.key_count = snapshot_->keys.size();
     return result;
 }

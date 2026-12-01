@@ -20,29 +20,25 @@ struct ServiceInstance {
 };
 
 class ServiceRegistry {
-public:
-    explicit ServiceRegistry(
-        std::chrono::milliseconds default_ttl = std::chrono::seconds(30));
+  public:
+    explicit ServiceRegistry(std::chrono::milliseconds default_ttl = std::chrono::seconds(30));
 
     void register_instance(ServiceId id, std::string host, std::uint16_t port);
     void heartbeat(ServiceId id, const std::string& host, std::uint16_t port);
-    void mark_unhealthy(ServiceId id, const std::string& host,
-                        std::uint16_t port);
+    void mark_unhealthy(ServiceId id, const std::string& host, std::uint16_t port);
 
-    [[nodiscard]] std::vector<ServiceInstance> healthy_instances(
-        ServiceId id) const;
-    [[nodiscard]] std::vector<ServiceInstance> unhealthy_instances(
-        ServiceId id) const;
+    [[nodiscard]] std::vector<ServiceInstance> healthy_instances(ServiceId id) const;
+    [[nodiscard]] std::vector<ServiceInstance> unhealthy_instances(ServiceId id) const;
     [[nodiscard]] std::vector<ServiceInstance> all_instances() const;
 
     std::size_t purge_expired();
 
     [[nodiscard]] std::size_t instance_count() const;
 
-private:
+  private:
     mutable std::shared_mutex mutex_;
     std::vector<ServiceInstance> instances_;
     std::chrono::milliseconds default_ttl_;
 };
 
-}  // namespace v2::service
+} // namespace v2::service

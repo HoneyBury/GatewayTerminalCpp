@@ -4,40 +4,39 @@ namespace v2::service {
 
 CircuitBreaker::CircuitBreaker() = default;
 
-CircuitBreaker::CircuitBreaker(CircuitBreakerOptions options)
-    : options_(options) {}
+CircuitBreaker::CircuitBreaker(CircuitBreakerOptions options) : options_(options) {}
 
 void CircuitBreaker::on_success() {
     std::lock_guard<std::mutex> lock(mutex_);
     switch (state_) {
-        case CircuitBreakerState::kClosed:
-            failure_count_ = 0;
-            break;
-        case CircuitBreakerState::kHalfOpen:
-            ++half_open_requests_;
-            if (half_open_requests_ >= options_.half_open_max_requests) {
-                transition_to(CircuitBreakerState::kClosed);
-            }
-            break;
-        case CircuitBreakerState::kOpen:
-            break;
+    case CircuitBreakerState::kClosed:
+        failure_count_ = 0;
+        break;
+    case CircuitBreakerState::kHalfOpen:
+        ++half_open_requests_;
+        if (half_open_requests_ >= options_.half_open_max_requests) {
+            transition_to(CircuitBreakerState::kClosed);
+        }
+        break;
+    case CircuitBreakerState::kOpen:
+        break;
     }
 }
 
 void CircuitBreaker::on_failure() {
     std::lock_guard<std::mutex> lock(mutex_);
     switch (state_) {
-        case CircuitBreakerState::kClosed:
-            ++failure_count_;
-            if (failure_count_ >= options_.failure_threshold) {
-                transition_to(CircuitBreakerState::kOpen);
-            }
-            break;
-        case CircuitBreakerState::kHalfOpen:
+    case CircuitBreakerState::kClosed:
+        ++failure_count_;
+        if (failure_count_ >= options_.failure_threshold) {
             transition_to(CircuitBreakerState::kOpen);
-            break;
-        case CircuitBreakerState::kOpen:
-            break;
+        }
+        break;
+    case CircuitBreakerState::kHalfOpen:
+        transition_to(CircuitBreakerState::kOpen);
+        break;
+    case CircuitBreakerState::kOpen:
+        break;
     }
 }
 
@@ -97,4 +96,4 @@ bool CircuitBreaker::is_timeout_expired() const {
     return (now - opened_at_) >= options_.timeout;
 }
 
-}  // namespace v2::service
+} // namespace v2::service

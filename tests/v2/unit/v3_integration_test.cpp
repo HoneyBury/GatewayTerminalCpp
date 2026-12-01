@@ -1,12 +1,12 @@
 // v3.0.0 Integration: Cross-module tests for all v3 components
-#include <gtest/gtest.h>
+#include "v2/tracing/trace_context.h"
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/consistent_hash.h"
-#include "v3/cluster/remote_actor.h"
 #include "v3/cluster/raft.h"
-#include "v3/tracing/otel_exporter.h"
+#include "v3/cluster/remote_actor.h"
 #include "v3/persistence/event_store.h"
-#include "v2/tracing/trace_context.h"
+#include "v3/tracing/otel_exporter.h"
+#include <gtest/gtest.h>
 #include <thread>
 
 using namespace v3::cluster;
@@ -25,15 +25,15 @@ TEST(V3IntegrationTest, ClusterRouterWithConsistentHashRouting) {
     hash.add_node("room-3");
 
     router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.1", .port=9302, .node_name="room-1"},
+        .node = {.host = "10.0.0.1", .port = 9302, .node_name = "room-1"},
         .service_name = "room",
     });
     router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.2", .port=9302, .node_name="room-2"},
+        .node = {.host = "10.0.0.2", .port = 9302, .node_name = "room-2"},
         .service_name = "room",
     });
     router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.3", .port=9302, .node_name="room-3"},
+        .node = {.host = "10.0.0.3", .port = 9302, .node_name = "room-3"},
         .service_name = "room",
     });
 
@@ -49,14 +49,14 @@ TEST(V3IntegrationTest, ActorLocationRegistryWithCluster) {
     ActorLocationRegistry registry;
     ClusterRouter router;
 
-    NodeId n1{.host="10.0.0.1", .node_name="gw-1"};
-    NodeId n2{.host="10.0.0.2", .node_name="login-1"};
+    NodeId n1{.host = "10.0.0.1", .node_name = "gw-1"};
+    NodeId n2{.host = "10.0.0.2", .node_name = "login-1"};
 
     registry.register_actor(100, n1);
     registry.register_actor(200, n2);
 
-    router.register_service(ServiceInstance{.node=n1, .service_name="gateway"});
-    router.register_service(ServiceInstance{.node=n2, .service_name="login"});
+    router.register_service(ServiceInstance{.node = n1, .service_name = "gateway"});
+    router.register_service(ServiceInstance{.node = n2, .service_name = "login"});
 
     // Actor 100 is on gw-1 → cluster should discover gateway
     auto loc = registry.locate(100);
@@ -83,7 +83,7 @@ TEST(V3IntegrationTest, RaftLeaderRegistersInCluster) {
     raft.on_become_leader([&]() {
         became_leader = true;
         router.register_service(ServiceInstance{
-            .node = {.host="10.0.0.1", .port=9304, .node_name="match-leader"},
+            .node = {.host = "10.0.0.1", .port = 9304, .node_name = "match-leader"},
             .service_name = "match",
         });
     });

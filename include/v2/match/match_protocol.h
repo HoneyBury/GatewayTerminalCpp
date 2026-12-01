@@ -25,7 +25,7 @@ struct MatchPlayerInfo {
 struct MatchFoundPayload {
     std::string match_id;
     std::vector<MatchPlayerInfo> players;
-    std::string mode;  // "1v1", "2v2", or "4v4"
+    std::string mode; // "1v1", "2v2", or "4v4"
     std::string room_id;
 
     [[nodiscard]] nlohmann::json to_json() const {
@@ -63,7 +63,8 @@ struct MatchFoundPayload {
 
     static MatchFoundPayload from_json_str(const std::string& json_str) {
         auto j = nlohmann::json::parse(json_str, nullptr, false);
-        if (j.is_discarded()) return {};
+        if (j.is_discarded())
+            return {};
         return from_json(j);
     }
 };
@@ -113,7 +114,8 @@ struct MatchToRoomRequest {
 
     static MatchToRoomRequest from_json_str(const std::string& json_str) {
         auto j = nlohmann::json::parse(json_str, nullptr, false);
-        if (j.is_discarded()) return {};
+        if (j.is_discarded())
+            return {};
         return from_json(j);
     }
 };
@@ -148,7 +150,8 @@ struct MatchToRoomResponse {
 
     static MatchToRoomResponse from_json_str(const std::string& json_str) {
         auto j = nlohmann::json::parse(json_str, nullptr, false);
-        if (j.is_discarded()) return {};
+        if (j.is_discarded())
+            return {};
         return from_json(j);
     }
 };
@@ -178,4 +181,4 @@ struct MatchTimeoutPayload {
     }
 };
 
-}  // namespace v2::match
+} // namespace v2::match

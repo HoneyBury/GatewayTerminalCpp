@@ -68,43 +68,34 @@ struct BattleWorldDisconnectResult {
     bool battle_should_finish = false;
 };
 
-[[nodiscard]] std::unique_ptr<v2::ecs::World> create_battle_world(
-    const std::string& battle_id,
-    const std::string& room_id,
-    const std::vector<std::string>& player_ids,
-    std::uint32_t max_frames = 0);
+[[nodiscard]] std::unique_ptr<v2::ecs::World>
+create_battle_world(const std::string& battle_id, const std::string& room_id,
+                    const std::vector<std::string>& player_ids, std::uint32_t max_frames = 0);
 
-void battle_world_set_lifecycle(v2::ecs::World& world,
-                                BattleLifecycleState lifecycle);
+void battle_world_set_lifecycle(v2::ecs::World& world, BattleLifecycleState lifecycle);
 
 [[nodiscard]] std::string battle_world_battle_id(v2::ecs::World& world);
 [[nodiscard]] std::string battle_world_room_id(v2::ecs::World& world);
 [[nodiscard]] BattleLifecycleState battle_world_lifecycle(v2::ecs::World& world);
 [[nodiscard]] std::uint32_t battle_world_frame_number(v2::ecs::World& world);
 
-[[nodiscard]] std::vector<BattleParticipantState> battle_world_participants(
-    v2::ecs::World& world);
+[[nodiscard]] std::vector<BattleParticipantState> battle_world_participants(v2::ecs::World& world);
 
-void battle_world_apply_input_score(v2::ecs::World& world,
-                                    const std::string& user_id,
+void battle_world_apply_input_score(v2::ecs::World& world, const std::string& user_id,
                                     std::int64_t score);
 
-[[nodiscard]] bool battle_world_mark_offline(v2::ecs::World& world,
-                                             const std::string& user_id);
+[[nodiscard]] bool battle_world_mark_offline(v2::ecs::World& world, const std::string& user_id);
 
-void battle_world_set_online(v2::ecs::World& world,
-                             const std::string& user_id);
+void battle_world_set_online(v2::ecs::World& world, const std::string& user_id);
 
 [[nodiscard]] bool battle_world_should_accept_input(v2::ecs::World& world,
                                                     const std::string& user_id,
                                                     std::uint32_t submitted_frame);
 
-void battle_world_record_submitted_frame(v2::ecs::World& world,
-                                         const std::string& user_id,
+void battle_world_record_submitted_frame(v2::ecs::World& world, const std::string& user_id,
                                          std::uint32_t submitted_frame);
 
-void battle_world_record_frame_ack(v2::ecs::World& world,
-                                   const std::string& user_id,
+void battle_world_record_frame_ack(v2::ecs::World& world, const std::string& user_id,
                                    std::uint32_t frame_number);
 
 [[nodiscard]] std::uint32_t battle_world_tick(v2::ecs::World& world,
@@ -116,27 +107,24 @@ void battle_world_record_frame_ack(v2::ecs::World& world,
                                                              const std::string& input_data,
                                                              std::int64_t score);
 
-void battle_world_apply_trigger_to_frame(v2::ecs::World& world,
-                                         std::uint32_t frame_number,
+void battle_world_apply_trigger_to_frame(v2::ecs::World& world, std::uint32_t frame_number,
                                          const std::string& trigger);
 
-[[nodiscard]] std::vector<BattleReplayInputRecord> battle_world_collect_replay_inputs(
-    v2::ecs::World& world);
+[[nodiscard]] std::vector<BattleReplayInputRecord>
+battle_world_collect_replay_inputs(v2::ecs::World& world);
 
-[[nodiscard]] std::vector<BattleReplayFrameRecord> battle_world_collect_frame_snapshots(
-    v2::ecs::World& world);
+[[nodiscard]] std::vector<BattleReplayFrameRecord>
+battle_world_collect_frame_snapshots(v2::ecs::World& world);
 
-[[nodiscard]] std::vector<BattleScore> battle_world_collect_scores(
-    v2::ecs::World& world,
-    const std::vector<BattleParticipantState>& participants);
+[[nodiscard]] std::vector<BattleScore>
+battle_world_collect_scores(v2::ecs::World& world,
+                            const std::vector<BattleParticipantState>& participants);
 
-[[nodiscard]] BattleResultSummary battle_world_build_result_summary(
-    v2::ecs::World& world,
-    const std::string& battle_id,
-    const std::string& room_id,
-    const std::vector<BattleParticipantState>& participants,
-    BattleFinishReason reason,
-    std::uint32_t total_frames);
+[[nodiscard]] BattleResultSummary
+battle_world_build_result_summary(v2::ecs::World& world, const std::string& battle_id,
+                                  const std::string& room_id,
+                                  const std::vector<BattleParticipantState>& participants,
+                                  BattleFinishReason reason, std::uint32_t total_frames);
 
 [[nodiscard]] bool battle_world_should_finish_for_frame_limit(v2::ecs::World& world,
                                                               std::uint32_t frame_number);
@@ -147,33 +135,26 @@ void battle_world_apply_trigger_to_frame(v2::ecs::World& world,
 // ─── Authoritative Entry Points ───────────────────────────────
 
 // Process an input authoritatively: validate, record, score, replay.
-[[nodiscard]] BattleWorldInputResult battle_world_process_input(
-    v2::ecs::World& world,
-    const std::string& user_id,
-    const std::string& input_data,
-    std::int64_t score,
-    std::uint32_t submitted_frame);
+[[nodiscard]] BattleWorldInputResult battle_world_process_input(v2::ecs::World& world,
+                                                                const std::string& user_id,
+                                                                const std::string& input_data,
+                                                                std::int64_t score,
+                                                                std::uint32_t submitted_frame);
 
 // Indexed hot path used by instance plugins that already own a stable
 // user_id -> entity mapping. Invalid or mismatched handles fall back to the
 // compatibility lookup performed by the overload above.
-[[nodiscard]] BattleWorldInputResult battle_world_process_input(
-    v2::ecs::World& world,
-    v2::ecs::EntityHandle player_entity,
-    const std::string& user_id,
-    const std::string& input_data,
-    std::int64_t score,
-    std::uint32_t submitted_frame);
+[[nodiscard]] BattleWorldInputResult
+battle_world_process_input(v2::ecs::World& world, v2::ecs::EntityHandle player_entity,
+                           const std::string& user_id, const std::string& input_data,
+                           std::int64_t score, std::uint32_t submitted_frame);
 
 // Advance one frame authoritatively: tick systems, check finish.
 [[nodiscard]] BOOST_HOT_PATH BattleWorldFrameResult battle_world_advance_frame(
-    v2::ecs::World& world,
-    std::uint32_t next_frame,
-    const std::string& trigger);
+    v2::ecs::World& world, std::uint32_t next_frame, const std::string& trigger);
 
 // Handle a player disconnect authoritatively.
-[[nodiscard]] BattleWorldDisconnectResult battle_world_handle_disconnect(
-    v2::ecs::World& world,
-    const std::string& user_id);
+[[nodiscard]] BattleWorldDisconnectResult
+battle_world_handle_disconnect(v2::ecs::World& world, const std::string& user_id);
 
-}  // namespace v2::battle
+} // namespace v2::battle

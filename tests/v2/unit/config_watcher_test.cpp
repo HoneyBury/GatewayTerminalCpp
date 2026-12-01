@@ -11,7 +11,7 @@
 #include "v2/config/config_watcher.h"
 
 class V2ConfigWatcherTest : public ::testing::Test {
-protected:
+  protected:
     void SetUp() override {
         static std::mt19937 rng{std::random_device{}()};
         auto suffix = std::to_string(std::uniform_int_distribution<int>(1, 999999)(rng));
@@ -45,8 +45,7 @@ TEST_F(V2ConfigWatcherTest, CallbackFiresOnFileChange) {
     std::atomic<int> call_count{0};
 
     {
-        v2::config::ConfigWatcher watcher(config_path_,
-                                           [&]() { ++call_count; });
+        v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
         watcher.start(std::chrono::milliseconds(50));
 
         // Wait for initial poll to capture baseline
@@ -74,8 +73,7 @@ TEST_F(V2ConfigWatcherTest, NoCallbackWhenFileUnchanged) {
     std::atomic<int> call_count{0};
 
     {
-        v2::config::ConfigWatcher watcher(config_path_,
-                                           [&]() { ++call_count; });
+        v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
         watcher.start(std::chrono::milliseconds(50));
 
         // Let a couple of poll cycles pass
@@ -91,8 +89,7 @@ TEST_F(V2ConfigWatcherTest, StopPreventsFurtherCallbacks) {
     touch_file();
     std::atomic<int> call_count{0};
 
-    v2::config::ConfigWatcher watcher(config_path_,
-                                       [&]() { ++call_count; });
+    v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
     watcher.start(std::chrono::milliseconds(50));
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
@@ -110,8 +107,7 @@ TEST_F(V2ConfigWatcherTest, StopPreventsFurtherCallbacks) {
 TEST_F(V2ConfigWatcherTest, DestroyStopsCleanly) {
     touch_file();
     {
-        v2::config::ConfigWatcher watcher(config_path_,
-                                           []() {});
+        v2::config::ConfigWatcher watcher(config_path_, []() {});
         watcher.start();
     }
     // No crash, no hang — destruction stopped the thread
@@ -134,7 +130,7 @@ TEST_F(V2ConfigWatcherTest, MissingFileDoesNotCrash) {
 TEST_F(V2ConfigWatcherTest, StopWithoutStartIsSafeNoOp) {
     touch_file();
     v2::config::ConfigWatcher watcher(config_path_, []() {});
-    watcher.stop();  // Should not crash or hang
+    watcher.stop(); // Should not crash or hang
     SUCCEED();
 }
 
@@ -143,11 +139,10 @@ TEST_F(V2ConfigWatcherTest, StopWithoutStartIsSafeNoOp) {
 TEST_F(V2ConfigWatcherTest, DoubleStartIsSafe) {
     touch_file();
     std::atomic<int> call_count{0};
-    v2::config::ConfigWatcher watcher(config_path_,
-                                       [&]() { ++call_count; });
+    v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
     watcher.start(std::chrono::milliseconds(50));
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    watcher.start(std::chrono::milliseconds(50));  // Second start
+    watcher.start(std::chrono::milliseconds(50)); // Second start
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     write_json("{\"value\": 3}");
     for (int i = 0; i < 50 && call_count.load() < 1; ++i) {
@@ -162,8 +157,7 @@ TEST_F(V2ConfigWatcherTest, RapidFileChangesDetected) {
     touch_file();
     std::atomic<int> call_count{0};
 
-    v2::config::ConfigWatcher watcher(config_path_,
-                                       [&]() { ++call_count; });
+    v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
     // Use longer poll interval so we can fit multiple writes in one cycle
     watcher.start(std::chrono::milliseconds(800));
 

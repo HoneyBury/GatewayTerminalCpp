@@ -16,7 +16,7 @@
 namespace v2::data {
 
 class WriteBehindDataStore final : public v2::gateway::BattleArchiveSink {
-public:
+  public:
     struct Stats {
         std::uint64_t enqueued = 0;
         std::uint64_t flushed = 0;
@@ -25,32 +25,25 @@ public:
         bool worker_idle = true;
     };
 
-    explicit WriteBehindDataStore(
-        std::shared_ptr<v2::gateway::BattleArchiveSink> delegate);
+    explicit WriteBehindDataStore(std::shared_ptr<v2::gateway::BattleArchiveSink> delegate);
     ~WriteBehindDataStore() override;
 
     // Reads go directly to the delegate (synchronous).
-    std::optional<std::string> load_replay(
-        const std::string& battle_id) override;
-    std::optional<std::string> load_result(
-        const std::string& battle_id) override;
-    std::optional<std::string> load_snapshot(
-        const std::string& battle_id) override;
+    std::optional<std::string> load_replay(const std::string& battle_id) override;
+    std::optional<std::string> load_result(const std::string& battle_id) override;
+    std::optional<std::string> load_snapshot(const std::string& battle_id) override;
 
     // Writes are enqueued and return immediately (fire-and-forget).
-    bool save_replay(const std::string& battle_id,
-                     std::string_view replay_json) override;
-    bool save_result(const std::string& battle_id,
-                     std::string_view result_json) override;
-    bool save_snapshot(const std::string& battle_id,
-                       std::string_view snapshot_json) override;
+    bool save_replay(const std::string& battle_id, std::string_view replay_json) override;
+    bool save_result(const std::string& battle_id, std::string_view result_json) override;
+    bool save_snapshot(const std::string& battle_id, std::string_view snapshot_json) override;
     bool persist(const v2::gateway::Runtime::BattleArchive& archive) override;
 
     // Blocks until all pending writes are flushed to the delegate.
     void flush();
     [[nodiscard]] Stats stats() const;
 
-private:
+  private:
     struct WriteCommand {
         enum class Kind { kReplay, kResult, kSnapshot, kPersist };
         Kind kind = Kind::kReplay;
@@ -73,4 +66,4 @@ private:
     bool worker_idle_ = true;
 };
 
-}  // namespace v2::data
+} // namespace v2::data

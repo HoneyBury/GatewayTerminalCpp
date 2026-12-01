@@ -34,7 +34,8 @@ using Clock = std::chrono::steady_clock;
 
 std::uint64_t now_ns() {
     return static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count());
+        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch())
+            .count());
 }
 
 struct Options {
@@ -56,16 +57,16 @@ struct LatencyStats {
 };
 
 class BenchmarkIoEngine final : public v2::io::IoEngine {
-public:
-    [[nodiscard]] std::uint32_t num_io_cores() const noexcept override { return 2; }
+  public:
+    [[nodiscard]] std::uint32_t num_io_cores() const noexcept override {
+        return 2;
+    }
     void dispatch_to_core(std::uint32_t, std::function<void()>) override {}
     void dispatch_to_all_cores(std::function<void(std::uint32_t)>) override {}
     [[nodiscard]] std::optional<std::uint32_t> current_core_id() const noexcept override {
         return current_core_id_;
     }
-    std::unique_ptr<v2::io::IoAcceptor> listen(const char*,
-                                               std::uint16_t,
-                                               net::SessionOptions,
+    std::unique_ptr<v2::io::IoAcceptor> listen(const char*, std::uint16_t, net::SessionOptions,
                                                v2::io::IoListenOptions) override {
         return {};
     }
@@ -73,8 +74,12 @@ public:
     void stop() override {}
     void register_session(std::uint32_t) override {}
     void unregister_session(std::uint32_t) override {}
-    [[nodiscard]] std::uint32_t session_count(std::uint32_t) const noexcept override { return 0; }
-    [[nodiscard]] std::uint32_t total_session_count() const noexcept override { return 0; }
+    [[nodiscard]] std::uint32_t session_count(std::uint32_t) const noexcept override {
+        return 0;
+    }
+    [[nodiscard]] std::uint32_t total_session_count() const noexcept override {
+        return 0;
+    }
     bool post_mailbox(std::uint32_t core_id, v2::actor::Message&& message) override {
         if (core_id >= mailboxes_.size()) {
             return false;
@@ -94,77 +99,73 @@ public:
 
     std::optional<std::uint32_t> current_core_id_;
 
-private:
+  private:
     std::vector<std::vector<v2::actor::Message>> mailboxes_{2};
 };
 
 class LatencyActor final : public v2::actor::Actor {
-public:
-    explicit LatencyActor(std::vector<double>& samples)
-        : samples_(samples) {}
+  public:
+    explicit LatencyActor(std::vector<double>& samples) : samples_(samples) {}
 
     void on_message(v2::actor::Message&& message) override {
         const auto elapsed_ns = now_ns() - message.header.created_at;
         samples_.push_back(static_cast<double>(elapsed_ns) / 1000.0);
     }
 
-private:
+  private:
     std::vector<double>& samples_;
 };
 
 class NoopActor final : public v2::actor::Actor {
-public:
+  public:
     void on_message(v2::actor::Message&&) override {}
 };
 
 class CountingActor final : public v2::actor::Actor {
-public:
-    explicit CountingActor(std::size_t& count)
-        : count_(count) {}
+  public:
+    explicit CountingActor(std::size_t& count) : count_(count) {}
 
-    void on_message(v2::actor::Message&&) override { ++count_; }
+    void on_message(v2::actor::Message&&) override {
+        ++count_;
+    }
 
-private:
+  private:
     std::size_t& count_;
 };
 
 class BenchmarkRealtimePlugin final : public v2::realtime::InstancePlugin {
-public:
+  public:
     void on_instance_created(v2::realtime::InstanceContext&) override {}
     void on_player_join(v2::realtime::InstanceContext&,
                         const v2::realtime::PlayerContext&) override {}
     void on_player_leave(v2::realtime::InstanceContext&,
                          const v2::realtime::PlayerContext&) override {}
 
-    v2::realtime::InputResult on_input(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::InputEnvelope& input) override {
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
+                                       const v2::realtime::InputEnvelope& input) override {
         return {.accepted = true, .ack_seq = input.seq};
     }
 
-    v2::realtime::TickStats on_tick(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::FrameContext& frame_ctx) noexcept override {
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override {
         return {
             .frame_number = frame_ctx.frame_number,
             .inputs_processed = static_cast<std::uint32_t>(frame_ctx.inputs_this_tick.size()),
         };
     }
 
-    v2::realtime::Snapshot build_snapshot(
-        v2::realtime::InstanceContext&, bool) noexcept override {
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&, bool) noexcept override {
         return {};
     }
 
-    std::string build_settlement(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::SettlementContext&) noexcept override {
+    std::string build_settlement(v2::realtime::InstanceContext&,
+                                 const v2::realtime::SettlementContext&) noexcept override {
         return {};
     }
 
-    v2::realtime::Snapshot build_resume_snapshot(
-        v2::realtime::InstanceContext&,
-        const v2::realtime::PlayerContext&) noexcept override {
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext&,
+                          const v2::realtime::PlayerContext&) noexcept override {
         return {};
     }
 };
@@ -178,12 +179,12 @@ struct PoolItem {
     std::uint64_t b = 0;
 };
 
-LatencyStats make_stats(std::vector<double> samples, double elapsed_seconds, std::size_t operations) {
+LatencyStats make_stats(std::vector<double> samples, double elapsed_seconds,
+                        std::size_t operations) {
     LatencyStats stats;
     stats.samples = samples.size();
-    stats.throughput_ops_per_sec = elapsed_seconds > 0.0
-        ? static_cast<double>(operations) / elapsed_seconds
-        : 0.0;
+    stats.throughput_ops_per_sec =
+        elapsed_seconds > 0.0 ? static_cast<double>(operations) / elapsed_seconds : 0.0;
     if (samples.empty()) {
         return stats;
     }
@@ -384,12 +385,8 @@ LatencyStats run_battle_world_tick_latency(std::size_t iterations) {
     for (std::size_t i = 0; i < iterations; ++i) {
         const auto frame = static_cast<std::uint32_t>(i + 1);
         if ((i % 10) == 0) {
-            (void)v2::battle::battle_world_process_input(
-                *world,
-                player_ids[i % player_ids.size()],
-                "move:1,1",
-                1,
-                frame);
+            (void)v2::battle::battle_world_process_input(*world, player_ids[i % player_ids.size()],
+                                                         "move:1,1", 1, frame);
         }
 
         const auto op_begin = now_ns();
@@ -411,10 +408,7 @@ LatencyStats run_multi_battle_tick_latency(std::size_t battle_count) {
     worlds.reserve(battle_count);
     for (std::size_t i = 0; i < battle_count; ++i) {
         worlds.push_back(v2::battle::create_battle_world(
-            "bench_battle_" + std::to_string(i),
-            "bench_room_" + std::to_string(i),
-            player_ids,
-            0));
+            "bench_battle_" + std::to_string(i), "bench_room_" + std::to_string(i), player_ids, 0));
     }
 
     std::vector<double> samples;
@@ -429,8 +423,8 @@ LatencyStats run_multi_battle_tick_latency(std::size_t battle_count) {
     return make_stats(std::move(samples), elapsed, worlds.size());
 }
 
-LatencyStats run_instance_runtime_tick_all_latency(
-    std::size_t instance_count, std::size_t target_ticks) {
+LatencyStats run_instance_runtime_tick_all_latency(std::size_t instance_count,
+                                                   std::size_t target_ticks) {
     instance_count = std::max<std::size_t>(instance_count, 1);
     const auto rounds = std::max<std::size_t>(10, target_ticks / instance_count);
 
@@ -479,15 +473,13 @@ LatencyStats run_instance_runtime_tick_all_latency(
         const auto results = runtime.tick_all(static_cast<std::int64_t>(round + 1));
         const auto elapsed = std::chrono::duration<double>(Clock::now() - begin).count();
         if (results.size() != instance_count ||
-            !std::all_of(results.begin(), results.end(), [](const auto& result) {
-                return result.inputs_processed == 1;
-            })) {
+            !std::all_of(results.begin(), results.end(),
+                         [](const auto& result) { return result.inputs_processed == 1; })) {
             throw std::runtime_error("realtime benchmark tick count mismatch");
         }
         elapsed_seconds += elapsed;
         operations += results.size();
-        samples.push_back(
-            elapsed * 1000000.0 / static_cast<double>(results.size()));
+        samples.push_back(elapsed * 1000000.0 / static_cast<double>(results.size()));
     }
     if (snapshot_events != operations) {
         throw std::runtime_error("realtime benchmark snapshot count mismatch");
@@ -512,15 +504,16 @@ v2::service::BackendEnvelope make_contract_backend_envelope() {
 
 v3::proto::TypedEnvelope make_contract_typed_envelope() {
     return v3::proto::TypedEnvelope{
-        .meta = {
-            .correlation_id = 9001,
-            .source_service = "gateway",
-            .target_service = "match",
-            .timeout_ms = 250,
-            .error_code = 0,
-            .trace_id = 9002,
-            .span_id = 9003,
-        },
+        .meta =
+            {
+                .correlation_id = 9001,
+                .source_service = "gateway",
+                .target_service = "match",
+                .timeout_ms = 250,
+                .error_code = 0,
+                .trace_id = 9002,
+                .span_id = 9003,
+            },
         .message_kind = v3::proto::EnvelopeMessageKind::kMatchJoinRequest,
         .payload = {{"user_id", "bench_user"}, {"mmr", 1350}, {"mode", "1v1"}},
     };
@@ -554,10 +547,8 @@ LatencyStats run_typed_envelope_json_roundtrip_latency(std::size_t iterations) {
     const auto begin = Clock::now();
     for (std::size_t i = 0; i < iterations; ++i) {
         const auto op_begin = now_ns();
-        const auto encoded = v3::proto::encode_typed_envelope(
-            envelope.meta,
-            envelope.message_kind,
-            envelope.payload);
+        const auto encoded = v3::proto::encode_typed_envelope(envelope.meta, envelope.message_kind,
+                                                              envelope.payload);
         const auto decoded = v3::proto::decode_typed_envelope(encoded);
         samples.push_back(static_cast<double>(now_ns() - op_begin) / 1000.0);
         if (!decoded.has_value()) {
@@ -599,18 +590,16 @@ LatencyStats run_battle_indexed_input_latency(std::size_t iterations) {
         player_ids.push_back("player_" + std::to_string(i));
     }
 
-    auto world = v2::battle::create_battle_world(
-        "bench_input", "bench_room", player_ids, 0);
+    auto world = v2::battle::create_battle_world("bench_input", "bench_room", player_ids, 0);
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(world.get());
     if (simple_world == nullptr) {
         throw std::runtime_error("battle input benchmark requires SimpleWorld");
     }
     std::vector<v2::ecs::EntityHandle> player_entities(player_ids.size());
     simple_world->for_each<v2::battle::BattleParticipantComponent>(
-        [&](v2::ecs::EntityHandle handle,
-            v2::battle::BattleParticipantComponent& participant) {
-            const auto suffix = participant.user_id.substr(
-                participant.user_id.find_last_of('_') + 1);
+        [&](v2::ecs::EntityHandle handle, v2::battle::BattleParticipantComponent& participant) {
+            const auto suffix =
+                participant.user_id.substr(participant.user_id.find_last_of('_') + 1);
             const auto index = static_cast<std::size_t>(std::stoull(suffix));
             player_entities.at(index) = handle;
         });
@@ -622,12 +611,7 @@ LatencyStats run_battle_indexed_input_latency(std::size_t iterations) {
         const auto player_index = i % player_ids.size();
         const auto op_begin = now_ns();
         const auto result = v2::battle::battle_world_process_input(
-            *world,
-            player_entities[player_index],
-            player_ids[player_index],
-            "move:1,1",
-            0,
-            0);
+            *world, player_entities[player_index], player_ids[player_index], "move:1,1", 0, 0);
         samples.push_back(static_cast<double>(now_ns() - op_begin) / 1000.0);
         if (!result.accepted) {
             throw std::runtime_error("indexed battle input benchmark rejected input");
@@ -642,7 +626,7 @@ struct BenchmarkScanComponent final : v2::ecs::Component {
 };
 
 class BenchmarkStageSystem final : public v2::ecs::System {
-public:
+  public:
     BenchmarkStageSystem(std::size_t work_units, std::atomic<std::uint64_t>& sink)
         : work_units_(work_units), sink_(sink) {}
 
@@ -656,13 +640,12 @@ public:
         sink_.fetch_xor(value, std::memory_order_relaxed);
     }
 
-private:
+  private:
     std::size_t work_units_;
     std::atomic<std::uint64_t>& sink_;
 };
 
-LatencyStats run_ecs_scan_latency(std::size_t entity_count,
-                                  std::size_t target_iterations) {
+LatencyStats run_ecs_scan_latency(std::size_t entity_count, std::size_t target_iterations) {
     v2::ecs::SimpleWorld world;
     for (std::size_t i = 0; i < entity_count; ++i) {
         const auto entity = world.create_entity();
@@ -670,9 +653,8 @@ LatencyStats run_ecs_scan_latency(std::size_t entity_count,
     }
 
     constexpr std::size_t kTargetEntityVisits = 10'000'000;
-    const auto repetitions = std::max<std::size_t>(
-        100,
-        std::min(target_iterations, kTargetEntityVisits / entity_count));
+    const auto repetitions =
+        std::max<std::size_t>(100, std::min(target_iterations, kTargetEntityVisits / entity_count));
     std::vector<double> samples;
     samples.reserve(repetitions);
     std::uint64_t checksum = 0;
@@ -689,23 +671,18 @@ LatencyStats run_ecs_scan_latency(std::size_t entity_count,
     if (checksum == 0) {
         throw std::runtime_error("ECS scan benchmark checksum mismatch");
     }
-    return make_stats(
-        std::move(samples), elapsed, repetitions * entity_count);
+    return make_stats(std::move(samples), elapsed, repetitions * entity_count);
 }
 
-LatencyStats run_parallel_stage_latency(std::size_t target_iterations,
-                                        std::size_t work_units) {
-    const auto repetitions = work_units == 0
-        ? std::min<std::size_t>(target_iterations, 500)
-        : std::min<std::size_t>(target_iterations, 20);
+LatencyStats run_parallel_stage_latency(std::size_t target_iterations, std::size_t work_units) {
+    const auto repetitions = work_units == 0 ? std::min<std::size_t>(target_iterations, 500)
+                                             : std::min<std::size_t>(target_iterations, 20);
     std::atomic<std::uint64_t> sink{0};
     v2::ecs::ParallelSystemExecutor executor;
-    executor.add_system(
-        std::make_unique<BenchmarkStageSystem>(work_units, sink),
-        v2::ecs::SystemMetadata{.name = "stage_a"});
-    executor.add_system(
-        std::make_unique<BenchmarkStageSystem>(work_units, sink),
-        v2::ecs::SystemMetadata{.name = "stage_b"});
+    executor.add_system(std::make_unique<BenchmarkStageSystem>(work_units, sink),
+                        v2::ecs::SystemMetadata{.name = "stage_a"});
+    executor.add_system(std::make_unique<BenchmarkStageSystem>(work_units, sink),
+                        v2::ecs::SystemMetadata{.name = "stage_b"});
     executor.rebuild_stages();
     v2::ecs::SimpleWorld world;
     v2::ecs::FrameContext ctx;
@@ -735,11 +712,13 @@ Options parse_args(int argc, char** argv) {
         };
 
         if (arg == "--iterations") {
-            options.iterations = static_cast<std::size_t>(std::stoull(require_value("--iterations")));
+            options.iterations =
+                static_cast<std::size_t>(std::stoull(require_value("--iterations")));
         } else if (arg == "--actors") {
             options.actors = static_cast<std::size_t>(std::stoull(require_value("--actors")));
         } else if (arg == "--actor-limit") {
-            options.actor_limit = static_cast<std::size_t>(std::stoull(require_value("--actor-limit")));
+            options.actor_limit =
+                static_cast<std::size_t>(std::stoull(require_value("--actor-limit")));
         } else if (arg == "--battles") {
             options.battles = static_cast<std::size_t>(std::stoull(require_value("--battles")));
         } else if (arg == "--output") {
@@ -755,7 +734,8 @@ Options parse_args(int argc, char** argv) {
     return options;
 }
 
-void append_stats_json(std::ostringstream& out, const char* name, const LatencyStats& stats, bool last) {
+void append_stats_json(std::ostringstream& out, const char* name, const LatencyStats& stats,
+                       bool last) {
     out << "    {\n"
         << "      \"name\": \"" << name << "\",\n"
         << "      \"samples\": " << stats.samples << ",\n"
@@ -768,28 +748,19 @@ void append_stats_json(std::ostringstream& out, const char* name, const LatencyS
         << "    }" << (last ? "\n" : ",\n");
 }
 
-std::string build_json(const Options& options,
-                       const LatencyStats& local_tell,
-                       const LatencyStats& cross_core_tell,
-                       const LatencyStats& actor_create,
-                       const LatencyStats& shutdown,
-                       const LatencyStats& bump_arena_alloc,
-                       const LatencyStats& object_pool_cycle,
-                       const LatencyStats& spsc_queue_roundtrip,
-                       const LatencyStats& battle_world_tick,
-                       const LatencyStats& battle_indexed_input,
-                       const LatencyStats& actor_fan_in,
-                       const LatencyStats& actor_limit_smoke,
-                       const LatencyStats& multi_battle_tick,
-                       const LatencyStats& instance_runtime_tick_all,
-                       const LatencyStats& backend_envelope_roundtrip,
-                       const LatencyStats& typed_envelope_roundtrip,
-                       const LatencyStats& backend_typed_adapter_roundtrip,
-                       const LatencyStats& ecs_scan_100,
-                       const LatencyStats& ecs_scan_1k,
-                       const LatencyStats& ecs_scan_10k,
-                       const LatencyStats& scheduler_light_stage,
-                       const LatencyStats& scheduler_heavy_stage) {
+std::string
+build_json(const Options& options, const LatencyStats& local_tell,
+           const LatencyStats& cross_core_tell, const LatencyStats& actor_create,
+           const LatencyStats& shutdown, const LatencyStats& bump_arena_alloc,
+           const LatencyStats& object_pool_cycle, const LatencyStats& spsc_queue_roundtrip,
+           const LatencyStats& battle_world_tick, const LatencyStats& battle_indexed_input,
+           const LatencyStats& actor_fan_in, const LatencyStats& actor_limit_smoke,
+           const LatencyStats& multi_battle_tick, const LatencyStats& instance_runtime_tick_all,
+           const LatencyStats& backend_envelope_roundtrip,
+           const LatencyStats& typed_envelope_roundtrip,
+           const LatencyStats& backend_typed_adapter_roundtrip, const LatencyStats& ecs_scan_100,
+           const LatencyStats& ecs_scan_1k, const LatencyStats& ecs_scan_10k,
+           const LatencyStats& scheduler_light_stage, const LatencyStats& scheduler_heavy_stage) {
     std::ostringstream out;
     out << "{\n"
         << "  \"tool\": \"v2_arch_benchmark\",\n"
@@ -813,7 +784,8 @@ std::string build_json(const Options& options,
     append_stats_json(out, "instance_runtime_tick_all_one_input", instance_runtime_tick_all, false);
     append_stats_json(out, "backend_envelope_json_roundtrip", backend_envelope_roundtrip, false);
     append_stats_json(out, "typed_envelope_json_roundtrip", typed_envelope_roundtrip, false);
-    append_stats_json(out, "backend_typed_adapter_roundtrip", backend_typed_adapter_roundtrip, false);
+    append_stats_json(out, "backend_typed_adapter_roundtrip", backend_typed_adapter_roundtrip,
+                      false);
     append_stats_json(out, "ecs_scan_100_entities", ecs_scan_100, false);
     append_stats_json(out, "ecs_scan_1k_entities", ecs_scan_1k, false);
     append_stats_json(out, "ecs_scan_10k_entities", ecs_scan_10k, false);
@@ -824,7 +796,7 @@ std::string build_json(const Options& options,
     return out.str();
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     try {
@@ -848,35 +820,19 @@ int main(int argc, char** argv) {
             run_typed_envelope_json_roundtrip_latency(options.iterations);
         const auto backend_typed_adapter_roundtrip =
             run_backend_typed_adapter_roundtrip_latency(options.iterations);
-        const auto battle_indexed_input =
-            run_battle_indexed_input_latency(options.iterations);
+        const auto battle_indexed_input = run_battle_indexed_input_latency(options.iterations);
         const auto ecs_scan_100 = run_ecs_scan_latency(100, options.iterations);
         const auto ecs_scan_1k = run_ecs_scan_latency(1'000, options.iterations);
         const auto ecs_scan_10k = run_ecs_scan_latency(10'000, options.iterations);
         const auto scheduler_light_stage = run_parallel_stage_latency(options.iterations, 0);
-        const auto scheduler_heavy_stage = run_parallel_stage_latency(options.iterations, 2'000'000);
-        const auto json = build_json(options,
-                                     local_tell,
-                                     cross_core_tell,
-                                     actor_create,
-                                     shutdown,
-                                     bump_arena_alloc,
-                                     object_pool_cycle,
-                                     spsc_queue_roundtrip,
-                                     battle_world_tick,
-                                     battle_indexed_input,
-                                     actor_fan_in,
-                                     actor_limit_smoke,
-                                     multi_battle_tick,
-                                     instance_runtime_tick_all,
-                                     backend_envelope_roundtrip,
-                                     typed_envelope_roundtrip,
-                                     backend_typed_adapter_roundtrip,
-                                     ecs_scan_100,
-                                     ecs_scan_1k,
-                                     ecs_scan_10k,
-                                     scheduler_light_stage,
-                                     scheduler_heavy_stage);
+        const auto scheduler_heavy_stage =
+            run_parallel_stage_latency(options.iterations, 2'000'000);
+        const auto json = build_json(
+            options, local_tell, cross_core_tell, actor_create, shutdown, bump_arena_alloc,
+            object_pool_cycle, spsc_queue_roundtrip, battle_world_tick, battle_indexed_input,
+            actor_fan_in, actor_limit_smoke, multi_battle_tick, instance_runtime_tick_all,
+            backend_envelope_roundtrip, typed_envelope_roundtrip, backend_typed_adapter_roundtrip,
+            ecs_scan_100, ecs_scan_1k, ecs_scan_10k, scheduler_light_stage, scheduler_heavy_stage);
 
         if (!options.output_path.empty()) {
             std::ofstream output(options.output_path, std::ios::binary);

@@ -34,7 +34,8 @@ void ActorRef::tell_after(Message message, std::chrono::steady_clock::duration d
     system_->send_after(std::move(message), delay);
 }
 
-ScheduleId ActorRef::schedule_after(Message message, std::chrono::steady_clock::duration delay) const {
+ScheduleId ActorRef::schedule_after(Message message,
+                                    std::chrono::steady_clock::duration delay) const {
     if (!is_valid()) {
         return 0;
     }
@@ -44,7 +45,8 @@ ScheduleId ActorRef::schedule_after(Message message, std::chrono::steady_clock::
     return system_->schedule_after(std::move(message), delay);
 }
 
-ScheduleId ActorRef::schedule_after(Message message, std::chrono::steady_clock::time_point ready_at) const {
+ScheduleId ActorRef::schedule_after(Message message,
+                                    std::chrono::steady_clock::time_point ready_at) const {
     if (!is_valid()) {
         return 0;
     }
@@ -86,4 +88,4 @@ bool ActorRef::cancel_schedule(ScheduleId schedule_id) const {
     return system_->cancel_schedule(schedule_id);
 }
 
-}  // namespace v2::actor
+} // namespace v2::actor

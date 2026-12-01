@@ -12,7 +12,7 @@ namespace {
 /// Set via RemoteActorRef::set_default_transport().
 RemoteActorTransport* g_default_transport = nullptr;
 
-}  // anonymous namespace
+} // anonymous namespace
 
 void RemoteActorRef::set_default_transport(RemoteActorTransport* transport) {
     g_default_transport = transport;
@@ -29,10 +29,9 @@ void RemoteActorRef::tell(v2::actor::Message msg) const {
 
     // Remote delivery: serialize and send through the default transport.
     if (!g_default_transport) {
-        SPDLOG_WARN(
-            "RemoteActorRef::tell() called for remote actor {} on node '{}' "
-            "but no default transport is set. Message dropped.",
-            remote_actor_id_, node_.node_name);
+        SPDLOG_WARN("RemoteActorRef::tell() called for remote actor {} on node '{}' "
+                    "but no default transport is set. Message dropped.",
+                    remote_actor_id_, node_.node_name);
         return;
     }
 
@@ -40,4 +39,4 @@ void RemoteActorRef::tell(v2::actor::Message msg) const {
     g_default_transport->send_to_node(node_, serialized);
 }
 
-}  // namespace v3::cluster
+} // namespace v3::cluster

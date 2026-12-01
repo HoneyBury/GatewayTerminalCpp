@@ -196,14 +196,13 @@ void RaftNode::on_apply(ApplyCallback cb) {
         } catch (const std::exception& error) {
             std::lock_guard lock(mutex_);
             failed_apply_index_ = index;
-            mark_unhealthy_locked("state machine replay failed at index " +
-                                  std::to_string(index) + ": " + error.what());
+            mark_unhealthy_locked("state machine replay failed at index " + std::to_string(index) +
+                                  ": " + error.what());
             return;
         } catch (...) {
             std::lock_guard lock(mutex_);
             failed_apply_index_ = index;
-            mark_unhealthy_locked("state machine replay failed at index " +
-                                  std::to_string(index));
+            mark_unhealthy_locked("state machine replay failed at index " + std::to_string(index));
             return;
         }
     }
@@ -509,14 +508,13 @@ bool RaftNode::deliver_applied_entries(
         } catch (const std::exception& error) {
             std::lock_guard lock(mutex_);
             failed_apply_index_ = index;
-            mark_unhealthy_locked("state machine apply failed at index " +
-                                  std::to_string(index) + ": " + error.what());
+            mark_unhealthy_locked("state machine apply failed at index " + std::to_string(index) +
+                                  ": " + error.what());
             return false;
         } catch (...) {
             std::lock_guard lock(mutex_);
             failed_apply_index_ = index;
-            mark_unhealthy_locked("state machine apply failed at index " +
-                                  std::to_string(index));
+            mark_unhealthy_locked("state machine apply failed at index " + std::to_string(index));
             return false;
         }
 

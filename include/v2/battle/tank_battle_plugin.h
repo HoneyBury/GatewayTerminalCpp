@@ -33,7 +33,7 @@ namespace v2::battle {
 //   {"type":"tank.settlement","total_frames":N,"players":[...]}
 
 class TankBattlePlugin final : public v2::realtime::InstancePlugin {
-public:
+  public:
     ~TankBattlePlugin() override = default;
 
     // ── Lifecycle hooks ──────────────────────────────────────────
@@ -46,21 +46,23 @@ public:
 
     // ── Input processing ────────────────────────────────────────
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext& instance_ctx,
-                                        const v2::realtime::InputEnvelope& input) override;
+                                       const v2::realtime::InputEnvelope& input) override;
 
     // ── Tick / simulation ───────────────────────────────────────
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& instance_ctx,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override;
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override;
 
     // ── Snapshot / settlement ───────────────────────────────────
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& instance_ctx,
-                                           bool is_resume = false) noexcept override;
-    std::string build_settlement(v2::realtime::InstanceContext& instance_ctx,
-                                  const v2::realtime::SettlementContext& settlement_ctx) noexcept override;
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
-                                                  const v2::realtime::PlayerContext& player) noexcept override;
+                                          bool is_resume = false) noexcept override;
+    std::string
+    build_settlement(v2::realtime::InstanceContext& instance_ctx,
+                     const v2::realtime::SettlementContext& settlement_ctx) noexcept override;
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
+                          const v2::realtime::PlayerContext& player) noexcept override;
 
-private:
+  private:
     // Internal plugin state stored here. Also pointed to by
     // instance_ctx.plugin_state for SPI compliance.
     struct State {
@@ -75,4 +77,4 @@ private:
     void create_player_entity(State& state, const std::string& user_id);
 };
 
-}  // namespace v2::battle
+} // namespace v2::battle

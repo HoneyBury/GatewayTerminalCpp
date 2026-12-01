@@ -1,7 +1,7 @@
 // SDK v4.2.1: Protocol codec tests (standalone, no server deps)
-#include <gtest/gtest.h>
 #include "boost_gateway/sdk/protocol/codec.h"
 #include "boost_gateway/sdk/protocol/message.h"
+#include <gtest/gtest.h>
 using namespace boost_gateway::sdk;
 
 TEST(CodecV4Test, EncodeDecodeLoginRequest) {
@@ -51,12 +51,12 @@ TEST(CodecV4Test, LargeBodyPreserved) {
 }
 
 TEST(CodecV4Test, AllMessageIds) {
-    auto ids = {1,2,1001,1002,2001,2002,3001,3002,3005,3006,4001,4003,4006,9001};
+    auto ids = {1, 2, 1001, 1002, 2001, 2002, 3001, 3002, 3005, 3006, 4001, 4003, 4006, 9001};
     for (auto id : ids) {
         auto e = protocol::encode(id, 1, 0, "t");
         protocol::LengthHeader h{};
         std::memcpy(h.data(), e.data(), 4);
-        std::vector<char> p(e.begin()+4, e.end());
+        std::vector<char> p(e.begin() + 4, e.end());
         EXPECT_EQ(protocol::decode_payload(p).message_id, id);
     }
 }

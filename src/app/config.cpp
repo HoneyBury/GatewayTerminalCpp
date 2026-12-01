@@ -21,14 +21,12 @@ using json = nlohmann::json;
 
 std::string trim(std::string value) {
     const auto not_space = [](unsigned char ch) { return !std::isspace(ch); };
-    value.erase(value.begin(),
-                std::find_if(value.begin(), value.end(), not_space));
+    value.erase(value.begin(), std::find_if(value.begin(), value.end(), not_space));
     value.erase(std::find_if(value.rbegin(), value.rend(), not_space).base(), value.end());
     return value;
 }
 
-template <typename T>
-std::optional<T> parse_integer(std::string_view value) {
+template <typename T> std::optional<T> parse_integer(std::string_view value) {
     T parsed{};
     const auto* begin = value.data();
     const auto* end = value.data() + value.size();
@@ -49,8 +47,7 @@ std::optional<bool> parse_bool(std::string_view value) {
     return std::nullopt;
 }
 
-template <typename T>
-std::vector<T> parse_integer_list(std::string_view value) {
+template <typename T> std::vector<T> parse_integer_list(std::string_view value) {
     std::vector<T> parsed_values;
     if (value.empty()) {
         return parsed_values;
@@ -90,8 +87,7 @@ std::vector<T> parse_integer_list(std::string_view value) {
     return parsed_values;
 }
 
-void flatten_json_object(const json& value,
-                         const std::string& prefix,
+void flatten_json_object(const json& value, const std::string& prefix,
                          std::unordered_map<std::string, std::string>& output) {
     if (value.is_object()) {
         for (const auto& [key, child] : value.items()) {
@@ -161,7 +157,8 @@ bool load_json_file(const std::filesystem::path& path,
     return true;
 }
 
-std::optional<std::filesystem::path> get_path_value(const ConfigStore& store, const std::string& key) {
+std::optional<std::filesystem::path> get_path_value(const ConfigStore& store,
+                                                    const std::string& key) {
     const auto value = store.get_string(key);
     if (!value || value->empty()) {
         return std::nullopt;
@@ -286,7 +283,8 @@ void fill_backend_from_store(const ConfigStore& store, BackendServiceConfig& con
         std::string host;
         while (std::getline(stream, host, ',')) {
             host = trim(host);
-            if (!host.empty()) config.jwt.jwks_allowed_hosts.push_back(host);
+            if (!host.empty())
+                config.jwt.jwks_allowed_hosts.push_back(host);
         }
     }
     if (const auto value = store.get_bool("auth.jwks_allow_loopback_http")) {
@@ -395,8 +393,8 @@ void apply_backend_env_overlay(const std::string& service_name, BackendServiceCo
         std::string value;
         value.reserve(service_name.size());
         for (const char ch : service_name) {
-            value.push_back(static_cast<char>(
-                ch == '-' ? '_' : std::toupper(static_cast<unsigned char>(ch))));
+            value.push_back(
+                static_cast<char>(ch == '-' ? '_' : std::toupper(static_cast<unsigned char>(ch))));
         }
         return value;
     }();
@@ -458,7 +456,8 @@ void apply_backend_env_overlay(const std::string& service_name, BackendServiceCo
         if (document.is_object()) {
             config.jwt.key_ring.clear();
             for (const auto& [kid, pem] : document.items()) {
-                if (pem.is_string()) config.jwt.key_ring.emplace(kid, pem.get<std::string>());
+                if (pem.is_string())
+                    config.jwt.key_ring.emplace(kid, pem.get<std::string>());
             }
         }
     }
@@ -471,7 +470,8 @@ void apply_backend_env_overlay(const std::string& service_name, BackendServiceCo
         std::string host;
         while (std::getline(stream, host, ',')) {
             host = trim(host);
-            if (!host.empty()) config.jwt.jwks_allowed_hosts.push_back(host);
+            if (!host.empty())
+                config.jwt.jwks_allowed_hosts.push_back(host);
         }
     }
     if (const auto value = env_value("V2_LOGIN_JWKS_ALLOW_LOOPBACK_HTTP")) {
@@ -479,15 +479,15 @@ void apply_backend_env_overlay(const std::string& service_name, BackendServiceCo
     }
     config.jwt.jwks_connect_timeout = read_milliseconds_or(
         env_value("V2_LOGIN_JWKS_CONNECT_TIMEOUT_MS"), config.jwt.jwks_connect_timeout);
-    config.jwt.jwks_read_timeout = read_milliseconds_or(
-        env_value("V2_LOGIN_JWKS_READ_TIMEOUT_MS"), config.jwt.jwks_read_timeout);
-    config.jwt.jwks_ttl = read_milliseconds_or(
-        env_value("V2_LOGIN_JWKS_TTL_MS"), config.jwt.jwks_ttl);
-    config.jwt.jwks_stale_grace = read_milliseconds_or(
-        env_value("V2_LOGIN_JWKS_STALE_GRACE_MS"), config.jwt.jwks_stale_grace);
-    config.jwt.jwks_minimum_refresh_interval = read_milliseconds_or(
-        env_value("V2_LOGIN_JWKS_MINIMUM_REFRESH_INTERVAL_MS"),
-        config.jwt.jwks_minimum_refresh_interval);
+    config.jwt.jwks_read_timeout = read_milliseconds_or(env_value("V2_LOGIN_JWKS_READ_TIMEOUT_MS"),
+                                                        config.jwt.jwks_read_timeout);
+    config.jwt.jwks_ttl =
+        read_milliseconds_or(env_value("V2_LOGIN_JWKS_TTL_MS"), config.jwt.jwks_ttl);
+    config.jwt.jwks_stale_grace = read_milliseconds_or(env_value("V2_LOGIN_JWKS_STALE_GRACE_MS"),
+                                                       config.jwt.jwks_stale_grace);
+    config.jwt.jwks_minimum_refresh_interval =
+        read_milliseconds_or(env_value("V2_LOGIN_JWKS_MINIMUM_REFRESH_INTERVAL_MS"),
+                             config.jwt.jwks_minimum_refresh_interval);
     if (const auto value = env_value("V2_LOGIN_JWKS_MAX_RESPONSE_BYTES")) {
         config.jwt.jwks_max_response_bytes = static_cast<std::size_t>(std::stoull(*value));
     }
@@ -528,8 +528,8 @@ void apply_backend_env_overlay(const std::string& service_name, BackendServiceCo
         env_value("RAFT_ELECTION_TIMEOUT_MIN_MS"), config.raft.election_timeout_min);
     config.raft.election_timeout_max = read_milliseconds_or(
         env_value("RAFT_ELECTION_TIMEOUT_MAX_MS"), config.raft.election_timeout_max);
-    config.raft.heartbeat_interval = read_milliseconds_or(
-        env_value("RAFT_HEARTBEAT_INTERVAL_MS"), config.raft.heartbeat_interval);
+    config.raft.heartbeat_interval = read_milliseconds_or(env_value("RAFT_HEARTBEAT_INTERVAL_MS"),
+                                                          config.raft.heartbeat_interval);
     if (const auto value = env_value("RAFT_PROTOBUF_WRITER_ENABLED")) {
         config.raft.protobuf_writer_enabled = parse_bool(*value).value_or(false);
     }
@@ -612,7 +612,8 @@ void fill_gateway_from_store(const ConfigStore& store, GatewayAppConfig& config)
     if (const auto value = store.get_bool("gateway.v2_shadow_bridge_emit_battle_state_frame")) {
         config.v2_shadow_bridge_emit_battle_state_frame = *value;
     }
-    if (const auto value = store.get_bool("gateway.v2_shadow_bridge_emit_battle_state_settlement")) {
+    if (const auto value =
+            store.get_bool("gateway.v2_shadow_bridge_emit_battle_state_settlement")) {
         config.v2_shadow_bridge_emit_battle_state_settlement = *value;
     }
     if (const auto value = store.get_bool("gateway.v2_shadow_bridge_emit_battle_state_finished")) {
@@ -639,7 +640,7 @@ void fill_gateway_from_store(const ConfigStore& store, GatewayAppConfig& config)
     }
 }
 
-}  // namespace
+} // namespace
 
 bool ConfigStore::load(const std::filesystem::path& path) {
     values_.clear();
@@ -684,7 +685,8 @@ std::optional<std::size_t> ConfigStore::get_size(const std::string& key) const {
     return value ? parse_integer<std::size_t>(*value) : std::nullopt;
 }
 
-std::optional<std::chrono::milliseconds> ConfigStore::get_milliseconds(const std::string& key) const {
+std::optional<std::chrono::milliseconds>
+ConfigStore::get_milliseconds(const std::string& key) const {
     const auto value = get_string(key);
     const auto parsed = value ? parse_integer<std::uint64_t>(*value) : std::nullopt;
     if (!parsed) {
@@ -693,8 +695,8 @@ std::optional<std::chrono::milliseconds> ConfigStore::get_milliseconds(const std
     return std::chrono::milliseconds(*parsed);
 }
 
-std::unordered_map<std::string, std::string> ConfigStore::get_prefixed(
-    const std::string& prefix) const {
+std::unordered_map<std::string, std::string>
+ConfigStore::get_prefixed(const std::string& prefix) const {
     std::unordered_map<std::string, std::string> result;
     for (const auto& [key, value] : values_) {
         if (key.starts_with(prefix) && key.size() > prefix.size()) {
@@ -704,8 +706,7 @@ std::unordered_map<std::string, std::string> ConfigStore::get_prefixed(
     return result;
 }
 
-std::filesystem::path resolve_backend_config_path(const std::string& service_name,
-                                                  int argc,
+std::filesystem::path resolve_backend_config_path(const std::string& service_name, int argc,
                                                   char* argv[],
                                                   std::filesystem::path fallback_path) {
     for (int i = 1; i + 1 < argc; ++i) {
@@ -718,8 +719,8 @@ std::filesystem::path resolve_backend_config_path(const std::string& service_nam
         std::string value;
         value.reserve(service_name.size());
         for (const char ch : service_name) {
-            value.push_back(static_cast<char>(
-                ch == '-' ? '_' : std::toupper(static_cast<unsigned char>(ch))));
+            value.push_back(
+                static_cast<char>(ch == '-' ? '_' : std::toupper(static_cast<unsigned char>(ch))));
         }
         return value;
     }();
@@ -744,14 +745,11 @@ BackendServiceConfig load_backend_service_config(const std::string& service_name
     ConfigStore store;
     if (store.load(path)) {
         fill_backend_from_store(store, config);
-        LOG_INFO("Loaded {} backend config from {} (version: {})",
-                 config.service_name,
-                 path.string(),
-                 config.config_version);
+        LOG_INFO("Loaded {} backend config from {} (version: {})", config.service_name,
+                 path.string(), config.config_version);
     } else {
         LOG_WARN("{} backend config file {} not found or invalid, using defaults plus env overlay",
-                 service_name,
-                 path.string());
+                 service_name, path.string());
     }
 
     apply_backend_env_overlay(service_name, config);
@@ -770,7 +768,8 @@ std::optional<GatewayAppConfig> try_load_gateway_config(const std::filesystem::p
 
 GatewayAppConfig load_gateway_config(const std::filesystem::path& path) {
     if (auto cfg = try_load_gateway_config(path)) {
-        LOG_INFO("Loaded gateway config from {} (TLS: {})", path.string(), cfg->tls.enabled ? "on" : "off");
+        LOG_INFO("Loaded gateway config from {} (TLS: {})", path.string(),
+                 cfg->tls.enabled ? "on" : "off");
         return *cfg;
     }
     LOG_WARN("Gateway config file {} not found or invalid, using defaults", path.string());
@@ -878,4 +877,4 @@ std::optional<PressureScenario> parse_pressure_scenario(const std::string& value
     return std::nullopt;
 }
 
-}  // namespace app::config
+} // namespace app::config

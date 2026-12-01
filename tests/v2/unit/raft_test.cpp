@@ -1,9 +1,9 @@
 // v3.0.0 Phase 15: Raft leader election tests
 // v3.2.0: Multi-node cluster verification with in-memory RPC.
 
-#include <gtest/gtest.h>
 #include "v3/cluster/raft.h"
 #include "v3/cluster/raft_state_codec.h"
+#include <gtest/gtest.h>
 
 #include <nlohmann/json.hpp>
 
@@ -62,16 +62,17 @@ TEST(RaftTest, InitialStateIsFollower) {
 TEST(RaftTest, QuorumSize) {
     RaftConfig config{
         .node_id = "node-1",
-        .peers = {
-            {"node-1", "", 0},
-            {"node-2", "", 0},
-            {"node-3", "", 0},
-            {"node-4", "", 0},
-            {"node-5", "", 0},
-        },
+        .peers =
+            {
+                {"node-1", "", 0},
+                {"node-2", "", 0},
+                {"node-3", "", 0},
+                {"node-4", "", 0},
+                {"node-5", "", 0},
+            },
     };
     RaftNode node(config);
-    EXPECT_EQ(node.quorum_size(), 3U);  // 5/2 + 1 = 3
+    EXPECT_EQ(node.quorum_size(), 3U); // 5/2 + 1 = 3
     EXPECT_EQ(node.peer_count(), 5U);
 }
 
@@ -236,31 +237,31 @@ namespace {
 auto make_rpc_sender(std::unordered_map<std::string, RaftNode*>& registry,
                      std::mutex& registry_mutex) {
     return [&registry, &registry_mutex](const RaftNodeId& target,
-                                         const std::string& data) -> std::string {
+                                        const std::string& data) -> std::string {
         // Look up target under the registry lock, then release before dispatch.
         RaftNode* target_node = nullptr;
         {
             std::lock_guard lock(registry_mutex);
             auto it = registry.find(target.id);
-            if (it != registry.end()) target_node = it->second;
+            if (it != registry.end())
+                target_node = it->second;
         }
-        if (!target_node) return {};
+        if (!target_node)
+            return {};
 
         try {
             const auto kind = detect_raft_rpc_kind(data);
             if (kind == RaftRpcKind::kRequestVote) {
                 auto args = parse_request_vote(data);
-                return serialize_request_vote_reply(
-                    target_node->handle_request_vote(args));
+                return serialize_request_vote_reply(target_node->handle_request_vote(args));
             }
             if (kind == RaftRpcKind::kAppendEntries) {
                 auto args = parse_append_entries(data);
-                return serialize_append_entries_reply(
-                    target_node->handle_append_entries(args));
+                return serialize_append_entries_reply(target_node->handle_append_entries(args));
             }
             if (kind == RaftRpcKind::kCapabilityRequest) {
-                return serialize_raft_capability_reply(target_node->handle_capability_request(
-                    parse_raft_capability_request(data)));
+                return serialize_raft_capability_reply(
+                    target_node->handle_capability_request(parse_raft_capability_request(data)));
             }
         } catch (const std::exception&) {
             // Log swallowed — RPC timeout is the signal.
@@ -269,7 +270,7 @@ auto make_rpc_sender(std::unordered_map<std::string, RaftNode*>& registry,
     };
 }
 
-}  // namespace
+} // namespace
 
 TEST(RaftClusterTest, ThreeNodeClusterElectsSingleLeader) {
     std::unordered_map<std::string, std::unique_ptr<RaftNode>> node_store;
@@ -286,11 +287,12 @@ TEST(RaftClusterTest, ThreeNodeClusterElectsSingleLeader) {
             .election_timeout_min = std::chrono::milliseconds(150),
             .election_timeout_max = std::chrono::milliseconds(300),
             .heartbeat_interval = std::chrono::milliseconds(50),
-            .peers = {
-                {"n1", "", 0},
-                {"n2", "", 0},
-                {"n3", "", 0},
-            },
+            .peers =
+                {
+                    {"n1", "", 0},
+                    {"n2", "", 0},
+                    {"n3", "", 0},
+                },
         };
         auto node = std::make_unique<RaftNode>(std::move(cfg));
         registry[id] = node.get();
@@ -311,7 +313,8 @@ TEST(RaftClusterTest, ThreeNodeClusterElectsSingleLeader) {
 
     // Wait for leader election (up to 3 seconds)
     for (int i = 0; i < 60; ++i) {
-        if (leaders.load() >= 1) break;
+        if (leaders.load() >= 1)
+            break;
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 
@@ -343,18 +346,15 @@ TEST(RaftClusterTest, LeaderStepDownOnHigherTerm) {
         auto node = std::make_unique<RaftNode>(std::move(cfg));
         registry[id] = node.get();
 
-        node->on_become_leader([&leader_elected, id]() {
-            leader_elected++;
-        });
-        node->on_step_down([&leader_stepped_down]() {
-            leader_stepped_down++;
-        });
+        node->on_become_leader([&leader_elected, id]() { leader_elected++; });
+        node->on_step_down([&leader_stepped_down]() { leader_stepped_down++; });
 
         node->set_rpc_sender(make_rpc_sender(registry, registry_mutex));
         node_store[id] = std::move(node);
     }
 
-    for (auto& [_, node] : node_store) node->start();
+    for (auto& [_, node] : node_store)
+        node->start();
 
     for (int i = 0; i < 40 && leader_elected.load() < 1; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -367,10 +367,10 @@ TEST(RaftClusterTest, LeaderStepDownOnHigherTerm) {
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    EXPECT_GE(leader_stepped_down.load(), 1)
-        << "Leader should step down on higher term";
+    EXPECT_GE(leader_stepped_down.load(), 1) << "Leader should step down on higher term";
 
-    for (auto& [_, node] : node_store) node->stop();
+    for (auto& [_, node] : node_store)
+        node->stop();
 }
 
 TEST(RaftClusterTest, LeaderReplicatesCommittedLogToFollowers) {
@@ -464,8 +464,7 @@ TEST(RaftTest, RequestVoteRejectsOutdatedCandidateLog) {
 }
 
 TEST(RaftTest, PersistentLogAndCommitStateRestoreAfterRestart) {
-    const auto storage_root =
-        std::filesystem::temp_directory_path() / "boost_raft_persist_test";
+    const auto storage_root = std::filesystem::temp_directory_path() / "boost_raft_persist_test";
     std::error_code ec;
     std::filesystem::remove_all(storage_root, ec);
     std::filesystem::create_directories(storage_root, ec);

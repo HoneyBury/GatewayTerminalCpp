@@ -6,22 +6,23 @@
 namespace v2::room {
 
 class RoomEventSink {
-public:
+  public:
     virtual ~RoomEventSink() = default;
 
     virtual void push(RoomEvent event) = 0;
 };
 
 class RoomActor final : public v2::actor::Actor {
-public:
-    explicit RoomActor(RoomEventSink& sink)
-        : sink_(sink) {}
+  public:
+    explicit RoomActor(RoomEventSink& sink) : sink_(sink) {}
 
     void on_message(v2::actor::Message&& message) override;
 
-    [[nodiscard]] const RoomRuntimeState& state() const noexcept { return state_; }
+    [[nodiscard]] const RoomRuntimeState& state() const noexcept {
+        return state_;
+    }
 
-private:
+  private:
     void handle_create_room(const CreateRoomMsg& message);
     void handle_join_room(const JoinRoomMsg& message);
     void handle_set_ready(const SetReadyMsg& message);
@@ -41,4 +42,4 @@ private:
     RoomRuntimeState state_;
 };
 
-}  // namespace v2::room
+} // namespace v2::room

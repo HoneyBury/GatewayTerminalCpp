@@ -1,5 +1,5 @@
-#include <boost/config.hpp>
 #include <boost/assert/source_location.hpp>
+#include <boost/config.hpp>
 
 #include <exception>
 #include <stdexcept>
@@ -14,4 +14,4 @@ void throw_exception(std::exception const& e, boost::source_location const&) {
     throw e;
 }
 
-}  // namespace boost
+} // namespace boost

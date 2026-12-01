@@ -15,7 +15,7 @@ namespace v2::gateway {
 
 struct SchemaField {
     std::string name;
-    std::string type;     // "string", "integer", "boolean", "array"
+    std::string type; // "string", "integer", "boolean", "array"
     bool required = true;
     std::optional<std::int64_t> min_value = std::nullopt;
     std::optional<std::int64_t> max_value = std::nullopt;
@@ -34,8 +34,10 @@ struct SchemaValidationResult {
 // ── Schema Validator ─────────────────────────────────────────────────────
 
 class SchemaValidator {
-public:
-    SchemaValidator() { register_defaults(); }
+  public:
+    SchemaValidator() {
+        register_defaults();
+    }
 
     /// Register a schema for a message type.
     void register_schema(MessageSchema schema) {
@@ -43,16 +45,15 @@ public:
     }
 
     /// Validate a JSON payload against the schema for a message type.
-    [[nodiscard]] SchemaValidationResult validate(
-        std::string_view message_type,
-        std::string_view json_payload) const;
+    [[nodiscard]] SchemaValidationResult validate(std::string_view message_type,
+                                                  std::string_view json_payload) const;
 
     /// Quick check: does a message type have a registered schema?
     [[nodiscard]] bool has_schema(std::string_view message_type) const {
         return schemas_.count(std::string(message_type)) > 0;
     }
 
-private:
+  private:
     void register_defaults();
     std::unordered_map<std::string, MessageSchema> schemas_;
 };
@@ -62,60 +63,65 @@ private:
 inline void SchemaValidator::register_defaults() {
     register_schema(MessageSchema{
         .message_type = "login_request",
-        .fields = {
-            {.name = "user_id",  .type = "string",  .required = true},
-            {.name = "token",    .type = "string",  .required = true},
-            {.name = "display_name", .type = "string", .required = false},
-        },
+        .fields =
+            {
+                {.name = "user_id", .type = "string", .required = true},
+                {.name = "token", .type = "string", .required = true},
+                {.name = "display_name", .type = "string", .required = false},
+            },
     });
 
     register_schema(MessageSchema{
         .message_type = "room_create",
-        .fields = {
-            {.name = "user_id",  .type = "string",  .required = true},
-            {.name = "room_id",  .type = "string",  .required = true},
-        },
+        .fields =
+            {
+                {.name = "user_id", .type = "string", .required = true},
+                {.name = "room_id", .type = "string", .required = true},
+            },
     });
 
     register_schema(MessageSchema{
         .message_type = "room_join",
-        .fields = {
-            {.name = "user_id",  .type = "string",  .required = true},
-            {.name = "room_id",  .type = "string",  .required = true},
-        },
+        .fields =
+            {
+                {.name = "user_id", .type = "string", .required = true},
+                {.name = "room_id", .type = "string", .required = true},
+            },
     });
 
     register_schema(MessageSchema{
         .message_type = "room_leave",
-        .fields = {
-            {.name = "user_id",  .type = "string",  .required = true},
-            {.name = "room_id",  .type = "string",  .required = true},
-        },
+        .fields =
+            {
+                {.name = "user_id", .type = "string", .required = true},
+                {.name = "room_id", .type = "string", .required = true},
+            },
     });
 
     register_schema(MessageSchema{
         .message_type = "room_ready",
-        .fields = {
-            {.name = "user_id",  .type = "string",  .required = true},
-            {.name = "room_id",  .type = "string",  .required = true},
-            {.name = "ready",    .type = "boolean", .required = true},
-        },
+        .fields =
+            {
+                {.name = "user_id", .type = "string", .required = true},
+                {.name = "room_id", .type = "string", .required = true},
+                {.name = "ready", .type = "boolean", .required = true},
+            },
     });
 
     register_schema(MessageSchema{
         .message_type = "room_start_battle",
-        .fields = {
-            {.name = "user_id",  .type = "string",  .required = true},
-            {.name = "room_id",  .type = "string",  .required = true},
-        },
+        .fields =
+            {
+                {.name = "user_id", .type = "string", .required = true},
+                {.name = "room_id", .type = "string", .required = true},
+            },
     });
 }
 
 // ── Validation logic ─────────────────────────────────────────────────────
 
-inline SchemaValidationResult SchemaValidator::validate(
-    std::string_view message_type,
-    std::string_view json_payload) const {
+inline SchemaValidationResult SchemaValidator::validate(std::string_view message_type,
+                                                        std::string_view json_payload) const {
 
     auto it = schemas_.find(std::string(message_type));
     if (it == schemas_.end()) {
@@ -136,7 +142,8 @@ inline SchemaValidationResult SchemaValidator::validate(
             return {false, "missing_required_field:" + field.name};
         }
 
-        if (!has_field) continue;
+        if (!has_field)
+            continue;
 
         const auto& value = doc[field.name];
 
@@ -176,4 +183,4 @@ inline SchemaValidationResult SchemaValidator::validate(
     return {true, ""};
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

@@ -71,7 +71,8 @@ TEST(V2ConnectedFlowTest, LoginCreateJoinReadyStartAndInputFlowThroughActors) {
         .body = "room_alpha",
     });
     ASSERT_EQ(battle_start.size(), 3U);
-    EXPECT_EQ(battle_start.front().envelope.protocol_message_id, net::protocol::kBattleStartResponse);
+    EXPECT_EQ(battle_start.front().envelope.protocol_message_id,
+              net::protocol::kBattleStartResponse);
     EXPECT_EQ(battle_start.front().envelope.body,
               "battle_started:room_id=room_alpha:battle_id=battle_0001");
     EXPECT_EQ(battle_start[1].envelope.protocol_message_id, net::protocol::kBattleStatePush);
@@ -88,10 +89,11 @@ TEST(V2ConnectedFlowTest, LoginCreateJoinReadyStartAndInputFlowThroughActors) {
     EXPECT_EQ(battle_input[0].envelope.body, "input_seq:seq=1");
     EXPECT_EQ(battle_input[1].envelope.protocol_message_id, net::protocol::kBattleInputPush);
     EXPECT_EQ(battle_input[1].envelope.session_id, 200U);
-    EXPECT_EQ(battle_input[1].envelope.body, "battle_input:user_id=owner:seq=1:input=attack:target");
+    EXPECT_EQ(battle_input[1].envelope.body,
+              "battle_input:user_id=owner:seq=1:input=attack:target");
     EXPECT_EQ(battle_input[2].envelope.protocol_message_id, net::protocol::kBattleStatePush);
-    EXPECT_EQ(battle_input[2].envelope.body,
-              "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=1:trigger=input:owner:1");
+    EXPECT_EQ(battle_input[2].envelope.body, "battle_state:kind=frame:room_id=room_alpha:battle_id="
+                                             "battle_0001:frame=1:trigger=input:owner:1");
     EXPECT_EQ(battle_input[3].envelope.protocol_message_id, net::protocol::kBattleStatePush);
 
     auto second_input = adapter.handle_incoming(v2::gateway::ClientEnvelope{
@@ -103,8 +105,8 @@ TEST(V2ConnectedFlowTest, LoginCreateJoinReadyStartAndInputFlowThroughActors) {
     ASSERT_EQ(second_input.size(), 4U);
     EXPECT_EQ(second_input[0].envelope.body, "input_seq:seq=2");
     EXPECT_EQ(second_input[1].envelope.body, "battle_input:user_id=owner:seq=2:input=attack:other");
-    EXPECT_EQ(second_input[2].envelope.body,
-              "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=2:trigger=input:owner:2");
+    EXPECT_EQ(second_input[2].envelope.body, "battle_state:kind=frame:room_id=room_alpha:battle_id="
+                                             "battle_0001:frame=2:trigger=input:owner:2");
 
     auto third_input = adapter.handle_incoming(v2::gateway::ClientEnvelope{
         .session_id = 100,
@@ -114,15 +116,18 @@ TEST(V2ConnectedFlowTest, LoginCreateJoinReadyStartAndInputFlowThroughActors) {
     });
     ASSERT_EQ(third_input.size(), 8U);
     EXPECT_EQ(third_input[0].envelope.body, "input_seq:seq=3");
-    EXPECT_EQ(third_input[1].envelope.body, "battle_input:user_id=owner:seq=3:input=attack:someone");
-    EXPECT_EQ(third_input[2].envelope.body,
-              "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=3:trigger=input:owner:3");
+    EXPECT_EQ(third_input[1].envelope.body,
+              "battle_input:user_id=owner:seq=3:input=attack:someone");
+    EXPECT_EQ(third_input[2].envelope.body, "battle_state:kind=frame:room_id=room_alpha:battle_id="
+                                            "battle_0001:frame=3:trigger=input:owner:3");
     EXPECT_EQ(third_input[4].envelope.protocol_message_id, net::protocol::kBattleStatePush);
     EXPECT_EQ(third_input[4].envelope.body,
-              "battle_state:kind=settlement:room_id=room_alpha:battle_id=battle_0001:reason=frame_limit_reached:user_id=input:owner:3");
+              "battle_state:kind=settlement:room_id=room_alpha:battle_id=battle_0001:reason=frame_"
+              "limit_reached:user_id=input:owner:3");
     EXPECT_EQ(third_input[6].envelope.protocol_message_id, net::protocol::kBattleStatePush);
     EXPECT_EQ(third_input[6].envelope.body,
-              "battle_state:kind=finished:room_id=room_alpha:battle_id=battle_0001:reason=frame_limit_reached:user_id=input:owner:3");
+              "battle_state:kind=finished:room_id=room_alpha:battle_id=battle_0001:reason=frame_"
+              "limit_reached:user_id=input:owner:3");
 }
 
 TEST(V2ConnectedFlowTest, BattleCanFinishByRequestedReason) {
@@ -182,13 +187,13 @@ TEST(V2ConnectedFlowTest, BattleCanFinishByRequestedReason) {
     });
     ASSERT_EQ(finish.size(), 5U);
     EXPECT_EQ(finish[0].envelope.protocol_message_id, net::protocol::kBattleStatePush);
-    EXPECT_EQ(finish[0].envelope.body,
-              "battle_state:kind=settlement:room_id=room_alpha:battle_id=battle_0001:reason=surrender:user_id=owner");
+    EXPECT_EQ(finish[0].envelope.body, "battle_state:kind=settlement:room_id=room_alpha:battle_id="
+                                       "battle_0001:reason=surrender:user_id=owner");
     EXPECT_EQ(finish[2].envelope.protocol_message_id, net::protocol::kBattleInputResponse);
     EXPECT_EQ(finish[2].envelope.body, "battle_end_accepted:surrender");
     EXPECT_EQ(finish[3].envelope.protocol_message_id, net::protocol::kBattleStatePush);
-    EXPECT_EQ(finish[3].envelope.body,
-              "battle_state:kind=finished:room_id=room_alpha:battle_id=battle_0001:reason=surrender:user_id=owner");
+    EXPECT_EQ(finish[3].envelope.body, "battle_state:kind=finished:room_id=room_alpha:battle_id="
+                                       "battle_0001:reason=surrender:user_id=owner");
 
     auto after_finish = adapter.handle_incoming(v2::gateway::ClientEnvelope{
         .session_id = 200,

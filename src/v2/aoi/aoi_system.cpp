@@ -5,21 +5,16 @@
 
 namespace v2::aoi {
 
-AoiSystem::AoiSystem(std::int32_t world_width,
-                     std::int32_t world_height,
-                     std::int32_t cell_size,
+AoiSystem::AoiSystem(std::int32_t world_width, std::int32_t world_height, std::int32_t cell_size,
                      std::int32_t default_view_radius)
-    : world_width_(world_width)
-    , world_height_(world_height)
-    , cell_size_(cell_size)
-    , default_view_radius_(default_view_radius)
-    , grid_(world_width, world_height, cell_size) {
-}
+    : world_width_(world_width), world_height_(world_height), cell_size_(cell_size),
+      default_view_radius_(default_view_radius), grid_(world_width, world_height, cell_size) {}
 
 void AoiSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
     (void)ctx;
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(&world);
-    if (simple_world == nullptr) return;
+    if (simple_world == nullptr)
+        return;
 
     grid_.clear();
 
@@ -32,10 +27,12 @@ void AoiSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
     // Query visible neighbors for each online participant
     simple_world->for_each<v2::battle::BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle handle, v2::battle::BattleParticipantComponent& participant) {
-            if (!participant.online) return;
+            if (!participant.online)
+                return;
 
             auto* pos = simple_world->get_component<v2::battle::PositionComponent>(handle);
-            if (pos == nullptr) return;
+            if (pos == nullptr)
+                return;
 
             auto visible = grid_.query(pos->x, pos->y, default_view_radius_);
 
@@ -49,4 +46,4 @@ void AoiSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
         });
 }
 
-}  // namespace v2::aoi
+} // namespace v2::aoi

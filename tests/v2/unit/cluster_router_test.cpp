@@ -1,8 +1,8 @@
 // v3.0.0 Phase 13: Cluster router and TLS config tests
 
-#include <gtest/gtest.h>
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/tls_config.h"
+#include <gtest/gtest.h>
 #include <thread>
 
 using namespace v3::cluster;
@@ -12,7 +12,7 @@ using namespace v3::cluster;
 TEST(ClusterRouterTest, RegisterAndDiscover) {
     ClusterRouter router;
     ServiceInstance login1{
-        .node = {.host="10.0.0.1", .port=9202, .node_name="login-1"},
+        .node = {.host = "10.0.0.1", .port = 9202, .node_name = "login-1"},
         .service_name = "login",
     };
     router.register_service(login1);
@@ -27,15 +27,15 @@ TEST(ClusterRouterTest, RegisterAndDiscover) {
 TEST(ClusterRouterTest, RoundRobinRouting) {
     ClusterRouter router;
     router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.1", .port=9302, .node_name="room-1"},
+        .node = {.host = "10.0.0.1", .port = 9302, .node_name = "room-1"},
         .service_name = "room",
     });
     router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.2", .port=9302, .node_name="room-2"},
+        .node = {.host = "10.0.0.2", .port = 9302, .node_name = "room-2"},
         .service_name = "room",
     });
     router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.3", .port=9302, .node_name="room-3"},
+        .node = {.host = "10.0.0.3", .port = 9302, .node_name = "room-3"},
         .service_name = "room",
     });
 
@@ -52,8 +52,8 @@ TEST(ClusterRouterTest, RoundRobinRouting) {
 
 TEST(ClusterRouterTest, DeregisterRemovesNode) {
     ClusterRouter router;
-    NodeId node{.host="10.0.0.1", .port=9202, .node_name="login-1"};
-    router.register_service(ServiceInstance{.node=node, .service_name="login"});
+    NodeId node{.host = "10.0.0.1", .port = 9202, .node_name = "login-1"};
+    router.register_service(ServiceInstance{.node = node, .service_name = "login"});
     router.deregister_service("login", node);
 
     auto discovered = router.discover("login");
@@ -62,8 +62,8 @@ TEST(ClusterRouterTest, DeregisterRemovesNode) {
 
 TEST(ClusterRouterTest, UnhealthyNodesExcluded) {
     ClusterRouter router;
-    NodeId n1{.host="10.0.0.1", .port=9302, .node_name="room-1"};
-    router.register_service(ServiceInstance{.node=n1, .service_name="room"});
+    NodeId n1{.host = "10.0.0.1", .port = 9302, .node_name = "room-1"};
+    router.register_service(ServiceInstance{.node = n1, .service_name = "room"});
 
     router.mark_unhealthy("room", n1);
     auto d = router.discover("room");
@@ -72,8 +72,8 @@ TEST(ClusterRouterTest, UnhealthyNodesExcluded) {
 
 TEST(ClusterRouterTest, DrainThenUnhealthy) {
     ClusterRouter router;
-    NodeId node{.host="10.0.0.1", .port=9202, .node_name="login-1"};
-    router.register_service(ServiceInstance{.node=node, .service_name="login"});
+    NodeId node{.host = "10.0.0.1", .port = 9202, .node_name = "login-1"};
+    router.register_service(ServiceInstance{.node = node, .service_name = "login"});
 
     router.start_drain("login", node);
     // During drain, node is NOT discoverable (don't route new requests)
@@ -83,31 +83,31 @@ TEST(ClusterRouterTest, DrainThenUnhealthy) {
 
 TEST(ClusterRouterTest, ServiceDiscoveryAcrossMultipleServices) {
     ClusterRouter router;
-    router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.1", .node_name="gw-1"}, .service_name="gateway"});
-    router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.2", .node_name="login-1"}, .service_name="login"});
-    router.register_service(ServiceInstance{
-        .node = {.host="10.0.0.3", .node_name="room-1"}, .service_name="room"});
+    router.register_service(ServiceInstance{.node = {.host = "10.0.0.1", .node_name = "gw-1"},
+                                            .service_name = "gateway"});
+    router.register_service(ServiceInstance{.node = {.host = "10.0.0.2", .node_name = "login-1"},
+                                            .service_name = "login"});
+    router.register_service(ServiceInstance{.node = {.host = "10.0.0.3", .node_name = "room-1"},
+                                            .service_name = "room"});
 
     EXPECT_EQ(router.total_services(), 3U);
     EXPECT_TRUE(router.discover("gateway").has_value());
     EXPECT_TRUE(router.discover("login").has_value());
     EXPECT_TRUE(router.discover("room").has_value());
-    EXPECT_FALSE(router.discover("battle").has_value());  // not registered
+    EXPECT_FALSE(router.discover("battle").has_value()); // not registered
 }
 
 TEST(ClusterRouterTest, HealthCheckFlipsUnhealthyNodes) {
     ClusterRouter router;
-    router.set_health_check([](const NodeId&) { return true; });  // all healthy
+    router.set_health_check([](const NodeId&) { return true; }); // all healthy
 
-    NodeId node{.host="10.0.0.1", .node_name="test-1"};
-    router.register_service(ServiceInstance{.node=node, .service_name="login"});
+    NodeId node{.host = "10.0.0.1", .node_name = "test-1"};
+    router.register_service(ServiceInstance{.node = node, .service_name = "login"});
     router.mark_unhealthy("login", node);
 
     // Run health checks — should recover
-    router.run_health_checks();  // success #1
-    router.run_health_checks();  // success #2 → should flip to healthy
+    router.run_health_checks(); // success #1
+    router.run_health_checks(); // success #2 → should flip to healthy
 
     auto d = router.discover("login");
     EXPECT_TRUE(d.has_value()) << "Should recover after enough health checks";

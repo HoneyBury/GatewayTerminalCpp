@@ -24,31 +24,20 @@ namespace v2::test {
 // ============================================================================
 
 class LatencyInjector {
-public:
+  public:
     using Callback = std::function<void()>;
 
     /// Construct with a fixed delay.
     LatencyInjector(Callback callback, std::chrono::milliseconds delay)
-        : callback_(std::move(callback))
-        , use_fixed_(true)
-        , fixed_delay_(delay)
-        , min_delay_(delay)
-        , max_delay_(delay)
-        , rng_(std::random_device{}())
-        , delay_dist_(0, 0) {}
+        : callback_(std::move(callback)), use_fixed_(true), fixed_delay_(delay), min_delay_(delay),
+          max_delay_(delay), rng_(std::random_device{}()), delay_dist_(0, 0) {}
 
     /// Construct with a uniform random delay in [min_delay, max_delay].
-    LatencyInjector(Callback callback,
-                    std::chrono::milliseconds min_delay,
+    LatencyInjector(Callback callback, std::chrono::milliseconds min_delay,
                     std::chrono::milliseconds max_delay)
-        : callback_(std::move(callback))
-        , use_fixed_(false)
-        , fixed_delay_(min_delay)
-        , min_delay_(min_delay)
-        , max_delay_(max_delay)
-        , rng_(std::random_device{}())
-        , delay_dist_(static_cast<int>(min_delay.count()),
-                       static_cast<int>(max_delay.count())) {}
+        : callback_(std::move(callback)), use_fixed_(false), fixed_delay_(min_delay),
+          min_delay_(min_delay), max_delay_(max_delay), rng_(std::random_device{}()),
+          delay_dist_(static_cast<int>(min_delay.count()), static_cast<int>(max_delay.count())) {}
 
     /// Invoke the callback after applying the configured delay.
     void operator()() {
@@ -68,19 +57,17 @@ public:
     }
 
     /// Configure a uniform random delay range.
-    void set_delay_range(std::chrono::milliseconds min_delay,
-                         std::chrono::milliseconds max_delay) {
+    void set_delay_range(std::chrono::milliseconds min_delay, std::chrono::milliseconds max_delay) {
         std::lock_guard<std::mutex> lock(mutex_);
         use_fixed_ = false;
         fixed_delay_ = min_delay;
         min_delay_ = min_delay;
         max_delay_ = max_delay;
-        delay_dist_ = std::uniform_int_distribution<int>(
-            static_cast<int>(min_delay.count()),
-            static_cast<int>(max_delay.count()));
+        delay_dist_ = std::uniform_int_distribution<int>(static_cast<int>(min_delay.count()),
+                                                         static_cast<int>(max_delay.count()));
     }
 
-private:
+  private:
     std::chrono::milliseconds compute_delay() {
         std::lock_guard<std::mutex> lock(mutex_);
         if (use_fixed_) {
@@ -108,12 +95,10 @@ private:
 // ============================================================================
 
 class FailureInjector {
-public:
+  public:
     /// Construct with an initial failure rate.
     explicit FailureInjector(double rate = 0.0)
-        : rate_(rate)
-        , rng_(std::random_device{}())
-        , dist_(0.0, 1.0) {}
+        : rate_(rate), rng_(std::random_device{}()), dist_(0.0, 1.0) {}
 
     /// Return true if the operation should fail based on the configured rate.
     bool should_fail() {
@@ -133,7 +118,7 @@ public:
         return rate_;
     }
 
-private:
+  private:
     double rate_;
     std::mt19937 rng_;
     std::uniform_real_distribution<double> dist_;
@@ -152,13 +137,12 @@ private:
 // ============================================================================
 
 class NetworkPartitionSimulator {
-public:
+  public:
     /// Construct the simulator with relay parameters.
     /// @param listen_port  Local port to listen on (0 = OS-assigned).
     /// @param target_host  Upstream host to relay to.
     /// @param target_port  Upstream port to relay to.
-    NetworkPartitionSimulator(uint16_t listen_port,
-                              const std::string& target_host,
+    NetworkPartitionSimulator(uint16_t listen_port, const std::string& target_host,
                               uint16_t target_port);
 
     ~NetworkPartitionSimulator();
@@ -187,9 +171,9 @@ public:
     NetworkPartitionSimulator(NetworkPartitionSimulator&&) = delete;
     NetworkPartitionSimulator& operator=(NetworkPartitionSimulator&&) = delete;
 
-private:
+  private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v2::test
+} // namespace v2::test

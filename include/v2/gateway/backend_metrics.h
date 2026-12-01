@@ -12,21 +12,9 @@
 namespace v2::gateway {
 
 inline constexpr std::array<std::uint64_t, 15> kBackendLatencyBucketUpperBoundsUs{
-    1'000,
-    2'000,
-    5'000,
-    10'000,
-    20'000,
-    50'000,
-    100'000,
-    200'000,
-    500'000,
-    1'000'000,
-    2'000'000,
-    5'000'000,
-    10'000'000,
-    30'000'000,
-    std::numeric_limits<std::uint64_t>::max(),
+    1'000,     2'000,     5'000,      10'000,     20'000,
+    50'000,    100'000,   200'000,    500'000,    1'000'000,
+    2'000'000, 5'000'000, 10'000'000, 30'000'000, std::numeric_limits<std::uint64_t>::max(),
 };
 
 struct BackendMetricsSnapshot {
@@ -46,9 +34,8 @@ struct BackendMetricsSnapshot {
     std::array<std::uint64_t, kBackendLatencyBucketUpperBoundsUs.size()> latency_bucket_counts{};
 };
 
-inline std::uint64_t backend_latency_percentile_us(
-    const BackendMetricsSnapshot& snapshot,
-    double percentile) {
+inline std::uint64_t backend_latency_percentile_us(const BackendMetricsSnapshot& snapshot,
+                                                   double percentile) {
     if (snapshot.latency_sample_count == 0) {
         return 0;
     }
@@ -73,7 +60,7 @@ inline std::uint64_t backend_latency_percentile_us(
 }
 
 class BackendMetrics {
-public:
+  public:
     void record_request(v2::service::ServiceId service) {
         std::scoped_lock lock(mutex_);
         counters_[service].total_requests++;
@@ -142,11 +129,11 @@ public:
         }
     }
 
-    [[nodiscard]] BackendMetricsSnapshot snapshot(
-        v2::service::ServiceId service) const {
+    [[nodiscard]] BackendMetricsSnapshot snapshot(v2::service::ServiceId service) const {
         std::scoped_lock lock(mutex_);
         auto it = counters_.find(service);
-        if (it != counters_.end()) return it->second;
+        if (it != counters_.end())
+            return it->second;
         return {};
     }
 
@@ -156,20 +143,26 @@ public:
         return counters_;
     }
 
-private:
+  private:
     mutable std::mutex mutex_;
     std::unordered_map<v2::service::ServiceId, BackendMetricsSnapshot> counters_;
 };
 
 inline const char* service_id_to_key(v2::service::ServiceId id) {
     switch (id) {
-        case v2::service::ServiceId::kLogin:       return "login";
-        case v2::service::ServiceId::kRoom:        return "room";
-        case v2::service::ServiceId::kBattle:      return "battle";
-        case v2::service::ServiceId::kMatchmaking: return "matchmaking";
-        case v2::service::ServiceId::kLeaderboard: return "leaderboard";
-        default: return "unknown";
+    case v2::service::ServiceId::kLogin:
+        return "login";
+    case v2::service::ServiceId::kRoom:
+        return "room";
+    case v2::service::ServiceId::kBattle:
+        return "battle";
+    case v2::service::ServiceId::kMatchmaking:
+        return "matchmaking";
+    case v2::service::ServiceId::kLeaderboard:
+        return "leaderboard";
+    default:
+        return "unknown";
     }
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

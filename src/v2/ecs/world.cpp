@@ -5,8 +5,8 @@
 
 namespace v2::ecs {
 
-Component* SimpleWorld::ComponentStore::insert(
-    ComponentEntityKey key, std::unique_ptr<Component> component) {
+Component* SimpleWorld::ComponentStore::insert(ComponentEntityKey key,
+                                               std::unique_ptr<Component> component) {
     const auto existing = index_by_entity.find(key);
     if (existing != index_by_entity.end()) {
         dense[existing->second].component = std::move(component);
@@ -158,18 +158,15 @@ void SimpleWorld::set_executor(std::unique_ptr<SystemExecutor> executor) {
     systems_.clear();
 }
 
-Component* SimpleWorld::add_component_erased(EntityHandle entity,
-                                             ComponentTypeId type_id,
+Component* SimpleWorld::add_component_erased(EntityHandle entity, ComponentTypeId type_id,
                                              std::unique_ptr<Component> component) {
     if (!exists(entity) || component == nullptr) {
         return nullptr;
     }
-    return component_stores_[type_id].insert(
-        component_entity_key(entity), std::move(component));
+    return component_stores_[type_id].insert(component_entity_key(entity), std::move(component));
 }
 
-Component* SimpleWorld::get_component_erased(EntityHandle entity,
-                                             ComponentTypeId type_id) {
+Component* SimpleWorld::get_component_erased(EntityHandle entity, ComponentTypeId type_id) {
     if (!exists(entity)) {
         return nullptr;
     }
@@ -201,4 +198,4 @@ const SimpleWorld::ComponentStore* SimpleWorld::find_store(ComponentTypeId type_
     return it == component_stores_.end() ? nullptr : &it->second;
 }
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

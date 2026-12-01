@@ -1,8 +1,8 @@
 // v3.0.0 Phase 12: Proto schema validation tests.
 // Validates that the .proto definitions are complete and consistent.
 
-#include <gtest/gtest.h>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <string>
 #include <vector>
 
@@ -20,9 +20,9 @@ std::string proto_path(const std::string& rel) {
 
 std::string read_file(const std::string& path) {
     std::ifstream f(path);
-    if (!f.is_open()) return {};
-    std::string content((std::istreambuf_iterator<char>(f)),
-                         std::istreambuf_iterator<char>());
+    if (!f.is_open())
+        return {};
+    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     return content;
 }
 
@@ -34,18 +34,14 @@ bool proto_has_field(const std::string& content, const std::string& field_name) 
     return content.find(field_name + " =") != std::string::npos;
 }
 
-}  // namespace
+} // namespace
 
 // ─── Proto file existence ────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, AllProtoFilesExist) {
     std::vector<std::string> files = {
-        "proto/v3/common.proto",
-        "proto/v3/login.proto",
-        "proto/v3/room.proto",
-        "proto/v3/battle.proto",
-        "proto/v3/match.proto",
-        "proto/v3/leaderboard.proto",
+        "proto/v3/common.proto", "proto/v3/login.proto", "proto/v3/room.proto",
+        "proto/v3/battle.proto", "proto/v3/match.proto", "proto/v3/leaderboard.proto",
     };
     for (const auto& f : files) {
         auto content = read_file(proto_path(f));
@@ -165,9 +161,8 @@ TEST(ProtoSchemaTest, LeaderboardProtoHasAllMessages) {
 
 TEST(ProtoSchemaTest, AllProtosUseProto3) {
     std::vector<std::string> files = {
-        "proto/v3/common.proto", "proto/v3/login.proto",
-        "proto/v3/room.proto", "proto/v3/battle.proto",
-        "proto/v3/match.proto", "proto/v3/leaderboard.proto",
+        "proto/v3/common.proto", "proto/v3/login.proto", "proto/v3/room.proto",
+        "proto/v3/battle.proto", "proto/v3/match.proto", "proto/v3/leaderboard.proto",
     };
     for (const auto& f : files) {
         auto c = read_file(proto_path(f));
@@ -188,9 +183,7 @@ TEST(ProtoSchemaTest, EnvelopeCodecRoundTripsMatchPayload) {
     meta.span_id = 5678;
 
     const auto encoded = v3::proto::encode_envelope(
-        meta,
-        v3::proto::EnvelopeDomain::kMatch,
-        v3::proto::EnvelopeMessageKind::kMatchJoinRequest,
+        meta, v3::proto::EnvelopeDomain::kMatch, v3::proto::EnvelopeMessageKind::kMatchJoinRequest,
         {{"user_id", "alice"}, {"mmr", 1000}, {"mode", "1v1"}});
 
     const auto decoded = v3::proto::decode_envelope(encoded);
@@ -213,20 +206,16 @@ TEST(ProtoSchemaTest, EnvelopeCodecSupportsLoginRoomAndBattleKinds) {
     meta.source_service = "gateway";
 
     const auto login = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kLoginRequest,
+        meta, v3::proto::EnvelopeMessageKind::kLoginRequest,
         {{"user_id", "alice"}, {"token", "t1"}, {"display_name", "Alice"}});
     const auto register_account = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kRegisterAccountRequest,
+        meta, v3::proto::EnvelopeMessageKind::kRegisterAccountRequest,
         {{"user_id", "alice"}, {"credential", "secret"}, {"display_name", "Alice"}});
-    const auto room = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kRoomCreateRequest,
-        {{"user_id", "alice"}, {"room_id", "room_01"}});
+    const auto room =
+        v3::proto::encode_typed_envelope(meta, v3::proto::EnvelopeMessageKind::kRoomCreateRequest,
+                                         {{"user_id", "alice"}, {"room_id", "room_01"}});
     const auto battle = v3::proto::encode_typed_envelope(
-        meta,
-        v3::proto::EnvelopeMessageKind::kBattleInputRequest,
+        meta, v3::proto::EnvelopeMessageKind::kBattleInputRequest,
         {{"user_id", "alice"}, {"input_data", "move:1,2"}, {"submitted_frame", 1}});
 
     auto login_decoded = v3::proto::decode_typed_envelope(login);
@@ -322,26 +311,18 @@ TEST(ProtoSchemaTest, MaybeWrapTypedResponsePreservesLegacyRawJsonCompatibility)
     const nlohmann::json payload{{"status", "ok"}};
 
     const auto legacy = v3::proto::maybe_wrap_typed_response(
-        std::nullopt,
-        v3::proto::EnvelopeMessageKind::kLoginResponse,
-        payload);
+        std::nullopt, v3::proto::EnvelopeMessageKind::kLoginResponse, payload);
     EXPECT_EQ(nlohmann::json::parse(legacy).value("status", ""), "ok");
 
     v3::proto::EnvelopeMeta meta;
     meta.correlation_id = 22;
     meta.trace_id = 33;
-    const auto request = v3::proto::decode_typed_envelope(
-        v3::proto::encode_typed_envelope(
-            meta,
-            v3::proto::EnvelopeMessageKind::kLoginRequest,
-            {{"user_id", "alice"}}));
+    const auto request = v3::proto::decode_typed_envelope(v3::proto::encode_typed_envelope(
+        meta, v3::proto::EnvelopeMessageKind::kLoginRequest, {{"user_id", "alice"}}));
     ASSERT_TRUE(request.has_value());
 
     const auto wrapped = v3::proto::maybe_wrap_typed_response(
-        request,
-        v3::proto::EnvelopeMessageKind::kLoginResponse,
-        payload,
-        1001);
+        request, v3::proto::EnvelopeMessageKind::kLoginResponse, payload, 1001);
     const auto decoded = v3::proto::decode_typed_envelope(wrapped);
     ASSERT_TRUE(decoded.has_value());
     EXPECT_EQ(decoded->meta.correlation_id, 22U);

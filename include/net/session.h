@@ -28,7 +28,7 @@ struct SessionOptions {
 };
 
 class Session : public std::enable_shared_from_this<Session> {
-public:
+  public:
     struct PacketMessage {
         std::uint16_t message_id = 0;
         std::uint32_t request_id = 0;
@@ -38,8 +38,7 @@ public:
         std::string body;
     };
 
-    using PacketHandler =
-        std::function<void(const std::shared_ptr<Session>&, PacketMessage)>;
+    using PacketHandler = std::function<void(const std::shared_ptr<Session>&, PacketMessage)>;
     using CloseHandler = std::function<void(const std::shared_ptr<Session>&, const error_code&)>;
     using PacketObserver =
         std::function<void(const std::shared_ptr<Session>&, const PacketMessage&)>;
@@ -47,19 +46,19 @@ public:
     explicit Session(tcp::socket socket, SessionOptions options = {});
 
     void start();
-    void send(std::uint16_t message_id,
-              std::uint32_t request_id,
-              std::int32_t error_code,
-              std::string body,
-              std::uint8_t flags = 0,
-              bool high_priority = false);
+    void send(std::uint16_t message_id, std::uint32_t request_id, std::int32_t error_code,
+              std::string body, std::uint8_t flags = 0, bool high_priority = false);
     void send_batch(std::vector<PacketMessage> messages);
     void stop();
 
     [[nodiscard]] std::size_t pending_write_bytes() const;
     [[nodiscard]] std::size_t pending_write_count() const;
-    [[nodiscard]] std::size_t backpressure_activate_count() const { return backpressure_activate_count_; }
-    [[nodiscard]] bool backpressure_active() const { return backpressure_active_; }
+    [[nodiscard]] std::size_t backpressure_activate_count() const {
+        return backpressure_activate_count_;
+    }
+    [[nodiscard]] bool backpressure_active() const {
+        return backpressure_active_;
+    }
 
     void set_packet_handler(PacketHandler handler);
     void set_close_handler(CloseHandler handler);
@@ -69,7 +68,7 @@ public:
     std::string remote_endpoint() const;
     tcp::socket& socket();
 
-private:
+  private:
     enum class ReadPhase : std::uint8_t {
         kIdle,
         kHeader,
@@ -115,4 +114,4 @@ private:
     SessionOptions options_;
 };
 
-}  // namespace net
+} // namespace net

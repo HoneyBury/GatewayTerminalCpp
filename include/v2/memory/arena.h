@@ -5,7 +5,7 @@
 namespace v2::memory {
 
 class BumpArena {
-public:
+  public:
     explicit BumpArena(std::size_t capacity_bytes = 64 * 1024 * 1024);
     ~BumpArena();
 
@@ -20,9 +20,11 @@ public:
     [[nodiscard]] std::size_t remaining() const noexcept;
     [[nodiscard]] std::size_t allocated() const noexcept;
     [[nodiscard]] std::size_t capacity() const noexcept;
-    [[nodiscard]] std::size_t exhausted_count() const noexcept { return exhausted_count_; }
+    [[nodiscard]] std::size_t exhausted_count() const noexcept {
+        return exhausted_count_;
+    }
 
-private:
+  private:
     unsigned char* base_ = nullptr;
     unsigned char* current_ = nullptr;
     unsigned char* end_ = nullptr;
@@ -30,4 +32,4 @@ private:
     std::size_t exhausted_count_ = 0;
 };
 
-}  // namespace v2::memory
+} // namespace v2::memory

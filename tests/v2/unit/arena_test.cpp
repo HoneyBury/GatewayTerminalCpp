@@ -44,7 +44,7 @@ TEST(V2ArenaTest, ResetReusesMemory) {
 
     void* p2 = arena.alloc(128);
     EXPECT_NE(p2, nullptr);
-    EXPECT_EQ(p1, p2);  // Reset returns to start — same pointer
+    EXPECT_EQ(p1, p2); // Reset returns to start — same pointer
 }
 
 TEST(V2ArenaTest, AllocReturnsAlignedPointer) {
@@ -60,9 +60,9 @@ TEST(V2ArenaTest, AllocReturnsAlignedPointer) {
 
 TEST(V2ArenaTest, OomReturnsNull) {
     BumpArena arena(64);
-    void* p = arena.alloc(128);  // Request more than capacity
+    void* p = arena.alloc(128); // Request more than capacity
     EXPECT_EQ(p, nullptr);
-    EXPECT_EQ(arena.allocated(), 0U);  // Nothing allocated
+    EXPECT_EQ(arena.allocated(), 0U); // Nothing allocated
 }
 
 TEST(V2ArenaTest, RemainingDecreasesWithAlloc) {

@@ -5,11 +5,8 @@
 namespace v2::memory {
 
 BumpArena::BumpArena(std::size_t capacity_bytes)
-    : base_(new unsigned char[capacity_bytes])
-    , current_(base_)
-    , end_(base_ + capacity_bytes)
-    , owns_buffer_(true) {
-}
+    : base_(new unsigned char[capacity_bytes]), current_(base_), end_(base_ + capacity_bytes),
+      owns_buffer_(true) {}
 
 BumpArena::~BumpArena() {
     if (owns_buffer_) {
@@ -53,4 +50,4 @@ std::size_t BumpArena::capacity() const noexcept {
     return static_cast<std::size_t>(end_ - base_);
 }
 
-}  // namespace v2::memory
+} // namespace v2::memory

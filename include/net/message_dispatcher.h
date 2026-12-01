@@ -29,7 +29,7 @@ struct DispatchContext {
 };
 
 class MessageDispatcher {
-public:
+  public:
     using Handler = std::function<void(const DispatchContext&)>;
     using Middleware = std::function<bool(const DispatchContext&)>;
 
@@ -38,7 +38,8 @@ public:
 
     // Register a dedicated thread pool for a message ID range [min, max].
     // Handlers in this range are dispatched to the dedicated pool instead of the default.
-    void set_thread_pool(std::uint16_t min_id, std::uint16_t max_id, boost::asio::thread_pool& pool) {
+    void set_thread_pool(std::uint16_t min_id, std::uint16_t max_id,
+                         boost::asio::thread_pool& pool) {
         std::unique_lock lock(mutex_);
         pool_ranges_.push_back({min_id, max_id, &pool});
     }
@@ -90,13 +91,9 @@ public:
         return middlewares_.size();
     }
 
-    bool dispatch(const std::shared_ptr<Session>& session,
-                  std::uint16_t message_id,
-                  std::uint32_t request_id,
-                  std::int32_t error_code,
-                  std::string body,
-                  std::uint64_t trace_id = 0,
-                  std::uint8_t flags = 0) const {
+    bool dispatch(const std::shared_ptr<Session>& session, std::uint16_t message_id,
+                  std::uint32_t request_id, std::int32_t error_code, std::string body,
+                  std::uint64_t trace_id = 0, std::uint8_t flags = 0) const {
         Handler handler;
         std::vector<MiddlewareEntry> inbound_middlewares;
         std::vector<MiddlewareEntry> post_pool_middlewares;
@@ -105,8 +102,7 @@ public:
             const auto it = handlers_.find(message_id);
             if (it == handlers_.end()) {
                 if (session) {
-                    LOG_WARN("No handler for message id {} from {}",
-                             message_id,
+                    LOG_WARN("No handler for message id {} from {}", message_id,
                              session->remote_endpoint());
                 } else {
                     LOG_WARN("No handler for message id {}", message_id);
@@ -147,36 +143,30 @@ public:
             for (const auto& middleware_entry : inbound_middlewares) {
                 if (!middleware_entry.middleware(context)) {
                     LOG_DEBUG("Message {} blocked by ingress middleware {} [trace={}]",
-                              context.message_id,
-                              middleware_entry.name,
-                              context.trace_id);
+                              context.message_id, middleware_entry.name, context.trace_id);
                     return true;
                 }
             }
         }
 
-        boost::asio::post(*target_pool, [context = std::move(context),
-                                           handler = std::move(handler),
-                                           middlewares = std::move(post_pool_middlewares)]() mutable {
+        boost::asio::post(*target_pool, [context = std::move(context), handler = std::move(handler),
+                                         middlewares = std::move(post_pool_middlewares)]() mutable {
             for (const auto& middleware_entry : middlewares) {
                 if (!middleware_entry.middleware(context)) {
-                    LOG_DEBUG("Message {} blocked by middleware {} [trace={}]",
-                              context.message_id,
-                              middleware_entry.name,
-                              context.trace_id);
+                    LOG_DEBUG("Message {} blocked by middleware {} [trace={}]", context.message_id,
+                              middleware_entry.name, context.trace_id);
                     return;
                 }
             }
 
-            LOG_DEBUG("Dispatch message {} on business thread [trace={}]",
-                      context.message_id,
+            LOG_DEBUG("Dispatch message {} on business thread [trace={}]", context.message_id,
                       context.trace_id);
             handler(context);
         });
         return true;
     }
 
-private:
+  private:
     struct MiddlewareEntry {
         std::string name;
         Middleware middleware;
@@ -196,4 +186,4 @@ private:
     std::vector<PoolRange> pool_ranges_;
 };
 
-}  // namespace net
+} // namespace net

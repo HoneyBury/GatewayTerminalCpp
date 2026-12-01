@@ -6,11 +6,13 @@ TEST(V2BattleWireParserTest, ParsesAndValidatesBattleWireBodies) {
     const auto started = v2::gateway::parse_battle_wire_body(
         "battle_started:room_id=room_alpha:battle_id=battle_0001");
     ASSERT_TRUE(started.has_value());
-    EXPECT_EQ(v2::gateway::battle_wire_body_kind(*started), v2::gateway::BattleWireBodyKind::kStarted);
+    EXPECT_EQ(v2::gateway::battle_wire_body_kind(*started),
+              v2::gateway::BattleWireBodyKind::kStarted);
     EXPECT_TRUE(v2::gateway::validate_battle_wire_body(*started));
 
-    const auto frame = v2::gateway::parse_battle_wire_body(
-        "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001:frame=2:trigger=input:owner:2");
+    const auto frame =
+        v2::gateway::parse_battle_wire_body("battle_state:kind=frame:room_id=room_alpha:battle_id="
+                                            "battle_0001:frame=2:trigger=input:owner:2");
     ASSERT_TRUE(frame.has_value());
     EXPECT_EQ(v2::gateway::battle_wire_body_kind(*frame), v2::gateway::BattleWireBodyKind::kState);
     EXPECT_TRUE(v2::gateway::validate_battle_wire_body(*frame));
@@ -29,12 +31,13 @@ TEST(V2BattleWireParserTest, ParsesAndValidatesBattleWireBodies) {
 }
 
 TEST(V2BattleWireParserTest, RejectsInvalidBattleWireBodies) {
-    const auto broken_state =
-        v2::gateway::parse_battle_wire_body("battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001");
+    const auto broken_state = v2::gateway::parse_battle_wire_body(
+        "battle_state:kind=frame:room_id=room_alpha:battle_id=battle_0001");
     ASSERT_TRUE(broken_state.has_value());
     EXPECT_FALSE(v2::gateway::validate_battle_wire_body(*broken_state));
 
-    const auto broken_input = v2::gateway::parse_battle_wire_body("battle_input:user_id=:seq=0:input=");
+    const auto broken_input =
+        v2::gateway::parse_battle_wire_body("battle_input:user_id=:seq=0:input=");
     ASSERT_TRUE(broken_input.has_value());
     EXPECT_FALSE(v2::gateway::validate_battle_wire_body(*broken_input));
 }

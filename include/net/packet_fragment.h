@@ -12,13 +12,13 @@
 namespace net::packet {
 
 constexpr std::size_t kFragmentThreshold = 8192;   // fragment packets > 8KB
-constexpr std::size_t kFragmentPayloadSize = 4096;  // each fragment carries 4KB
+constexpr std::size_t kFragmentPayloadSize = 4096; // each fragment carries 4KB
 
 // Fragment flags stored in the flags byte upper nibble
 namespace fragment_flags {
-constexpr std::uint8_t kFragment = 0x10;   // This packet is a fragment
-constexpr std::uint8_t kLastFragment = 0x20;  // Last fragment in sequence
-}  // namespace fragment_flags
+constexpr std::uint8_t kFragment = 0x10;     // This packet is a fragment
+constexpr std::uint8_t kLastFragment = 0x20; // Last fragment in sequence
+} // namespace fragment_flags
 
 struct FragmentAssembly {
     std::uint16_t message_id = 0;
@@ -30,7 +30,7 @@ struct FragmentAssembly {
 };
 
 class FragmentAssembler {
-public:
+  public:
     std::optional<DecodedPacket> feed(const DecodedPacket& fragment) {
         if (!(fragment.flags & fragment_flags::kFragment)) {
             // Not a fragment — pass through
@@ -38,8 +38,9 @@ public:
         }
 
         const bool is_last = (fragment.flags & fragment_flags::kLastFragment) != 0;
-        const auto total_count = (fragment.flags >> 4) & 0x07;  // fragment count in upper nibble bits
-        const auto frag_index = fragment.flags & 0x03;            // fragment index in lower bits
+        const auto total_count =
+            (fragment.flags >> 4) & 0x07;              // fragment count in upper nibble bits
+        const auto frag_index = fragment.flags & 0x03; // fragment index in lower bits
 
         auto& assembly = assemblies_[fragment.request_id];
         if (frag_index == 0) {
@@ -69,14 +70,13 @@ public:
         return std::nullopt;
     }
 
-private:
+  private:
     std::unordered_map<std::uint32_t, FragmentAssembly> assemblies_;
 };
 
 inline std::vector<DecodedPacket> fragment_packet(std::uint16_t message_id,
-                                                    std::uint32_t request_id,
-                                                    std::int32_t error_code,
-                                                    std::string_view body) {
+                                                  std::uint32_t request_id, std::int32_t error_code,
+                                                  std::string_view body) {
     if (body.size() <= kFragmentThreshold) {
         return {DecodedPacket{0, message_id, request_id, 0, error_code, 0, std::string(body)}};
     }
@@ -89,14 +89,20 @@ inline std::vector<DecodedPacket> fragment_packet(std::uint16_t message_id,
         const auto offset = static_cast<std::size_t>(i) * kFragmentPayloadSize;
         const auto len = std::min(kFragmentPayloadSize, body.size() - offset);
         std::uint8_t flags = fragment_flags::kFragment | (total_fragments << 4) | (i & 0x03);
-        if (i == total_fragments - 1) flags |= fragment_flags::kLastFragment;
+        if (i == total_fragments - 1)
+            flags |= fragment_flags::kLastFragment;
 
         fragments.push_back(DecodedPacket{
-            0, message_id, request_id, 0, error_code, flags,
+            0,
+            message_id,
+            request_id,
+            0,
+            error_code,
+            flags,
             std::string(body.substr(offset, len)),
         });
     }
     return fragments;
 }
 
-}  // namespace net::packet
+} // namespace net::packet

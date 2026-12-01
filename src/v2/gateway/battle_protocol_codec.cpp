@@ -10,9 +10,8 @@ namespace v2::gateway {
 
 namespace {
 
-std::optional<std::map<std::string, std::string, std::less<>>> parse_key_value_segments(
-    std::string_view body,
-    std::string_view prefix) {
+std::optional<std::map<std::string, std::string, std::less<>>>
+parse_key_value_segments(std::string_view body, std::string_view prefix) {
     if (!body.starts_with(prefix)) {
         return std::nullopt;
     }
@@ -23,11 +22,13 @@ std::optional<std::map<std::string, std::string, std::less<>>> parse_key_value_s
         const auto next_delimiter = rest.find(':');
         const auto segment = rest.substr(0, next_delimiter);
         const auto separator = segment.find('=');
-        if (separator == std::string_view::npos || separator == 0 || separator + 1 >= segment.size()) {
+        if (separator == std::string_view::npos || separator == 0 ||
+            separator + 1 >= segment.size()) {
             return std::nullopt;
         }
 
-        fields.emplace(std::string(segment.substr(0, separator)), std::string(segment.substr(separator + 1)));
+        fields.emplace(std::string(segment.substr(0, separator)),
+                       std::string(segment.substr(separator + 1)));
         if (next_delimiter == std::string_view::npos) {
             break;
         }
@@ -56,7 +57,7 @@ std::optional<std::uint32_t> parse_u32(std::string_view value) {
     return static_cast<std::uint32_t>(*parsed);
 }
 
-}  // namespace
+} // namespace
 
 std::optional<v2::battle::BattleFinishReason> parse_battle_finish_request(std::string_view body) {
     constexpr std::string_view prefix = "finish:";
@@ -108,7 +109,8 @@ std::optional<ParsedBattleStateBody> parse_battle_state_body(std::string_view bo
     const auto kind_pos = rest.find("kind=");
     const auto room_pos = rest.find(":room_id=");
     const auto battle_pos = rest.find(":battle_id=");
-    if (kind_pos != 0 || room_pos == std::string_view::npos || battle_pos == std::string_view::npos) {
+    if (kind_pos != 0 || room_pos == std::string_view::npos ||
+        battle_pos == std::string_view::npos) {
         return std::nullopt;
     }
     parsed.kind = std::string(rest.substr(5, room_pos - 5));
@@ -128,16 +130,18 @@ std::optional<ParsedBattleStateBody> parse_battle_state_body(std::string_view bo
     auto extra = tail.substr(next_field + 1);
     if (extra.starts_with("frame=")) {
         const auto trigger_pos = extra.find(":trigger=");
-        const auto frame_value = trigger_pos == std::string_view::npos
-                                     ? extra.substr(std::string_view("frame=").size())
-                                     : extra.substr(std::string_view("frame=").size(),
-                                                    trigger_pos - std::string_view("frame=").size());
+        const auto frame_value =
+            trigger_pos == std::string_view::npos
+                ? extra.substr(std::string_view("frame=").size())
+                : extra.substr(std::string_view("frame=").size(),
+                               trigger_pos - std::string_view("frame=").size());
         parsed.frame = parse_u32(frame_value);
         if (!parsed.frame) {
             return std::nullopt;
         }
         if (trigger_pos != std::string_view::npos) {
-            parsed.trigger = std::string(extra.substr(trigger_pos + std::string_view(":trigger=").size()));
+            parsed.trigger =
+                std::string(extra.substr(trigger_pos + std::string_view(":trigger=").size()));
         }
         return parsed;
     }
@@ -150,7 +154,8 @@ std::optional<ParsedBattleStateBody> parse_battle_state_body(std::string_view bo
                                                      user_pos - std::string_view("reason=").size());
         parsed.reason = std::string(reason_value);
         if (user_pos != std::string_view::npos) {
-            parsed.user_id = std::string(extra.substr(user_pos + std::string_view(":user_id=").size()));
+            parsed.user_id =
+                std::string(extra.substr(user_pos + std::string_view(":user_id=").size()));
         }
         return parsed;
     }
@@ -158,7 +163,8 @@ std::optional<ParsedBattleStateBody> parse_battle_state_body(std::string_view bo
     return parsed;
 }
 
-std::optional<ParsedBattleInputResponseBody> parse_battle_input_response_body(std::string_view body) {
+std::optional<ParsedBattleInputResponseBody>
+parse_battle_input_response_body(std::string_view body) {
     const auto fields = parse_key_value_segments(body, "input_seq:");
     if (!fields) {
         return std::nullopt;
@@ -191,8 +197,9 @@ std::optional<ParsedBattleInputPushBody> parse_battle_input_push_body(std::strin
     }
 
     const auto user_id = rest.substr(0, seq_marker);
-    const auto seq_text = rest.substr(seq_marker + std::string_view(":seq=").size(),
-                                      input_marker - (seq_marker + std::string_view(":seq=").size()));
+    const auto seq_text =
+        rest.substr(seq_marker + std::string_view(":seq=").size(),
+                    input_marker - (seq_marker + std::string_view(":seq=").size()));
     const auto seq = parse_u64(seq_text);
     if (!seq) {
         return std::nullopt;
@@ -218,8 +225,7 @@ std::string format_battle_input_response_body(std::uint64_t input_seq) {
     return fmt::format("input_seq:seq={}", input_seq);
 }
 
-std::string format_battle_input_push_body(std::string_view user_id,
-                                          std::uint64_t input_seq,
+std::string format_battle_input_push_body(std::string_view user_id, std::uint64_t input_seq,
                                           std::string_view input_data) {
     return fmt::format("battle_input:user_id={}:seq={}:input={}", user_id, input_seq, input_data);
 }
@@ -230,26 +236,20 @@ std::string format_battle_end_accepted_body(v2::battle::BattleFinishReason reaso
 
 std::string format_battle_frame_body(const v2::battle::BattleFrameAdvancedMsg& frame) {
     return fmt::format("battle_state:kind=frame:room_id={}:battle_id={}:frame={}:trigger={}",
-                       frame.room_id,
-                       frame.battle_id,
-                       frame.frame_number,
-                       frame.trigger);
+                       frame.room_id, frame.battle_id, frame.frame_number, frame.trigger);
 }
 
-std::string format_battle_settlement_body(const v2::battle::BattleSettlementPreparedMsg& settlement) {
+std::string
+format_battle_settlement_body(const v2::battle::BattleSettlementPreparedMsg& settlement) {
     return fmt::format("battle_state:kind=settlement:room_id={}:battle_id={}:reason={}:user_id={}",
-                       settlement.room_id,
-                       settlement.battle_id,
-                       v2::battle::to_string(settlement.reason),
-                       settlement.triggering_user_id);
+                       settlement.room_id, settlement.battle_id,
+                       v2::battle::to_string(settlement.reason), settlement.triggering_user_id);
 }
 
 std::string format_battle_finished_body(const v2::battle::BattleFinishedMsg& finished) {
     return fmt::format("battle_state:kind=finished:room_id={}:battle_id={}:reason={}:user_id={}",
-                       finished.room_id,
-                       finished.battle_id,
-                       v2::battle::to_string(finished.reason),
+                       finished.room_id, finished.battle_id, v2::battle::to_string(finished.reason),
                        finished.triggering_user_id);
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

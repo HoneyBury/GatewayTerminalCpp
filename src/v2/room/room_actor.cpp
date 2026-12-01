@@ -188,10 +188,11 @@ void RoomActor::handle_kick_member(const KickMemberMsg& message) {
         return;
     }
 
-    state_.members.erase(
-        std::remove_if(state_.members.begin(), state_.members.end(),
-                       [&](const RoomMemberState& m) { return m.user_id == message.target_user_id; }),
-        state_.members.end());
+    state_.members.erase(std::remove_if(state_.members.begin(), state_.members.end(),
+                                        [&](const RoomMemberState& m) {
+                                            return m.user_id == message.target_user_id;
+                                        }),
+                         state_.members.end());
 
     sink_.push(RoomKickAppliedMsg{
         .room_id = state_.room_id,
@@ -234,8 +235,7 @@ void RoomActor::reassign_owner_if_needed() {
 
 RoomMemberState* RoomActor::find_member(const std::string& user_id) noexcept {
     auto it = std::find_if(
-        state_.members.begin(),
-        state_.members.end(),
+        state_.members.begin(), state_.members.end(),
         [&user_id](const RoomMemberState& member) { return member.user_id == user_id; });
     if (it == state_.members.end()) {
         return nullptr;
@@ -244,10 +244,8 @@ RoomMemberState* RoomActor::find_member(const std::string& user_id) noexcept {
 }
 
 bool RoomActor::all_members_ready() const noexcept {
-    return std::all_of(
-        state_.members.begin(),
-        state_.members.end(),
-        [](const RoomMemberState& member) { return member.ready; });
+    return std::all_of(state_.members.begin(), state_.members.end(),
+                       [](const RoomMemberState& member) { return member.ready; });
 }
 
-}  // namespace v2::room
+} // namespace v2::room

@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-
 #include "v2/battle/runtime_components.h"
 #include "v2/battle/runtime_world.h"
 #include "v2/ecs/world.h"
@@ -11,9 +10,8 @@ TEST(V2BattleDeterminismTest, IdenticalInputsProduceIdenticalSnapshots) {
     auto w1 = v2::battle::create_battle_world("det_01", "r1", {"alice", "bob"}, 5);
     auto w2 = v2::battle::create_battle_world("det_01", "r1", {"alice", "bob"}, 5);
 
-    auto feed_input = [](v2::ecs::World& w, const std::string& user,
-                          const std::string& data, std::int64_t score,
-                          std::uint32_t frame) {
+    auto feed_input = [](v2::ecs::World& w, const std::string& user, const std::string& data,
+                         std::int64_t score, std::uint32_t frame) {
         (void)v2::battle::battle_world_process_input(w, user, data, score, frame);
     };
 
@@ -81,8 +79,7 @@ TEST(V2BattleDeterminismTest, MovementSystemAppliesMoveAuthoritatively) {
             pos.y = 0;
         });
 
-    auto input_result = v2::battle::battle_world_process_input(
-        *world, "alice", "move:42,77", 0, 1);
+    auto input_result = v2::battle::battle_world_process_input(*world, "alice", "move:42,77", 0, 1);
     EXPECT_TRUE(input_result.accepted);
 
     (void)v2::battle::battle_world_advance_frame(*world, 1, "input:alice");
@@ -122,7 +119,7 @@ TEST(V2BattleDeterminismTest, CombatSystemAppliesDamageInRange) {
 
     for (const auto& p : snapshot.participants) {
         if (p.user_id == "bob") {
-            EXPECT_EQ(p.hp, 90);  // 100 - 10 (default attack damage)
+            EXPECT_EQ(p.hp, 90); // 100 - 10 (default attack damage)
         }
     }
 }

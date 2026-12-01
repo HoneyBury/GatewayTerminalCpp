@@ -11,19 +11,22 @@
 namespace v3::persistence {
 
 class RedisEventStore::Impl {
-public:
+  public:
     explicit Impl(Config cfg) : config_(std::move(cfg)), client_(config_.redis) {}
 
     bool append(EventRecord event) {
-        if (!ensure_redis()) return false;
+        if (!ensure_redis())
+            return false;
 
         if (event.timestamp_ms == 0) {
             event.timestamp_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()).count();
+                                     std::chrono::system_clock::now().time_since_epoch())
+                                     .count();
         }
 
         auto seq = client_.incr(seq_key());
-        if (seq < 0) return false;
+        if (seq < 0)
+            return false;
         event.sequence = static_cast<std::uint64_t>(seq);
 
         nlohmann::json doc{
@@ -41,17 +44,18 @@ public:
         return true;
     }
 
-    std::vector<EventRecord> read(const std::string& aggregate_id,
-                                   std::uint64_t from_sequence,
-                                   std::uint64_t max_count) {
+    std::vector<EventRecord> read(const std::string& aggregate_id, std::uint64_t from_sequence,
+                                  std::uint64_t max_count) {
         std::vector<EventRecord> result;
-        if (!ensure_redis()) return result;
+        if (!ensure_redis())
+            return result;
 
         // LPUSH puts newest first, so LRANGE 0 -1 returns newest to oldest.
         // Read all then filter and reverse.
         auto raw = client_.lrange(agg_key(aggregate_id), 0, -1);
         for (auto it = raw.rbegin(); it != raw.rend(); ++it) {
-            if (result.size() >= max_count) break;
+            if (result.size() >= max_count)
+                break;
             auto rec = parse(*it);
             if (rec && rec->sequence >= from_sequence)
                 result.push_back(std::move(*rec));
@@ -60,50 +64,63 @@ public:
     }
 
     std::uint64_t latest_sequence(const std::string& aggregate_id) const {
-        if (!redis_available()) return 0;
+        if (!redis_available())
+            return 0;
         // Newest entry is at index 0 (LPUSH).
-        auto raw = const_cast<Impl*>(this)->client_.lrange(
-            agg_key(aggregate_id), 0, 0);
-        if (raw.empty()) return 0;
+        auto raw = const_cast<Impl*>(this)->client_.lrange(agg_key(aggregate_id), 0, 0);
+        if (raw.empty())
+            return 0;
         auto rec = parse(raw[0]);
         return rec ? rec->sequence : 0;
     }
 
-    std::vector<EventRecord> read_by_type(const std::string& event_type,
-                                           std::uint64_t max_count) {
+    std::vector<EventRecord> read_by_type(const std::string& event_type, std::uint64_t max_count) {
         std::vector<EventRecord> result;
-        if (!ensure_redis()) return result;
+        if (!ensure_redis())
+            return result;
 
-        auto raw = client_.lrange(type_key(event_type), 0,
-                                   static_cast<std::int64_t>(max_count) - 1);
+        auto raw =
+            client_.lrange(type_key(event_type), 0, static_cast<std::int64_t>(max_count) - 1);
         for (auto it = raw.rbegin(); it != raw.rend(); ++it) {
             auto rec = parse(*it);
-            if (rec) result.push_back(std::move(*rec));
+            if (rec)
+                result.push_back(std::move(*rec));
         }
         return result;
     }
 
     std::uint64_t total_events() const {
-        if (!redis_available()) return 0;
+        if (!redis_available())
+            return 0;
         auto val = const_cast<Impl*>(this)->client_.get(seq_key());
-        if (!val) return 0;
-        try { return std::stoull(*val); }
-        catch (...) { return 0; }
+        if (!val)
+            return 0;
+        try {
+            return std::stoull(*val);
+        } catch (...) {
+            return 0;
+        }
     }
 
-    RedisClient& client() { return client_; }
+    RedisClient& client() {
+        return client_;
+    }
     bool redis_available() const {
-        if (client_.is_connected()) return true;
+        if (client_.is_connected())
+            return true;
         return const_cast<Impl*>(this)->ensure_redis();
     }
 
-private:
+  private:
     bool ensure_redis() {
-        if (client_.is_connected()) return true;
+        if (client_.is_connected())
+            return true;
         return client_.reconnect();
     }
 
-    std::string seq_key() const { return config_.key_prefix + ":" + "next_seq"; }
+    std::string seq_key() const {
+        return config_.key_prefix + ":" + "next_seq";
+    }
     std::string agg_key(const std::string& id) const {
         return config_.key_prefix + ":" + id;
     }
@@ -113,7 +130,8 @@ private:
 
     static std::optional<EventRecord> parse(const std::string& json) {
         auto doc = nlohmann::json::parse(json, nullptr, false);
-        if (doc.is_discarded()) return std::nullopt;
+        if (doc.is_discarded())
+            return std::nullopt;
         EventRecord rec;
         rec.sequence = doc.value("seq", 0ULL);
         rec.event_type = doc.value("type", "");
@@ -139,21 +157,18 @@ bool RedisEventStore::append(EventRecord event) {
     return impl_->append(std::move(event));
 }
 
-std::vector<EventRecord> RedisEventStore::read(
-    const std::string& aggregate_id,
-    std::uint64_t from_sequence,
-    std::uint64_t max_count) {
+std::vector<EventRecord> RedisEventStore::read(const std::string& aggregate_id,
+                                               std::uint64_t from_sequence,
+                                               std::uint64_t max_count) {
     return impl_->read(aggregate_id, from_sequence, max_count);
 }
 
-std::uint64_t RedisEventStore::latest_sequence(
-    const std::string& aggregate_id) const {
+std::uint64_t RedisEventStore::latest_sequence(const std::string& aggregate_id) const {
     return impl_->latest_sequence(aggregate_id);
 }
 
-std::vector<EventRecord> RedisEventStore::read_by_type(
-    const std::string& event_type,
-    std::uint64_t max_count) {
+std::vector<EventRecord> RedisEventStore::read_by_type(const std::string& event_type,
+                                                       std::uint64_t max_count) {
     return impl_->read_by_type(event_type, max_count);
 }
 
@@ -161,10 +176,12 @@ std::uint64_t RedisEventStore::total_events() const {
     return impl_->total_events();
 }
 
-RedisClient& RedisEventStore::client() { return impl_->client(); }
+RedisClient& RedisEventStore::client() {
+    return impl_->client();
+}
 
 bool RedisEventStore::redis_available() const {
     return impl_->redis_available();
 }
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

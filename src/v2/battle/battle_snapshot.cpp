@@ -16,7 +16,7 @@ v2::ecs::SimpleWorld* as_simple_world(v2::ecs::World& world) {
     return dynamic_cast<v2::ecs::SimpleWorld*>(&world);
 }
 
-}  // namespace
+} // namespace
 
 std::string battle_world_snapshot_to_json(v2::ecs::World& world) {
     auto* simple_world = as_simple_world(world);
@@ -93,8 +93,8 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
         return false;
     }
 
-    if (!doc.contains("clock") || !doc.contains("metadata") ||
-        !doc.contains("participants") || !doc.contains("replay_inputs")) {
+    if (!doc.contains("clock") || !doc.contains("metadata") || !doc.contains("participants") ||
+        !doc.contains("replay_inputs")) {
         return false;
     }
 
@@ -108,16 +108,15 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
 
     // Restore metadata
     const auto& metadata_json = doc["metadata"];
-    simple_world->for_each<BattleMetadataComponent>(
-        [&](v2::ecs::EntityHandle, BattleMetadataComponent& metadata) {
-            metadata.battle_id = metadata_json.value("battle_id", "");
-            metadata.room_id = metadata_json.value("room_id", "");
-            metadata.lifecycle = static_cast<BattleLifecycleState>(
-                metadata_json.value("lifecycle", 0));
-            metadata.current_frame_number = metadata_json.value("frame_number", 0U);
-            metadata.max_frames = metadata_json.value("max_frames", 0U);
-            metadata.next_input_seq = metadata_json.value("next_input_seq", 1ULL);
-        });
+    simple_world->for_each<BattleMetadataComponent>([&](v2::ecs::EntityHandle,
+                                                        BattleMetadataComponent& metadata) {
+        metadata.battle_id = metadata_json.value("battle_id", "");
+        metadata.room_id = metadata_json.value("room_id", "");
+        metadata.lifecycle = static_cast<BattleLifecycleState>(metadata_json.value("lifecycle", 0));
+        metadata.current_frame_number = metadata_json.value("frame_number", 0U);
+        metadata.max_frames = metadata_json.value("max_frames", 0U);
+        metadata.next_input_seq = metadata_json.value("next_input_seq", 1ULL);
+    });
 
     // Restore participants
     const auto& participants_json = doc["participants"];
@@ -161,4 +160,4 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
     return true;
 }
 
-}  // namespace v2::battle
+} // namespace v2::battle

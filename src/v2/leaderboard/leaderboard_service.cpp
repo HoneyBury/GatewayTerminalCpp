@@ -124,8 +124,8 @@ auto make_raft_rpc_sender() {
 
         std::string message_type;
         try {
-            message_type = v3::cluster::raft_rpc_message_type(
-                v3::cluster::detect_raft_rpc_kind(data));
+            message_type =
+                v3::cluster::raft_rpc_message_type(v3::cluster::detect_raft_rpc_kind(data));
         } catch (const std::exception&) {
             return {};
         }
@@ -156,12 +156,14 @@ auto make_raft_rpc_sender() {
 
 std::string make_submit_command(const std::string& user_id, const std::string& display_name,
                                 std::int64_t score, v3::cluster::RaftWireFormat format) {
-    return v3::cluster::serialize_raft_command(v3::cluster::RaftCommand{
-        .kind = v3::cluster::RaftCommandKind::kLeaderboardSubmit,
-        .user_id = user_id,
-        .display_name = display_name,
-        .score = score,
-    }, format);
+    return v3::cluster::serialize_raft_command(
+        v3::cluster::RaftCommand{
+            .kind = v3::cluster::RaftCommandKind::kLeaderboardSubmit,
+            .user_id = user_id,
+            .display_name = display_name,
+            .score = score,
+        },
+        format);
 }
 
 } // namespace
@@ -545,8 +547,7 @@ class LeaderboardService::Impl {
         return resp;
     }
 
-    v2::service::BackendEnvelope handle_raft_capabilities(
-        const v2::service::BackendEnvelope& req) {
+    v2::service::BackendEnvelope handle_raft_capabilities(const v2::service::BackendEnvelope& req) {
         if (!raft_node_) {
             return make_error(-1003, "raft_not_initialized");
         }

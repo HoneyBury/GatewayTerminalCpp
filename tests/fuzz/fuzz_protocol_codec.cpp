@@ -13,7 +13,7 @@
 #include <vector>
 
 // 最大输入长度限制，防止超大输入导致超时或 OOM
-static constexpr std::size_t kMaxInputSize = 1024 * 1024;  // 1 MB
+static constexpr std::size_t kMaxInputSize = 1024 * 1024; // 1 MB
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     // 拒绝超大输入
@@ -82,18 +82,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
             // 重新编码然后解码，验证 round-trip
             const auto reencoded = net::packet::encode(
-                original.message_id,
-                original.request_id,
-                original.error_code,
-                original.body,
-                original.flags,
-                original.sequence_number,
-                original.version);
+                original.message_id, original.request_id, original.error_code, original.body,
+                original.flags, original.sequence_number, original.version);
 
             // 从 reencoded 中提取 payload（跳过 4 字节长度头）
             if (reencoded.size() > 4) {
-                const std::vector<char> redecoded_payload(
-                    reencoded.begin() + 4, reencoded.end());
+                const std::vector<char> redecoded_payload(reencoded.begin() + 4, reencoded.end());
 
                 const auto roundtrip = net::packet::decode_payload(redecoded_payload);
 
@@ -107,5 +101,5 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
     }
 
-    return 0;  // 非 0 返回值会被 libfuzzer 视为 crash
+    return 0; // 非 0 返回值会被 libfuzzer 视为 crash
 }

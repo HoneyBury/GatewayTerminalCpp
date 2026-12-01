@@ -11,14 +11,13 @@ namespace net {
 // When TLS is enabled, performs async SSL handshake after accept,
 // then passes the SSL stream to Session.
 class TlsAcceptor {
-public:
+  public:
     TlsAcceptor(asio::io_context& io, std::uint16_t port, const TlsConfig& cfg)
         : acceptor_(io, tcp::endpoint(tcp::v4(), port)), tls_enabled_(cfg.enabled) {
         if (tls_enabled_) {
             ssl_ctx_ = std::make_unique<asio::ssl::context>(asio::ssl::context::tlsv12_server);
             ssl_ctx_->set_options(asio::ssl::context::default_workarounds |
-                                  asio::ssl::context::no_sslv2 |
-                                  asio::ssl::context::single_dh_use);
+                                  asio::ssl::context::no_sslv2 | asio::ssl::context::single_dh_use);
             if (!cfg.cert_chain_path.empty()) {
                 ssl_ctx_->use_certificate_chain_file(cfg.cert_chain_path);
             }
@@ -28,14 +27,20 @@ public:
         }
     }
 
-    tcp::acceptor& acceptor() { return acceptor_; }
-    bool tls_enabled() const { return tls_enabled_; }
-    asio::ssl::context* ssl_context() { return ssl_ctx_.get(); }
+    tcp::acceptor& acceptor() {
+        return acceptor_;
+    }
+    bool tls_enabled() const {
+        return tls_enabled_;
+    }
+    asio::ssl::context* ssl_context() {
+        return ssl_ctx_.get();
+    }
 
-private:
+  private:
     tcp::acceptor acceptor_;
     bool tls_enabled_;
     std::unique_ptr<asio::ssl::context> ssl_ctx_;
 };
 
-}  // namespace net
+} // namespace net

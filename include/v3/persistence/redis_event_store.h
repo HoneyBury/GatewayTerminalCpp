@@ -11,10 +11,10 @@
 namespace v3::persistence {
 
 class RedisEventStore : public IEventStore {
-public:
+  public:
     struct Config {
         RedisClient::Config redis;
-        std::string key_prefix = "es";  // Redis key namespace
+        std::string key_prefix = "es"; // Redis key namespace
     };
 
     explicit RedisEventStore(Config config);
@@ -24,24 +24,20 @@ public:
     RedisEventStore& operator=(const RedisEventStore&) = delete;
 
     bool append(EventRecord event) override;
-    std::vector<EventRecord> read(
-        const std::string& aggregate_id,
-        std::uint64_t from_sequence = 0,
-        std::uint64_t max_count = 100) override;
-    [[nodiscard]] std::uint64_t latest_sequence(
-        const std::string& aggregate_id) const override;
-    std::vector<EventRecord> read_by_type(
-        const std::string& event_type,
-        std::uint64_t max_count = 100) override;
+    std::vector<EventRecord> read(const std::string& aggregate_id, std::uint64_t from_sequence = 0,
+                                  std::uint64_t max_count = 100) override;
+    [[nodiscard]] std::uint64_t latest_sequence(const std::string& aggregate_id) const override;
+    std::vector<EventRecord> read_by_type(const std::string& event_type,
+                                          std::uint64_t max_count = 100) override;
     [[nodiscard]] std::uint64_t total_events() const override;
 
     /// Direct access to the underlying Redis client (for leaderboard etc).
     [[nodiscard]] RedisClient& client();
     [[nodiscard]] bool redis_available() const;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

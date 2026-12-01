@@ -88,7 +88,8 @@ bool validate_battle_wire_body(const BattleWireBody& body) noexcept {
         return input_response->input_seq > 0;
     }
     if (const auto* input_push = std::get_if<ParsedBattleInputPushBody>(&body)) {
-        return !input_push->user_id.empty() && input_push->input_seq > 0 && !input_push->input_data.empty();
+        return !input_push->user_id.empty() && input_push->input_seq > 0 &&
+               !input_push->input_data.empty();
     }
     if (const auto* end_accepted = std::get_if<ParsedBattleEndAcceptedBody>(&body)) {
         return !std::string(v2::battle::to_string(end_accepted->reason)).empty();
@@ -96,4 +97,4 @@ bool validate_battle_wire_body(const BattleWireBody& body) noexcept {
     return true;
 }
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

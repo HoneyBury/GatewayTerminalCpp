@@ -16,12 +16,12 @@
 #include <cstdlib>
 #include <future>
 #include <memory>
-#include <string>
-#include <stdexcept>
-#include <thread>
 #include <poll.h>
+#include <stdexcept>
+#include <string>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <thread>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -34,9 +34,8 @@ namespace http = beast::http;
 using tcp = asio::ip::tcp;
 
 class ScopedEnvironmentOverride {
-public:
-    ScopedEnvironmentOverride(const char* name, const char* value)
-        : name_(name) {
+  public:
+    ScopedEnvironmentOverride(const char* name, const char* value) : name_(name) {
         if (const char* previous = std::getenv(name); previous != nullptr) {
             previous_value_ = previous;
         }
@@ -54,7 +53,7 @@ public:
     ScopedEnvironmentOverride(const ScopedEnvironmentOverride&) = delete;
     ScopedEnvironmentOverride& operator=(const ScopedEnvironmentOverride&) = delete;
 
-private:
+  private:
     std::string name_;
     std::optional<std::string> previous_value_;
 };
@@ -84,7 +83,7 @@ struct V2DemoRuntime {
 };
 
 class TestClient {
-public:
+  public:
     TestClient() : socket_(io_context_) {}
 
     void connect(std::uint16_t port) {
@@ -99,8 +98,7 @@ public:
         socket_.close(ignored_ec);
     }
 
-    net::packet::DecodedPacket exchange(std::uint16_t message_id,
-                                        std::uint32_t request_id,
+    net::packet::DecodedPacket exchange(std::uint16_t message_id, std::uint32_t request_id,
                                         const std::string& body) {
         send(message_id, request_id, body);
         return read();
@@ -127,8 +125,7 @@ public:
         if ((descriptor.revents & POLLNVAL) != 0) {
             throw std::runtime_error("invalid socket while waiting for packet");
         }
-        if ((descriptor.revents & POLLIN) == 0 &&
-            (descriptor.revents & (POLLERR | POLLHUP)) != 0) {
+        if ((descriptor.revents & POLLIN) == 0 && (descriptor.revents & (POLLERR | POLLHUP)) != 0) {
             throw std::runtime_error("socket closed while waiting for packet");
         }
         if ((descriptor.revents & POLLIN) == 0) {
@@ -166,7 +163,7 @@ public:
         }
     }
 
-private:
+  private:
     asio::io_context io_context_;
     tcp::socket socket_;
 };
@@ -190,13 +187,14 @@ http::response<http::string_body> http_request(std::uint16_t port, std::string_v
     return res;
 }
 
-}  // namespace
+} // namespace
 
-#define SKIP_IF_V2_RUNTIME_UNAVAILABLE(runtime) \
-    do { \
-        if (!(runtime).start()) { \
-            GTEST_SKIP() << "socket bind unavailable in this environment: " << (runtime).startup_error; \
-        } \
+#define SKIP_IF_V2_RUNTIME_UNAVAILABLE(runtime)                                                    \
+    do {                                                                                           \
+        if (!(runtime).start()) {                                                                  \
+            GTEST_SKIP() << "socket bind unavailable in this environment: "                        \
+                         << (runtime).startup_error;                                               \
+        }                                                                                          \
     } while (false)
 
 TEST(V2DemoServerSmokeTest, RealSocketFlowSupportsBootstrapAndDisconnectCleanup) {
@@ -204,11 +202,10 @@ TEST(V2DemoServerSmokeTest, RealSocketFlowSupportsBootstrapAndDisconnectCleanup)
 
     V2DemoRuntime runtime;
     runtime.server = std::make_unique<v2::gateway::DemoServer>(
-        0,
-        net::SessionOptions{
-            .heartbeat_check_interval = std::chrono::milliseconds(5000),
-            .heartbeat_timeout = std::chrono::minutes(2),
-        });
+        0, net::SessionOptions{
+               .heartbeat_check_interval = std::chrono::milliseconds(5000),
+               .heartbeat_timeout = std::chrono::minutes(2),
+           });
     SKIP_IF_V2_RUNTIME_UNAVAILABLE(runtime);
 
     TestClient owner;
@@ -226,20 +223,16 @@ TEST(V2DemoServerSmokeTest, RealSocketFlowSupportsBootstrapAndDisconnectCleanup)
     EXPECT_EQ(member_login.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(member_login.body, "login_ok:member");
 
-    const auto room_create =
-        owner.exchange(net::protocol::kRoomCreateRequest, 3, "room_alpha");
+    const auto room_create = owner.exchange(net::protocol::kRoomCreateRequest, 3, "room_alpha");
     EXPECT_EQ(room_create.message_id, net::protocol::kRoomCreateResponse);
 
-    const auto room_join =
-        member.exchange(net::protocol::kRoomJoinRequest, 4, "room_alpha");
+    const auto room_join = member.exchange(net::protocol::kRoomJoinRequest, 4, "room_alpha");
     EXPECT_EQ(room_join.message_id, net::protocol::kRoomJoinResponse);
 
-    const auto owner_ready =
-        owner.exchange(net::protocol::kRoomReadyRequest, 5, "true");
+    const auto owner_ready = owner.exchange(net::protocol::kRoomReadyRequest, 5, "true");
     EXPECT_EQ(owner_ready.message_id, net::protocol::kRoomReadyResponse);
 
-    const auto member_ready =
-        member.exchange(net::protocol::kRoomReadyRequest, 6, "true");
+    const auto member_ready = member.exchange(net::protocol::kRoomReadyRequest, 6, "true");
     EXPECT_EQ(member_ready.message_id, net::protocol::kRoomReadyResponse);
 
     owner.send(net::protocol::kBattleStartRequest, 7, "room_alpha");
@@ -248,8 +241,10 @@ TEST(V2DemoServerSmokeTest, RealSocketFlowSupportsBootstrapAndDisconnectCleanup)
 
     const auto owner_started = owner.expect_message(net::protocol::kBattleStatePush);
     const auto member_started = member.expect_message(net::protocol::kBattleStatePush);
-    EXPECT_EQ(owner_started.body, "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001");
-    EXPECT_EQ(member_started.body, "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001");
+    EXPECT_EQ(owner_started.body,
+              "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001");
+    EXPECT_EQ(member_started.body,
+              "battle_state:kind=started:room_id=room_alpha:battle_id=battle_0001");
 
     owner.close();
     member.close();
@@ -266,10 +261,9 @@ TEST(V2DemoServerSmokeTest, DisconnectCleanupIsSerializedWithQueuedRequests) {
     for (int index = 0; index < kClosingClients; ++index) {
         TestClient client;
         client.connect(runtime.server->local_port());
-        client.send(net::protocol::kLoginRequest,
-                    static_cast<std::uint32_t>(100 + index),
-                    "queued_" + std::to_string(index) + "|token:queued_" +
-                        std::to_string(index) + "|Queued");
+        client.send(net::protocol::kLoginRequest, static_cast<std::uint32_t>(100 + index),
+                    "queued_" + std::to_string(index) + "|token:queued_" + std::to_string(index) +
+                        "|Queued");
         client.close();
     }
 
@@ -279,8 +273,8 @@ TEST(V2DemoServerSmokeTest, DisconnectCleanupIsSerializedWithQueuedRequests) {
 
     TestClient survivor;
     survivor.connect(runtime.server->local_port());
-    const auto response = survivor.exchange(
-        net::protocol::kLoginRequest, 200, "survivor|token:survivor|Survivor");
+    const auto response =
+        survivor.exchange(net::protocol::kLoginRequest, 200, "survivor|token:survivor|Survivor");
     EXPECT_EQ(response.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(response.body, "login_ok:survivor");
 
@@ -299,10 +293,12 @@ TEST(V2DemoServerSmokeTest, RealSocketFlowSupportsRequestedBattleFinish) {
     owner.connect(runtime.server->local_port());
     member.connect(runtime.server->local_port());
 
-    EXPECT_EQ(owner.exchange(net::protocol::kLoginRequest, 21, "owner|token:owner|Owner").message_id,
-              net::protocol::kLoginResponse);
-    EXPECT_EQ(member.exchange(net::protocol::kLoginRequest, 22, "member|token:member|Member").message_id,
-              net::protocol::kLoginResponse);
+    EXPECT_EQ(
+        owner.exchange(net::protocol::kLoginRequest, 21, "owner|token:owner|Owner").message_id,
+        net::protocol::kLoginResponse);
+    EXPECT_EQ(
+        member.exchange(net::protocol::kLoginRequest, 22, "member|token:member|Member").message_id,
+        net::protocol::kLoginResponse);
     EXPECT_EQ(owner.exchange(net::protocol::kRoomCreateRequest, 23, "room_beta").message_id,
               net::protocol::kRoomCreateResponse);
     EXPECT_EQ(member.exchange(net::protocol::kRoomJoinRequest, 24, "room_beta").message_id,
@@ -320,15 +316,19 @@ TEST(V2DemoServerSmokeTest, RealSocketFlowSupportsRequestedBattleFinish) {
 
     owner.send(net::protocol::kBattleInputRequest, 28, "finish:surrender");
     EXPECT_EQ(owner.expect_message(net::protocol::kBattleStatePush).body,
-              "battle_state:kind=settlement:room_id=room_beta:battle_id=battle_0001:reason=surrender:user_id=owner");
+              "battle_state:kind=settlement:room_id=room_beta:battle_id=battle_0001:reason="
+              "surrender:user_id=owner");
     EXPECT_EQ(member.expect_message(net::protocol::kBattleStatePush).body,
-              "battle_state:kind=settlement:room_id=room_beta:battle_id=battle_0001:reason=surrender:user_id=owner");
+              "battle_state:kind=settlement:room_id=room_beta:battle_id=battle_0001:reason="
+              "surrender:user_id=owner");
     EXPECT_EQ(owner.expect_message(net::protocol::kBattleInputResponse).body,
               "battle_end_accepted:surrender");
     EXPECT_EQ(owner.expect_message(net::protocol::kBattleStatePush).body,
-              "battle_state:kind=finished:room_id=room_beta:battle_id=battle_0001:reason=surrender:user_id=owner");
+              "battle_state:kind=finished:room_id=room_beta:battle_id=battle_0001:reason=surrender:"
+              "user_id=owner");
     EXPECT_EQ(member.expect_message(net::protocol::kBattleStatePush).body,
-              "battle_state:kind=finished:room_id=room_beta:battle_id=battle_0001:reason=surrender:user_id=owner");
+              "battle_state:kind=finished:room_id=room_beta:battle_id=battle_0001:reason=surrender:"
+              "user_id=owner");
 
     const auto after_finish = member.exchange(net::protocol::kBattleInputRequest, 29, "move:9,9");
     EXPECT_EQ(after_finish.message_id, net::protocol::kErrorResponse);
@@ -361,7 +361,8 @@ TEST(V2DemoServerSmokeTest, DemoServerUsesMultiCoreAcceptorWhenNotPinned) {
 
         TestClient client;
         client.connect(server.local_port());
-        const auto login = client.exchange(net::protocol::kLoginRequest, 61, "multi_user|token:multi_user|MultiUser");
+        const auto login = client.exchange(net::protocol::kLoginRequest, 61,
+                                           "multi_user|token:multi_user|MultiUser");
         EXPECT_EQ(login.message_id, net::protocol::kLoginResponse);
 
         const auto snapshots = server.io_core_snapshot();
@@ -412,8 +413,7 @@ TEST(V2DemoServerSmokeTest, MultiCoreAcceptorAuthenticatesEveryConcurrentSession
         connects.reserve(kConnectWorkers);
         for (std::size_t worker = 0; worker < kConnectWorkers; ++worker) {
             connects.push_back(std::async(std::launch::async, [&, worker]() {
-                for (std::size_t index = worker; index < clients.size();
-                     index += kConnectWorkers) {
+                for (std::size_t index = worker; index < clients.size(); index += kConnectWorkers) {
                     clients[index]->connect(server_port);
                 }
             }));
@@ -423,8 +423,7 @@ TEST(V2DemoServerSmokeTest, MultiCoreAcceptorAuthenticatesEveryConcurrentSession
         }
 
         for (std::size_t index = 0; index < clients.size(); ++index) {
-            const auto user = "multi_" + std::to_string(round) + "_" +
-                              std::to_string(index);
+            const auto user = "multi_" + std::to_string(round) + "_" + std::to_string(index);
             clients[index]->send(net::protocol::kLoginRequest,
                                  static_cast<std::uint32_t>(index + 1),
                                  user + "|token:" + user + "|MultiUser");
@@ -433,24 +432,21 @@ TEST(V2DemoServerSmokeTest, MultiCoreAcceptorAuthenticatesEveryConcurrentSession
         for (std::size_t index = 0; index < clients.size(); ++index) {
             const auto response = clients[index]->read();
             ASSERT_EQ(response.message_id, net::protocol::kLoginResponse)
-                << "round=" << round << " client=" << index
-                << " error_code=" << response.error_code << " body=" << response.body;
-            ASSERT_EQ(response.error_code,
-                      static_cast<std::int32_t>(net::protocol::ErrorCode::kOk))
+                << "round=" << round << " client=" << index << " error_code=" << response.error_code
+                << " body=" << response.body;
+            ASSERT_EQ(response.error_code, static_cast<std::int32_t>(net::protocol::ErrorCode::kOk))
                 << "round=" << round << " client=" << index;
         }
 
         const auto diagnostics = runtime.server->diagnostics();
         EXPECT_EQ(diagnostics.total_active_sessions, kClientsPerRound);
-        EXPECT_EQ(diagnostics.total_accepted_sessions,
-                  (round + 1) * kClientsPerRound);
+        EXPECT_EQ(diagnostics.total_accepted_sessions, (round + 1) * kClientsPerRound);
 
         for (auto& client : clients) {
             client->close();
         }
 
-        const auto cleanup_deadline =
-            std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        const auto cleanup_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (runtime.server->diagnostics().total_active_sessions != 0 &&
                std::chrono::steady_clock::now() < cleanup_deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -466,20 +462,17 @@ TEST(V2DemoServerSmokeTest, DemoServerTracksPinnedAcceptorCoreAndSessionSnapshot
 
     try {
         auto io_engine = std::make_unique<v2::io::AsioIoEngine>(2);
-        v2::gateway::DemoServer server(
-            0,
-            {},
-            v2::gateway::DemoServerOptions{.acceptor_core_id = 1},
-            std::move(io_engine));
+        v2::gateway::DemoServer server(0, {}, v2::gateway::DemoServerOptions{.acceptor_core_id = 1},
+                                       std::move(io_engine));
         server.start();
 
         TestClient client;
         client.connect(server.local_port());
-        const auto login = client.exchange(net::protocol::kLoginRequest, 31, "core_user|token:core_user|CoreUser");
+        const auto login =
+            client.exchange(net::protocol::kLoginRequest, 31, "core_user|token:core_user|CoreUser");
         EXPECT_EQ(login.message_id, net::protocol::kLoginResponse);
 
-        const auto dispatch_deadline =
-            std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        const auto dispatch_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (server.io_core_snapshot()[1].outbound_dispatches == 0 &&
                std::chrono::steady_clock::now() < dispatch_deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -546,11 +539,8 @@ TEST(V2DemoServerSmokeTest, DiagnosticsHttpEndpointReturnsStructuredSnapshot) {
 
     try {
         auto io_engine = std::make_unique<v2::io::AsioIoEngine>(2);
-        v2::gateway::DemoServer server(
-            0,
-            {},
-            v2::gateway::DemoServerOptions{.acceptor_core_id = 1},
-            std::move(io_engine));
+        v2::gateway::DemoServer server(0, {}, v2::gateway::DemoServerOptions{.acceptor_core_id = 1},
+                                       std::move(io_engine));
         server.start();
 
         asio::io_context management_io;
@@ -570,7 +560,8 @@ TEST(V2DemoServerSmokeTest, DiagnosticsHttpEndpointReturnsStructuredSnapshot) {
 
         TestClient client;
         client.connect(server.local_port());
-        const auto login = client.exchange(net::protocol::kLoginRequest, 41, "http_user|token:http_user|HttpUser");
+        const auto login =
+            client.exchange(net::protocol::kLoginRequest, 41, "http_user|token:http_user|HttpUser");
         EXPECT_EQ(login.message_id, net::protocol::kLoginResponse);
 
         const auto response = http_request(http_manager.local_port(), "/metrics/diagnostics/json");
@@ -599,15 +590,14 @@ TEST(V2DemoServerSmokeTest, DiagnosticsHttpEndpointReturnsStructuredSnapshot) {
 TEST(V2DemoServerSmokeTest, ReadyJsonFailsWhenConfiguredBackendUnavailable) {
     app::logging::init("project_tests");
 
-    v2::gateway::DemoServer server(
-        0,
-        {},
-        v2::gateway::DemoServerOptions{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = 19999,
-            },
-        });
+    v2::gateway::DemoServer server(0, {},
+                                   v2::gateway::DemoServerOptions{
+                                       .login_backend_config =
+                                           v2::gateway::GatewayServiceBridge::BackendConfig{
+                                               .host = "127.0.0.1",
+                                               .port = 19999,
+                                           },
+                                   });
 
     const auto ready = nlohmann::json::parse(server.ready_json());
     EXPECT_FALSE(ready["ready"].get<bool>());
@@ -628,16 +618,15 @@ TEST(V2DemoServerSmokeTest, MetricsExposeBackendRouteLatencyHistogram) {
     app::logging::init("project_tests");
 
     auto io_engine = std::make_unique<v2::io::AsioIoEngine>(1);
-    v2::gateway::DemoServer server(
-        0,
-        {},
-        v2::gateway::DemoServerOptions{
-            .login_backend_config = v2::gateway::GatewayServiceBridge::BackendConfig{
-                .host = "127.0.0.1",
-                .port = 1,
-            },
-        },
-        std::move(io_engine));
+    v2::gateway::DemoServer server(0, {},
+                                   v2::gateway::DemoServerOptions{
+                                       .login_backend_config =
+                                           v2::gateway::GatewayServiceBridge::BackendConfig{
+                                               .host = "127.0.0.1",
+                                               .port = 1,
+                                           },
+                                   },
+                                   std::move(io_engine));
 
     auto* bridge = server.service_bridge();
     ASSERT_NE(bridge, nullptr);
@@ -656,18 +645,20 @@ TEST(V2DemoServerSmokeTest, MetricsExposeBackendRouteLatencyHistogram) {
               std::string::npos);
     EXPECT_NE(snapshot.prometheus_text.find("gateway_backend_login_p99_latency_us 1000000"),
               std::string::npos);
-    EXPECT_NE(snapshot.prometheus_text.find(
-                  "gateway_backend_login_transport_read_failures_total 1"),
-              std::string::npos);
-    EXPECT_NE(snapshot.prometheus_text.find(
-                  "gateway_backend_login_transport_retry_recovered_total 1"),
-              std::string::npos);
+    EXPECT_NE(
+        snapshot.prometheus_text.find("gateway_backend_login_transport_read_failures_total 1"),
+        std::string::npos);
+    EXPECT_NE(
+        snapshot.prometheus_text.find("gateway_backend_login_transport_retry_recovered_total 1"),
+        std::string::npos);
     EXPECT_NE(snapshot.prometheus_text.find(
                   "gateway_backend_route_latency_us_bucket{service=\"login\",le=\"1000000\"} 3"),
               std::string::npos);
-    EXPECT_NE(snapshot.prometheus_text.find("gateway_backend_route_latency_us_sum{service=\"login\"} 741500"),
+    EXPECT_NE(snapshot.prometheus_text.find(
+                  "gateway_backend_route_latency_us_sum{service=\"login\"} 741500"),
               std::string::npos);
-    EXPECT_NE(snapshot.prometheus_text.find("gateway_backend_route_latency_us_count{service=\"login\"} 3"),
+    EXPECT_NE(snapshot.prometheus_text.find(
+                  "gateway_backend_route_latency_us_count{service=\"login\"} 3"),
               std::string::npos);
 
     const auto diagnostics = nlohmann::json::parse(snapshot.diagnostics_json_text);

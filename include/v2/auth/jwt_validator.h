@@ -25,25 +25,20 @@ namespace v2::auth {
 namespace detail {
 
 inline constexpr std::array<std::uint32_t, 64> kSha256K = {
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
-    0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
-    0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
-    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-    0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
-    0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
 
-inline constexpr auto rotr32(std::uint32_t x, std::uint32_t n) noexcept
-    -> std::uint32_t {
+inline constexpr auto rotr32(std::uint32_t x, std::uint32_t n) noexcept -> std::uint32_t {
     return (x >> n) | (x << (32 - n));
 }
 
-inline void sha256_transform(std::array<std::uint32_t, 8>& h,
-                             const std::uint8_t* data) {
+inline void sha256_transform(std::array<std::uint32_t, 8>& h, const std::uint8_t* data) {
     std::uint32_t w[64];
     for (int i = 0; i < 16; ++i) {
         w[i] = (static_cast<std::uint32_t>(data[i * 4]) << 24) |
@@ -67,21 +62,33 @@ inline void sha256_transform(std::array<std::uint32_t, 8>& h,
         auto s0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
         auto maj = (a & b) ^ (a & c) ^ (b & c);
         auto temp2 = s0 + maj;
-        hh = g; g = f; f = e; e = d + temp1;
-        d = c; c = b; b = a; a = temp1 + temp2;
+        hh = g;
+        g = f;
+        f = e;
+        e = d + temp1;
+        d = c;
+        c = b;
+        b = a;
+        a = temp1 + temp2;
     }
-    h[0] += a; h[1] += b; h[2] += c; h[3] += d;
-    h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+    h[5] += f;
+    h[6] += g;
+    h[7] += hh;
 }
 
 inline auto sha256(const std::string& input) -> std::array<std::uint8_t, 32> {
-    std::array<std::uint32_t, 8> h = {
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    std::array<std::uint32_t, 8> h = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     std::vector<std::uint8_t> padded(input.begin(), input.end());
     std::uint64_t bit_len = padded.size() * 8;
     padded.push_back(0x80);
-    while ((padded.size() + 8) % 64 != 0) padded.push_back(0);
+    while ((padded.size() + 8) % 64 != 0)
+        padded.push_back(0);
     for (int i = 7; i >= 0; --i) {
         padded.push_back(static_cast<std::uint8_t>(bit_len >> (i * 8)));
     }
@@ -132,9 +139,11 @@ inline auto base64url_decode(const std::string& input) -> std::string {
     int bits = 0;
     int val = 0;
     for (auto c : input) {
-        if (c == '=') break;
+        if (c == '=')
+            break;
         auto pos = kTable.find(c);
-        if (pos == std::string::npos) return {};
+        if (pos == std::string::npos)
+            return {};
         val = (val << 6) | static_cast<int>(pos);
         bits += 6;
         if (bits >= 8) {
@@ -146,8 +155,7 @@ inline auto base64url_decode(const std::string& input) -> std::string {
 }
 
 inline auto base64url_encode(const std::string& input) -> std::string {
-    static const char kTable[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    static const char kTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     std::string out;
     unsigned int val = 0;
     int bits = 0;
@@ -159,7 +167,8 @@ inline auto base64url_encode(const std::string& input) -> std::string {
             out.push_back(kTable[(val >> bits) & 0x3F]);
         }
     }
-    if (bits > 0) out.push_back(kTable[(val << (6 - bits)) & 0x3F]);
+    if (bits > 0)
+        out.push_back(kTable[(val << (6 - bits)) & 0x3F]);
     return out;
 }
 
@@ -168,67 +177,65 @@ using MdCtxPtr = std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>;
 using PKeyPtr = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
 
 inline auto load_public_key(const std::string& pem) -> PKeyPtr {
-    if (pem.empty()) return {nullptr, EVP_PKEY_free};
+    if (pem.empty())
+        return {nullptr, EVP_PKEY_free};
     BioPtr bio(BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size())), BIO_free);
-    if (!bio) return {nullptr, EVP_PKEY_free};
-    return PKeyPtr(PEM_read_bio_PUBKEY(bio.get(), nullptr, nullptr, nullptr),
-                   EVP_PKEY_free);
+    if (!bio)
+        return {nullptr, EVP_PKEY_free};
+    return PKeyPtr(PEM_read_bio_PUBKEY(bio.get(), nullptr, nullptr, nullptr), EVP_PKEY_free);
 }
 
 inline auto load_private_key(const std::string& pem) -> PKeyPtr {
-    if (pem.empty()) return {nullptr, EVP_PKEY_free};
+    if (pem.empty())
+        return {nullptr, EVP_PKEY_free};
     BioPtr bio(BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size())), BIO_free);
-    if (!bio) return {nullptr, EVP_PKEY_free};
-    return PKeyPtr(
-        PEM_read_bio_PrivateKey(bio.get(), nullptr, nullptr, nullptr),
-        EVP_PKEY_free);
+    if (!bio)
+        return {nullptr, EVP_PKEY_free};
+    return PKeyPtr(PEM_read_bio_PrivateKey(bio.get(), nullptr, nullptr, nullptr), EVP_PKEY_free);
 }
 
-inline bool verify_rs256(const std::string& public_key_pem,
-                         const std::string& signing_input,
+inline bool verify_rs256(const std::string& public_key_pem, const std::string& signing_input,
                          const std::string& signature) {
     auto pkey = load_public_key(public_key_pem);
-    if (!pkey) return false;
+    if (!pkey)
+        return false;
 
     MdCtxPtr ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
-    if (!ctx) return false;
-    if (EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr,
-                             pkey.get()) != 1) {
+    if (!ctx)
+        return false;
+    if (EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr, pkey.get()) != 1) {
         return false;
     }
-    if (EVP_DigestVerifyUpdate(ctx.get(), signing_input.data(),
-                               signing_input.size()) != 1) {
+    if (EVP_DigestVerifyUpdate(ctx.get(), signing_input.data(), signing_input.size()) != 1) {
         return false;
     }
-    return EVP_DigestVerifyFinal(
-               ctx.get(),
-               reinterpret_cast<const unsigned char*>(signature.data()),
-               signature.size()) == 1;
+    return EVP_DigestVerifyFinal(ctx.get(),
+                                 reinterpret_cast<const unsigned char*>(signature.data()),
+                                 signature.size()) == 1;
 }
 
-inline auto sign_rs256(const std::string& private_key_pem,
-                       const std::string& signing_input) -> std::string {
+inline auto sign_rs256(const std::string& private_key_pem, const std::string& signing_input)
+    -> std::string {
     auto pkey = load_private_key(private_key_pem);
-    if (!pkey) return {};
+    if (!pkey)
+        return {};
 
     MdCtxPtr ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
-    if (!ctx) return {};
-    if (EVP_DigestSignInit(ctx.get(), nullptr, EVP_sha256(), nullptr,
-                           pkey.get()) != 1) {
+    if (!ctx)
+        return {};
+    if (EVP_DigestSignInit(ctx.get(), nullptr, EVP_sha256(), nullptr, pkey.get()) != 1) {
         return {};
     }
-    if (EVP_DigestSignUpdate(ctx.get(), signing_input.data(),
-                             signing_input.size()) != 1) {
+    if (EVP_DigestSignUpdate(ctx.get(), signing_input.data(), signing_input.size()) != 1) {
         return {};
     }
 
     std::size_t sig_len = 0;
-    if (EVP_DigestSignFinal(ctx.get(), nullptr, &sig_len) != 1) return {};
+    if (EVP_DigestSignFinal(ctx.get(), nullptr, &sig_len) != 1)
+        return {};
     std::string signature(sig_len, '\0');
-    if (EVP_DigestSignFinal(
-            ctx.get(),
-            reinterpret_cast<unsigned char*>(signature.data()),
-            &sig_len) != 1) {
+    if (EVP_DigestSignFinal(ctx.get(), reinterpret_cast<unsigned char*>(signature.data()),
+                            &sig_len) != 1) {
         return {};
     }
     signature.resize(sig_len);
@@ -236,22 +243,24 @@ inline auto sign_rs256(const std::string& private_key_pem,
 }
 
 inline bool constant_time_equal(const std::string& lhs, const std::string& rhs) {
-    if (lhs.size() != rhs.size()) return false;
+    if (lhs.size() != rhs.size())
+        return false;
     return CRYPTO_memcmp(lhs.data(), rhs.data(), lhs.size()) == 0;
 }
 
 inline bool audience_matches(const nlohmann::json& payload_doc,
                              const std::string& expected_audience) {
-    if (expected_audience.empty()) return true;
+    if (expected_audience.empty())
+        return true;
     auto it = payload_doc.find("aud");
-    if (it == payload_doc.end()) return false;
+    if (it == payload_doc.end())
+        return false;
     if (it->is_string()) {
         return it->get<std::string>() == expected_audience;
     }
     if (it->is_array()) {
         for (const auto& entry : *it) {
-            if (entry.is_string() &&
-                entry.get<std::string>() == expected_audience) {
+            if (entry.is_string() && entry.get<std::string>() == expected_audience) {
                 return true;
             }
         }
@@ -259,7 +268,7 @@ inline bool audience_matches(const nlohmann::json& payload_doc,
     return false;
 }
 
-}  // namespace detail
+} // namespace detail
 
 struct JwtHeader {
     std::string alg;
@@ -279,7 +288,7 @@ struct JwtPayload {
 };
 
 class JwtValidator {
-public:
+  public:
     struct Config {
         std::string secret;
         std::string public_key_pem;
@@ -316,24 +325,23 @@ public:
         const auto sig_bytes = detail::base64url_decode(sig_b64);
 
         auto header_doc = nlohmann::json::parse(header_json, nullptr, false);
-        if (header_doc.is_discarded() || !header_doc.is_object() ||
-            !header_doc.contains("alg") || !header_doc["alg"].is_string() ||
+        if (header_doc.is_discarded() || !header_doc.is_object() || !header_doc.contains("alg") ||
+            !header_doc["alg"].is_string() ||
             (header_doc.contains("kid") && !header_doc["kid"].is_string()) ||
             (header_doc.contains("typ") && !header_doc["typ"].is_string())) {
             return {false, "invalid_header_json", {}};
         }
 
         const auto alg = header_doc["alg"].get<std::string>();
-        const auto kid = header_doc.contains("kid")
-                             ? header_doc["kid"].get<std::string>()
-                             : std::string{};
+        const auto kid =
+            header_doc.contains("kid") ? header_doc["kid"].get<std::string>() : std::string{};
         if (alg == "HS256") {
             if (config_.secret.empty() || config_.key_resolver) {
                 return {false, "missing_hs256_secret", {}};
             }
             const auto expected = detail::hmac_sha256(config_.secret, signing_input);
-            const std::string expected_sig(
-                reinterpret_cast<const char*>(expected.data()), expected.size());
+            const std::string expected_sig(reinterpret_cast<const char*>(expected.data()),
+                                           expected.size());
             if (!detail::constant_time_equal(sig_bytes, expected_sig)) {
                 return {false, "invalid_signature", {}};
             }
@@ -381,7 +389,8 @@ public:
         }
         payload.extra = payload_doc;
 
-        if (payload.sub.empty()) return {false, "missing_subject", {}};
+        if (payload.sub.empty())
+            return {false, "missing_subject", {}};
         if (!config_.issuer.empty() && payload.iss != config_.issuer) {
             return {false, "invalid_issuer", {}};
         }
@@ -417,16 +426,20 @@ public:
             {"alg", use_rs256 ? "RS256" : "HS256"},
             {"typ", "JWT"},
         };
-        if (!config_.signing_kid.empty()) header["kid"] = config_.signing_kid;
+        if (!config_.signing_kid.empty())
+            header["kid"] = config_.signing_kid;
         nlohmann::json body;
         body["sub"] = payload.sub;
         body["iss"] = config_.issuer;
         body["role"] = payload.role;
         body["name"] = payload.display_name;
         body["iat"] = payload.iat;
-        if (!payload.aud.empty()) body["aud"] = payload.aud;
-        if (payload.exp != 0) body["exp"] = payload.exp;
-        for (auto& [k, v] : payload.extra.items()) body[k] = v;
+        if (!payload.aud.empty())
+            body["aud"] = payload.aud;
+        if (payload.exp != 0)
+            body["exp"] = payload.exp;
+        for (auto& [k, v] : payload.extra.items())
+            body[k] = v;
 
         const auto h = detail::base64url_encode(header.dump());
         const auto p = detail::base64url_encode(body.dump());
@@ -439,12 +452,13 @@ public:
             const auto sig = detail::hmac_sha256(config_.secret, signing_input);
             signature.assign(reinterpret_cast<const char*>(sig.data()), sig.size());
         }
-        if (signature.empty()) return {};
+        if (signature.empty())
+            return {};
         return h + "." + p + "." + detail::base64url_encode(signature);
     }
 
-private:
+  private:
     Config config_;
 };
 
-}  // namespace v2::auth
+} // namespace v2::auth

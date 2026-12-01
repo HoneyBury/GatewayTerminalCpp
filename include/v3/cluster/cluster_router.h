@@ -18,10 +18,14 @@ namespace v3::cluster {
 struct NodeId {
     std::string host;
     std::uint16_t port = 0;
-    std::string node_name;  // unique per cluster
+    std::string node_name; // unique per cluster
 
-    bool operator==(const NodeId& o) const { return node_name == o.node_name; }
-    bool operator<(const NodeId& o) const { return node_name < o.node_name; }
+    bool operator==(const NodeId& o) const {
+        return node_name == o.node_name;
+    }
+    bool operator<(const NodeId& o) const {
+        return node_name < o.node_name;
+    }
 };
 
 // ── Service instance ───────────────────────────────────────────────────
@@ -30,27 +34,28 @@ enum class ServiceState : std::uint8_t {
     kUnknown = 0,
     kHealthy = 1,
     kUnhealthy = 2,
-    kDraining = 3,  // shutting down, don't route new requests
+    kDraining = 3, // shutting down, don't route new requests
 };
 
 struct ServiceInstance {
     NodeId node;
-    std::string service_name;  // "gateway", "login", "room", "battle", "match", "leaderboard"
+    std::string service_name; // "gateway", "login", "room", "battle", "match", "leaderboard"
     ServiceState state = ServiceState::kUnknown;
     std::chrono::steady_clock::time_point last_heartbeat;
     std::chrono::steady_clock::time_point registered_at;
-    std::uint32_t weight = 1;  // for weighted round-robin
+    std::uint32_t weight = 1; // for weighted round-robin
 };
 
 // ── Route table entry ─────────────────────────────────────────────────
 
 struct RouteEntry {
     std::string service_name;
-    std::vector<ServiceInstance> instances;  // healthy instances only
-    std::uint32_t round_robin_index = 0;     // for load balancing
+    std::vector<ServiceInstance> instances; // healthy instances only
+    std::uint32_t round_robin_index = 0;    // for load balancing
 
     [[nodiscard]] std::optional<ServiceInstance> next() const {
-        if (instances.empty()) return std::nullopt;
+        if (instances.empty())
+            return std::nullopt;
         return instances[round_robin_index % instances.size()];
     }
 };
@@ -60,15 +65,15 @@ struct RouteEntry {
 struct HealthCheckConfig {
     std::chrono::milliseconds interval{5'000};
     std::chrono::milliseconds timeout{2'000};
-    std::uint32_t failure_threshold = 3;    // consecutive failures → unhealthy
-    std::uint32_t recovery_threshold = 2;   // consecutive successes → healthy
-    std::chrono::milliseconds drain_timeout{30'000};  // max time in draining state
+    std::uint32_t failure_threshold = 3;             // consecutive failures → unhealthy
+    std::uint32_t recovery_threshold = 2;            // consecutive successes → healthy
+    std::chrono::milliseconds drain_timeout{30'000}; // max time in draining state
 };
 
 // ── Cluster Router ─────────────────────────────────────────────────────
 
 class ClusterRouter {
-public:
+  public:
     using HealthCheckFn = std::function<bool(const NodeId&)>;
 
     explicit ClusterRouter(HealthCheckConfig config = {});
@@ -88,12 +93,10 @@ public:
     // ── Discovery ─────────────────────────────────────────────────────
 
     /// Get a healthy instance for a service (round-robin).
-    [[nodiscard]] std::optional<ServiceInstance> discover(
-        const std::string& service_name);
+    [[nodiscard]] std::optional<ServiceInstance> discover(const std::string& service_name);
 
     /// Get all healthy instances for a service.
-    [[nodiscard]] std::vector<ServiceInstance> discover_all(
-        const std::string& service_name);
+    [[nodiscard]] std::vector<ServiceInstance> discover_all(const std::string& service_name);
 
     /// Get the full route table (for diagnostics).
     [[nodiscard]] std::unordered_map<std::string, RouteEntry> route_table() const;
@@ -101,7 +104,9 @@ public:
     // ── Health ────────────────────────────────────────────────────────
 
     /// Set health check function (e.g., TCP connect to node).
-    void set_health_check(HealthCheckFn fn) { health_check_fn_ = std::move(fn); }
+    void set_health_check(HealthCheckFn fn) {
+        health_check_fn_ = std::move(fn);
+    }
 
     /// Run one health check cycle. Should be called periodically.
     void run_health_checks();
@@ -122,8 +127,7 @@ public:
     /// @param actor_id Target actor ID as a decimal string
     /// @param payload  Message content
     /// @return true if the message was accepted for delivery
-    bool send_to(const std::string& node_id,
-                 const std::string& actor_id,
+    bool send_to(const std::string& node_id, const std::string& actor_id,
                  const std::string& payload);
 
     /// Set the local node ID so the router can distinguish local vs. remote
@@ -136,9 +140,8 @@ public:
     [[nodiscard]] std::size_t healthy_count(const std::string& service_name) const;
     [[nodiscard]] std::size_t unhealthy_count(const std::string& service_name) const;
 
-private:
-    ServiceInstance* find_instance(const std::string& service_name,
-                                    const NodeId& node);
+  private:
+    ServiceInstance* find_instance(const std::string& service_name, const NodeId& node);
 
     HealthCheckConfig config_;
     HealthCheckFn health_check_fn_;
@@ -152,4 +155,4 @@ private:
     std::optional<NodeId> local_node_id_;
 };
 
-}  // namespace v3::cluster
+} // namespace v3::cluster

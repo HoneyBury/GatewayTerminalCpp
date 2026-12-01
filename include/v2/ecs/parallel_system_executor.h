@@ -26,7 +26,7 @@ class World;
 // ============================================================================
 
 class SystemExecutor {
-public:
+  public:
     virtual ~SystemExecutor() = default;
 
     // Execute all registered systems for the given world and frame context.
@@ -34,8 +34,7 @@ public:
     virtual std::size_t execute_all(World& world, const FrameContext& ctx) = 0;
 
     // Add a system with its metadata (dependencies).
-    virtual void add_system(std::unique_ptr<System> system,
-                            SystemMetadata metadata = {}) = 0;
+    virtual void add_system(std::unique_ptr<System> system, SystemMetadata metadata = {}) = 0;
 
     // Remove all systems.
     virtual void clear() noexcept = 0;
@@ -52,17 +51,16 @@ public:
 // ============================================================================
 
 class SequentialSystemExecutor final : public SystemExecutor {
-public:
+  public:
     BOOST_HOT_PATH
     std::size_t execute_all(World& world, const FrameContext& ctx) override;
 
-    void add_system(std::unique_ptr<System> system,
-                    SystemMetadata metadata = {}) override;
+    void add_system(std::unique_ptr<System> system, SystemMetadata metadata = {}) override;
 
     void clear() noexcept override;
     [[nodiscard]] std::size_t size() const noexcept override;
 
-private:
+  private:
     struct SystemEntry {
         std::unique_ptr<System> system;
         SystemMetadata metadata;
@@ -87,12 +85,11 @@ private:
 // ============================================================================
 
 class ParallelSystemExecutor final : public SystemExecutor {
-public:
+  public:
     BOOST_HOT_PATH
     std::size_t execute_all(World& world, const FrameContext& ctx) override;
 
-    void add_system(std::unique_ptr<System> system,
-                    SystemMetadata metadata = {}) override;
+    void add_system(std::unique_ptr<System> system, SystemMetadata metadata = {}) override;
 
     void clear() noexcept override;
     [[nodiscard]] std::size_t size() const noexcept override;
@@ -102,7 +99,7 @@ public:
     // after bulk registration to amortise the cost.
     void rebuild_stages();
 
-private:
+  private:
     struct SystemEntry {
         std::unique_ptr<System> system;
         SystemMetadata metadata;
@@ -118,4 +115,4 @@ private:
     void build_stages();
 };
 
-}  // namespace v2::ecs
+} // namespace v2::ecs

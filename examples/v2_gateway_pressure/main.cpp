@@ -6,13 +6,13 @@
 #include "load_model.h"
 
 #include "app/logging.h"
+#include "final_message_counts.h"
 #include "net/packet_codec.h"
 #include "net/protocol.h"
-#include "v2/benchmark/latency_histogram.h"
-#include "v2/benchmark/throughput_tracker.h"
-#include "final_message_counts.h"
 #include "stall_watchdog_policy.h"
 #include "termination_policy.h"
+#include "v2/benchmark/latency_histogram.h"
+#include "v2/benchmark/throughput_tracker.h"
 #include "v2/gateway/battle_wire_parser.h"
 
 #include <boost/asio.hpp>
@@ -50,17 +50,23 @@ enum class BenchScenario { kEcho, kBattle, kStability };
 
 std::string to_string(BenchScenario s) {
     switch (s) {
-    case BenchScenario::kEcho:      return "echo";
-    case BenchScenario::kBattle:    return "battle";
-    case BenchScenario::kStability: return "stability";
+    case BenchScenario::kEcho:
+        return "echo";
+    case BenchScenario::kBattle:
+        return "battle";
+    case BenchScenario::kStability:
+        return "stability";
     }
     return "unknown";
 }
 
 std::optional<BenchScenario> parse_scenario(const std::string& s) {
-    if (s == "echo")      return BenchScenario::kEcho;
-    if (s == "battle")    return BenchScenario::kBattle;
-    if (s == "stability") return BenchScenario::kStability;
+    if (s == "echo")
+        return BenchScenario::kEcho;
+    if (s == "battle")
+        return BenchScenario::kBattle;
+    if (s == "stability")
+        return BenchScenario::kStability;
     return std::nullopt;
 }
 
@@ -74,11 +80,10 @@ struct BenchConfig {
     BenchScenario scenario = BenchScenario::kEcho;
     std::size_t client_count = 100;
     std::size_t room_group_size = 2;
-    std::size_t messages_per_client = 0;  // 0 = unlimited (use duration)
+    std::size_t messages_per_client = 0; // 0 = unlimited (use duration)
     std::chrono::seconds duration{30};
     std::chrono::milliseconds send_interval{0};
-    v2::gateway_pressure::LoadModel load_model =
-        v2::gateway_pressure::LoadModel::kClosedLoop;
+    v2::gateway_pressure::LoadModel load_model = v2::gateway_pressure::LoadModel::kClosedLoop;
     std::string room_name = "bench_room";
     std::string user_prefix = "bench_user";
     std::string output_path;
@@ -91,34 +96,39 @@ BenchConfig parse_args(int argc, char* argv[]) {
     BenchConfig cfg;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--host" && i + 1 < argc)          cfg.host = argv[++i];
-        else if (arg == "--port" && i + 1 < argc)     cfg.port = static_cast<std::uint16_t>(std::atoi(argv[++i]));
+        if (arg == "--host" && i + 1 < argc)
+            cfg.host = argv[++i];
+        else if (arg == "--port" && i + 1 < argc)
+            cfg.port = static_cast<std::uint16_t>(std::atoi(argv[++i]));
         else if (arg == "--scenario" && i + 1 < argc) {
-            if (auto s = parse_scenario(argv[++i])) cfg.scenario = *s;
-        }
-        else if (arg == "--clients" && i + 1 < argc)  cfg.client_count = std::strtoull(argv[++i], nullptr, 10);
+            if (auto s = parse_scenario(argv[++i]))
+                cfg.scenario = *s;
+        } else if (arg == "--clients" && i + 1 < argc)
+            cfg.client_count = std::strtoull(argv[++i], nullptr, 10);
         else if (arg == "--room-group-size" && i + 1 < argc) {
             cfg.room_group_size = std::max<std::size_t>(2, std::strtoull(argv[++i], nullptr, 10));
-        }
-        else if (arg == "--duration" && i + 1 < argc) cfg.duration = std::chrono::seconds(std::atoi(argv[++i]));
-        else if (arg == "--messages" && i + 1 < argc) cfg.messages_per_client = std::strtoull(argv[++i], nullptr, 10);
-        else if (arg == "--interval" && i + 1 < argc) cfg.send_interval = std::chrono::milliseconds(std::atoi(argv[++i]));
+        } else if (arg == "--duration" && i + 1 < argc)
+            cfg.duration = std::chrono::seconds(std::atoi(argv[++i]));
+        else if (arg == "--messages" && i + 1 < argc)
+            cfg.messages_per_client = std::strtoull(argv[++i], nullptr, 10);
+        else if (arg == "--interval" && i + 1 < argc)
+            cfg.send_interval = std::chrono::milliseconds(std::atoi(argv[++i]));
         else if (arg == "--load-model" && i + 1 < argc) {
             if (const auto model = v2::gateway_pressure::parse_load_model(argv[++i])) {
                 cfg.load_model = *model;
             }
-        }
-        else if (arg == "--room" && i + 1 < argc)     cfg.room_name = argv[++i];
-        else if (arg == "--user-prefix" && i + 1 < argc) cfg.user_prefix = argv[++i];
-        else if (arg == "--output" && i + 1 < argc)   cfg.output_path = argv[++i];
+        } else if (arg == "--room" && i + 1 < argc)
+            cfg.room_name = argv[++i];
+        else if (arg == "--user-prefix" && i + 1 < argc)
+            cfg.user_prefix = argv[++i];
+        else if (arg == "--output" && i + 1 < argc)
+            cfg.output_path = argv[++i];
         else if (arg == "--io-threads" && i + 1 < argc) {
             cfg.io_threads = static_cast<unsigned int>(std::max(1, std::atoi(argv[++i])));
-        }
-        else if (arg == "--ramp-clients-per-second" && i + 1 < argc) {
-            cfg.ramp_clients_per_second = std::max<std::size_t>(
-                1, std::strtoull(argv[++i], nullptr, 10));
-        }
-        else if (arg == "--ramp-timeout" && i + 1 < argc) {
+        } else if (arg == "--ramp-clients-per-second" && i + 1 < argc) {
+            cfg.ramp_clients_per_second =
+                std::max<std::size_t>(1, std::strtoull(argv[++i], nullptr, 10));
+        } else if (arg == "--ramp-timeout" && i + 1 < argc) {
             cfg.ramp_timeout = std::chrono::seconds(std::max(1, std::atoi(argv[++i])));
         }
     }
@@ -183,17 +193,21 @@ struct BenchResult {
 // ---------------------------------------------------------------------------
 
 class LoadController : public std::enable_shared_from_this<LoadController> {
-public:
-    LoadController(asio::io_context& io,
-                   std::size_t client_count,
-                   BenchScenario scenario,
+  public:
+    LoadController(asio::io_context& io, std::size_t client_count, BenchScenario scenario,
                    std::chrono::steady_clock::time_point started_at)
         : io_context_(io), client_count_(client_count), scenario_(scenario),
           evidence_(client_count, started_at) {}
 
-    void on_client_started() { evidence_.on_started(); }
-    void on_tcp_connected() { evidence_.on_tcp_connected(); }
-    void on_client_authenticated() { (void)evidence_.on_authenticated(); }
+    void on_client_started() {
+        evidence_.on_started();
+    }
+    void on_tcp_connected() {
+        evidence_.on_tcp_connected();
+    }
+    void on_client_authenticated() {
+        (void)evidence_.on_authenticated();
+    }
 
     void on_client_done(std::size_t msgs, bool was_authenticated) {
         evidence_.on_terminal(was_authenticated, false, false);
@@ -220,13 +234,12 @@ public:
 
     void record_open_loop_offer(std::chrono::microseconds schedule_lag) {
         open_loop_scheduled_offers_.fetch_add(1, std::memory_order_relaxed);
-        const auto lag_us = static_cast<std::uint64_t>(
-            std::max<std::int64_t>(0, schedule_lag.count()));
+        const auto lag_us =
+            static_cast<std::uint64_t>(std::max<std::int64_t>(0, schedule_lag.count()));
         open_loop_total_schedule_lag_us_.fetch_add(lag_us, std::memory_order_relaxed);
         auto observed = open_loop_max_schedule_lag_us_.load(std::memory_order_relaxed);
-        while (observed < lag_us &&
-               !open_loop_max_schedule_lag_us_.compare_exchange_weak(
-                   observed, lag_us, std::memory_order_relaxed)) {
+        while (observed < lag_us && !open_loop_max_schedule_lag_us_.compare_exchange_weak(
+                                        observed, lag_us, std::memory_order_relaxed)) {
         }
     }
 
@@ -262,7 +275,9 @@ public:
         (void)global_completion_.compare_exchange_strong(expected, true, std::memory_order_relaxed);
     }
 
-    void finish_measurement() { evidence_.finish_measurement(); }
+    void finish_measurement() {
+        evidence_.finish_measurement();
+    }
 
     void stop_if_done() {
         if (done_clients() >= client_count_) {
@@ -270,12 +285,24 @@ public:
         }
     }
 
-    [[nodiscard]] std::size_t completed_clients() const { return completed_clients_.load(std::memory_order_relaxed); }
-    [[nodiscard]] std::size_t rejected_clients()  const { return rejected_clients_.load(std::memory_order_relaxed); }
-    [[nodiscard]] std::size_t failed_clients()    const { return failed_clients_.load(std::memory_order_relaxed); }
-    [[nodiscard]] std::size_t cancelled_clients() const { return cancelled_clients_.load(std::memory_order_relaxed); }
-    [[nodiscard]] std::size_t completed_packets() const { return completed_packets_.load(std::memory_order_relaxed); }
-    [[nodiscard]] std::size_t push_packets() const { return push_packets_.load(std::memory_order_relaxed); }
+    [[nodiscard]] std::size_t completed_clients() const {
+        return completed_clients_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] std::size_t rejected_clients() const {
+        return rejected_clients_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] std::size_t failed_clients() const {
+        return failed_clients_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] std::size_t cancelled_clients() const {
+        return cancelled_clients_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] std::size_t completed_packets() const {
+        return completed_packets_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] std::size_t push_packets() const {
+        return push_packets_.load(std::memory_order_relaxed);
+    }
     [[nodiscard]] std::uint64_t business_send_attempts() const {
         return business_send_attempts_.load(std::memory_order_relaxed);
     }
@@ -300,15 +327,23 @@ public:
                failed_clients_.load(std::memory_order_relaxed) +
                cancelled_clients_.load(std::memory_order_relaxed);
     }
-    [[nodiscard]] BenchScenario scenario()        const { return scenario_; }
-    [[nodiscard]] bool time_expired() const { return time_expired_.load(std::memory_order_relaxed); }
-    [[nodiscard]] bool global_completion() const { return global_completion_.load(std::memory_order_relaxed); }
-    [[nodiscard]] bool measurement_started() const { return evidence_.measurement_started(); }
+    [[nodiscard]] BenchScenario scenario() const {
+        return scenario_;
+    }
+    [[nodiscard]] bool time_expired() const {
+        return time_expired_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] bool global_completion() const {
+        return global_completion_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] bool measurement_started() const {
+        return evidence_.measurement_started();
+    }
     [[nodiscard]] v2::gateway_pressure::LoadEvidenceSnapshot evidence_snapshot() const {
         return evidence_.snapshot();
     }
 
-private:
+  private:
     void try_stop() {
         const auto completed = completed_clients_.load(std::memory_order_relaxed);
         const auto done = completed + rejected_clients_.load(std::memory_order_relaxed) +
@@ -352,30 +387,24 @@ private:
 // ---------------------------------------------------------------------------
 
 class LoadClient : public std::enable_shared_from_this<LoadClient> {
-public:
-    LoadClient(asio::io_context& io,
-               std::shared_ptr<LoadController> ctl,
-               BenchConfig cfg,
-               std::size_t idx,
-               v2::benchmark::ThroughputTracker* throughput,
-               std::shared_ptr<std::vector<std::shared_ptr<std::atomic<std::size_t>>>> room_done = nullptr,
-               std::shared_ptr<std::vector<std::shared_ptr<std::atomic<std::size_t>>>> room_ready = nullptr,
-               std::shared_ptr<std::atomic<std::uint64_t>> progress_tick = nullptr)
-        : strand_(asio::make_strand(io)),
-          resolver_(strand_), socket_(strand_), send_timer_(strand_),
-          controller_(std::move(ctl)), config_(std::move(cfg)),
-          client_index_(idx),
-          user_id_(config_.user_prefix + "_" + std::to_string(idx)),
-          throughput_(throughput),
-          room_done_counters_(std::move(room_done)),
-          room_ready_counters_(std::move(room_ready)),
-          progress_tick_(std::move(progress_tick)) {}
+  public:
+    LoadClient(
+        asio::io_context& io, std::shared_ptr<LoadController> ctl, BenchConfig cfg, std::size_t idx,
+        v2::benchmark::ThroughputTracker* throughput,
+        std::shared_ptr<std::vector<std::shared_ptr<std::atomic<std::size_t>>>> room_done = nullptr,
+        std::shared_ptr<std::vector<std::shared_ptr<std::atomic<std::size_t>>>> room_ready =
+            nullptr,
+        std::shared_ptr<std::atomic<std::uint64_t>> progress_tick = nullptr)
+        : strand_(asio::make_strand(io)), resolver_(strand_), socket_(strand_),
+          send_timer_(strand_), controller_(std::move(ctl)), config_(std::move(cfg)),
+          client_index_(idx), user_id_(config_.user_prefix + "_" + std::to_string(idx)),
+          throughput_(throughput), room_done_counters_(std::move(room_done)),
+          room_ready_counters_(std::move(room_ready)), progress_tick_(std::move(progress_tick)) {}
 
     void start() {
         auto self = shared_from_this();
         const auto stagger = std::chrono::milliseconds(
-            static_cast<std::int64_t>((client_index_ * 1000) /
-                                      config_.ramp_clients_per_second));
+            static_cast<std::int64_t>((client_index_ * 1000) / config_.ramp_clients_per_second));
         send_timer_.expires_after(stagger);
         send_timer_.async_wait([self](const error_code& ec) {
             if (ec) {
@@ -386,7 +415,10 @@ public:
             self->resolver_.async_resolve(
                 self->config_.host, std::to_string(self->config_.port),
                 [self](const error_code& resolve_ec, const tcp::resolver::results_type& eps) {
-                    if (resolve_ec) { self->fail("resolve", resolve_ec); return; }
+                    if (resolve_ec) {
+                        self->fail("resolve", resolve_ec);
+                        return;
+                    }
                     self->do_connect(eps);
                 });
         });
@@ -397,9 +429,8 @@ public:
         asio::post(strand_, [self, cancelled]() {
             if (cancelled) {
                 self->finish_cancelled();
-            } else if (self->config_.scenario == BenchScenario::kBattle &&
-                       self->is_room_owner() && self->in_battle_ &&
-                       !self->battle_finished_) {
+            } else if (self->config_.scenario == BenchScenario::kBattle && self->is_room_owner() &&
+                       self->in_battle_ && !self->battle_finished_) {
                 self->graceful_stop_requested_ = true;
                 (void)self->send_timer_.cancel();
                 self->request_battle_cleanup();
@@ -409,9 +440,11 @@ public:
         });
     }
 
-    [[nodiscard]] const v2::benchmark::LatencyHistogram& histogram() const { return histogram_; }
+    [[nodiscard]] const v2::benchmark::LatencyHistogram& histogram() const {
+        return histogram_;
+    }
 
-private:
+  private:
     struct PendingWrite {
         std::string payload;
         bool business_message = false;
@@ -431,16 +464,15 @@ private:
     }
 
     void retry_connect_or_fail(const error_code& ec) {
-        if (connect_retry_attempts_ >= kMaxConnectRetries ||
-            controller_->time_expired() ||
+        if (connect_retry_attempts_ >= kMaxConnectRetries || controller_->time_expired() ||
             controller_->global_completion()) {
             fail("connect", ec);
             return;
         }
 
         ++connect_retry_attempts_;
-        LOG_WARN("pressure client {} connect attempt {} failed: {}; retrying",
-                 user_id_, connect_retry_attempts_, ec.message());
+        LOG_WARN("pressure client {} connect attempt {} failed: {}; retrying", user_id_,
+                 connect_retry_attempts_, ec.message());
         error_code ignored;
         socket_.close(ignored);
         resolver_.async_resolve(
@@ -451,23 +483,18 @@ private:
                     self->fail("resolve", resolve_ec);
                     return;
                 }
-                const auto delay = bounded_retry_delay(
-                    self->connect_retry_attempts_, std::chrono::milliseconds(100));
-                self->schedule_delayed(delay, [self, eps]() {
-                    self->do_connect(eps);
-                });
+                const auto delay = bounded_retry_delay(self->connect_retry_attempts_,
+                                                       std::chrono::milliseconds(100));
+                self->schedule_delayed(delay, [self, eps]() { self->do_connect(eps); });
             });
     }
 
     void send_login() {
         touch_progress();
-        send_packet(net::protocol::kLoginRequest,
-                    user_id_ + "|token:" + user_id_ + "|" + user_id_);
+        send_packet(net::protocol::kLoginRequest, user_id_ + "|token:" + user_id_ + "|" + user_id_);
     }
 
-    void send_packet(std::uint16_t msg_id,
-                     const std::string& body,
-                     std::int32_t ec = 0,
+    void send_packet(std::uint16_t msg_id, const std::string& body, std::int32_t ec = 0,
                      bool business_message = false) {
         touch_progress();
         const auto request_id = next_request_id_++;
@@ -488,17 +515,21 @@ private:
         write_pending_ = true;
         auto self = shared_from_this();
         asio::async_write(socket_, asio::buffer(outbound_packets_.front().payload),
-            [self](const error_code& ec, std::size_t) {
-                if (ec) { self->fail("write", ec); return; }
-                const bool business_message = self->outbound_packets_.front().business_message;
-                self->outbound_packets_.pop_front();
-                self->write_pending_ = false;
-                if (business_message) {
-                    self->controller_->record_business_send_success();
-                }
-                self->read_header();
-                self->start_next_write();
-            });
+                          [self](const error_code& ec, std::size_t) {
+                              if (ec) {
+                                  self->fail("write", ec);
+                                  return;
+                              }
+                              const bool business_message =
+                                  self->outbound_packets_.front().business_message;
+                              self->outbound_packets_.pop_front();
+                              self->write_pending_ = false;
+                              if (business_message) {
+                                  self->controller_->record_business_send_success();
+                              }
+                              self->read_header();
+                              self->start_next_write();
+                          });
     }
 
     bool complete_business_request(const net::packet::DecodedPacket& pkt) {
@@ -508,8 +539,8 @@ private:
         }
         const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - pending->second);
-        histogram_.record_us(static_cast<std::uint64_t>(
-            std::max<std::int64_t>(0, elapsed.count())));
+        histogram_.record_us(
+            static_cast<std::uint64_t>(std::max<std::int64_t>(0, elapsed.count())));
         business_request_started_at_.erase(pending);
         battle_input_in_flight_ = false;
         return true;
@@ -521,10 +552,13 @@ private:
         }
         read_pending_ = true;
         auto self = shared_from_this();
-        asio::async_read(socket_, asio::buffer(read_header_),
-            [self](const error_code& ec, std::size_t) {
+        asio::async_read(
+            socket_, asio::buffer(read_header_), [self](const error_code& ec, std::size_t) {
                 self->read_pending_ = false;
-                if (ec) { self->fail("read_header", ec); return; }
+                if (ec) {
+                    self->fail("read_header", ec);
+                    return;
+                }
                 self->expected_body_length_ = net::packet::decode_length(self->read_header_);
                 self->read_body_.assign(self->expected_body_length_, '\0');
                 self->read_body();
@@ -534,11 +568,14 @@ private:
     void read_body() {
         auto self = shared_from_this();
         asio::async_read(socket_, asio::buffer(read_body_),
-            [self](const error_code& ec, std::size_t) {
-                if (ec) { self->fail("read_body", ec); return; }
-                auto packet = net::packet::decode_payload(self->read_body_);
-                self->dispatch(packet);
-            });
+                         [self](const error_code& ec, std::size_t) {
+                             if (ec) {
+                                 self->fail("read_body", ec);
+                                 return;
+                             }
+                             auto packet = net::packet::decode_payload(self->read_body_);
+                             self->dispatch(packet);
+                         });
     }
 
     void wait_for_next_message() {
@@ -566,9 +603,7 @@ private:
             }
             return;
         }
-        schedule_delayed(std::chrono::milliseconds(5), [this]() {
-            wait_for_measurement_start();
-        });
+        schedule_delayed(std::chrono::milliseconds(5), [this]() { wait_for_measurement_start(); });
     }
 
     void dispatch(const net::packet::DecodedPacket& pkt) {
@@ -578,8 +613,8 @@ private:
         touch_progress();
         if (pkt.message_id == net::protocol::kErrorResponse) {
             (void)complete_business_request(pkt);
-            LOG_WARN("pressure client {} received error: code={} body={}",
-                     user_id_, pkt.error_code, pkt.body);
+            LOG_WARN("pressure client {} received error: code={} body={}", user_id_, pkt.error_code,
+                     pkt.body);
             if (config_.scenario == BenchScenario::kBattle && in_battle_ &&
                 pkt.body == "battle_not_found") {
                 battle_finished_ = true;
@@ -587,26 +622,25 @@ private:
                 return;
             }
             if (v2::gateway_pressure::is_open_loop_overload_response(
-                    config_.load_model,
-                    config_.scenario == BenchScenario::kBattle,
-                    in_battle_,
+                    config_.load_model, config_.scenario == BenchScenario::kBattle, in_battle_,
                     pkt.body)) {
                 controller_->record_business_response_error();
                 wait_for_next_message();
                 return;
             }
             if (v2::gateway_pressure::is_expected_shutdown_error(
-                    config_.scenario == BenchScenario::kBattle,
-                    controller_->global_completion())) {
+                    config_.scenario == BenchScenario::kBattle, controller_->global_completion())) {
                 finish();
                 return;
             }
-            if (config_.scenario == BenchScenario::kBattle && handle_recoverable_battle_error(pkt)) {
+            if (config_.scenario == BenchScenario::kBattle &&
+                handle_recoverable_battle_error(pkt)) {
                 wait_for_next_message();
                 return;
             }
             if (config_.scenario == BenchScenario::kBattle &&
-                pkt.error_code == static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleNotStarted)) {
+                pkt.error_code ==
+                    static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleNotStarted)) {
                 battle_finished_ = true;
                 finish();
                 return;
@@ -654,8 +688,8 @@ private:
             return;
         }
 
-        LOG_WARN("pressure client {} ignoring unexpected echo-flow msg={} body={}",
-                 user_id_, pkt.message_id, pkt.body);
+        LOG_WARN("pressure client {} ignoring unexpected echo-flow msg={} body={}", user_id_,
+                 pkt.message_id, pkt.body);
     }
 
     // -------------------------------------------------------------------
@@ -674,23 +708,21 @@ private:
             if (const auto joined_counter = room_join_counter()) {
                 joined_counter->fetch_add(1, std::memory_order_relaxed);
             }
-            schedule_delayed(std::chrono::milliseconds(50), [this]() {
-                send_packet(net::protocol::kRoomReadyRequest, "true");
-            });
+            schedule_delayed(std::chrono::milliseconds(50),
+                             [this]() { send_packet(net::protocol::kRoomReadyRequest, "true"); });
             return;
         }
 
         if (pkt.message_id == net::protocol::kRoomStatePush) {
             LOG_DEBUG("pressure client {} room_state push: {}", user_id_, pkt.body);
-            if (!battle_start_requested_ &&
-                is_room_owner() &&
-                room_state_all_ready(pkt.body)) {
-                LOG_DEBUG("pressure client {} detected all-ready room state, scheduling battle start",
-                          user_id_);
+            if (!battle_start_requested_ && is_room_owner() && room_state_all_ready(pkt.body)) {
+                LOG_DEBUG(
+                    "pressure client {} detected all-ready room state, scheduling battle start",
+                    user_id_);
                 battle_start_requested_ = true;
                 schedule_delayed(std::chrono::milliseconds(50), [this]() {
-                    LOG_DEBUG("pressure client {} sending battle start for room {}",
-                              user_id_, room_name_for_client());
+                    LOG_DEBUG("pressure client {} sending battle start for room {}", user_id_,
+                              room_name_for_client());
                     send_packet(net::protocol::kBattleStartRequest, room_name_for_client());
                 });
             }
@@ -710,8 +742,8 @@ private:
 
         if (pkt.message_id == net::protocol::kBattleStartResponse ||
             pkt.message_id == net::protocol::kBattleStatePush) {
-            LOG_DEBUG("pressure client {} battle-start related msg={} body={}",
-                      user_id_, pkt.message_id, pkt.body);
+            LOG_DEBUG("pressure client {} battle-start related msg={} body={}", user_id_,
+                      pkt.message_id, pkt.body);
             const bool scheduled_send = maybe_enter_battle(pkt);
             if (battle_finished_ || controller_->global_completion()) {
                 finish();
@@ -769,18 +801,17 @@ private:
             return;
         }
 
-        LOG_WARN("pressure client {} ignoring unexpected battle-flow msg={} body={}",
-                 user_id_, pkt.message_id, pkt.body);
+        LOG_WARN("pressure client {} ignoring unexpected battle-flow msg={} body={}", user_id_,
+                 pkt.message_id, pkt.body);
         wait_for_next_message();
     }
 
     bool handle_recoverable_battle_error(const net::packet::DecodedPacket& pkt) {
         const auto is_room_backend_error =
-            pkt.error_code == static_cast<std::int32_t>(net::protocol::ErrorCode::kRoomBackendUnavailable);
-        const auto room_not_ready =
-            pkt.body == "room_not_found" ||
-            pkt.body == "not_all_ready" ||
-            pkt.body == "not_enough_players";
+            pkt.error_code ==
+            static_cast<std::int32_t>(net::protocol::ErrorCode::kRoomBackendUnavailable);
+        const auto room_not_ready = pkt.body == "room_not_found" || pkt.body == "not_all_ready" ||
+                                    pkt.body == "not_enough_players";
         const auto already_started = pkt.body == "battle_already_started";
 
         if (!is_room_backend_error && !room_not_ready && !already_started) {
@@ -805,11 +836,10 @@ private:
                 battle_start_requested_ = false;
             }
             const auto delay = already_started
-                ? std::chrono::milliseconds(100)
-                : bounded_retry_delay(battle_start_error_retries_, std::chrono::milliseconds(100));
-            schedule_delayed(delay, [this]() {
-                maybe_schedule_battle_start_retry();
-            });
+                                   ? std::chrono::milliseconds(100)
+                                   : bounded_retry_delay(battle_start_error_retries_,
+                                                         std::chrono::milliseconds(100));
+            schedule_delayed(delay, [this]() { maybe_schedule_battle_start_retry(); });
             return true;
         }
 
@@ -819,9 +849,9 @@ private:
             }
             ++passive_wait_retries_;
             battle_start_requested_ = false;
-            schedule_delayed(bounded_retry_delay(passive_wait_retries_, std::chrono::milliseconds(100)), [this]() {
-                wait_for_next_message();
-            });
+            schedule_delayed(
+                bounded_retry_delay(passive_wait_retries_, std::chrono::milliseconds(100)),
+                [this]() { wait_for_next_message(); });
             return true;
         }
 
@@ -845,7 +875,8 @@ private:
             auto self = shared_from_this();
             send_timer_.expires_after(next_send_delay());
             send_timer_.async_wait([self](const error_code& ec) {
-                if (ec) return;
+                if (ec)
+                    return;
                 self->send_next_message();
             });
             wait_for_next_message();
@@ -865,8 +896,7 @@ private:
     }
 
     void arm_open_loop_offer() {
-        if (graceful_stop_requested_ || battle_finished_ ||
-            controller_->global_completion()) {
+        if (graceful_stop_requested_ || battle_finished_ || controller_->global_completion()) {
             return;
         }
         auto self = shared_from_this();
@@ -907,7 +937,8 @@ private:
             controller_->record_business_send_attempt();
             send_packet(net::protocol::kBattleInputRequest,
                         "move:" + std::to_string(client_index_) + "," +
-                        std::to_string(completed_messages_), 0, true);
+                            std::to_string(completed_messages_),
+                        0, true);
         } else {
             controller_->record_business_send_attempt();
             send_packet(net::protocol::kEchoRequest,
@@ -917,15 +948,15 @@ private:
 
     std::chrono::milliseconds next_send_delay() noexcept {
         auto delay = config_.send_interval;
-        if (config_.scenario == BenchScenario::kBattle &&
-            completed_messages_ == 0 &&
+        if (config_.scenario == BenchScenario::kBattle && completed_messages_ == 0 &&
             config_.send_interval.count() > 0) {
             const auto group_size = std::max<std::size_t>(2, config_.room_group_size);
             const auto group_index = client_index_ / group_size;
-            const auto room_count = std::max<std::size_t>(
-                1, (config_.client_count + group_size - 1) / group_size);
+            const auto room_count =
+                std::max<std::size_t>(1, (config_.client_count + group_size - 1) / group_size);
             const auto phase_ms = static_cast<int>(
-                (group_index * static_cast<std::size_t>(config_.send_interval.count())) / room_count);
+                (group_index * static_cast<std::size_t>(config_.send_interval.count())) /
+                room_count);
             delay += std::chrono::milliseconds(phase_ms);
         }
         return delay;
@@ -1022,9 +1053,8 @@ private:
         bool found_member = false;
         while (start < members.size()) {
             const auto end = members.find(';', start);
-            const auto item = members.substr(start, end == std::string_view::npos
-                                                        ? members.size() - start
-                                                        : end - start);
+            const auto item = members.substr(
+                start, end == std::string_view::npos ? members.size() - start : end - start);
             if (!item.empty()) {
                 found_member = true;
                 const auto sep = item.rfind(':');
@@ -1083,20 +1113,17 @@ private:
         }
 
         const auto ready_counter = room_ready_counter();
-        const auto ready_clients = ready_counter
-            ? ready_counter->load(std::memory_order_relaxed)
-            : ready_count_;
+        const auto ready_clients =
+            ready_counter ? ready_counter->load(std::memory_order_relaxed) : ready_count_;
         const auto joined_counter = room_join_counter();
-        const auto joined_clients = joined_counter
-            ? joined_counter->load(std::memory_order_relaxed)
-            : config_.room_group_size;
+        const auto joined_clients = joined_counter ? joined_counter->load(std::memory_order_relaxed)
+                                                   : config_.room_group_size;
 
-        if (joined_clients >= config_.room_group_size &&
-            ready_clients >= config_.room_group_size) {
+        if (joined_clients >= config_.room_group_size && ready_clients >= config_.room_group_size) {
             battle_start_requested_ = true;
             schedule_delayed(std::chrono::milliseconds(150), [this]() {
-                LOG_DEBUG("pressure client {} sending delayed battle start for room {}",
-                          user_id_, room_name_for_client());
+                LOG_DEBUG("pressure client {} sending delayed battle start for room {}", user_id_,
+                          room_name_for_client());
                 send_packet(net::protocol::kBattleStartRequest, room_name_for_client());
             });
             return;
@@ -1110,9 +1137,8 @@ private:
         }
 
         ++battle_start_retry_attempts_;
-        schedule_delayed(std::chrono::milliseconds(100), [this]() {
-            maybe_schedule_battle_start_retry();
-        });
+        schedule_delayed(std::chrono::milliseconds(100),
+                         [this]() { maybe_schedule_battle_start_retry(); });
     }
 
     void schedule_room_join_when_created() {
@@ -1121,9 +1147,8 @@ private:
         }
 
         const auto joined_counter = room_join_counter();
-        const auto joined_clients = joined_counter
-            ? joined_counter->load(std::memory_order_relaxed)
-            : 0U;
+        const auto joined_clients =
+            joined_counter ? joined_counter->load(std::memory_order_relaxed) : 0U;
         if (joined_clients > 0) {
             const auto stagger_ms = std::min<std::size_t>(room_group_index() * 2, 500);
             schedule_delayed(std::chrono::milliseconds(stagger_ms), [this]() {
@@ -1133,16 +1158,15 @@ private:
         }
 
         if (join_wait_attempts_ >= kMaxRoomCreateWaitRetries) {
-            LOG_WARN("pressure client {} timed out waiting for room creation in room {}",
-                     user_id_, room_name_for_client());
+            LOG_WARN("pressure client {} timed out waiting for room creation in room {}", user_id_,
+                     room_name_for_client());
             finish_rejected();
             return;
         }
 
         ++join_wait_attempts_;
-        schedule_delayed(std::chrono::milliseconds(50), [this]() {
-            schedule_room_join_when_created();
-        });
+        schedule_delayed(std::chrono::milliseconds(50),
+                         [this]() { schedule_room_join_when_created(); });
     }
 
     static std::chrono::milliseconds bounded_retry_delay(std::size_t attempt,
@@ -1162,7 +1186,8 @@ private:
         auto self = shared_from_this();
         send_timer_.expires_after(delay);
         send_timer_.async_wait([self, fn = std::move(fn)](const error_code& ec) {
-            if (ec) return;
+            if (ec)
+                return;
             fn();
         });
     }
@@ -1172,8 +1197,8 @@ private:
     // -------------------------------------------------------------------
 
     void request_battle_cleanup() {
-        if (!graceful_stop_requested_ || battle_finished_ ||
-            battle_finish_requested_ || !business_request_started_at_.empty()) {
+        if (!graceful_stop_requested_ || battle_finished_ || battle_finish_requested_ ||
+            !business_request_started_at_.empty()) {
             return;
         }
         battle_finish_requested_ = true;
@@ -1343,7 +1368,8 @@ nlohmann::json to_json(const BenchResult& r) {
         {"steady_state_completed", r.steady_state_completed},
         {"termination_reason", r.termination_reason},
         {"load_model", r.load_model},
-        {"configured_request_rate_ceiling_ops_per_sec", r.configured_request_rate_ceiling_ops_per_sec},
+        {"configured_request_rate_ceiling_ops_per_sec",
+         r.configured_request_rate_ceiling_ops_per_sec},
         {"configured_request_rate_is_bounded", r.configured_request_rate_is_bounded},
         {"achieved_send_rate_ops_per_sec", r.achieved_send_rate_ops_per_sec},
         {"achieved_response_rate_ops_per_sec", r.achieved_response_rate_ops_per_sec},
@@ -1362,7 +1388,7 @@ nlohmann::json to_json(const BenchResult& r) {
     };
 }
 
-}  // namespace
+} // namespace
 
 // ---------------------------------------------------------------------------
 // main
@@ -1373,15 +1399,16 @@ int main(int argc, char* argv[]) {
     app::logging::init("v2_gateway_pressure");
 
     const auto config = parse_args(argc, argv);
-    LOG_INFO("v2_gateway_pressure: scenario={} load_model={} host={} port={} clients={} msgs={} duration={}s",
+    LOG_INFO("v2_gateway_pressure: scenario={} load_model={} host={} port={} clients={} msgs={} "
+             "duration={}s",
              to_string(config.scenario), v2::gateway_pressure::load_model_name(config.load_model),
-             config.host, config.port,
-             config.client_count, config.messages_per_client, config.duration.count());
+             config.host, config.port, config.client_count, config.messages_per_client,
+             config.duration.count());
 
     asio::io_context io;
     const auto started_at = std::chrono::steady_clock::now();
-    auto controller = std::make_shared<LoadController>(
-        io, config.client_count, config.scenario, started_at);
+    auto controller =
+        std::make_shared<LoadController>(io, config.client_count, config.scenario, started_at);
     v2::benchmark::ThroughputTracker throughput(5, 10);
 
     std::vector<std::shared_ptr<LoadClient>> clients;
@@ -1422,17 +1449,15 @@ int main(int argc, char* argv[]) {
             for (const auto& client : clients) {
                 client->force_complete(cancelled);
             }
-            LOG_WARN("v2_gateway_pressure stop requested: done={} completed={} failed={} rejected={} cancelled={}",
-                     controller->done_clients(),
-                     controller->completed_clients(),
-                     controller->failed_clients(),
-                     controller->rejected_clients(),
+            LOG_WARN("v2_gateway_pressure stop requested: done={} completed={} failed={} "
+                     "rejected={} cancelled={}",
+                     controller->done_clients(), controller->completed_clients(),
+                     controller->failed_clients(), controller->rejected_clients(),
                      controller->cancelled_clients());
             poll_stop_done();
-            const auto stop_grace =
-                !cancelled && config.scenario == BenchScenario::kBattle
-                    ? v2::gateway_pressure::kBattleStopGrace
-                    : std::chrono::seconds(5);
+            const auto stop_grace = !cancelled && config.scenario == BenchScenario::kBattle
+                                        ? v2::gateway_pressure::kBattleStopGrace
+                                        : std::chrono::seconds(5);
             stop_grace_timer->expires_after(stop_grace);
             stop_grace_timer->async_wait([&](const error_code& ec) {
                 if (!ec && !run_finished.load(std::memory_order_relaxed)) {
@@ -1445,7 +1470,8 @@ int main(int argc, char* argv[]) {
     const auto room_group_size = std::max<std::size_t>(2, config.room_group_size);
     const auto room_group_count =
         config.scenario == BenchScenario::kBattle
-            ? std::max<std::size_t>(1, (config.client_count + room_group_size - 1) / room_group_size)
+            ? std::max<std::size_t>(1,
+                                    (config.client_count + room_group_size - 1) / room_group_size)
             : 1U;
     auto room_done_counters =
         std::make_shared<std::vector<std::shared_ptr<std::atomic<std::size_t>>>>();
@@ -1508,11 +1534,13 @@ int main(int argc, char* argv[]) {
                        static_cast<double>(config.send_interval.count())
                  : 0.0},
             {"configured_request_rate_is_bounded", config.send_interval.count() > 0},
-            {"achieved_send_rate_ops_per_sec", evidence.steady_state_elapsed_seconds > 0.0
+            {"achieved_send_rate_ops_per_sec",
+             evidence.steady_state_elapsed_seconds > 0.0
                  ? static_cast<double>(controller->business_send_successes()) /
                        evidence.steady_state_elapsed_seconds
                  : 0.0},
-            {"achieved_response_rate_ops_per_sec", evidence.steady_state_elapsed_seconds > 0.0
+            {"achieved_response_rate_ops_per_sec",
+             evidence.steady_state_elapsed_seconds > 0.0
                  ? static_cast<double>(controller->completed_packets()) /
                        evidence.steady_state_elapsed_seconds
                  : 0.0},
@@ -1523,9 +1551,9 @@ int main(int argc, char* argv[]) {
                  : 0.0},
             {"successful_response_messages", controller->completed_packets()},
             {"throughput_msg_per_sec", evidence.steady_state_elapsed_seconds > 0.0
-                ? static_cast<double>(throughput.total_count()) /
-                    evidence.steady_state_elapsed_seconds
-                : 0.0},
+                                           ? static_cast<double>(throughput.total_count()) /
+                                                 evidence.steady_state_elapsed_seconds
+                                           : 0.0},
             {"latency_p50_ms", 0.0},
             {"latency_p90_ms", 0.0},
             {"latency_p99_ms", 0.0},
@@ -1561,8 +1589,7 @@ int main(int argc, char* argv[]) {
             const auto now_ticks = WatchdogClock::now().time_since_epoch().count();
             const auto action = v2::gateway_pressure::stall_watchdog_action({
                 .measurement_started = controller->measurement_started(),
-                .lifecycle_finished = controller->time_expired() ||
-                                      controller->global_completion(),
+                .lifecycle_finished = controller->time_expired() || controller->global_completion(),
                 .duration_timer_expected = duration_timer_expected,
                 .duration_deadline_armed = deadline_ticks != 0,
                 .duration_deadline_elapsed = deadline_ticks != 0 && now_ticks >= deadline_ticks,
@@ -1583,8 +1610,9 @@ int main(int argc, char* argv[]) {
     arm_stall_watchdog();
 
     for (std::size_t i = 0; i < config.client_count; ++i) {
-        auto client = std::make_shared<LoadClient>(
-            io, controller, config, i, &throughput, room_done_counters, room_ready_counters, progress_tick);
+        auto client =
+            std::make_shared<LoadClient>(io, controller, config, i, &throughput, room_done_counters,
+                                         room_ready_counters, progress_tick);
         clients.push_back(client);
         client->start();
     }
@@ -1607,8 +1635,8 @@ int main(int argc, char* argv[]) {
             return;
         }
         const auto steady_deadline = std::chrono::steady_clock::now() + config.duration;
-        steady_deadline_ticks.store(
-            steady_deadline.time_since_epoch().count(), std::memory_order_release);
+        steady_deadline_ticks.store(steady_deadline.time_since_epoch().count(),
+                                    std::memory_order_release);
         while (!run_finished.load(std::memory_order_relaxed) &&
                std::chrono::steady_clock::now() < steady_deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -1619,10 +1647,10 @@ int main(int argc, char* argv[]) {
         }
     });
 
-    const auto hard_timeout = config.ramp_timeout +
-        (config.messages_per_client == 0 && config.duration.count() > 0
-            ? config.duration
-            : std::chrono::seconds(0)) +
+    const auto hard_timeout =
+        config.ramp_timeout +
+        (config.messages_per_client == 0 && config.duration.count() > 0 ? config.duration
+                                                                        : std::chrono::seconds(0)) +
         std::chrono::seconds(30);
     std::thread hard_stop_thread([&]() {
         const auto deadline = std::chrono::steady_clock::now() + hard_timeout;
@@ -1639,14 +1667,15 @@ int main(int argc, char* argv[]) {
     });
 
     const auto thread_count = config.io_threads > 0
-        ? config.io_threads
-        : std::max(2u, std::thread::hardware_concurrency());
+                                  ? config.io_threads
+                                  : std::max(2u, std::thread::hardware_concurrency());
     std::vector<std::thread> workers;
     workers.reserve(thread_count);
     for (unsigned int i = 0; i < thread_count; ++i) {
         workers.emplace_back([&io]() { io.run(); });
     }
-    for (auto& w : workers) w.join();
+    for (auto& w : workers)
+        w.join();
     run_finished.store(true, std::memory_order_relaxed);
     duration_thread.join();
     if (hard_stop_thread.joinable()) {
@@ -1673,10 +1702,11 @@ int main(int argc, char* argv[]) {
     result.business_send_successes = controller->business_send_successes();
     result.business_response_errors = controller->business_response_errors();
     result.open_loop_scheduled_offers = controller->open_loop_scheduled_offers();
-    result.open_loop_average_schedule_lag_us = result.open_loop_scheduled_offers > 0
-        ? static_cast<double>(controller->open_loop_total_schedule_lag_us()) /
-              static_cast<double>(result.open_loop_scheduled_offers)
-        : 0.0;
+    result.open_loop_average_schedule_lag_us =
+        result.open_loop_scheduled_offers > 0
+            ? static_cast<double>(controller->open_loop_total_schedule_lag_us()) /
+                  static_cast<double>(result.open_loop_scheduled_offers)
+            : 0.0;
     result.open_loop_max_schedule_lag_us = controller->open_loop_max_schedule_lag_us();
     result.connected_clients = evidence.tcp_connected_clients;
     result.failed_clients = controller->failed_clients();
@@ -1690,13 +1720,15 @@ int main(int argc, char* argv[]) {
     result.measurement_started = evidence.measurement_started;
     result.steady_state_target_seconds = static_cast<double>(config.duration.count());
     result.steady_state_elapsed_seconds = evidence.steady_state_elapsed_seconds;
-    result.steady_state_completed = controller->time_expired() ||
+    result.steady_state_completed =
+        controller->time_expired() ||
         (config.scenario == BenchScenario::kBattle && controller->global_completion());
     {
         std::lock_guard lock(termination_mutex);
-        result.termination_reason = termination_reason.empty()
-            ? (controller->global_completion() ? "natural_completion" : "clients_completed")
-            : termination_reason;
+        result.termination_reason =
+            termination_reason.empty()
+                ? (controller->global_completion() ? "natural_completion" : "clients_completed")
+                : termination_reason;
     }
     result.configured_request_rate_is_bounded = config.send_interval.count() > 0;
     result.load_model = std::string(v2::gateway_pressure::load_model_name(config.load_model));
@@ -1705,10 +1737,11 @@ int main(int argc, char* argv[]) {
             ? static_cast<double>(config.client_count) * 1000.0 /
                   static_cast<double>(config.send_interval.count())
             : 0.0;
-    result.achieved_send_rate_ops_per_sec = result.steady_state_elapsed_seconds > 0.0
-        ? static_cast<double>(result.business_send_successes) /
-              result.steady_state_elapsed_seconds
-        : 0.0;
+    result.achieved_send_rate_ops_per_sec =
+        result.steady_state_elapsed_seconds > 0.0
+            ? static_cast<double>(result.business_send_successes) /
+                  result.steady_state_elapsed_seconds
+            : 0.0;
     // Merge per-client histograms
     v2::benchmark::LatencyHistogram merged;
     for (const auto& c : clients) {
@@ -1721,8 +1754,7 @@ int main(int argc, char* argv[]) {
                 } else {
                     upper = v2::benchmark::kLatencyBucketBoundariesMs.back() * 2.0;
                 }
-                double lower = (i == 0) ? 0.0
-                    : v2::benchmark::kLatencyBucketBoundariesMs[i - 1];
+                double lower = (i == 0) ? 0.0 : v2::benchmark::kLatencyBucketBoundariesMs[i - 1];
                 double mid = (lower + upper) / 2.0;
                 merged.record_ms(mid);
             }
@@ -1742,13 +1774,14 @@ int main(int argc, char* argv[]) {
     result.successful_response_messages = controller->completed_packets();
     result.push_messages = message_counts.push_messages;
     result.total_messages = message_counts.total_messages;
-    result.throughput_msg_per_sec = result.steady_state_elapsed_seconds > 0.0
-        ? static_cast<double>(result.total_messages) / result.steady_state_elapsed_seconds
-        : 0.0;
-    result.achieved_response_rate_ops_per_sec = result.steady_state_elapsed_seconds > 0.0
-        ? static_cast<double>(result.response_messages) /
-              result.steady_state_elapsed_seconds
-        : 0.0;
+    result.throughput_msg_per_sec =
+        result.steady_state_elapsed_seconds > 0.0
+            ? static_cast<double>(result.total_messages) / result.steady_state_elapsed_seconds
+            : 0.0;
+    result.achieved_response_rate_ops_per_sec =
+        result.steady_state_elapsed_seconds > 0.0
+            ? static_cast<double>(result.response_messages) / result.steady_state_elapsed_seconds
+            : 0.0;
     result.achieved_successful_response_rate_ops_per_sec =
         result.steady_state_elapsed_seconds > 0.0
             ? static_cast<double>(result.successful_response_messages) /
@@ -1776,10 +1809,10 @@ int main(int argc, char* argv[]) {
     fmt::print("{}\n", result_json);
 
     const bool valid_evidence = result.ramp_completed && result.measurement_started &&
-        result.started_clients == result.target_clients &&
-        result.tcp_connected_clients == result.target_clients &&
-        result.authenticated_clients == result.target_clients &&
-        result.peak_active_clients == result.target_clients &&
-        result.cancelled_clients == 0;
+                                result.started_clients == result.target_clients &&
+                                result.tcp_connected_clients == result.target_clients &&
+                                result.authenticated_clients == result.target_clients &&
+                                result.peak_active_clients == result.target_clients &&
+                                result.cancelled_clients == 0;
     return (!valid_evidence || (result.failed_clients > 0 && !controller->time_expired())) ? 1 : 0;
 }

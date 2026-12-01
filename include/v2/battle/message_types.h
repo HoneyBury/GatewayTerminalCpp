@@ -25,18 +25,18 @@ enum class BattleFinishReason : std::uint8_t {
 
 [[nodiscard]] constexpr const char* to_string(BattleFinishReason reason) {
     switch (reason) {
-        case BattleFinishReason::kFinished:
-            return "finished";
-        case BattleFinishReason::kSurrender:
-            return "surrender";
-        case BattleFinishReason::kTimeout:
-            return "timeout";
-        case BattleFinishReason::kFrameLimitReached:
-            return "frame_limit_reached";
-        case BattleFinishReason::kPlayerDisconnected:
-            return "player_disconnected";
-        case BattleFinishReason::kUserRequested:
-            return "user_requested";
+    case BattleFinishReason::kFinished:
+        return "finished";
+    case BattleFinishReason::kSurrender:
+        return "surrender";
+    case BattleFinishReason::kTimeout:
+        return "timeout";
+    case BattleFinishReason::kFrameLimitReached:
+        return "frame_limit_reached";
+    case BattleFinishReason::kPlayerDisconnected:
+        return "player_disconnected";
+    case BattleFinishReason::kUserRequested:
+        return "user_requested";
     }
 
     return "finished";
@@ -160,11 +160,7 @@ struct FrameAckMsg {
     std::uint32_t frame_number = 0;
 };
 
-using BattleEvent = std::variant<BattleCreatedMsg,
-                                 BattleInputAcceptedMsg,
-                                 BattleFrameAdvancedMsg,
-                                 BattleSettlementPreparedMsg,
-                                 BattleFinishedMsg,
-                                 FrameAckMsg>;
+using BattleEvent = std::variant<BattleCreatedMsg, BattleInputAcceptedMsg, BattleFrameAdvancedMsg,
+                                 BattleSettlementPreparedMsg, BattleFinishedMsg, FrameAckMsg>;
 
-}  // namespace v2::battle
+} // namespace v2::battle

@@ -39,7 +39,7 @@ namespace http = beast::http;
 using tcp = asio::ip::tcp;
 
 class DisableRedisAutoConnectForGrpcTest {
-public:
+  public:
     DisableRedisAutoConnectForGrpcTest() {
         if (const char* value = std::getenv("BOOST_DISABLE_REDIS_AUTO_CONNECT")) {
             previous_value_ = value;
@@ -55,7 +55,7 @@ public:
         }
     }
 
-private:
+  private:
     std::optional<std::string> previous_value_;
 };
 
@@ -76,15 +76,14 @@ std::string read_text_file(const std::filesystem::path& path) {
 }
 
 std::filesystem::path make_temp_dir(const std::string& prefix) {
-    const auto unique = prefix + "-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto unique =
+        prefix + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     auto dir = std::filesystem::temp_directory_path() / unique;
     std::filesystem::create_directories(dir);
     return dir;
 }
 
-bool copy_dev_certs(const std::filesystem::path& output_dir,
-                    bool include_client,
+bool copy_dev_certs(const std::filesystem::path& output_dir, bool include_client,
                     std::string& out_error) {
     const std::filesystem::path fixtures = GRPC_TEST_CERT_DIR;
     try {
@@ -131,9 +130,8 @@ struct FakeOtlpCollector {
         boost::system::error_code ignored_ec;
         if (acceptor.is_open()) {
             tcp::socket wake_socket(io_context);
-            wake_socket.connect(
-                tcp::endpoint(asio::ip::make_address("127.0.0.1"), port()),
-                ignored_ec);
+            wake_socket.connect(tcp::endpoint(asio::ip::make_address("127.0.0.1"), port()),
+                                ignored_ec);
             wake_socket.close(ignored_ec);
         }
         if (thread.joinable()) {
@@ -147,7 +145,7 @@ struct FakeOtlpCollector {
         return acceptor.local_endpoint().port();
     }
 
-private:
+  private:
     void run() {
         while (running) {
             boost::system::error_code ec;
@@ -181,7 +179,7 @@ private:
 };
 
 class GrpcGatewayAdapterE2ETest : public ::testing::Test {
-protected:
+  protected:
     using SecurityOptions = v2::grpc::GrpcGatewayAdapter::SecurityOptions;
     using AuthenticatedPrincipal = v2::grpc::GatewayGrpcServer::AuthenticatedPrincipal;
     using ObservabilityOptions = v2::grpc::GrpcGatewayAdapter::ObservabilityOptions;
@@ -236,26 +234,30 @@ protected:
                 .matchmaking_backend_config = backend_config(match_->local_port()),
                 .leaderboard_backend_config = backend_config(leaderboard_->local_port()),
             },
-            adapter_security_options(),
-            adapter_observability_options());
+            adapter_security_options(), adapter_observability_options());
         ASSERT_TRUE(adapter_->start());
         ASSERT_GT(adapter_->port(), 0U);
 
-        channel_ = grpc::CreateChannel(
-            "127.0.0.1:" + std::to_string(adapter_->port()),
-            channel_credentials());
+        channel_ = grpc::CreateChannel("127.0.0.1:" + std::to_string(adapter_->port()),
+                                       channel_credentials());
         stub_ = boost::gateway::v3::Gateway::NewStub(channel_);
     }
 
     void TearDown() override {
         stub_.reset();
         channel_.reset();
-        if (adapter_) adapter_->stop();
-        if (leaderboard_) leaderboard_->stop();
-        if (match_) match_->stop();
-        if (room_) room_->stop();
-        if (battle_) battle_->stop();
-        if (login_) login_->stop();
+        if (adapter_)
+            adapter_->stop();
+        if (leaderboard_)
+            leaderboard_->stop();
+        if (match_)
+            match_->stop();
+        if (room_)
+            room_->stop();
+        if (battle_)
+            battle_->stop();
+        if (login_)
+            login_->stop();
     }
 
     DisableRedisAutoConnectForGrpcTest disable_redis_auto_connect_;
@@ -270,13 +272,13 @@ protected:
 };
 
 class GrpcGatewayRbacE2ETest : public GrpcGatewayAdapterE2ETest {
-protected:
+  protected:
     SecurityOptions adapter_security_options() const override {
         SecurityOptions options;
         options.require_authenticated_principal = true;
         options.principal_resolver =
-            [](const grpc::ServerContext& context, std::string& out_error)
-                -> std::optional<AuthenticatedPrincipal> {
+            [](const grpc::ServerContext& context,
+               std::string& out_error) -> std::optional<AuthenticatedPrincipal> {
             const auto it = context.client_metadata().find("x-test-principal");
             if (it == context.client_metadata().end()) {
                 out_error = "test_principal_missing";
@@ -314,7 +316,7 @@ protected:
 };
 
 class GrpcGatewayTlsE2ETest : public GrpcGatewayAdapterE2ETest {
-protected:
+  protected:
     bool prepare_security_materials(std::string& out_error) override {
         cert_dir_ = make_temp_dir("grpc-gateway-tls");
         if (!copy_dev_certs(cert_dir_, requires_client_certificate(), out_error)) {
@@ -380,7 +382,7 @@ protected:
 };
 
 class GrpcGatewayMtlsE2ETest : public GrpcGatewayTlsE2ETest {
-protected:
+  protected:
     bool requires_client_certificate() const override {
         return true;
     }
@@ -502,13 +504,12 @@ TEST_F(GrpcGatewayAdapterE2ETest, SdkClientRoutesRoomBattleAndLeaderboard) {
     ASSERT_TRUE(client.set_ready("sdk-alice", "sdk-grpc-room", true).ok);
     ASSERT_TRUE(client.set_ready("sdk-bob", "sdk-grpc-room", true).ok);
 
-    const auto battle = client.create_battle(
-        "sdk-grpc-battle", "sdk-grpc-room", {"sdk-alice", "sdk-bob"}, 60);
+    const auto battle =
+        client.create_battle("sdk-grpc-battle", "sdk-grpc-room", {"sdk-alice", "sdk-bob"}, 60);
     ASSERT_TRUE(battle.ok) << battle.error_message;
     EXPECT_EQ(battle.battle_id, "sdk-grpc-battle");
 
-    const auto input = client.send_battle_input(
-        "sdk-alice", "sdk-grpc-battle", "move:10,20", 1);
+    const auto input = client.send_battle_input("sdk-alice", "sdk-grpc-battle", "move:10,20", 1);
     ASSERT_TRUE(input.ok) << input.error_message;
     EXPECT_GT(input.input_seq, 0U);
 
@@ -544,13 +545,11 @@ TEST_F(GrpcGatewayAdapterE2ETest, SdkClientRoutesRoomBattleAndLeaderboard) {
     EXPECT_EQ(stream_metrics.completed, 1U);
     EXPECT_EQ(stream_metrics.cancelled, 1U);
 
-    const auto finish = client.finish_battle(
-        "sdk-alice", "sdk-grpc-battle", "user_requested");
+    const auto finish = client.finish_battle("sdk-alice", "sdk-grpc-battle", "user_requested");
     ASSERT_TRUE(finish.ok) << finish.error_message;
     EXPECT_EQ(finish.battle_id, "sdk-grpc-battle");
 
-    const auto rejected = client.send_battle_input(
-        "sdk-alice", "sdk-grpc-battle", "move:20,30", 2);
+    const auto rejected = client.send_battle_input("sdk-alice", "sdk-grpc-battle", "move:20,30", 2);
     EXPECT_FALSE(rejected.ok);
     EXPECT_NE(rejected.error_code, 0);
 
@@ -560,8 +559,7 @@ TEST_F(GrpcGatewayAdapterE2ETest, SdkClientRoutesRoomBattleAndLeaderboard) {
     ASSERT_TRUE(rank.ok) << rank.error_message;
     EXPECT_NE(rank.response_body.find("1700"), std::string::npos);
 
-    const auto battle_metrics = adapter_->backend_metrics_snapshot(
-        v2::service::ServiceId::kBattle);
+    const auto battle_metrics = adapter_->backend_metrics_snapshot(v2::service::ServiceId::kBattle);
     EXPECT_GE(battle_metrics.total_requests, 8U);
     EXPECT_GE(battle_metrics.total_successes, 8U);
     EXPECT_GE(battle_metrics.latency_sample_count, 8U);
@@ -570,7 +568,7 @@ TEST_F(GrpcGatewayAdapterE2ETest, SdkClientRoutesRoomBattleAndLeaderboard) {
 }
 
 class GrpcGatewayOtlpE2ETest : public GrpcGatewayAdapterE2ETest {
-protected:
+  protected:
     void SetUp() override {
         ASSERT_TRUE(collector_.start());
         GrpcGatewayAdapterE2ETest::SetUp();
@@ -668,8 +666,9 @@ TEST_F(GrpcGatewayRbacE2ETest, ResolvesTrustedPrincipalAndAppliesAllowDeny) {
         submit_request.set_display_name("Alice");
         submit_request.set_score(1800);
         boost::gateway::v3::LeaderboardSubmitResponse submit_response;
-        ASSERT_TRUE(stub_->RequestLeaderboardSubmit(
-            &submit_context, submit_request, &submit_response).ok());
+        ASSERT_TRUE(
+            stub_->RequestLeaderboardSubmit(&submit_context, submit_request, &submit_response)
+                .ok());
     }
 
     {
@@ -716,8 +715,8 @@ TEST_F(GrpcGatewayTlsE2ETest, SdkClientCompletesRoomAndBattleFlowOverTls) {
     ASSERT_TRUE(client.create_room("tls-alice", "tls-room").ok);
     ASSERT_TRUE(client.join_room("tls-bob", "tls-room").ok);
 
-    const auto battle = client.create_battle(
-        "tls-battle", "tls-room", {"tls-alice", "tls-bob"}, 30);
+    const auto battle =
+        client.create_battle("tls-battle", "tls-room", {"tls-alice", "tls-bob"}, 30);
     ASSERT_TRUE(battle.ok) << battle.error_message;
 
     const auto stream = client.stream_battle_state("tls-battle", 2);
@@ -735,9 +734,9 @@ TEST_F(GrpcGatewayMtlsE2ETest, RequiresClientCertificateAndAcceptsMutualTlsClien
     const bool connected_without_certificate = missing_client_certificate.connect_secure(
         "127.0.0.1", adapter_->port(), missing_tls_options, std::chrono::milliseconds(800));
     if (connected_without_certificate) {
-        const auto rejected = missing_client_certificate.login(
-            "mtls-missing-cert", "token:mtls-missing-cert", "Missing Cert",
-            std::chrono::milliseconds(800));
+        const auto rejected =
+            missing_client_certificate.login("mtls-missing-cert", "token:mtls-missing-cert",
+                                             "Missing Cert", std::chrono::milliseconds(800));
         EXPECT_FALSE(rejected.ok);
         EXPECT_NE(rejected.error_code, 0);
     } else {
@@ -753,6 +752,6 @@ TEST_F(GrpcGatewayMtlsE2ETest, RequiresClientCertificateAndAcceptsMutualTlsClien
     ASSERT_TRUE(room.ok) << room.error_message;
 }
 
-}  // namespace
+} // namespace
 
-#endif  // BOOST_BUILD_GRPC
+#endif // BOOST_BUILD_GRPC

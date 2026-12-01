@@ -3,8 +3,8 @@
 #include "net/packet_codec.h"
 
 #include <algorithm>
-#include <cstring>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <string_view>
 
@@ -19,7 +19,8 @@ constexpr std::size_t kCompressionThreshold = 512;
 #ifdef HAS_ZLIB
 
 inline std::string compress_body(std::string_view body) {
-    if (body.size() < kCompressionThreshold) return std::string(body);
+    if (body.size() < kCompressionThreshold)
+        return std::string(body);
 
     uLongf dest_len = compressBound(static_cast<uLong>(body.size()));
     std::string result(dest_len + sizeof(std::uint32_t), '\0');
@@ -31,8 +32,8 @@ inline std::string compress_body(std::string_view body) {
     result[3] = static_cast<char>((orig_len >> 24) & 0xFF);
 
     if (compress2(reinterpret_cast<Bytef*>(result.data() + 4), &dest_len,
-                  reinterpret_cast<const Bytef*>(body.data()),
-                  static_cast<uLong>(body.size()), Z_BEST_SPEED) == Z_OK) {
+                  reinterpret_cast<const Bytef*>(body.data()), static_cast<uLong>(body.size()),
+                  Z_BEST_SPEED) == Z_OK) {
         result.resize(dest_len + 4);
         return result;
     }
@@ -40,12 +41,14 @@ inline std::string compress_body(std::string_view body) {
 }
 
 inline std::string decompress_body(std::string_view body) {
-    if (body.size() < 4) return std::string(body);
+    if (body.size() < 4)
+        return std::string(body);
 
-    std::uint32_t orig_len = static_cast<unsigned char>(body[0]) |
-                             (static_cast<std::uint32_t>(static_cast<unsigned char>(body[1])) << 8) |
-                             (static_cast<std::uint32_t>(static_cast<unsigned char>(body[2])) << 16) |
-                             (static_cast<std::uint32_t>(static_cast<unsigned char>(body[3])) << 24);
+    std::uint32_t orig_len =
+        static_cast<unsigned char>(body[0]) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(body[1])) << 8) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(body[2])) << 16) |
+        (static_cast<std::uint32_t>(static_cast<unsigned char>(body[3])) << 24);
 
     std::string result(orig_len, '\0');
     uLongf dest_len = orig_len;
@@ -62,7 +65,8 @@ inline std::string decompress_body(std::string_view body) {
 
 // Fallback: length-prefixed passthrough (no compression)
 inline std::string compress_body(std::string_view body) {
-    if (body.size() < kCompressionThreshold) return std::string(body);
+    if (body.size() < kCompressionThreshold)
+        return std::string(body);
     std::string result(4 + body.size(), '\0');
     const auto len = static_cast<std::uint32_t>(body.size());
     result[0] = static_cast<char>(len & 0xFF);
@@ -74,12 +78,14 @@ inline std::string compress_body(std::string_view body) {
 }
 
 inline std::string decompress_body(std::string_view body) {
-    if (body.size() < 4) return std::string(body);
+    if (body.size() < 4)
+        return std::string(body);
     std::uint32_t len = static_cast<unsigned char>(body[0]) |
-                       (static_cast<std::uint32_t>(static_cast<unsigned char>(body[1])) << 8) |
-                       (static_cast<std::uint32_t>(static_cast<unsigned char>(body[2])) << 16) |
-                       (static_cast<std::uint32_t>(static_cast<unsigned char>(body[3])) << 24);
-    if (len <= body.size() - 4) return std::string(body.substr(4, len));
+                        (static_cast<std::uint32_t>(static_cast<unsigned char>(body[1])) << 8) |
+                        (static_cast<std::uint32_t>(static_cast<unsigned char>(body[2])) << 16) |
+                        (static_cast<std::uint32_t>(static_cast<unsigned char>(body[3])) << 24);
+    if (len <= body.size() - 4)
+        return std::string(body.substr(4, len));
     return std::string(body);
 }
 
@@ -102,4 +108,4 @@ inline constexpr bool is_compression_available() noexcept {
 #endif
 }
 
-}  // namespace net::packet
+} // namespace net::packet

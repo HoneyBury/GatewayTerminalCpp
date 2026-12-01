@@ -9,7 +9,7 @@
 namespace v2::platform {
 
 class HighResTimer {
-public:
+  public:
     HighResTimer() noexcept = default;
 
     HighResTimer(const HighResTimer&) = delete;
@@ -18,4 +18,4 @@ public:
     ~HighResTimer() noexcept = default;
 };
 
-}  // namespace v2::platform
+} // namespace v2::platform

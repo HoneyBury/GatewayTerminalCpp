@@ -1,9 +1,9 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
-#include <chrono>
 
 namespace v2::realtime {
 
@@ -20,12 +20,18 @@ enum class InstanceState : std::uint8_t {
 
 inline const char* to_string(InstanceState s) {
     switch (s) {
-        case InstanceState::kCreating: return "creating";
-        case InstanceState::kWaitingPlayers: return "waiting_players";
-        case InstanceState::kRunning: return "running";
-        case InstanceState::kFinishing: return "finishing";
-        case InstanceState::kFinished: return "finished";
-        case InstanceState::kClosed: return "closed";
+    case InstanceState::kCreating:
+        return "creating";
+    case InstanceState::kWaitingPlayers:
+        return "waiting_players";
+    case InstanceState::kRunning:
+        return "running";
+    case InstanceState::kFinishing:
+        return "finishing";
+    case InstanceState::kFinished:
+        return "finished";
+    case InstanceState::kClosed:
+        return "closed";
     }
     return "creating";
 }
@@ -44,13 +50,20 @@ enum class FinishReason : std::uint8_t {
 
 inline const char* to_string(FinishReason r) {
     switch (r) {
-        case FinishReason::kNormal: return "normal";
-        case FinishReason::kAllPlayersDone: return "all_players_done";
-        case FinishReason::kTimeout: return "timeout";
-        case FinishReason::kFrameLimit: return "frame_limit";
-        case FinishReason::kPlayerDisconnected: return "player_disconnected";
-        case FinishReason::kUserRequested: return "user_requested";
-        case FinishReason::kError: return "error";
+    case FinishReason::kNormal:
+        return "normal";
+    case FinishReason::kAllPlayersDone:
+        return "all_players_done";
+    case FinishReason::kTimeout:
+        return "timeout";
+    case FinishReason::kFrameLimit:
+        return "frame_limit";
+    case FinishReason::kPlayerDisconnected:
+        return "player_disconnected";
+    case FinishReason::kUserRequested:
+        return "user_requested";
+    case FinishReason::kError:
+        return "error";
     }
     return "normal";
 }
@@ -61,8 +74,8 @@ struct InputEnvelope {
     std::string instance_id;
     std::string user_id;
     std::uint64_t seq = 0;
-    std::string payload_type;   // e.g. "tank.input"
-    std::string payload;        // opaque business payload
+    std::string payload_type; // e.g. "tank.input"
+    std::string payload;      // opaque business payload
     std::int64_t client_time_ms = 0;
     std::int64_t score = 0;
     std::uint32_t submitted_frame = 0;
@@ -92,19 +105,20 @@ struct PlayerLifecycleResult {
 struct InstanceContext {
     std::string instance_id;
     std::string room_id;
-    std::string instance_type;   // e.g. "tank_battle", "echo"
+    std::string instance_type; // e.g. "tank_battle", "echo"
     std::vector<PlayerContext> players;
-    std::uint32_t tick_interval_ms = 33;  // ~30 Hz default
-    std::uint32_t max_frames = 0;         // 0 = unlimited
+    std::uint32_t tick_interval_ms = 33; // ~30 Hz default
+    std::uint32_t max_frames = 0;        // 0 = unlimited
     std::uint32_t input_queue_limit = 64;
     std::uint32_t resume_window_ms = 30000; // 30 seconds
     std::int64_t created_at_ms = 0;
-    void* plugin_state = nullptr;   // opaque business state
+    void* plugin_state = nullptr; // opaque business state
 
     // Find a player by user_id
     PlayerContext* find_player(const std::string& user_id) {
         for (auto& p : players) {
-            if (p.user_id == user_id) return &p;
+            if (p.user_id == user_id)
+                return &p;
         }
         return nullptr;
     }
@@ -122,10 +136,10 @@ struct FrameContext {
 
 struct Snapshot {
     std::uint32_t frame_number = 0;
-    std::string payload_type;    // e.g. "tank.snapshot"
-    std::string payload;         // opaque business payload
-    bool is_full = true;         // false for delta snapshots
-    bool is_resume = false;      // true for resume-after-reconnect
+    std::string payload_type; // e.g. "tank.snapshot"
+    std::string payload;      // opaque business payload
+    bool is_full = true;      // false for delta snapshots
+    bool is_resume = false;   // true for resume-after-reconnect
 };
 
 // ─── Settlement ─────────────────────────────────────────────────────
@@ -135,7 +149,7 @@ struct SettlementContext {
     std::string room_id;
     FinishReason reason = FinishReason::kNormal;
     std::uint32_t total_frames = 0;
-    std::string result_payload;  // opaque business settlement
+    std::string result_payload; // opaque business settlement
 };
 
 // ─── Instance state snapshot (for diagnostics) ──────────────────────
@@ -162,4 +176,4 @@ struct TickStats {
     FinishReason finish_reason = FinishReason::kNormal;
 };
 
-}  // namespace v2::realtime
+} // namespace v2::realtime

@@ -13,12 +13,9 @@ struct ParsedBattleEndAcceptedBody {
     v2::battle::BattleFinishReason reason = v2::battle::BattleFinishReason::kFinished;
 };
 
-using BattleWireBody = std::variant<ParsedBattleStartedBody,
-                                    ParsedBattleStateBody,
-                                    ParsedBattleInputResponseBody,
-                                    ParsedBattleInputPushBody,
-                                    ParsedBattleEndAcceptedBody,
-                                    v2::battle::BattleFinishReason>;
+using BattleWireBody = std::variant<ParsedBattleStartedBody, ParsedBattleStateBody,
+                                    ParsedBattleInputResponseBody, ParsedBattleInputPushBody,
+                                    ParsedBattleEndAcceptedBody, v2::battle::BattleFinishReason>;
 
 enum class BattleWireBodyKind : std::uint8_t {
     kFinishRequest = 0,
@@ -29,9 +26,10 @@ enum class BattleWireBodyKind : std::uint8_t {
     kEndAccepted = 5,
 };
 
-[[nodiscard]] std::optional<ParsedBattleEndAcceptedBody> parse_battle_end_accepted_body(std::string_view body);
+[[nodiscard]] std::optional<ParsedBattleEndAcceptedBody>
+parse_battle_end_accepted_body(std::string_view body);
 [[nodiscard]] std::optional<BattleWireBody> parse_battle_wire_body(std::string_view body);
 [[nodiscard]] BattleWireBodyKind battle_wire_body_kind(const BattleWireBody& body) noexcept;
 [[nodiscard]] bool validate_battle_wire_body(const BattleWireBody& body) noexcept;
 
-}  // namespace v2::gateway
+} // namespace v2::gateway

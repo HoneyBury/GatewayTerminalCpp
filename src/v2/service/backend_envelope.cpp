@@ -11,16 +11,22 @@ namespace {
 std::atomic<std::uint64_t> g_next_correlation_id{1};
 
 std::optional<ServiceId> parse_service_id(const std::string& value) {
-    if (value == "gateway") return ServiceId::kGateway;
-    if (value == "login") return ServiceId::kLogin;
-    if (value == "room") return ServiceId::kRoom;
-    if (value == "battle") return ServiceId::kBattle;
-    if (value == "match" || value == "matchmaking") return ServiceId::kMatchmaking;
-    if (value == "leaderboard") return ServiceId::kLeaderboard;
+    if (value == "gateway")
+        return ServiceId::kGateway;
+    if (value == "login")
+        return ServiceId::kLogin;
+    if (value == "room")
+        return ServiceId::kRoom;
+    if (value == "battle")
+        return ServiceId::kBattle;
+    if (value == "match" || value == "matchmaking")
+        return ServiceId::kMatchmaking;
+    if (value == "leaderboard")
+        return ServiceId::kLeaderboard;
     return std::nullopt;
 }
 
-}  // namespace
+} // namespace
 
 std::string to_json(const BackendEnvelope& envelope) {
     nlohmann::json doc{
@@ -47,8 +53,7 @@ std::optional<BackendEnvelope> from_json(std::string_view json) {
     }
 
     if (!doc.contains("correlation_id") || !doc.contains("source_service") ||
-        !doc.contains("target_service") || !doc.contains("kind") ||
-        !doc.contains("payload")) {
+        !doc.contains("target_service") || !doc.contains("kind") || !doc.contains("payload")) {
         return std::nullopt;
     }
 
@@ -101,4 +106,4 @@ std::uint64_t generate_correlation_id() {
     return g_next_correlation_id.fetch_add(1, std::memory_order_relaxed);
 }
 
-}  // namespace v2::service
+} // namespace v2::service

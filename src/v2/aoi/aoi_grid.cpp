@@ -23,14 +23,12 @@ namespace {
 
 // Determine whether the given elapsed time and modify count exceed the
 // coalescing thresholds.
-inline bool should_enter_batch_mode(std::uint32_t elapsed_ms,
-                                     std::uint32_t modify_count,
-                                     std::uint32_t batch_window_ms,
-                                     std::uint32_t batch_threshold) {
+inline bool should_enter_batch_mode(std::uint32_t elapsed_ms, std::uint32_t modify_count,
+                                    std::uint32_t batch_window_ms, std::uint32_t batch_threshold) {
     return elapsed_ms < batch_window_ms && modify_count >= batch_threshold;
 }
 
-}  // anonymous namespace
+} // anonymous namespace
 
 // ── add_watch ──────────────────────────────────────────────────────────
 
@@ -40,8 +38,7 @@ void AoiGrid::add_watch(v2::actor::ActorRef observer) {
     // Write coalescing logic.
     auto now = std::chrono::steady_clock::now();
     auto elapsed_ms = static_cast<std::uint32_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            now - last_modify_time_).count());
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - last_modify_time_).count());
 
     if (elapsed_ms >= batch_window_ms_) {
         // Window expired — reset.
@@ -53,8 +50,7 @@ void AoiGrid::add_watch(v2::actor::ActorRef observer) {
     ++modify_count_;
 
     if (!batch_mode_ &&
-        should_enter_batch_mode(elapsed_ms, modify_count_,
-                                 batch_window_ms_, batch_threshold_)) {
+        should_enter_batch_mode(elapsed_ms, modify_count_, batch_window_ms_, batch_threshold_)) {
         batch_mode_ = true;
     }
 
@@ -100,4 +96,4 @@ std::size_t AoiGrid::size() const noexcept {
     return list->size();
 }
 
-}  // namespace v2::aoi
+} // namespace v2::aoi

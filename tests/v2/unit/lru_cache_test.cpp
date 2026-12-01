@@ -47,7 +47,7 @@ TEST(V2LruCacheTest, LruCacheEvictsOldestWhenAtCapacity) {
     cache.put(4, 400);
 
     EXPECT_EQ(cache.size(), 3U);
-    EXPECT_EQ(cache.get(1), nullptr);   // evicted
+    EXPECT_EQ(cache.get(1), nullptr); // evicted
     ASSERT_NE(cache.get(4), nullptr);
     EXPECT_EQ(*cache.get(4), 400);
 
@@ -72,9 +72,9 @@ TEST(V2LruCacheTest, LruCacheGetUpdatesLruOrder) {
     // So key 2 is now the LRU and should be evicted first.
     (void)cache.get(1);
 
-    cache.put(4, 400);  // Should evict key 2 (the LRU)
+    cache.put(4, 400); // Should evict key 2 (the LRU)
 
-    EXPECT_EQ(cache.get(2), nullptr);  // evicted
+    EXPECT_EQ(cache.get(2), nullptr); // evicted
     ASSERT_NE(cache.get(1), nullptr);
     EXPECT_EQ(*cache.get(1), 100);
     ASSERT_NE(cache.get(3), nullptr);
@@ -89,7 +89,7 @@ TEST(V2LruCacheTest, LruCachePutDuplicateUpdatesValue) {
     v2::data::LruCache<int, int> cache(3);
 
     cache.put(1, 100);
-    cache.put(1, 999);  // update value
+    cache.put(1, 999); // update value
 
     auto v = cache.get(1);
     ASSERT_NE(v, nullptr);

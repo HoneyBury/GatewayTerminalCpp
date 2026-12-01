@@ -1,7 +1,7 @@
 #include "../../../examples/v2_gateway_pressure/completion_policy.h"
+#include "../../../examples/v2_gateway_pressure/final_message_counts.h"
 #include "../../../examples/v2_gateway_pressure/load_evidence.h"
 #include "../../../examples/v2_gateway_pressure/load_model.h"
-#include "../../../examples/v2_gateway_pressure/final_message_counts.h"
 #include "../../../examples/v2_gateway_pressure/stall_watchdog_policy.h"
 #include "../../../examples/v2_gateway_pressure/termination_policy.h"
 
@@ -41,7 +41,8 @@ TEST(GatewayPressureEvidenceTest, CancellationDoesNotMasqueradeAsConnection) {
 
     evidence.on_started();
     evidence.on_terminal(false, true, true);
-    const auto snapshot = evidence.snapshot(Evidence::Clock::time_point{} + std::chrono::seconds(1));
+    const auto snapshot =
+        evidence.snapshot(Evidence::Clock::time_point{} + std::chrono::seconds(1));
 
     EXPECT_EQ(snapshot.started_clients, 1U);
     EXPECT_EQ(snapshot.tcp_connected_clients, 0U);
@@ -60,8 +61,7 @@ TEST(GatewayPressureEvidenceTest, FinalMessageCountsUseOnePostIoSnapshot) {
     const auto battle = v2::gateway_pressure::final_message_counts(100, 250);
     EXPECT_EQ(battle.response_messages, 100U);
     EXPECT_EQ(battle.push_messages, 250U);
-    EXPECT_EQ(battle.total_messages,
-              battle.response_messages + battle.push_messages);
+    EXPECT_EQ(battle.total_messages, battle.response_messages + battle.push_messages);
 }
 
 TEST(GatewayPressureEvidenceTest, StallWatchdogDefersToRampAndDurationLifecycles) {
@@ -106,8 +106,7 @@ TEST(GatewayPressureEvidenceTest, BattleErrorsAfterGlobalCompletionAreTeardown) 
     EXPECT_TRUE(v2::gateway_pressure::is_expected_shutdown_error(true, true));
     EXPECT_FALSE(v2::gateway_pressure::is_expected_shutdown_error(true, false));
     EXPECT_FALSE(v2::gateway_pressure::is_expected_shutdown_error(false, true));
-    EXPECT_LT(v2::gateway_pressure::kBattleCleanupTimeout,
-              v2::gateway_pressure::kBattleStopGrace);
+    EXPECT_LT(v2::gateway_pressure::kBattleCleanupTimeout, v2::gateway_pressure::kBattleStopGrace);
 }
 
 TEST(GatewayPressureEvidenceTest, MultiRoomCompletionWaitsForEveryClient) {
@@ -121,19 +120,17 @@ TEST(GatewayPressureEvidenceTest, OpenLoopModelUsesAbsoluteFixedIntervalDeadline
     using Clock = std::chrono::steady_clock;
     using v2::gateway_pressure::LoadModel;
 
-    EXPECT_EQ(v2::gateway_pressure::parse_load_model("closed-loop"),
-              LoadModel::kClosedLoop);
-    EXPECT_EQ(v2::gateway_pressure::parse_load_model("open-loop"),
-              LoadModel::kOpenLoop);
+    EXPECT_EQ(v2::gateway_pressure::parse_load_model("closed-loop"), LoadModel::kClosedLoop);
+    EXPECT_EQ(v2::gateway_pressure::parse_load_model("open-loop"), LoadModel::kOpenLoop);
     EXPECT_FALSE(v2::gateway_pressure::parse_load_model("unknown").has_value());
     EXPECT_EQ(v2::gateway_pressure::load_model_name(LoadModel::kOpenLoop),
               "open_loop_fixed_interval_per_client");
 
     const auto start = Clock::time_point{};
-    const auto first = v2::gateway_pressure::next_open_loop_deadline<Clock>(
-        start, std::chrono::milliseconds(20));
-    const auto second = v2::gateway_pressure::next_open_loop_deadline<Clock>(
-        first, std::chrono::milliseconds(20));
+    const auto first =
+        v2::gateway_pressure::next_open_loop_deadline<Clock>(start, std::chrono::milliseconds(20));
+    const auto second =
+        v2::gateway_pressure::next_open_loop_deadline<Clock>(first, std::chrono::milliseconds(20));
     EXPECT_EQ(second - start, std::chrono::milliseconds(40));
 
     EXPECT_TRUE(v2::gateway_pressure::is_open_loop_overload_response(
@@ -142,8 +139,8 @@ TEST(GatewayPressureEvidenceTest, OpenLoopModelUsesAbsoluteFixedIntervalDeadline
         LoadModel::kClosedLoop, true, true, "battle_route_overloaded"));
     EXPECT_FALSE(v2::gateway_pressure::is_open_loop_overload_response(
         LoadModel::kOpenLoop, true, false, "battle_route_overloaded"));
-    EXPECT_FALSE(v2::gateway_pressure::is_open_loop_overload_response(
-        LoadModel::kOpenLoop, true, true, "backend_error"));
+    EXPECT_FALSE(v2::gateway_pressure::is_open_loop_overload_response(LoadModel::kOpenLoop, true,
+                                                                      true, "backend_error"));
 }
 
-}  // namespace
+} // namespace

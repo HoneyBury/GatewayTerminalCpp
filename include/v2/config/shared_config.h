@@ -8,12 +8,10 @@ namespace v2::config {
 /// Thread-safe wrapper around an immutable config snapshot.
 /// Uses std::shared_ptr<const T> for lock-free reads and
 /// read-copy-update semantics.
-template <typename T>
-class SharedConfig {
-public:
+template <typename T> class SharedConfig {
+  public:
     SharedConfig() : ptr_(std::make_shared<const T>()) {}
-    explicit SharedConfig(T config)
-        : ptr_(std::make_shared<const T>(std::move(config))) {}
+    explicit SharedConfig(T config) : ptr_(std::make_shared<const T>(std::move(config))) {}
 
     /// Atomically read the current config snapshot.
     /// Callers hold a shared_ptr<const T> that remains valid even
@@ -29,16 +27,15 @@ public:
 
     /// Update via a mutating function (advisory lock pattern).
     /// The mutator receives a copy it can modify; the result is stored atomically.
-    template <typename Fn>
-    void mutate(Fn&& fn) {
+    template <typename Fn> void mutate(Fn&& fn) {
         auto old = read();
         auto updated = std::make_shared<T>(*old);
         fn(*updated);
         std::atomic_store(&ptr_, std::move(updated));
     }
 
-private:
+  private:
     std::shared_ptr<const T> ptr_;
 };
 
-}  // namespace v2::config
+} // namespace v2::config

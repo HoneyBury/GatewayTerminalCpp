@@ -91,15 +91,20 @@ constexpr std::array<MessageTypeMapping, 63> kMessageTypeMappings{{
 }
 
 [[nodiscard]] ServiceId service_from_meta(std::string_view service) {
-    if (service == "login") return ServiceId::kLogin;
-    if (service == "room") return ServiceId::kRoom;
-    if (service == "battle") return ServiceId::kBattle;
-    if (service == "match" || service == "matchmaking") return ServiceId::kMatchmaking;
-    if (service == "leaderboard") return ServiceId::kLeaderboard;
+    if (service == "login")
+        return ServiceId::kLogin;
+    if (service == "room")
+        return ServiceId::kRoom;
+    if (service == "battle")
+        return ServiceId::kBattle;
+    if (service == "match" || service == "matchmaking")
+        return ServiceId::kMatchmaking;
+    if (service == "leaderboard")
+        return ServiceId::kLeaderboard;
     return ServiceId::kGateway;
 }
 
-}  // namespace
+} // namespace
 
 std::optional<v3::proto::EnvelopeMessageKind>
 message_kind_from_backend_type(std::string_view message_type) {
@@ -173,21 +178,19 @@ std::optional<DecodedHandlerPayload> decode_handler_payload(const BackendEnvelop
     return decoded;
 }
 
-BackendEnvelope wrap_typed_response_if_needed(
-    const std::optional<v3::proto::TypedEnvelope>& request_envelope,
-    BackendEnvelope response,
-    v3::proto::EnvelopeMessageKind response_kind) {
+BackendEnvelope
+wrap_typed_response_if_needed(const std::optional<v3::proto::TypedEnvelope>& request_envelope,
+                              BackendEnvelope response,
+                              v3::proto::EnvelopeMessageKind response_kind) {
     if (!request_envelope.has_value()) {
         return response;
     }
 
     auto payload = nlohmann::json::parse(response.payload, nullptr, false);
     response.payload = v3::proto::maybe_wrap_typed_response(
-        request_envelope,
-        response_kind,
-        payload.is_discarded() ? nlohmann::json::object() : payload,
-        response.error_code);
+        request_envelope, response_kind,
+        payload.is_discarded() ? nlohmann::json::object() : payload, response.error_code);
     return response;
 }
 
-}  // namespace v2::service
+} // namespace v2::service

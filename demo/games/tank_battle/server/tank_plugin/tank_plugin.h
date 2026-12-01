@@ -1,7 +1,7 @@
 #pragma once
 
-#include "v2/realtime/instance_plugin.h"
 #include "../tank_simulation/tank_world.h"
+#include "v2/realtime/instance_plugin.h"
 
 #include <memory>
 #include <unordered_map>
@@ -14,7 +14,7 @@ namespace tank {
 // instance runtime SPI.
 
 class TankPlugin : public v2::realtime::InstancePlugin {
-public:
+  public:
     TankPlugin();
     ~TankPlugin() override;
 
@@ -25,20 +25,21 @@ public:
     void on_player_leave(v2::realtime::InstanceContext& ctx,
                          const v2::realtime::PlayerContext& player) override;
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext& ctx,
-                                        const v2::realtime::InputEnvelope& input) override;
+                                       const v2::realtime::InputEnvelope& input) override;
     v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& ctx,
-                                     const v2::realtime::FrameContext& frame_ctx) noexcept override;
+                                    const v2::realtime::FrameContext& frame_ctx) noexcept override;
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& ctx,
-                                           bool is_resume) noexcept override;
+                                          bool is_resume) noexcept override;
     std::string build_settlement(v2::realtime::InstanceContext& ctx,
-                                  const v2::realtime::SettlementContext& sctx) noexcept override;
-    v2::realtime::Snapshot build_resume_snapshot(v2::realtime::InstanceContext& ctx,
-                                                  const v2::realtime::PlayerContext& player) noexcept override;
+                                 const v2::realtime::SettlementContext& sctx) noexcept override;
+    v2::realtime::Snapshot
+    build_resume_snapshot(v2::realtime::InstanceContext& ctx,
+                          const v2::realtime::PlayerContext& player) noexcept override;
 
-private:
+  private:
     TankWorld world_;
     std::unordered_map<std::string, std::uint64_t> last_seqs_;
     bool initialised_ = false;
 };
 
-}  // namespace tank
+} // namespace tank

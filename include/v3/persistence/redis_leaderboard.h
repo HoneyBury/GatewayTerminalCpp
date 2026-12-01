@@ -17,15 +17,15 @@ struct LeaderboardEntry {
     std::string user_id;
     std::string display_name;
     std::int64_t score = 0;
-    std::int64_t rank = 0;  // 1-based
+    std::int64_t rank = 0; // 1-based
 };
 
 class RedisLeaderboard {
-public:
+  public:
     struct Config {
         RedisClient::Config redis;
-        std::string key = "lb:default";  // Redis ZSET key
-        std::size_t pool_size = 0;           // 0 = use direct connection (legacy)
+        std::string key = "lb:default"; // Redis ZSET key
+        std::size_t pool_size = 0;      // 0 = use direct connection (legacy)
         std::chrono::milliseconds acquire_timeout_ms{5000};
     };
 
@@ -39,8 +39,7 @@ public:
     RedisLeaderboard& operator=(RedisLeaderboard&&) noexcept;
 
     /// Submit or update a score. Returns the new rank (1-based).
-    std::optional<std::int64_t> submit(const std::string& user_id,
-                                       const std::string& display_name,
+    std::optional<std::int64_t> submit(const std::string& user_id, const std::string& display_name,
                                        std::int64_t score);
 
     /// Top-K entries by score (descending).
@@ -55,9 +54,9 @@ public:
     /// Whether Redis is available.
     [[nodiscard]] bool available() const;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

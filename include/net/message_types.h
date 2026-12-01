@@ -122,4 +122,4 @@ struct BattleStatePush {
     std::string state;
 };
 
-}  // namespace net::msg
+} // namespace net::msg

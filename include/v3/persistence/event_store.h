@@ -32,26 +32,23 @@ struct EventRecord {
 // ── EventStore interface ───────────────────────────────────────────────
 
 class IEventStore {
-public:
+  public:
     virtual ~IEventStore() = default;
 
     /// Append an event to the log.
     virtual bool append(EventRecord event) = 0;
 
     /// Read events for an aggregate, from a given sequence.
-    virtual std::vector<EventRecord> read(
-        const std::string& aggregate_id,
-        std::uint64_t from_sequence = 0,
-        std::uint64_t max_count = 100) = 0;
+    virtual std::vector<EventRecord> read(const std::string& aggregate_id,
+                                          std::uint64_t from_sequence = 0,
+                                          std::uint64_t max_count = 100) = 0;
 
     /// Get the latest sequence number for an aggregate.
-    [[nodiscard]] virtual std::uint64_t latest_sequence(
-        const std::string& aggregate_id) const = 0;
+    [[nodiscard]] virtual std::uint64_t latest_sequence(const std::string& aggregate_id) const = 0;
 
     /// Get all events of a specific type.
-    virtual std::vector<EventRecord> read_by_type(
-        const std::string& event_type,
-        std::uint64_t max_count = 100) = 0;
+    virtual std::vector<EventRecord> read_by_type(const std::string& event_type,
+                                                  std::uint64_t max_count = 100) = 0;
 
     /// Get total event count.
     [[nodiscard]] virtual std::uint64_t total_events() const = 0;
@@ -60,11 +57,11 @@ public:
 // ── FileEventStore ────────────────────────────────────────────────────
 
 class FileEventStore : public IEventStore {
-public:
+  public:
     struct Config {
-        std::string data_dir = "data/events";    // storage directory
-        std::size_t max_file_size_mb = 64;       // rotate files at 64MB
-        bool fsync_on_write = true;              // durability guarantee
+        std::string data_dir = "data/events"; // storage directory
+        std::size_t max_file_size_mb = 64;    // rotate files at 64MB
+        bool fsync_on_write = true;           // durability guarantee
     };
 
     explicit FileEventStore(Config config);
@@ -74,18 +71,14 @@ public:
     FileEventStore& operator=(const FileEventStore&) = delete;
 
     bool append(EventRecord event) override;
-    std::vector<EventRecord> read(
-        const std::string& aggregate_id,
-        std::uint64_t from_sequence = 0,
-        std::uint64_t max_count = 100) override;
-    [[nodiscard]] std::uint64_t latest_sequence(
-        const std::string& aggregate_id) const override;
-    std::vector<EventRecord> read_by_type(
-        const std::string& event_type,
-        std::uint64_t max_count = 100) override;
+    std::vector<EventRecord> read(const std::string& aggregate_id, std::uint64_t from_sequence = 0,
+                                  std::uint64_t max_count = 100) override;
+    [[nodiscard]] std::uint64_t latest_sequence(const std::string& aggregate_id) const override;
+    std::vector<EventRecord> read_by_type(const std::string& event_type,
+                                          std::uint64_t max_count = 100) override;
     [[nodiscard]] std::uint64_t total_events() const override;
 
-private:
+  private:
     std::string event_file_path() const;
     std::string index_path(const std::string& aggregate_id) const;
     void ensure_directory() const;
@@ -99,7 +92,7 @@ private:
 // ── InMemoryEventStore (for testing) ──────────────────────────────────
 
 class InMemoryEventStore : public IEventStore {
-public:
+  public:
     bool append(EventRecord event) override {
         std::lock_guard lock(mutex_);
         event.sequence = next_seq_++;
@@ -107,15 +100,12 @@ public:
         return true;
     }
 
-    std::vector<EventRecord> read(
-        const std::string& aggregate_id,
-        std::uint64_t from_sequence = 0,
-        std::uint64_t max_count = 100) override {
+    std::vector<EventRecord> read(const std::string& aggregate_id, std::uint64_t from_sequence = 0,
+                                  std::uint64_t max_count = 100) override {
         std::lock_guard lock(mutex_);
         std::vector<EventRecord> result;
         for (const auto& e : events_) {
-            if (e.aggregate_id == aggregate_id &&
-                e.sequence >= from_sequence &&
+            if (e.aggregate_id == aggregate_id && e.sequence >= from_sequence &&
                 result.size() < max_count) {
                 result.push_back(e);
             }
@@ -123,8 +113,7 @@ public:
         return result;
     }
 
-    [[nodiscard]] std::uint64_t latest_sequence(
-        const std::string& aggregate_id) const override {
+    [[nodiscard]] std::uint64_t latest_sequence(const std::string& aggregate_id) const override {
         std::lock_guard lock(mutex_);
         std::uint64_t max_seq = 0;
         for (const auto& e : events_) {
@@ -134,9 +123,8 @@ public:
         return max_seq;
     }
 
-    std::vector<EventRecord> read_by_type(
-        const std::string& event_type,
-        std::uint64_t max_count = 100) override {
+    std::vector<EventRecord> read_by_type(const std::string& event_type,
+                                          std::uint64_t max_count = 100) override {
         std::lock_guard lock(mutex_);
         std::vector<EventRecord> result;
         for (const auto& e : events_) {
@@ -152,7 +140,7 @@ public:
         return events_.size();
     }
 
-private:
+  private:
     mutable std::mutex mutex_;
     std::vector<EventRecord> events_;
     std::uint64_t next_seq_ = 1;
@@ -160,8 +148,7 @@ private:
 
 // ── FileEventStore implementation ──────────────────────────────────────
 
-inline FileEventStore::FileEventStore(Config config)
-    : config_(std::move(config)) {
+inline FileEventStore::FileEventStore(Config config) : config_(std::move(config)) {
     ensure_directory();
 }
 
@@ -171,8 +158,7 @@ inline std::string FileEventStore::event_file_path() const {
     return config_.data_dir + "/events.jsonl";
 }
 
-inline std::string FileEventStore::index_path(
-    const std::string& aggregate_id) const {
+inline std::string FileEventStore::index_path(const std::string& aggregate_id) const {
     return config_.data_dir + "/" + aggregate_id + ".idx";
 }
 
@@ -185,7 +171,8 @@ inline bool FileEventStore::append(EventRecord event) {
     event.sequence = next_sequence_++;
     if (event.timestamp_ms == 0) {
         event.timestamp_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
+                                 std::chrono::system_clock::now().time_since_epoch())
+                                 .count();
     }
 
     nlohmann::json doc{
@@ -198,28 +185,33 @@ inline bool FileEventStore::append(EventRecord event) {
     };
 
     std::ofstream file(event_file_path(), std::ios::app);
-    if (!file.is_open()) return false;
+    if (!file.is_open())
+        return false;
     file << doc.dump() << "\n";
-    if (config_.fsync_on_write) file.flush();
+    if (config_.fsync_on_write)
+        file.flush();
     total_++;
     return true;
 }
 
-inline std::vector<EventRecord> FileEventStore::read(
-    const std::string& aggregate_id,
-    std::uint64_t from_sequence,
-    std::uint64_t max_count) {
+inline std::vector<EventRecord> FileEventStore::read(const std::string& aggregate_id,
+                                                     std::uint64_t from_sequence,
+                                                     std::uint64_t max_count) {
     std::lock_guard lock(mutex_);
     std::vector<EventRecord> result;
     std::ifstream file(event_file_path());
-    if (!file.is_open()) return result;
+    if (!file.is_open())
+        return result;
 
     std::string line;
     while (std::getline(file, line) && result.size() < max_count) {
         auto doc = nlohmann::json::parse(line, nullptr, false);
-        if (doc.is_discarded()) continue;
-        if (doc.value("aggregate_id", "") != aggregate_id) continue;
-        if (doc.value("seq", 0ULL) < from_sequence) continue;
+        if (doc.is_discarded())
+            continue;
+        if (doc.value("aggregate_id", "") != aggregate_id)
+            continue;
+        if (doc.value("seq", 0ULL) < from_sequence)
+            continue;
 
         EventRecord rec;
         rec.sequence = doc["seq"].get<std::uint64_t>();
@@ -233,38 +225,42 @@ inline std::vector<EventRecord> FileEventStore::read(
     return result;
 }
 
-inline std::uint64_t FileEventStore::latest_sequence(
-    const std::string& aggregate_id) const {
+inline std::uint64_t FileEventStore::latest_sequence(const std::string& aggregate_id) const {
     std::lock_guard lock(mutex_);
     std::uint64_t max_seq = 0;
     std::ifstream file(event_file_path());
-    if (!file.is_open()) return 0;
+    if (!file.is_open())
+        return 0;
 
     std::string line;
     while (std::getline(file, line)) {
         auto doc = nlohmann::json::parse(line, nullptr, false);
-        if (doc.is_discarded()) continue;
+        if (doc.is_discarded())
+            continue;
         if (doc.value("aggregate_id", "") == aggregate_id) {
             auto seq = doc.value("seq", 0ULL);
-            if (seq > max_seq) max_seq = seq;
+            if (seq > max_seq)
+                max_seq = seq;
         }
     }
     return max_seq;
 }
 
-inline std::vector<EventRecord> FileEventStore::read_by_type(
-    const std::string& event_type,
-    std::uint64_t max_count) {
+inline std::vector<EventRecord> FileEventStore::read_by_type(const std::string& event_type,
+                                                             std::uint64_t max_count) {
     std::lock_guard lock(mutex_);
     std::vector<EventRecord> result;
     std::ifstream file(event_file_path());
-    if (!file.is_open()) return result;
+    if (!file.is_open())
+        return result;
 
     std::string line;
     while (std::getline(file, line) && result.size() < max_count) {
         auto doc = nlohmann::json::parse(line, nullptr, false);
-        if (doc.is_discarded()) continue;
-        if (doc.value("type", "") != event_type) continue;
+        if (doc.is_discarded())
+            continue;
+        if (doc.value("type", "") != event_type)
+            continue;
 
         EventRecord rec;
         rec.sequence = doc["seq"].get<std::uint64_t>();
@@ -281,4 +277,4 @@ inline std::uint64_t FileEventStore::total_events() const {
     return total_.load();
 }
 
-}  // namespace v3::persistence
+} // namespace v3::persistence

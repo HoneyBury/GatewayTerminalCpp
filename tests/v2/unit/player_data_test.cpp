@@ -77,9 +77,7 @@ TEST(V2PlayerDataTest, SaveAndLoadComplexNestedData) {
 
     const nlohmann::json data = {
         {"stats", {{"hp", 100}, {"mp", 50}, {"xp", 9999}}},
-        {"quests",
-         {{{"id", "q1"}, {"completed", true}},
-          {{"id", "q2"}, {"completed", false}}}},
+        {"quests", {{{"id", "q1"}, {"completed", true}}, {{"id", "q2"}, {"completed", false}}}},
         {"metadata", nlohmann::json::object()},
     };
 
@@ -197,4 +195,4 @@ TEST(V2PlayerDataTest, MultiplePlayersRoundTrip) {
     }
 }
 
-}  // anonymous namespace
+} // anonymous namespace

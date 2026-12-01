@@ -18,10 +18,14 @@ enum class MessageKind : std::uint8_t {
 
 [[nodiscard]] constexpr const char* to_string(MessageKind kind) {
     switch (kind) {
-        case MessageKind::kRequest:  return "request";
-        case MessageKind::kResponse: return "response";
-        case MessageKind::kPush:     return "push";
-        case MessageKind::kError:    return "error";
+    case MessageKind::kRequest:
+        return "request";
+    case MessageKind::kResponse:
+        return "response";
+    case MessageKind::kPush:
+        return "push";
+    case MessageKind::kError:
+        return "error";
     }
     return "unknown";
 }
@@ -47,4 +51,4 @@ struct BackendEnvelope {
 
 [[nodiscard]] std::uint64_t generate_correlation_id();
 
-}  // namespace v2::service
+} // namespace v2::service

@@ -15,12 +15,12 @@ namespace v2::io {
 
 // SPSC lock-free ring buffer.
 // Single producer thread, single consumer thread — no mutex needed.
-template <typename T>
-class SpscQueue {
+template <typename T> class SpscQueue {
     static constexpr std::size_t kDefaultCapacity = 1024;
 
     static constexpr std::size_t next_power_of_two(std::size_t n) noexcept {
-        if (n <= 1) return 1;
+        if (n <= 1)
+            return 1;
         --n;
         n |= n >> 1;
         n |= n >> 2;
@@ -31,11 +31,9 @@ class SpscQueue {
         return n + 1;
     }
 
-public:
+  public:
     explicit SpscQueue(std::size_t capacity = kDefaultCapacity)
-        : capacity_(next_power_of_two(capacity))
-        , mask_(capacity_ - 1)
-        , buffer_(capacity_) {}
+        : capacity_(next_power_of_two(capacity)), mask_(capacity_ - 1), buffer_(capacity_) {}
 
     bool try_enqueue(T item) {
         const auto write = write_idx_.load(std::memory_order_relaxed);
@@ -72,14 +70,16 @@ public:
                write_idx_.load(std::memory_order_acquire);
     }
 
-    [[nodiscard]] std::size_t capacity() const noexcept { return capacity_; }
+    [[nodiscard]] std::size_t capacity() const noexcept {
+        return capacity_;
+    }
     [[nodiscard]] std::size_t size() const noexcept {
         const auto w = write_idx_.load(std::memory_order_acquire);
         const auto r = read_idx_.load(std::memory_order_acquire);
         return w - r;
     }
 
-private:
+  private:
     const std::size_t capacity_;
     const std::size_t mask_;
     std::vector<T> buffer_;
@@ -98,19 +98,18 @@ enum class EnqueueResult : std::uint8_t {
 // Bounded lock-free multi-producer/single-consumer queue. Each producer
 // reserves a distinct sequence slot before moving the payload, so a failed
 // enqueue leaves the caller's item intact and per-producer FIFO is preserved.
-template <typename T>
-class MpscQueue {
-    static_assert(
-        std::is_nothrow_move_constructible_v<T>,
-        "MpscQueue payloads must be nothrow move constructible");
+template <typename T> class MpscQueue {
+    static_assert(std::is_nothrow_move_constructible_v<T>,
+                  "MpscQueue payloads must be nothrow move constructible");
 
     static constexpr std::size_t kDefaultCapacity = 1024;
-    static constexpr std::size_t kClosedBit =
-        std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
+    static constexpr std::size_t kClosedBit = std::size_t{1}
+                                              << (std::numeric_limits<std::size_t>::digits - 1);
     static constexpr std::size_t kPositionMask = kClosedBit - 1;
 
     static constexpr std::size_t next_power_of_two(std::size_t n) noexcept {
-        if (n <= 1) return 1;
+        if (n <= 1)
+            return 1;
         --n;
         n |= n >> 1;
         n |= n >> 2;
@@ -128,11 +127,10 @@ class MpscQueue {
         std::optional<T> item;
     };
 
-public:
+  public:
     explicit MpscQueue(std::size_t capacity = kDefaultCapacity)
-        : capacity_(next_power_of_two(capacity))
-        , mask_(capacity_ - 1)
-        , buffer_(std::make_unique<Cell[]>(capacity_)) {
+        : capacity_(next_power_of_two(capacity)), mask_(capacity_ - 1),
+          buffer_(std::make_unique<Cell[]>(capacity_)) {
         for (std::size_t i = 0; i < capacity_; ++i) {
             buffer_[i].sequence.store(i, std::memory_order_relaxed);
         }
@@ -150,21 +148,19 @@ public:
             const auto position = state & kPositionMask;
             auto& cell = buffer_[position & mask_];
             const auto sequence = cell.sequence.load(std::memory_order_acquire);
-            const auto difference = static_cast<std::intptr_t>(sequence) -
-                                    static_cast<std::intptr_t>(position);
+            const auto difference =
+                static_cast<std::intptr_t>(sequence) - static_cast<std::intptr_t>(position);
             if (difference == 0) {
                 if (enqueue_state_.compare_exchange_weak(
-                        state, state + 1,
-                        std::memory_order_relaxed,
-                        std::memory_order_relaxed)) {
+                        state, state + 1, std::memory_order_relaxed, std::memory_order_relaxed)) {
                     cell.item.emplace(std::move(item));
                     cell.sequence.store(position + 1, std::memory_order_release);
                     return EnqueueResult::kSuccess;
                 }
             } else if (difference < 0) {
                 return (enqueue_state_.load(std::memory_order_acquire) & kClosedBit) != 0
-                    ? EnqueueResult::kClosed
-                    : EnqueueResult::kFull;
+                           ? EnqueueResult::kClosed
+                           : EnqueueResult::kFull;
             } else {
                 state = enqueue_state_.load(std::memory_order_relaxed);
             }
@@ -176,8 +172,7 @@ public:
     }
 
     template <typename U = T>
-    bool try_enqueue(const T& item)
-        requires std::is_copy_constructible_v<U> {
+    bool try_enqueue(const T& item) requires std::is_copy_constructible_v<U> {
         T copy(item);
         return try_enqueue(std::move(copy));
     }
@@ -186,8 +181,8 @@ public:
         const auto position = dequeue_pos_.load(std::memory_order_relaxed);
         auto& cell = buffer_[position & mask_];
         const auto sequence = cell.sequence.load(std::memory_order_acquire);
-        const auto difference = static_cast<std::intptr_t>(sequence) -
-                                static_cast<std::intptr_t>(position + 1);
+        const auto difference =
+            static_cast<std::intptr_t>(sequence) - static_cast<std::intptr_t>(position + 1);
         if (difference != 0) {
             return std::nullopt;
         }
@@ -230,15 +225,19 @@ public:
         return (enqueue_state_.load(std::memory_order_acquire) & kClosedBit) != 0;
     }
 
-    [[nodiscard]] bool empty() const noexcept { return size() == 0; }
-    [[nodiscard]] std::size_t capacity() const noexcept { return capacity_; }
+    [[nodiscard]] bool empty() const noexcept {
+        return size() == 0;
+    }
+    [[nodiscard]] std::size_t capacity() const noexcept {
+        return capacity_;
+    }
     [[nodiscard]] std::size_t size() const noexcept {
         const auto write = enqueue_state_.load(std::memory_order_acquire) & kPositionMask;
         const auto read = dequeue_pos_.load(std::memory_order_acquire);
         return write - read;
     }
 
-private:
+  private:
     const std::size_t capacity_;
     const std::size_t mask_;
     std::unique_ptr<Cell[]> buffer_;
@@ -247,4 +246,4 @@ private:
     alignas(64) std::atomic<std::size_t> dequeue_pos_{0};
 };
 
-}  // namespace v2::io
+} // namespace v2::io

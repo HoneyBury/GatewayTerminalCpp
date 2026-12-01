@@ -50,8 +50,7 @@ void PlayerActor::handle_bind_session(const BindSessionMsg& message) {
         .bound_at = message.connection_id,
     };
 
-    if (!state_.binding.has_value() ||
-        state_.lifecycle == PlayerLifecycleState::kOffline ||
+    if (!state_.binding.has_value() || state_.lifecycle == PlayerLifecycleState::kOffline ||
         state_.lifecycle == PlayerLifecycleState::kAuthenticating) {
         state_.binding = binding;
     } else {
@@ -65,10 +64,10 @@ void PlayerActor::handle_bind_session(const BindSessionMsg& message) {
 }
 
 void PlayerActor::handle_login_request(const LoginRequestMsg& message) {
-    const auto incoming_binding = (pending_binding_.has_value() &&
-                                   pending_binding_->session_id == message.session_id)
-        ? pending_binding_
-        : state_.binding;
+    const auto incoming_binding =
+        (pending_binding_.has_value() && pending_binding_->session_id == message.session_id)
+            ? pending_binding_
+            : state_.binding;
 
     if (state_.binding.has_value() && state_.binding->session_id != 0 &&
         state_.binding->session_id != message.session_id) {
@@ -88,9 +87,8 @@ void PlayerActor::handle_login_request(const LoginRequestMsg& message) {
     state_.display_name = message.display_name.value_or(message.user_id);
     state_.binding = PlayerSessionBinding{
         .session_id = message.session_id,
-        .connection_id = incoming_binding.has_value()
-            ? incoming_binding->connection_id
-            : message.session_id,
+        .connection_id =
+            incoming_binding.has_value() ? incoming_binding->connection_id : message.session_id,
         .bound_at = message.session_id,
     };
     pending_binding_.reset();
@@ -103,9 +101,8 @@ void PlayerActor::handle_login_request(const LoginRequestMsg& message) {
     };
     resume_meta_.reset();
 
-    state_.lifecycle = state_.room_id.has_value()
-        ? PlayerLifecycleState::kInRoom
-        : PlayerLifecycleState::kOnlineIdle;
+    state_.lifecycle = state_.room_id.has_value() ? PlayerLifecycleState::kInRoom
+                                                  : PlayerLifecycleState::kOnlineIdle;
 
     sink_.push(LoginAcceptedMsg{
         .session_id = message.session_id,
@@ -156,9 +153,8 @@ void PlayerActor::handle_battle_ended(const BattleEndedMsg& message) {
     state_.battle_actor_id.reset();
     state_.battle_id.reset();
     state_.pending_battle_settlement_reason.reset();
-    state_.lifecycle = state_.room_id.has_value()
-        ? PlayerLifecycleState::kInRoom
-        : PlayerLifecycleState::kOnlineIdle;
+    state_.lifecycle = state_.room_id.has_value() ? PlayerLifecycleState::kInRoom
+                                                  : PlayerLifecycleState::kOnlineIdle;
 }
 
 void PlayerActor::handle_session_closed(const SessionClosedMsg& message) {
@@ -204,4 +200,4 @@ void PlayerActor::handle_token_refresh(const TokenRefreshMsg& message) {
     (void)message;
 }
 
-}  // namespace v2::player
+} // namespace v2::player

@@ -14,19 +14,18 @@ namespace v2::config {
 // 单个特性开关配置
 struct FeatureFlag {
     std::string name;
-    std::uint32_t rollout_percentage = 0;  // 0-100, 0=关闭, 100=全量
-    bool enabled = false;                   // 全局开关覆盖
+    std::uint32_t rollout_percentage = 0; // 0-100, 0=关闭, 100=全量
+    bool enabled = false;                 // 全局开关覆盖
 };
 
 class FeatureFlags {
-public:
+  public:
     FeatureFlags() = default;
 
     // ── 配置管理 ─────────────────────────────────
 
     // 注册一个特性开关。若已存在则更新。
-    void register_flag(std::string name,
-                       std::uint32_t rollout_percentage = 0,
+    void register_flag(std::string name, std::uint32_t rollout_percentage = 0,
                        bool enabled = false) {
         std::unique_lock lock(mutex_);
         auto key = name;
@@ -46,14 +45,16 @@ public:
     ///   "enabled": bool (default false)
     ///   "rollout_percentage": uint32_t 0-100 (default 0)
     void load_from_json(const nlohmann::json& json) {
-        if (!json.is_object()) return;
+        if (!json.is_object())
+            return;
         std::unique_lock lock(mutex_);
         for (auto it = json.begin(); it != json.end(); ++it) {
             const auto& name = it.key();
             const auto& entry = it.value();
             bool enabled = entry.value("enabled", false);
             std::uint32_t pct = entry.value("rollout_percentage", 0U);
-            if (pct > 100) pct = 100;
+            if (pct > 100)
+                pct = 100;
             flags_[name] = FeatureFlag{name, pct, enabled};
         }
     }
@@ -68,15 +69,19 @@ public:
             auto key = flag_to_env_name(name);
             auto val = get_env(key);
             if (val.has_value()) {
-                if (*val == "1") flag.enabled = true;
-                else if (*val == "0") flag.enabled = false;
+                if (*val == "1")
+                    flag.enabled = true;
+                else if (*val == "0")
+                    flag.enabled = false;
             }
             auto rollout = get_env(key + "_ROLLOUT");
             if (rollout.has_value()) {
                 try {
                     auto pct = static_cast<std::uint32_t>(std::stoul(*rollout));
-                    if (pct <= 100) flag.rollout_percentage = pct;
-                } catch (...) {}
+                    if (pct <= 100)
+                        flag.rollout_percentage = pct;
+                } catch (...) {
+                }
             }
         }
     }
@@ -107,20 +112,20 @@ public:
     //   2. 如果 rollout_percentage == 0 → 返回 false
     //   3. 如果 rollout_percentage >= 100 → 返回 true
     //   4. 否则 hash(user_id) % 100 < rollout_percentage → true
-    [[nodiscard]] bool is_enabled(const std::string& flag_name,
-                                  const std::string& user_id) const {
+    [[nodiscard]] bool is_enabled(const std::string& flag_name, const std::string& user_id) const {
         std::shared_lock lock(mutex_);
         auto it = flags_.find(flag_name);
-        if (it == flags_.end()) return false;
+        if (it == flags_.end())
+            return false;
         return is_enabled_impl(it->second, hash_user_id(user_id));
     }
 
     // 重载: user_id 为整数（如 session_id, actor_id）
-    [[nodiscard]] bool is_enabled(const std::string& flag_name,
-                                  std::uint64_t user_id) const {
+    [[nodiscard]] bool is_enabled(const std::string& flag_name, std::uint64_t user_id) const {
         std::shared_lock lock(mutex_);
         auto it = flags_.find(flag_name);
-        if (it == flags_.end()) return false;
+        if (it == flags_.end())
+            return false;
         return is_enabled_impl(it->second, hash_user_id(user_id));
     }
 
@@ -129,7 +134,8 @@ public:
     [[nodiscard]] std::optional<FeatureFlag> get_flag(const std::string& name) const {
         std::shared_lock lock(mutex_);
         auto it = flags_.find(name);
-        if (it != flags_.end()) return it->second;
+        if (it != flags_.end())
+            return it->second;
         return std::nullopt;
     }
 
@@ -138,7 +144,7 @@ public:
         return flags_.size();
     }
 
-private:
+  private:
     // FNV-1a hash (simple, fast, good distribution for modulo bucketing)
     static std::uint64_t hash_user_id(const std::string& user_id) {
         std::uint64_t hash = 14695981039346656037ULL;
@@ -160,11 +166,13 @@ private:
         return h;
     }
 
-    bool is_enabled_impl(const FeatureFlag& flag,
-                         std::uint64_t hashed_user_id) const {
-        if (!flag.enabled) return false;
-        if (flag.rollout_percentage == 0) return false;
-        if (flag.rollout_percentage >= 100) return true;
+    bool is_enabled_impl(const FeatureFlag& flag, std::uint64_t hashed_user_id) const {
+        if (!flag.enabled)
+            return false;
+        if (flag.rollout_percentage == 0)
+            return false;
+        if (flag.rollout_percentage >= 100)
+            return true;
         return (hashed_user_id % 100) < flag.rollout_percentage;
     }
 
@@ -172,4 +180,4 @@ private:
     std::unordered_map<std::string, FeatureFlag> flags_;
 };
 
-}  // namespace v2::config
+} // namespace v2::config

@@ -5,17 +5,17 @@
 #include "v2/service/envelope_adapter.h"
 #include "v2/service/error_codes.h"
 
+#include "app/audit_log.h"
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
-#include "app/audit_log.h"
 
 #include <random>
 
 #include <cctype>
 #include <chrono>
-#include <stdexcept>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 
@@ -26,7 +26,7 @@ namespace {
 struct AccountRecord {
     std::string user_id;
     std::string display_name;
-    std::string status = "active";  // active, disabled, banned
+    std::string status = "active"; // active, disabled, banned
     std::int64_t created_at_ms = 0;
 };
 
@@ -47,14 +47,15 @@ struct AccountStore {
 
 // Per-backend login state (would be a database in production)
 struct BackendPlayerState {
-    std::unordered_map<std::string, std::string> active_sessions_;  // user_id -> session_id
-    std::unordered_map<std::string, std::string> user_tokens_;      // user_id -> token
+    std::unordered_map<std::string, std::string> active_sessions_; // user_id -> session_id
+    std::unordered_map<std::string, std::string> user_tokens_;     // user_id -> token
 
     std::mutex mutex_;
 };
 
 bool is_valid_username(const std::string& user_id) {
-    if (user_id.empty() || user_id.size() > 64) return false;
+    if (user_id.empty() || user_id.size() > 64)
+        return false;
     for (char c : user_id) {
         if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') {
             return false;
@@ -64,13 +65,14 @@ bool is_valid_username(const std::string& user_id) {
 }
 
 bool is_credential_acceptable(const std::string& credential, bool production) {
-    if (credential.empty()) return false;
-    if (production && credential.size() < 6) return false;
+    if (credential.empty())
+        return false;
+    if (production && credential.size() < 6)
+        return false;
     return true;
 }
 
-v2::service::BackendEnvelope make_error_response(int error_code,
-                                                  const std::string& reason) {
+v2::service::BackendEnvelope make_error_response(int error_code, const std::string& reason) {
     v2::service::BackendEnvelope response;
     response.kind = v2::service::MessageKind::kError;
     response.error_code = error_code;
@@ -93,9 +95,9 @@ v2::service::BackendEnvelope make_register_ok_response(const std::string& user_i
 }
 
 v2::service::BackendEnvelope make_ok_response(const std::string& user_id,
-                                               const std::string& display_name,
-                                               bool is_duplicate = false,
-                                               const std::string& role = "player") {
+                                              const std::string& display_name,
+                                              bool is_duplicate = false,
+                                              const std::string& role = "player") {
     v2::service::BackendEnvelope response;
     response.kind = v2::service::MessageKind::kResponse;
     nlohmann::json body{
@@ -122,16 +124,15 @@ std::string generate_guest_user_id() {
     return "guest_" + suffix;
 }
 
-}  // namespace
+} // namespace
 
 namespace v2::login {
 
 class LoginBackendService::Impl {
-public:
+  public:
     explicit Impl(std::uint16_t port) : port_(port) {}
     explicit Impl(LoginBackendOptions options)
-        : port_(options.port),
-          production_auth_required_(options.production_auth_required) {
+        : port_(options.port), production_auth_required_(options.production_auth_required) {
         tls_config_ = std::move(options.tls_config);
         const auto key_source_count = static_cast<int>(!options.jwt_public_key_pem.empty()) +
                                       static_cast<int>(!options.jwt_key_ring.empty()) +
@@ -141,7 +142,8 @@ public:
                 !options.jwt_private_key_pem.empty() || options.jwt_issuer.empty() ||
                 options.jwt_audience.empty()) {
                 throw std::invalid_argument(
-                    "production auth requires exactly one RS256 public key source, issuer, and audience; "
+                    "production auth requires exactly one RS256 public key source, issuer, and "
+                    "audience; "
                     "local signing and symmetric JWT secrets are not allowed");
             }
         }
@@ -149,12 +151,12 @@ public:
             throw std::invalid_argument("JWT public key sources are mutually exclusive");
         }
         if (!options.jwt_key_ring.empty()) {
-            key_resolver_ = std::make_shared<v2::auth::StaticJwtKeyResolver>(
-                std::move(options.jwt_key_ring));
+            key_resolver_ =
+                std::make_shared<v2::auth::StaticJwtKeyResolver>(std::move(options.jwt_key_ring));
         } else if (options.jwks_http.has_value()) {
             auto http = std::move(*options.jwks_http);
-            auto resolver = std::make_shared<v2::auth::JwksKeyResolver>(
-                v2::auth::JwksKeyResolver::Options{
+            auto resolver =
+                std::make_shared<v2::auth::JwksKeyResolver>(v2::auth::JwksKeyResolver::Options{
                     .fetcher = [http] { return v2::auth::fetch_jwks_document(http); },
                     .ttl = options.jwks_ttl,
                     .stale_grace = options.jwks_stale_grace,
@@ -177,8 +179,7 @@ public:
             });
         }
         if (production_auth_required_ && !jwt_validator_.has_value()) {
-            throw std::invalid_argument(
-                "production auth requires an RS256 public key source");
+            throw std::invalid_argument("production auth requires an RS256 public key source");
         }
     }
 
@@ -186,24 +187,26 @@ public:
         v2::service::BackendServer::HandlerMap handlers;
 
         // Wrap handlers with diagnostics tracking.
-        auto diag_wrap = [this](const std::string& name,
-                                std::function<v2::service::BackendEnvelope(
-                                    const v2::service::BackendEnvelope&)> handler) {
-            return [this, name, handler = std::move(handler)](
-                       const v2::service::BackendEnvelope& req) {
-                SPDLOG_DEBUG("LoginBackend: handling {} request", name);
-                try {
-                    auto resp = handler(req);
-                    SPDLOG_DEBUG("LoginBackend: {} completed", name);
-                    return resp;
-                } catch (const std::exception& e) {
-                    SPDLOG_ERROR("LoginBackend: {} failed: {}", name, e.what());
-                    return make_error_response(
-                        static_cast<std::int32_t>(v2::service::ServiceErrorCode::kInternalError),
-                        e.what());
-                }
+        auto diag_wrap =
+            [this](const std::string& name,
+                   std::function<v2::service::BackendEnvelope(const v2::service::BackendEnvelope&)>
+                       handler) {
+                return [this, name,
+                        handler = std::move(handler)](const v2::service::BackendEnvelope& req) {
+                    SPDLOG_DEBUG("LoginBackend: handling {} request", name);
+                    try {
+                        auto resp = handler(req);
+                        SPDLOG_DEBUG("LoginBackend: {} completed", name);
+                        return resp;
+                    } catch (const std::exception& e) {
+                        SPDLOG_ERROR("LoginBackend: {} failed: {}", name, e.what());
+                        return make_error_response(
+                            static_cast<std::int32_t>(
+                                v2::service::ServiceErrorCode::kInternalError),
+                            e.what());
+                    }
+                };
             };
-        };
 
         const auto external_identity_only = [](const auto&) {
             AUDIT_LOG("identity_operation_rejected", "reason=external_identity_provider_required");
@@ -221,18 +224,19 @@ public:
             register_account_handler = [this](const auto& req) {
                 return handle_register_account(req);
             };
-            token_refresh_handler = [this](const auto& req) {
-                return handle_token_refresh(req);
-            };
-            guest_login_handler = [this](const auto& req) {
-                return handle_guest_login(req);
-            };
+            token_refresh_handler = [this](const auto& req) { return handle_token_refresh(req); };
+            guest_login_handler = [this](const auto& req) { return handle_guest_login(req); };
         }
-        handlers["register_account"] = diag_wrap("register_account", std::move(register_account_handler));
-        handlers["login_request"] = diag_wrap("login_request", [this](const auto& req) { return handle_login_request(req); });
-        handlers["token_validate"] = diag_wrap("token_validate", [this](const auto& req) { return handle_token_validate(req); });
-        handlers["session_bind"] = diag_wrap("session_bind", [this](const auto& req) { return handle_session_bind(req); });
-        handlers["session_close"] = diag_wrap("session_close", [this](const auto& req) { return handle_session_close(req); });
+        handlers["register_account"] =
+            diag_wrap("register_account", std::move(register_account_handler));
+        handlers["login_request"] = diag_wrap(
+            "login_request", [this](const auto& req) { return handle_login_request(req); });
+        handlers["token_validate"] = diag_wrap(
+            "token_validate", [this](const auto& req) { return handle_token_validate(req); });
+        handlers["session_bind"] =
+            diag_wrap("session_bind", [this](const auto& req) { return handle_session_bind(req); });
+        handlers["session_close"] = diag_wrap(
+            "session_close", [this](const auto& req) { return handle_session_close(req); });
         handlers["token_refresh"] = diag_wrap("token_refresh", std::move(token_refresh_handler));
         handlers["guest_login"] = diag_wrap("guest_login", std::move(guest_login_handler));
 
@@ -278,7 +282,7 @@ public:
         return stats;
     }
 
-private:
+  private:
     std::uint16_t port_;
     std::unique_ptr<v2::service::BackendServer> server_;
     std::optional<v3::cluster::TlsSessionConfig> tls_config_;
@@ -291,8 +295,8 @@ private:
     // v2.2.0: Diagnostics integration — snapshot collector for health /metrics
     v2::diagnostics::DiagnosticsManager diagnostics_;
 
-    v2::service::BackendEnvelope handle_register_account(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope
+    handle_register_account(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value() || !decoded->payload.is_object()) {
             return make_error_response(-1004, "invalid_json");
@@ -325,7 +329,8 @@ private:
 
         // In production mode, reject dev-format credentials
         if (production_auth_required_ && credential.find(':') != std::string::npos) {
-            AUDIT_LOG("register_failure", "user_id=" + user_id + " reason=dev_credential_in_production");
+            AUDIT_LOG("register_failure",
+                      "user_id=" + user_id + " reason=dev_credential_in_production");
             return make_error_response(-1003, "dev_credential_not_allowed_in_production");
         }
 
@@ -344,7 +349,8 @@ private:
             record.display_name = display_name;
             record.status = "active";
             record.created_at_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()).count();
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count();
 
             if (!account_store_.insert(std::move(record))) {
                 AUDIT_LOG("register_failure", "user_id=" + user_id + " reason=storage_error");
@@ -357,13 +363,11 @@ private:
         AUDIT_LOG("register_success", "user_id=" + user_id + " display_name=" + display_name);
         auto response = make_register_ok_response(user_id, display_name);
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kRegisterAccountResponse);
     }
 
-    v2::service::BackendEnvelope handle_login_request(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_login_request(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value()) {
             return make_error_response(-1004, "empty_payload");
@@ -394,7 +398,8 @@ private:
             auto result = jwt_validator_->validate(token);
             if (result.valid) {
                 if (result.payload.sub != user_id) {
-                    AUDIT_LOG("login_failure", "user_id=" + user_id + " reason=jwt_subject_mismatch");
+                    AUDIT_LOG("login_failure",
+                              "user_id=" + user_id + " reason=jwt_subject_mismatch");
                     return make_error_response(-1003, "token_subject_mismatch");
                 }
                 token_role = result.payload.role;
@@ -405,8 +410,8 @@ private:
         } else if (!production_auth_required_) {
             // Dev mode: "token:user_id" format — any non-empty token is accepted
             auto colon_pos = token.find(':');
-            std::string token_user_id = (colon_pos != std::string::npos)
-                ? token.substr(colon_pos + 1) : token;
+            std::string token_user_id =
+                (colon_pos != std::string::npos) ? token.substr(colon_pos + 1) : token;
             if (token_user_id.empty()) {
                 AUDIT_LOG("login_failure", "user_id=" + user_id + " reason=invalid_token_format");
                 return make_error_response(-1004, "invalid_token_format");
@@ -452,15 +457,15 @@ private:
         AUDIT_LOG("login_success", "user_id=" + user_id + " session_id=N/A");
         auto response = make_ok_response(user_id, display_name, is_duplicate, token_role);
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kLoginResponse);
     }
 
-    v2::service::BackendEnvelope handle_token_validate(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope
+    handle_token_validate(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
-        if (!decoded.has_value() || !decoded->payload.is_object() || !decoded->payload.contains("token")) {
+        if (!decoded.has_value() || !decoded->payload.is_object() ||
+            !decoded->payload.contains("token")) {
             return make_error_response(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -479,8 +484,7 @@ private:
                     nlohmann::json body{{"valid", false}};
                     response.payload = body.dump();
                     return v2::service::wrap_typed_response_if_needed(
-                        decoded->typed_request,
-                        std::move(response),
+                        decoded->typed_request, std::move(response),
                         v3::proto::EnvelopeMessageKind::kTokenValidateResponse);
                 }
             }
@@ -503,15 +507,14 @@ private:
         nlohmann::json body{{"valid", valid}};
         response.payload = body.dump();
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kTokenValidateResponse);
     }
 
-    v2::service::BackendEnvelope handle_session_bind(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_session_bind(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
-        if (!decoded.has_value() || !decoded->payload.is_object() || !decoded->payload.contains("user_id")) {
+        if (!decoded.has_value() || !decoded->payload.is_object() ||
+            !decoded->payload.contains("user_id")) {
             return make_error_response(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -524,13 +527,15 @@ private:
             auto* record = account_store_.find(user_id);
             if (record != nullptr) {
                 if (record->status == "disabled") {
-                    AUDIT_LOG("session_bind_failure", "user_id=" + user_id + " reason=account_disabled");
+                    AUDIT_LOG("session_bind_failure",
+                              "user_id=" + user_id + " reason=account_disabled");
                     return make_error_response(
                         static_cast<std::int32_t>(v2::service::ServiceErrorCode::kAccountDisabled),
                         "account_disabled");
                 }
                 if (record->status == "banned") {
-                    AUDIT_LOG("session_bind_failure", "user_id=" + user_id + " reason=account_banned");
+                    AUDIT_LOG("session_bind_failure",
+                              "user_id=" + user_id + " reason=account_banned");
                     return make_error_response(
                         static_cast<std::int32_t>(v2::service::ServiceErrorCode::kAccountDisabled),
                         "account_banned");
@@ -545,15 +550,14 @@ private:
         response.kind = v2::service::MessageKind::kResponse;
         response.payload = R"({"status":"ok","action":"session_bound"})";
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kSessionBindResponse);
     }
 
-    v2::service::BackendEnvelope handle_session_close(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_session_close(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
-        if (!decoded.has_value() || !decoded->payload.is_object() || !decoded->payload.contains("user_id")) {
+        if (!decoded.has_value() || !decoded->payload.is_object() ||
+            !decoded->payload.contains("user_id")) {
             return make_error_response(-1004, "invalid_json");
         }
         const auto& doc = decoded->payload;
@@ -567,13 +571,11 @@ private:
         response.kind = v2::service::MessageKind::kResponse;
         response.payload = R"({"status":"ok","action":"session_closed"})";
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kSessionCloseResponse);
     }
 
-    v2::service::BackendEnvelope handle_token_refresh(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_token_refresh(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value() || !decoded->payload.is_object() ||
             !decoded->payload.contains("user_id") || !decoded->payload.contains("token")) {
@@ -590,13 +592,15 @@ private:
             auto* record = account_store_.find(user_id);
             if (record != nullptr) {
                 if (record->status == "disabled") {
-                    AUDIT_LOG("token_refresh_failure", "user_id=" + user_id + " reason=account_disabled");
+                    AUDIT_LOG("token_refresh_failure",
+                              "user_id=" + user_id + " reason=account_disabled");
                     return make_error_response(
                         static_cast<std::int32_t>(v2::service::ServiceErrorCode::kAccountDisabled),
                         "account_disabled");
                 }
                 if (record->status == "banned") {
-                    AUDIT_LOG("token_refresh_failure", "user_id=" + user_id + " reason=account_banned");
+                    AUDIT_LOG("token_refresh_failure",
+                              "user_id=" + user_id + " reason=account_banned");
                     return make_error_response(
                         static_cast<std::int32_t>(v2::service::ServiceErrorCode::kAccountDisabled),
                         "account_banned");
@@ -626,8 +630,8 @@ private:
         // JWT refresh is always owned by the external identity provider. The
         // local development token format below is retained only for demos.
         if (jwt_validator_.has_value()) {
-            AUDIT_LOG("token_refresh_failure", "user_id=" + user_id +
-                " reason=external_identity_provider_required");
+            AUDIT_LOG("token_refresh_failure",
+                      "user_id=" + user_id + " reason=external_identity_provider_required");
             return make_error_response(
                 static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRejected),
                 "external_identity_provider_required");
@@ -652,21 +656,17 @@ private:
         v2::service::BackendEnvelope response;
         response.kind = v2::service::MessageKind::kResponse;
         nlohmann::json body{
-            {"status", "ok"},
-            {"user_id", user_id},
-            {"new_token", new_token},
-            {"refresh_token", refresh_token},
+            {"status", "ok"},           {"user_id", user_id},
+            {"new_token", new_token},   {"refresh_token", refresh_token},
             {"expires_at", expires_at},
         };
         response.payload = body.dump();
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kTokenRefreshResponse);
     }
 
-    v2::service::BackendEnvelope handle_guest_login(
-        const v2::service::BackendEnvelope& request) {
+    v2::service::BackendEnvelope handle_guest_login(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
         if (!decoded.has_value()) {
             AUDIT_LOG("guest_login_failure", "reason=empty_payload");
@@ -704,7 +704,8 @@ private:
             record.display_name = display_name;
             record.status = "guest";
             record.created_at_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch()).count();
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count();
 
             if (!account_store_.insert(std::move(record))) {
                 AUDIT_LOG("guest_login_failure", "user_id=" + user_id + " reason=storage_error");
@@ -728,8 +729,7 @@ private:
         };
         response.payload = body.dump();
         return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request,
-            std::move(response),
+            decoded->typed_request, std::move(response),
             v3::proto::EnvelopeMessageKind::kGuestLoginResponse);
     }
 };
@@ -742,9 +742,15 @@ LoginBackendService::LoginBackendService(LoginBackendOptions options)
 
 LoginBackendService::~LoginBackendService() = default;
 
-void LoginBackendService::start() { impl_->start(); }
-void LoginBackendService::stop() { impl_->stop(); }
-std::uint16_t LoginBackendService::local_port() const { return impl_->local_port(); }
+void LoginBackendService::start() {
+    impl_->start();
+}
+void LoginBackendService::stop() {
+    impl_->stop();
+}
+std::uint16_t LoginBackendService::local_port() const {
+    return impl_->local_port();
+}
 v2::auth::JwtKeyResolverMetrics LoginBackendService::identity_key_metrics() const {
     return impl_->identity_key_metrics();
 }
@@ -752,4 +758,4 @@ LoginBackendResourceStats LoginBackendService::resource_stats() const {
     return impl_->resource_stats();
 }
 
-}  // namespace v2::login
+} // namespace v2::login

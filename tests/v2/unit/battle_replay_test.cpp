@@ -1,11 +1,11 @@
 // v2.5.0 T8: Battle replay payload generation and playback tests
-#include <gtest/gtest.h>
 #include "v2/battle/battle_actor.h"
 #include "v2/battle/battle_snapshot.h"
 #include "v2/battle/runtime_components.h"
 #include "v2/battle/runtime_world.h"
 #include "v2/ecs/world.h"
 #include "v2/runtime/actor_system.h"
+#include <gtest/gtest.h>
 
 #include <memory>
 #include <unordered_map>
@@ -14,7 +14,9 @@
 TEST(BattleReplayTest, ReplayInputsCollected) {
     v2::runtime::ActorSystem actor_system;
     struct Sink : v2::battle::BattleEventSink {
-        void push(v2::battle::BattleEvent e) override { events.push_back(std::move(e)); }
+        void push(v2::battle::BattleEvent e) override {
+            events.push_back(std::move(e));
+        }
         std::vector<v2::battle::BattleEvent> events;
     };
     Sink sink;
@@ -23,7 +25,7 @@ TEST(BattleReplayTest, ReplayInputsCollected) {
     v2::actor::Message create;
     create.header.kind = v2::actor::MessageKind::kUser;
     create.payload = v2::battle::CreateBattleMsg{
-        .battle_id = "replay", .room_id = "r", .player_ids = {"a","b"}, .max_frames = 10};
+        .battle_id = "replay", .room_id = "r", .player_ids = {"a", "b"}, .max_frames = 10};
     ref.tell(std::move(create));
 
     // Submit inputs
@@ -47,7 +49,9 @@ TEST(BattleReplayTest, ReplayInputsCollected) {
 TEST(BattleReplayTest, SettlementContainsReplayPayload) {
     v2::runtime::ActorSystem actor_system;
     struct Sink : v2::battle::BattleEventSink {
-        void push(v2::battle::BattleEvent e) override { events.push_back(std::move(e)); }
+        void push(v2::battle::BattleEvent e) override {
+            events.push_back(std::move(e));
+        }
         std::vector<v2::battle::BattleEvent> events;
     };
     Sink sink;
@@ -94,7 +98,9 @@ TEST(BattleReplayTest, SettlementContainsReplayPayload) {
 TEST(BattleReplayTest, BattleSnapshotRoundTrip) {
     v2::runtime::ActorSystem actor_system;
     struct Sink : v2::battle::BattleEventSink {
-        void push(v2::battle::BattleEvent e) override { events.push_back(std::move(e)); }
+        void push(v2::battle::BattleEvent e) override {
+            events.push_back(std::move(e));
+        }
         std::vector<v2::battle::BattleEvent> events;
     };
     Sink sink;
@@ -104,8 +110,8 @@ TEST(BattleReplayTest, BattleSnapshotRoundTrip) {
 
     v2::actor::Message create;
     create.header.kind = v2::actor::MessageKind::kUser;
-    create.payload = v2::battle::CreateBattleMsg{
-        .battle_id = "snap", .room_id = "r", .player_ids = {"a","b"}};
+    create.payload =
+        v2::battle::CreateBattleMsg{.battle_id = "snap", .room_id = "r", .player_ids = {"a", "b"}};
     ref.tell(std::move(create));
     actor_system.dispatch_all();
 
@@ -181,9 +187,7 @@ TEST(V2BattleReplayWorldTest, CapturesParticipantState) {
     ASSERT_EQ(snapshots.size(), 1U);
     ASSERT_EQ(snapshots[0].participants.size(), 2U);
 
-    std::unordered_map<std::string,
-                       v2::battle::BattleReplayFrameRecord::ParticipantState>
-        by_user;
+    std::unordered_map<std::string, v2::battle::BattleReplayFrameRecord::ParticipantState> by_user;
     for (const auto& p : snapshots[0].participants) {
         by_user[p.user_id] = p;
     }
@@ -209,9 +213,7 @@ TEST(V2BattleReplayWorldTest, OfflinePlayerReflectedInSnapshot) {
     ASSERT_EQ(snapshots.size(), 1U);
     ASSERT_EQ(snapshots[0].participants.size(), 2U);
 
-    std::unordered_map<std::string,
-                       v2::battle::BattleReplayFrameRecord::ParticipantState>
-        by_user;
+    std::unordered_map<std::string, v2::battle::BattleReplayFrameRecord::ParticipantState> by_user;
     for (const auto& p : snapshots[0].participants) {
         by_user[p.user_id] = p;
     }
@@ -233,8 +235,7 @@ TEST(V2BattleReplayWorldTest, LifecycleStateCaptured) {
 TEST(V2BattleReplayWorldTest, TerminalFrameAfterFinish) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice"}, 10);
 
-    v2::battle::battle_world_set_lifecycle(
-        *world, v2::battle::BattleLifecycleState::kFinished);
+    v2::battle::battle_world_set_lifecycle(*world, v2::battle::BattleLifecycleState::kFinished);
     EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
