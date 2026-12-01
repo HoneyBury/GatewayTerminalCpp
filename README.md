@@ -1,14 +1,12 @@
 # GatewayTerminalCpp
 
-面向实时业务的 C++20 网关和服务端框架。TCP Gateway 连接登录、房间、战斗、匹配和排行榜后端。仓库包含 C++ SDK、C ABI、C# 绑定、协议定义、示例和原生测试。
+GatewayTerminalCpp 是面向实时业务的 C++20 网关。TCP Gateway 连接登录、房间、战斗、匹配和排行榜服务。
 
-迁移基线为 [BoostGateway `37d5dcd`](https://github.com/HoneyBury/boost_gateway/tree/37d5dcdc3211a4aed042903b81e60e02e750c21c)。历史发布和运维记录见 [BoostGateway](https://github.com/HoneyBury/boost_gateway)。
+第一次拿到项目，可以按指南完成首次构建、找到对应源码并提交第一个 PR。 [新贡献者指南](CONTRIBUTING.md)
 
-## Ubuntu 上构建
+## 构建和测试
 
-使用 Ubuntu 22.04 或更新版本的 x86-64 环境、CMake 3.22+、Ninja 和 Conan 2.8.1。Ubuntu 22.04 使用 GCC 11 的 `ubuntu-gcc11` profile，Ubuntu 24.04 可使用 GCC 13 的 `linux-gcc-x64` profile。
-
-首次安装工具并准备 Release 依赖。以下命令适用于 Ubuntu 22.04，在仓库根目录执行。
+需要 Ubuntu 22.04+ x86-64、CMake 3.22+、Ninja 和 Conan 2.8.1。在仓库根目录执行。Ubuntu 24.04 上可将下方的 GCC 11 软件包换成 GCC 13，并使用 `conan/profiles/linux-gcc-x64`。
 
 ```bash
 sudo apt-get update
@@ -21,10 +19,10 @@ conan remote update conancenter --url=https://center2.conan.io
 
 conan install . --profile:all=conan/profiles/ubuntu-gcc11 \
   --lockfile=conan/locks/linux-gcc-x64-release-nogrpc-nosqlite.lock \
-  --output-folder=build/conan --build=missing
+  --output-folder=build/conan --build=missing -c:a tools.build:jobs=4
 ```
 
-依赖准备好后，日常使用 CMake 和 CTest。CLion 或其他 IDE 可以打开仓库根目录并选择同一个 CMake preset。
+依赖准备好后，用 CMake 和 CTest 构建与测试。CLion 等 IDE 可以直接选择 `release` preset。
 
 ```bash
 cmake --preset release
@@ -32,32 +30,37 @@ cmake --build --preset release --parallel 4
 ctest --preset release
 ```
 
-用 `ctest --preset release -L unit` 运行单元测试，或用 `-L integration`、`-L e2e`、`-L sdk` 选择其他测试。Debug 构建在 Conan 命令中加入 `-s:h build_type=Debug`，换用 `linux-gcc-x64-debug-nogrpc-nosqlite.lock`，然后使用 `debug` preset。
+用 `ctest --preset release -L smoke` 快速验证进程内业务流程。用 `-L unit`、`-L integration` 或 `-L e2e` 选择其他测试。连接 Redis 的用例使用本机的 `127.0.0.1:6379`。
 
-## 运行
+Debug 构建在 Conan 命令中加入 `-s:h build_type=Debug`，将锁文件名中的 `release` 换成 `debug`，再使用 `debug` preset。
 
-进程内业务冒烟覆盖登录、房间、战斗和结算流程。
+## 本地运行
+
+在第一个终端从仓库根目录安装并启动 Gateway 和五个后端。按 Ctrl+C 结束本次运行并清理后端进程。
 
 ```bash
-ctest --preset release -L smoke
 cmake --install build/release --prefix "$PWD/build/install"
-./build/install/bin/v2_gateway_demo --script
+
+(
+  export BOOST_DISABLE_REDIS_AUTO_CONNECT=1
+  backends=()
+  trap 'kill "${backends[@]}" 2>/dev/null || true; wait' EXIT
+  for service in login room battle match leaderboard; do
+    "./build/install/bin/v2_${service}_backend" &
+    backends+=("$!")
+  done
+  ./build/install/bin/v2_gateway_demo --io-cores 1 \
+    --login-port 9202 --room-port 9302 --battle-port 9303 \
+    --matchmaking-port 9304 --leaderboard-port 9305
+)
 ```
 
-本地多进程验证可在仓库根目录运行以下命令。后端读取 `config/environments/local/`，Gateway 通过参数连接五个后端。结束后关闭这些示例进程。
+等服务开始监听后，在第二个终端从仓库根目录验证完整业务流程。
 
 ```bash
-for service in login room battle match leaderboard; do
-  "./build/install/bin/v2_${service}_backend" &
-done
-
-./build/install/bin/v2_gateway_demo --io-cores 1 \
-  --login-port 9202 --room-port 9302 --battle-port 9303 \
-  --matchmaking-port 9304 --leaderboard-port 9305 &
+./build/install/bin/sdk_full_flow_client 127.0.0.1 9201
 ```
 
-等网关和后端就绪后，运行 `./build/install/bin/sdk_full_flow_client 127.0.0.1 9201`。
+后端默认读取 [本地配置](config/environments/local/)。客户端接入见 [SDK README](sdk/README.md)，协议定义位于 [proto/v3](proto/v3/)。
 
-默认构建包含 TCP 和 Raft protobuf。gRPC 为可选配置。在独立构建目录中使用 `-o '&:with_grpc=True'` 和 `conan/locks/linux-gcc-x64-release-grpc-nosqlite.lock` 生成 Conan toolchain，再将其传给 CMake。gRPC TLS 测试使用系统的 `openssl` 命令生成测试证书。
-
-C++ SDK 的接入方式见 [SDK README](sdk/README.md)。协议定义位于 `proto/v3/`。
+迁移基线为 [BoostGateway `37d5dcd`](https://github.com/HoneyBury/boost_gateway/tree/37d5dcdc3211a4aed042903b81e60e02e750c21c)。历史发布和运维记录见 [BoostGateway](https://github.com/HoneyBury/boost_gateway)。
