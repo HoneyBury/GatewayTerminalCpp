@@ -1,6 +1,7 @@
 // v2.3.0 G2: Leaderboard backend example — thin wrapper.
 // v3.3.0 P0b: Optional Redis-backed persistence via REDIS_HOST env var.
 #include "app/config.h"
+#include "app/graceful_shutdown.h"
 #include "app/logging.h"
 #include "v2/leaderboard/leaderboard_service.h"
 #include "v3/cluster/raft.h"
@@ -9,26 +10,13 @@
 #include "v3/persistence/redis_leaderboard.h"
 #include "v3/persistence/redis_event_store.h"
 #include "v2/platform/highres_timer.h"
-#include <atomic>
-#include <chrono>
-#include <csignal>
+#include <boost/asio/io_context.hpp>
+
 #include <iostream>
 #include <memory>
 #include <optional>
-#include <thread>
 
 namespace {
-
-std::atomic<bool> g_running{true};
-v2::leaderboard::LeaderboardService* g_service = nullptr;
-
-void handle_signal(int) {
-    g_running = false;
-    if (g_service) {
-        std::cout << "\nLeaderboard backend shutting down..." << std::endl;
-        g_service->stop();
-    }
-}
 
 std::optional<v3::cluster::RaftConfig> to_raft_config(
     const app::config::RaftServiceConfig& source,
@@ -66,7 +54,7 @@ std::optional<v3::cluster::RaftConfig> to_raft_config(
 }  // namespace
 
 int main(int argc, char* argv[]) {
-    const v2::platform::HighResTimer hi_res_timer;
+    [[maybe_unused]] const v2::platform::HighResTimer hi_res_timer;
     app::logging::init("v2_leaderboard_backend");
 
     const auto config_path = app::config::resolve_backend_config_path(
@@ -75,12 +63,12 @@ int main(int argc, char* argv[]) {
     if (argc > 1 && std::string(argv[1]) != "--config") {
         config.port = static_cast<std::uint16_t>(std::stoi(argv[1]));
     }
-    std::signal(SIGINT, handle_signal);
-    std::signal(SIGTERM, handle_signal);
+    boost::asio::io_context shutdown_context;
+    app::GracefulShutdown shutdown(shutdown_context.get_executor(), {});
+    shutdown.start();
 
     v2::leaderboard::LeaderboardService service(config.port);
     service.set_tls_config(config.tls_config);
-    g_service = &service;
     if (auto raft = to_raft_config(config.raft, config.port); raft.has_value()) {
         service.set_raft_config(std::move(*raft));
         std::cout << "Leaderboard Raft enabled for node " << config.raft.node_id << std::endl;
@@ -138,9 +126,7 @@ int main(int argc, char* argv[]) {
     service.start();
     std::cout << "Leaderboard backend on port " << config.port << std::endl;
     std::cout << "Leaderboard backend running (Ctrl+C to stop)" << std::endl;
-    while (g_running) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
+    shutdown_context.run();
     service.stop();
     return 0;
 }

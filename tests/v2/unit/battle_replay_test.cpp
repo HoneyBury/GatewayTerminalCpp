@@ -160,7 +160,7 @@ TEST(V2BattleReplayWorldTest, MultipleFramesProduceOrderedSnapshots) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice"}, 10);
 
     for (std::uint32_t f = 1; f <= 3; ++f) {
-        v2::battle::battle_world_advance_frame(*world, f, "tick");
+        EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, f, "tick").frame_number, f);
     }
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
@@ -175,7 +175,7 @@ TEST(V2BattleReplayWorldTest, CapturesParticipantState) {
 
     // Alice gains 5 score directly (bypasses CombatSystem range check).
     v2::battle::battle_world_apply_input_score(*world, "alice", 5);
-    v2::battle::battle_world_advance_frame(*world, 1, "tick");
+    EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
     ASSERT_EQ(snapshots.size(), 1U);
@@ -203,7 +203,7 @@ TEST(V2BattleReplayWorldTest, OfflinePlayerReflectedInSnapshot) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice", "bob"}, 10);
 
     EXPECT_TRUE(v2::battle::battle_world_mark_offline(*world, "bob"));
-    v2::battle::battle_world_advance_frame(*world, 1, "tick");
+    EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
     ASSERT_EQ(snapshots.size(), 1U);
@@ -223,7 +223,7 @@ TEST(V2BattleReplayWorldTest, OfflinePlayerReflectedInSnapshot) {
 TEST(V2BattleReplayWorldTest, LifecycleStateCaptured) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice"}, 10);
 
-    v2::battle::battle_world_advance_frame(*world, 1, "tick");
+    EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
     ASSERT_EQ(snapshots.size(), 1U);
@@ -235,7 +235,7 @@ TEST(V2BattleReplayWorldTest, TerminalFrameAfterFinish) {
 
     v2::battle::battle_world_set_lifecycle(
         *world, v2::battle::BattleLifecycleState::kFinished);
-    v2::battle::battle_world_advance_frame(*world, 1, "tick");
+    EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
     ASSERT_EQ(snapshots.size(), 1U);
@@ -245,8 +245,8 @@ TEST(V2BattleReplayWorldTest, TerminalFrameAfterFinish) {
 TEST(V2BattleReplayWorldTest, CollectFrameSnapshotsReturnsCorrectData) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice", "bob"}, 10);
 
-    v2::battle::battle_world_advance_frame(*world, 1, "tick");
-    v2::battle::battle_world_advance_frame(*world, 2, "tick");
+    EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
+    EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 2, "tick").frame_number, 2U);
 
     auto snapshots = v2::battle::battle_world_collect_frame_snapshots(*world);
     ASSERT_EQ(snapshots.size(), 2U);

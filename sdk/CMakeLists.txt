@@ -103,6 +103,10 @@ add_library(boost_gateway_sdk_dll SHARED
     src/client.cpp
     src/c_api.cpp
 )
+if(COMMAND apply_project_warnings)
+    apply_project_warnings(boost_gateway_sdk)
+    apply_project_warnings(boost_gateway_sdk_dll)
+endif()
 set_target_properties(boost_gateway_sdk_dll PROPERTIES
     OUTPUT_NAME boost_gateway_sdk
 )

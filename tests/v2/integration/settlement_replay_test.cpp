@@ -169,24 +169,24 @@ TEST_F(MultiProcessFixture, FrameLimitSettlementDelivered) {
     auto p1 = make_client();
     auto p2 = make_client();
 
-    p1->exchange(net::protocol::kLoginRequest, rid++,
-                "p1_frame|token:p1f|P1", kDefaultTimeout);
-    p2->exchange(net::protocol::kLoginRequest, rid++,
-                "p2_frame|token:p2f|P2", kDefaultTimeout);
-    p1->exchange(net::protocol::kRoomCreateRequest, rid++,
-                "frame_room", kDefaultTimeout);
-    p2->exchange(net::protocol::kRoomJoinRequest, rid++,
-                "frame_room", kDefaultTimeout);
-    p1->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
-    p2->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
+    ASSERT_EQ(p1->exchange(net::protocol::kLoginRequest, rid++,
+                "p1_frame|token:p1f|P1", kDefaultTimeout).message_id, net::protocol::kLoginResponse);
+    ASSERT_EQ(p2->exchange(net::protocol::kLoginRequest, rid++,
+                "p2_frame|token:p2f|P2", kDefaultTimeout).message_id, net::protocol::kLoginResponse);
+    ASSERT_EQ(p1->exchange(net::protocol::kRoomCreateRequest, rid++,
+                "frame_room", kDefaultTimeout).message_id, net::protocol::kRoomCreateResponse);
+    ASSERT_EQ(p2->exchange(net::protocol::kRoomJoinRequest, rid++,
+                "frame_room", kDefaultTimeout).message_id, net::protocol::kRoomJoinResponse);
+    ASSERT_EQ(p1->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout).message_id, net::protocol::kRoomReadyResponse);
+    ASSERT_EQ(p2->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout).message_id, net::protocol::kRoomReadyResponse);
 
     auto start = p1->exchange(net::protocol::kBattleStartRequest, rid++,
                               "frame_room", kDefaultTimeout);
     EXPECT_EQ(start.message_id, net::protocol::kBattleStartResponse);
 
     // Drain start pushes.
-    p1->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
-    p2->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
+    (void)p1->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
+    (void)p2->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
 
     // Submit inputs until we observe settlement or reach iteration limit.
     bool got_settlement = false;

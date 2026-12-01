@@ -1,6 +1,10 @@
+#include "boost_gateway/sdk/client.h"
+
+#include <chrono>
 #include <gtest/gtest.h>
 #include <fstream>
 #include <string>
+#include <type_traits>
 
 namespace {
 
@@ -82,11 +86,14 @@ TEST(SdkMultiLanguageTest, CsharpSdkExists) {
 }
 
 TEST(SdkMultiLanguageTest, CppSdkV3Compatible) {
-    auto h = read_file(path("sdk/include/boost_gateway/sdk/client.h"));
-    EXPECT_FALSE(h.empty()) << "C++ SDK header missing";
-    EXPECT_NE(h.find("class SdkClient"), std::string::npos);
-    EXPECT_NE(h.find("LoginResult login"), std::string::npos);
-    EXPECT_NE(h.find("BattleInputResult send_battle_input"), std::string::npos);
+    using namespace boost_gateway::sdk;
+    using Login = LoginResult (SdkClient::*)(const std::string&, const std::string&,
+                                             std::chrono::milliseconds);
+    using SendBattleInput =
+        BattleInputResult (SdkClient::*)(const std::string&, std::chrono::milliseconds);
+
+    static_assert(std::is_same_v<decltype(&SdkClient::login), Login>);
+    static_assert(std::is_same_v<decltype(&SdkClient::send_battle_input), SendBattleInput>);
 }
 
 TEST(SdkMultiLanguageTest, AllSdksHaveConsistentApi) {

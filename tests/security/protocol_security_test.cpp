@@ -7,9 +7,7 @@
 //   4. flags 中包含未定义的位 → 验证兼容性处理
 //   5. 超大 body（> 10MB）→ 验证拒绝或分片机制
 //
-// 构建方式：
-//   cmake -B build -DBOOST_BUILD_SECURITY_TESTS=ON
-//   cmake --build build
+// 运行测试：ctest --preset release -L security
 
 #include "net/packet_codec.h"
 #include "net/packet_fragment.h"
@@ -156,7 +154,7 @@ TEST(VersionSecurityTest, VersionMismatchOnDecodedPacket) {
 
     net::packet::LengthHeader header{};
     std::copy_n(encoded.begin(), 4, header.begin());
-    const auto len = net::packet::decode_length(header);
+    ASSERT_EQ(net::packet::decode_length(header), encoded.size() - header.size());
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     const auto decoded = net::packet::decode_payload(payload);
@@ -180,7 +178,7 @@ TEST(ReplaySecurityTest, DuplicateSequenceNumbers) {
 
         net::packet::LengthHeader header{};
         std::copy_n(encoded.begin(), 4, header.begin());
-        const auto len = net::packet::decode_length(header);
+        ASSERT_EQ(net::packet::decode_length(header), encoded.size() - header.size());
 
         std::vector<char> payload(encoded.begin() + 4, encoded.end());
         const auto decoded = net::packet::decode_payload(payload);

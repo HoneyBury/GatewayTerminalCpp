@@ -33,6 +33,20 @@ TEST_F(MultiProcessFixture, SdkFullFlowWithAllBackends) {
     EXPECT_EQ(*status, 0);
 }
 
+TEST_F(MultiProcessFixture, BackendsExitCleanlyOnSigterm) {
+    for (const char* name : {"login", "room", "battle", "matchmaking", "leaderboard"}) {
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(start_service(name)) << startup_error();
+        auto* service = find_service(name);
+        ASSERT_NE(service, nullptr);
+
+        v2_test::TestClient idle_connection;
+        idle_connection.connect(service->port);
+        service->process.terminate();
+        EXPECT_EQ(service->process.exit_code(), 0);
+    }
+}
+
 TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
     SKIP_IF_V2_RUNTIME_UNAVAILABLE(*this);
 
@@ -248,38 +262,36 @@ TEST_F(MultiProcessFixture, BattleInputAfterFinishRejected) {
     auto bob = make_client();
 
     // Login + room + ready + start
-    alice->exchange(net::protocol::kLoginRequest, rid++,
-                   "alice2|token:a2|Alice2", kTimeout);
-    bob->exchange(net::protocol::kLoginRequest, rid++,
-                 "bob2|token:b2|Bob2", kTimeout);
-    alice->exchange(net::protocol::kRoomCreateRequest, rid++,
-                   "post_fight", kTimeout);
-    bob->exchange(net::protocol::kRoomJoinRequest, rid++,
-                 "post_fight", kTimeout);
-    alice->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kTimeout);
-    bob->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kTimeout);
+    ASSERT_EQ(alice->exchange(net::protocol::kLoginRequest, rid++,
+                   "alice2|token:a2|Alice2", kTimeout).message_id, net::protocol::kLoginResponse);
+    ASSERT_EQ(bob->exchange(net::protocol::kLoginRequest, rid++,
+                 "bob2|token:b2|Bob2", kTimeout).message_id, net::protocol::kLoginResponse);
+    ASSERT_EQ(alice->exchange(net::protocol::kRoomCreateRequest, rid++,
+                   "post_fight", kTimeout).message_id, net::protocol::kRoomCreateResponse);
+    ASSERT_EQ(bob->exchange(net::protocol::kRoomJoinRequest, rid++,
+                 "post_fight", kTimeout).message_id, net::protocol::kRoomJoinResponse);
+    ASSERT_EQ(alice->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kTimeout).message_id, net::protocol::kRoomReadyResponse);
+    ASSERT_EQ(bob->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kTimeout).message_id, net::protocol::kRoomReadyResponse);
 
     auto battle_start = alice->exchange(net::protocol::kBattleStartRequest, rid++,
                                         "post_fight", kTimeout);
     EXPECT_EQ(battle_start.message_id, net::protocol::kBattleStartResponse);
 
     // Drain initial pushes
-    alice->expect_message(net::protocol::kBattleStatePush, kTimeout);
-    bob->expect_message(net::protocol::kBattleStatePush, kTimeout);
+    (void)alice->expect_message(net::protocol::kBattleStatePush, kTimeout);
+    (void)bob->expect_message(net::protocol::kBattleStatePush, kTimeout);
 
-    alice->exchange(net::protocol::kBattleInputRequest, rid++,
-                   "finish:surrender", kTimeout);
-    // Wait for finish pushes
-    bool done = false;
-    for (int i = 0; i < 10; ++i) {
-        try {
-            auto p = alice->expect_message(net::protocol::kBattleStatePush, 5s);
-            if (p.body.find("finished") != std::string::npos) {
-                done = true;
-                break;
-            }
-        } catch (...) { break; }
+    auto outcome = alice->exchange(net::protocol::kBattleInputRequest, rid++,
+                                   "finish:surrender", kTimeout);
+    const auto is_terminal_push = [](const net::packet::DecodedPacket& packet) {
+        return packet.message_id == net::protocol::kBattleStatePush &&
+               (packet.body.find("finished") != std::string::npos ||
+                packet.body.find("settlement") != std::string::npos);
+    };
+    for (int i = 0; i < 10 && !is_terminal_push(outcome); ++i) {
+        outcome = alice->expect_message(net::protocol::kBattleStatePush, kTimeout);
     }
+    ASSERT_TRUE(is_terminal_push(outcome)) << outcome.body;
 
     // After battle, input should be rejected
     auto after = alice->exchange(net::protocol::kBattleInputRequest, rid++,

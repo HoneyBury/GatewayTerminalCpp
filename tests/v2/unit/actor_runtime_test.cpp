@@ -910,7 +910,7 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithPendingSchedules) {
         msg.header.kind = v2::actor::MessageKind::kUser;
         msg.header.target_actor = actor.actor_id();
         msg.payload = std::string("sched-") + std::to_string(i);
-        actor_system.schedule_after(std::move(msg), std::chrono::milliseconds(1));
+        ASSERT_NE(actor_system.schedule_after(std::move(msg), std::chrono::milliseconds(1)), 0U);
     }
 
     // Shutdown immediately — all pending schedules must be cleared without
@@ -943,7 +943,7 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithConcurrentCreateAndSend) {
         msg.header.kind = v2::actor::MessageKind::kUser;
         msg.header.target_actor = actor.actor_id();
         msg.payload = std::string("sched-race");
-        actor_system.schedule_after(std::move(msg), std::chrono::milliseconds(5));
+        ASSERT_NE(actor_system.schedule_after(std::move(msg), std::chrono::milliseconds(5)), 0U);
     }
 
     // Shutdown — dispatches after this must be no-ops.

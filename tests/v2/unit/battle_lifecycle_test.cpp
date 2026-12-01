@@ -41,8 +41,8 @@ TEST(V2BattleLifecycleTest, StaysRunningDuringNormalOperation) {
     auto world = create_battle_world("b1", "r1", {"alice"}, 100);
 
     for (std::uint32_t f = 1; f <= 10; ++f) {
-        battle_world_process_input(*world, "alice", "move:1,1", 0, f);
-        battle_world_advance_frame(*world, f, "tick");
+        ASSERT_TRUE(battle_world_process_input(*world, "alice", "move:1,1", 0, f).accepted);
+        EXPECT_FALSE(battle_world_advance_frame(*world, f, "tick").should_finish);
     }
 
     EXPECT_EQ(battle_world_lifecycle(*world), BattleLifecycleState::kRunning);
