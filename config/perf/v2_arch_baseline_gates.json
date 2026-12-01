@@ -1,0 +1,90 @@
+{
+  "profiles": {
+    "debug": {
+      "actor_local_tell_dispatch": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "actor_cross_core_tell_drain_dispatch": {"metric": "p99_us", "threshold": 10000.0, "direction": "max"},
+      "actor_create": {"metric": "p99_us", "threshold": 10000.0, "direction": "max"},
+      "actor_shutdown_per_actor": {"metric": "p99_us", "threshold": 5000.0, "direction": "max"},
+      "bump_arena_alloc": {"metric": "p99_us", "threshold": 10.0, "direction": "max"},
+      "object_pool_acquire_release": {"metric": "p99_us", "threshold": 50.0, "direction": "max"},
+      "spsc_queue_enqueue_dequeue": {"metric": "p99_us", "threshold": 10.0, "direction": "max"},
+      "ecs_scan_100_entities": {"metric": "p99_us", "threshold": 50.0, "direction": "max"},
+      "ecs_scan_1k_entities": {"metric": "p99_us", "threshold": 500.0, "direction": "max"},
+      "ecs_scan_10k_entities": {"metric": "p99_us", "threshold": 5000.0, "direction": "max"},
+      "ecs_scheduler_light_parallel_stage": {"metric": "p99_us", "threshold": 5000.0, "direction": "max"},
+      "ecs_scheduler_heavy_parallel_stage": {"metric": "p99_us", "threshold": 100000.0, "direction": "max"},
+      "mpsc_mailbox_four_producer_fan_in": {"metric": "throughput_ops_per_sec", "threshold": 50000.0, "direction": "min"},
+      "battle_world_tick_100_entities": {"metric": "p99_us", "threshold": 5000.0, "direction": "max"},
+      "battle_indexed_input_100_entities": {"metric": "p99_us", "threshold": 100.0, "direction": "max"},
+      "actor_fan_in_throughput": {"metric": "throughput_ops_per_sec", "threshold": 300000.0, "direction": "min"},
+      "multi_battle_tick_100_entities": {"metric": "p99_us", "threshold": 5000.0, "direction": "max"},
+      "instance_runtime_tick_all_one_input": {"metric": "p99_us", "threshold": 20.0, "direction": "max"},
+      "backend_envelope_json_roundtrip": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "typed_envelope_json_roundtrip": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "backend_typed_adapter_roundtrip": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"}
+    },
+    "release": {
+      "actor_local_tell_dispatch": {"metric": "p99_us", "threshold": 100.0, "direction": "max"},
+      "actor_cross_core_tell_drain_dispatch": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "actor_create": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "actor_shutdown_per_actor": {"metric": "p99_us", "threshold": 500.0, "direction": "max"},
+      "bump_arena_alloc": {"metric": "p99_us", "threshold": 1.0, "direction": "max"},
+      "object_pool_acquire_release": {"metric": "p99_us", "threshold": 5.0, "direction": "max"},
+      "spsc_queue_enqueue_dequeue": {"metric": "p99_us", "threshold": 1.0, "direction": "max"},
+      "ecs_scan_100_entities": {"metric": "p99_us", "threshold": 10.0, "direction": "max"},
+      "ecs_scan_1k_entities": {"metric": "p99_us", "threshold": 100.0, "direction": "max"},
+      "ecs_scan_10k_entities": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "ecs_scheduler_light_parallel_stage": {"metric": "p99_us", "threshold": 2000.0, "direction": "max"},
+      "ecs_scheduler_heavy_parallel_stage": {"metric": "p99_us", "threshold": 50000.0, "direction": "max"},
+      "mpsc_mailbox_four_producer_fan_in": {"metric": "throughput_ops_per_sec", "threshold": 250000.0, "direction": "min"},
+      "battle_world_tick_100_entities": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "battle_indexed_input_100_entities": {"metric": "p99_us", "threshold": 10.0, "direction": "max"},
+      "actor_fan_in_throughput": {"metric": "throughput_ops_per_sec", "threshold": 1000000.0, "direction": "min"},
+      "multi_battle_tick_100_entities": {"metric": "p99_us", "threshold": 1000.0, "direction": "max"},
+      "instance_runtime_tick_all_one_input": {"metric": "p99_us", "threshold": 2.0, "direction": "max"},
+      "backend_envelope_json_roundtrip": {"metric": "p99_us", "threshold": 100.0, "direction": "max"},
+      "typed_envelope_json_roundtrip": {"metric": "p99_us", "threshold": 100.0, "direction": "max"},
+      "backend_typed_adapter_roundtrip": {"metric": "p99_us", "threshold": 100.0, "direction": "max"}
+    }
+  },
+  "scenario_gates": {
+    "echo_p99_us": {"warning": 100, "critical": 500},
+    "login_p99_us": {"warning": 500, "critical": 2000},
+    "battle_broadcast_p99_us": {"warning": 1000, "critical": 5000},
+    "echo_throughput_msg_per_sec": {"warning": 90000, "critical": 50000},
+    "login_throughput_msg_per_sec": {"warning": 10000, "critical": 5000},
+    "battle_broadcast_throughput_msg_per_sec": {"warning": 5000, "critical": 2000},
+    "echo_error_rate_pct": {"warning": 0.05, "critical": 0.1},
+    "login_error_rate_pct": {"warning": 0.05, "critical": 0.1},
+    "battle_error_rate_pct": {"warning": 0.05, "critical": 0.1}
+  },
+  "regression_gates": {
+    "p99_regression_pct": {"warning": 15.0, "critical": 20.0},
+    "throughput_regression_pct": {"warning": 10.0, "critical": 15.0},
+    "error_rate_absolute_pct": {"warning": 0.05, "critical": 0.1}
+  },
+  "architecture_regression_gates": {
+    "minimum_repetitions": 5,
+    "checks": [
+      {"name": "battle-world-tick-p99", "case": "battle_world_tick_100_entities", "metric": "p99_us", "direction": "max", "max_regression_pct": 5.0, "min_absolute_delta": 10.0},
+      {"name": "battle-indexed-input-throughput", "case": "battle_indexed_input_100_entities", "metric": "throughput_ops_per_sec", "direction": "min", "max_regression_pct": 5.0, "min_absolute_delta": 0.0},
+      {"name": "multi-battle-tick-p99", "case": "multi_battle_tick_100_entities", "metric": "p99_us", "direction": "max", "max_regression_pct": 5.0, "min_absolute_delta": 10.0},
+      {"name": "actor-fan-in-throughput", "case": "actor_fan_in_throughput", "metric": "throughput_ops_per_sec", "direction": "min", "max_regression_pct": 5.0, "min_absolute_delta": 0.0},
+      {"name": "instance-runtime-tick-all-p99", "case": "instance_runtime_tick_all_one_input", "metric": "p99_us", "direction": "max", "max_regression_pct": 10.0, "min_absolute_delta": 0.02},
+      {"name": "instance-runtime-tick-all-throughput", "case": "instance_runtime_tick_all_one_input", "metric": "throughput_ops_per_sec", "direction": "min", "max_regression_pct": 5.0, "min_absolute_delta": 0.0},
+      {"name": "ecs-scan-10k-p99", "case": "ecs_scan_10k_entities", "metric": "p99_us", "direction": "max", "max_regression_pct": 5.0, "min_absolute_delta": 2.0},
+      {"name": "ecs-scheduler-light-p99", "case": "ecs_scheduler_light_parallel_stage", "metric": "p99_us", "direction": "max", "max_regression_pct": 5.0, "min_absolute_delta": 5.0},
+      {"name": "ecs-scheduler-heavy-throughput", "case": "ecs_scheduler_heavy_parallel_stage", "metric": "throughput_ops_per_sec", "direction": "min", "max_regression_pct": 5.0, "min_absolute_delta": 0.0}
+    ]
+  },
+  "soak_gates": {
+    "fd_leak_max_growth": {"metric": "fd_count", "threshold": 100, "direction": "max"},
+    "fd_leak_max_growth_per_hour": {"metric": "fd_growth_per_hour", "threshold": 50, "direction": "max"},
+    "memory_leak_max_growth_mb_per_hour": {"metric": "rss_growth_mb_per_hour", "threshold": 100, "direction": "max"}
+  },
+  "description": {
+    "scenario_gates": "Fixed absolute thresholds for scenario-level performance. Evaluated by CI workflows (perf-regression.yml, perf-commit-check.yml).",
+    "regression_gates": "Percentage-based regression thresholds for P99/throughput/error-rate. Intended for baseline comparison evaluation (requires evaluator support to compare against stored baseline).",
+    "soak_gates": "Resource leak thresholds for long-running soak tests. Evaluated by comparing resource snapshots at start and end of soak profiles >= 2h."
+  }
+}

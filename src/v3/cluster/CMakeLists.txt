@@ -1,0 +1,9 @@
+target_sources(project_v3
+    PRIVATE
+        cluster_router.cpp
+        raft.cpp
+        raft_command_codec.cpp
+        raft_state_codec.cpp
+        raft_wire_codec.cpp
+        remote_actor.cpp
+)

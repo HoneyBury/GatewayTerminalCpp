@@ -1,0 +1,664 @@
+// v2.3.0 G2: In-memory sorted-set leaderboard backend service.
+// v3.2.0: Optional Redis backend via RedisLeaderboard.
+// Supports score submission, Top-K queries, and rank lookup.
+
+#include "v2/leaderboard/leaderboard_service.h"
+#include "v2/service/backend_connection.h"
+#include "v2/service/backend_server.h"
+#include "v2/service/envelope_adapter.h"
+#include "v2/service/error_codes.h"
+#include "v3/cluster/raft.h"
+#include "v3/cluster/raft_command_codec.h"
+#include "v3/persistence/redis_event_store.h"
+#include "v3/persistence/redis_leaderboard.h"
+
+#include <spdlog/spdlog.h>
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace v2::leaderboard {
+
+namespace {
+
+// Custom comparator: higher score first, then by user_id for stability.
+struct ScoreCompare {
+    bool operator()(const std::pair<std::int64_t, std::string>& a,
+                    const std::pair<std::int64_t, std::string>& b) const {
+        if (a.first != b.first)
+            return a.first > b.first; // descending score
+        return a.second < b.second;   // ascending user_id for tiebreak
+    }
+};
+
+// ── SortedSet ───────────────────────────────────────────────────────────
+
+class SortedSet {
+  public:
+    void submit(const std::string& user_id, const std::string& display_name, std::int64_t score) {
+        std::lock_guard lock(mutex_);
+        // Remove old entry if exists
+        auto old = user_scores_.find(user_id);
+        if (old != user_scores_.end()) {
+            sorted_.erase({old->second, user_id});
+        }
+        user_scores_[user_id] = score;
+        sorted_.insert({score, user_id});
+        if (!display_name.empty()) {
+            display_names_[user_id] = display_name;
+        }
+    }
+
+    std::vector<LeaderboardEntry> top_k(std::size_t k) const {
+        std::lock_guard lock(mutex_);
+        std::vector<LeaderboardEntry> result;
+        std::int64_t rank = 1;
+        for (const auto& [score, user_id] : sorted_) {
+            if (result.size() >= k)
+                break;
+            LeaderboardEntry entry;
+            entry.user_id = user_id;
+            entry.score = score;
+            entry.rank = rank++;
+            auto name_it = display_names_.find(user_id);
+            if (name_it != display_names_.end())
+                entry.display_name = name_it->second;
+            result.push_back(entry);
+        }
+        return result;
+    }
+
+    std::optional<LeaderboardEntry> rank_of(const std::string& user_id) const {
+        std::lock_guard lock(mutex_);
+        auto score_it = user_scores_.find(user_id);
+        if (score_it == user_scores_.end())
+            return std::nullopt;
+
+        LeaderboardEntry entry;
+        entry.user_id = user_id;
+        entry.score = score_it->second;
+
+        std::int64_t rank = 1;
+        for (const auto& [s, uid] : sorted_) {
+            if (uid == user_id) {
+                entry.rank = rank;
+                break;
+            }
+            ++rank;
+        }
+
+        auto name_it = display_names_.find(user_id);
+        if (name_it != display_names_.end())
+            entry.display_name = name_it->second;
+        return entry;
+    }
+
+    std::size_t size() const {
+        std::lock_guard lock(mutex_);
+        return sorted_.size();
+    }
+
+  private:
+    mutable std::mutex mutex_;
+    std::multiset<std::pair<std::int64_t, std::string>, ScoreCompare> sorted_;
+    std::map<std::string, std::int64_t> user_scores_;
+    std::map<std::string, std::string> display_names_;
+};
+
+auto make_raft_rpc_sender() {
+    return [](const v3::cluster::RaftNodeId& target, const std::string& data) -> std::string {
+        if (target.host.empty() || target.port == 0) {
+            return {};
+        }
+
+        std::string message_type;
+        try {
+            message_type = v3::cluster::raft_rpc_message_type(
+                v3::cluster::detect_raft_rpc_kind(data));
+        } catch (const std::exception&) {
+            return {};
+        }
+
+        v2::service::BackendConnectionOptions options;
+        options.host = target.host;
+        options.port = target.port;
+        options.timeout = std::chrono::milliseconds(1000);
+        options.connect_timeout = std::chrono::milliseconds(500);
+        v2::service::BackendConnection conn(std::move(options));
+        if (!conn.connect()) {
+            return {};
+        }
+
+        v2::service::BackendEnvelope request;
+        request.target_service = v2::service::ServiceId::kGateway;
+        request.kind = v2::service::MessageKind::kRequest;
+        request.message_type = message_type;
+        request.payload = data;
+
+        auto response = conn.send_request(std::move(request));
+        if (!response || response->kind != v2::service::MessageKind::kResponse) {
+            return {};
+        }
+        return response->payload;
+    };
+}
+
+std::string make_submit_command(const std::string& user_id, const std::string& display_name,
+                                std::int64_t score, v3::cluster::RaftWireFormat format) {
+    return v3::cluster::serialize_raft_command(v3::cluster::RaftCommand{
+        .kind = v3::cluster::RaftCommandKind::kLeaderboardSubmit,
+        .user_id = user_id,
+        .display_name = display_name,
+        .score = score,
+    }, format);
+}
+
+} // namespace
+
+// ── Implementation ──────────────────────────────────────────────────────
+
+class LeaderboardService::Impl {
+  public:
+    explicit Impl(std::uint16_t port) : port_(port) {}
+
+    void start() {
+        // Batch C: Auto-connect Redis (default localhost:6379), fallback to in-memory
+        try_auto_connect_redis();
+
+        v2::service::BackendServer::HandlerMap handlers;
+        handlers["leaderboard_submit"] = [this](const auto& req) { return handle_submit(req); };
+        handlers["leaderboard_top"] = [this](const auto& req) { return handle_top(req); };
+        handlers["leaderboard_rank"] = [this](const auto& req) { return handle_rank(req); };
+        handlers["raft_request_vote"] = [this](const auto& req) {
+            return handle_raft_request_vote(req);
+        };
+        handlers["raft_append_entries"] = [this](const auto& req) {
+            return handle_raft_append_entries(req);
+        };
+        handlers["raft_capabilities"] = [this](const auto& req) {
+            return handle_raft_capabilities(req);
+        };
+
+        server_ = std::make_unique<v2::service::BackendServer>(
+            v2::service::BackendServerOptions{.port = port_, .tls_config = tls_config_},
+            std::move(handlers));
+
+        try {
+            if (!raft_config_.node_id.empty() && !raft_config_.peers.empty()) {
+                raft_node_ = std::make_unique<v3::cluster::RaftNode>(raft_config_);
+                raft_node_->set_rpc_sender(make_raft_rpc_sender());
+                raft_node_->on_become_leader([this]() { leader_.store(true); });
+                raft_node_->on_step_down([this]() { leader_.store(false); });
+                raft_node_->on_apply(
+                    [this](std::uint64_t /*index*/, const v3::cluster::LogEntry& entry) {
+                        return apply_raft_entry(entry.command);
+                    });
+                raft_node_->start();
+            }
+
+            server_->start();
+            if (raft_node_)
+                raft_node_->refresh_peer_capabilities();
+        } catch (...) {
+            if (raft_node_)
+                raft_node_->stop();
+            if (server_)
+                server_->stop();
+            throw;
+        }
+    }
+
+    void stop() {
+        if (raft_node_)
+            raft_node_->stop();
+        if (server_)
+            server_->stop();
+    }
+    std::uint16_t local_port() const {
+        return server_ ? server_->local_port() : port_;
+    }
+
+    void set_redis_leaderboard(std::shared_ptr<v3::persistence::RedisLeaderboard> redis_lb) {
+        redis_lb_ = std::move(redis_lb);
+    }
+
+    void set_redis_event_store(std::shared_ptr<v3::persistence::RedisEventStore> event_store) {
+        event_store_ = std::move(event_store);
+    }
+
+    void set_raft_config(v3::cluster::RaftConfig config) {
+        raft_config_ = std::move(config);
+    }
+
+    [[nodiscard]] bool is_raft_leader() const {
+        return raft_node_ && raft_node_->is_leader();
+    }
+
+    // v3.4.0: Non-leader redirect with leader hint.
+    std::string get_leader_hint() const {
+        if (!raft_node_)
+            return {};
+        auto lid = raft_node_->leader_id();
+        if (lid.empty())
+            return {};
+        for (const auto& peer : raft_config_.peers) {
+            if (peer.id == lid) {
+                return "{\"leader_id\":\"" + lid + "\",\"leader_host\":\"" + peer.host +
+                       "\",\"leader_port\":" + std::to_string(peer.port) + "}";
+            }
+        }
+        return "{\"leader_id\":\"" + lid + "\"}";
+    }
+
+    void set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config) {
+        tls_config_ = std::move(tls_config);
+    }
+
+    // Batch C: Try auto-connect Redis on startup, fallback to in-memory.
+    // Batch C: Try auto-connect Redis on startup, fallback to in-memory.
+    void try_auto_connect_redis() {
+        if (redis_lb_)
+            return; // already configured explicitly
+
+        const char* disable_env = std::getenv("BOOST_DISABLE_REDIS_AUTO_CONNECT");
+        if (disable_env && std::string(disable_env) != "0") {
+            SPDLOG_INFO("LeaderboardService: Redis auto-connect disabled, "
+                        "using in-memory storage");
+            return;
+        }
+
+        const char* host_env = std::getenv("BOOST_REDIS_HOST");
+        const char* port_env = std::getenv("BOOST_REDIS_PORT");
+        std::string host = host_env ? host_env : "127.0.0.1";
+        int port = port_env ? std::stoi(port_env) : 6379;
+
+        try {
+            v3::persistence::RedisConnectionPool::Config pool_cfg;
+            pool_cfg.redis.host = host;
+            pool_cfg.redis.port = static_cast<std::uint16_t>(port);
+            pool_cfg.max_size = 4;
+
+            auto pool = std::make_shared<v3::persistence::RedisConnectionPool>(pool_cfg);
+            auto conn = pool->acquire();
+            if (!conn) {
+                SPDLOG_WARN("LeaderboardService: Redis not available at {}:{}, "
+                            "using in-memory storage",
+                            host, port);
+                return;
+            }
+            conn = {}; // release connection back to pool
+
+            v3::persistence::RedisLeaderboard::Config lb_cfg;
+            lb_cfg.redis.host = host;
+            lb_cfg.redis.port = static_cast<std::uint16_t>(port);
+            lb_cfg.key = "lb:global";
+            redis_lb_ =
+                std::make_shared<v3::persistence::RedisLeaderboard>(lb_cfg, std::move(pool));
+            SPDLOG_INFO("LeaderboardService: Redis connected at {}:{}, "
+                        "using Redis backend",
+                        host, port);
+
+            // Also set up event store
+            v3::persistence::RedisEventStore::Config es_cfg;
+            es_cfg.redis.host = host;
+            es_cfg.redis.port = static_cast<std::uint16_t>(port);
+            es_cfg.key_prefix = "es";
+            event_store_ = std::make_shared<v3::persistence::RedisEventStore>(es_cfg);
+            SPDLOG_INFO("LeaderboardService: Redis event store connected");
+        } catch (const std::exception& e) {
+            SPDLOG_WARN("LeaderboardService: Redis connection failed ({}), "
+                        "using in-memory storage",
+                        e.what());
+        }
+    }
+
+  private:
+    std::uint16_t port_;
+    std::unique_ptr<v2::service::BackendServer> server_;
+    std::optional<v3::cluster::TlsSessionConfig> tls_config_;
+    SortedSet leaderboard_;
+    std::shared_ptr<v3::persistence::RedisLeaderboard> redis_lb_;
+    std::shared_ptr<v3::persistence::RedisEventStore> event_store_;
+    v3::cluster::RaftConfig raft_config_;
+    std::unique_ptr<v3::cluster::RaftNode> raft_node_;
+    std::atomic<bool> leader_{false};
+    std::mutex idempotency_mutex_;
+    std::set<std::string> applied_idempotency_keys_;
+
+    v2::service::BackendEnvelope make_response(nlohmann::json body) {
+        v2::service::BackendEnvelope resp;
+        resp.kind = v2::service::MessageKind::kResponse;
+        resp.payload = body.dump();
+        return resp;
+    }
+
+    v2::service::BackendEnvelope make_error(int code, const std::string& reason) {
+        v2::service::BackendEnvelope resp;
+        resp.kind = v2::service::MessageKind::kError;
+        resp.error_code = code;
+        resp.payload = R"({"status":"error","reason":")" + reason + "\"}";
+        return resp;
+    }
+
+    v2::service::BackendEnvelope handle_submit(const v2::service::BackendEnvelope& req) {
+        auto decoded = v2::service::decode_handler_payload(req);
+        if (!decoded.has_value() || !decoded->payload.is_object()) {
+            return make_error(-1004, "invalid_json");
+        }
+        const auto& doc = decoded->payload;
+
+        const std::string user_id = doc.value("user_id", "");
+        const std::string display_name = doc.value("display_name", "");
+        const std::int64_t score = doc.value("score", 0);
+        const std::string idempotency_key = doc.value("idempotency_key", "");
+
+        if (user_id.empty())
+            return make_error(-1004, "empty_user_id");
+
+        if (!idempotency_key.empty()) {
+            std::lock_guard lock(idempotency_mutex_);
+            const auto [_, inserted] = applied_idempotency_keys_.insert(idempotency_key);
+            if (!inserted) {
+                nlohmann::json body{{"status", "ok"}, {"user_id", user_id}, {"idempotent", true}};
+                if (auto current_rank = rank_of(user_id); current_rank.has_value()) {
+                    body["rank"] = *current_rank;
+                }
+                auto resp = make_response(body);
+                return v2::service::wrap_typed_response_if_needed(
+                    decoded->typed_request, std::move(resp),
+                    v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+            }
+        }
+
+        if (raft_node_) {
+            if (!raft_node_->is_leader()) {
+                auto resp = make_error(-1003, "not_raft_leader:" + get_leader_hint());
+                return v2::service::wrap_typed_response_if_needed(
+                    decoded->typed_request, std::move(resp),
+                    v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+            }
+            if (!raft_node_->append_command(make_submit_command(
+                    user_id, display_name, score, raft_node_->active_writer_format()))) {
+                auto resp = make_error(-1005, "raft_commit_failed");
+                return v2::service::wrap_typed_response_if_needed(
+                    decoded->typed_request, std::move(resp),
+                    v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+            }
+        } else {
+            apply_submit(user_id, display_name, score);
+        }
+
+        nlohmann::json body{{"status", "ok"}, {"user_id", user_id}};
+        if (auto new_rank = rank_of(user_id); new_rank.has_value()) {
+            body["rank"] = *new_rank;
+        }
+        auto resp = make_response(body);
+        return v2::service::wrap_typed_response_if_needed(
+            decoded->typed_request, std::move(resp),
+            v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+    }
+
+    v2::service::BackendEnvelope handle_top(const v2::service::BackendEnvelope& req) {
+        auto decoded = v2::service::decode_handler_payload(req);
+        if (!decoded.has_value() || !decoded->payload.is_object()) {
+            return make_error(-1004, "invalid_json");
+        }
+        const auto& doc = decoded->payload;
+        std::size_t k = doc.value("k", 10);
+        if (k > 100)
+            k = 100; // cap
+
+        nlohmann::json arr = nlohmann::json::array();
+
+        if (redis_lb_ && redis_lb_->available()) {
+            auto entries = redis_lb_->top_k(k);
+            if (entries.empty() && leaderboard_.size() > 0) {
+                auto fallback_entries = leaderboard_.top_k(k);
+                for (const auto& e : fallback_entries) {
+                    arr.push_back({
+                        {"rank", e.rank},
+                        {"user_id", e.user_id},
+                        {"display_name", e.display_name},
+                        {"score", e.score},
+                    });
+                }
+            } else {
+                for (const auto& e : entries) {
+                    arr.push_back({
+                        {"rank", e.rank},
+                        {"user_id", e.user_id},
+                        {"display_name", e.display_name},
+                        {"score", e.score},
+                    });
+                }
+            }
+        } else {
+            auto entries = leaderboard_.top_k(k);
+            for (const auto& e : entries) {
+                arr.push_back({
+                    {"rank", e.rank},
+                    {"user_id", e.user_id},
+                    {"display_name", e.display_name},
+                    {"score", e.score},
+                });
+            }
+        }
+        auto body = nlohmann::json{{"status", "ok"}, {"entries", std::move(arr)}};
+        auto resp = make_response(body);
+        return v2::service::wrap_typed_response_if_needed(
+            decoded->typed_request, std::move(resp),
+            v3::proto::EnvelopeMessageKind::kLeaderboardTopResponse);
+    }
+
+    v2::service::BackendEnvelope handle_rank(const v2::service::BackendEnvelope& req) {
+        auto decoded = v2::service::decode_handler_payload(req);
+        if (!decoded.has_value() || !decoded->payload.is_object()) {
+            return make_error(-1004, "invalid_json");
+        }
+        const auto& doc = decoded->payload;
+        std::string user_id = doc.value("user_id", "");
+        if (user_id.empty())
+            return make_error(-1004, "empty_user_id");
+
+        std::optional<v3::persistence::LeaderboardEntry> entry;
+
+        if (redis_lb_ && redis_lb_->available()) {
+            entry = redis_lb_->rank_of(user_id);
+        }
+        if (!entry.has_value()) {
+            auto mem_entry = leaderboard_.rank_of(user_id);
+            if (mem_entry.has_value()) {
+                entry = v3::persistence::LeaderboardEntry{
+                    .user_id = mem_entry->user_id,
+                    .display_name = mem_entry->display_name,
+                    .score = mem_entry->score,
+                    .rank = mem_entry->rank,
+                };
+            }
+        }
+
+        if (!entry.has_value()) {
+            return make_error(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRejected),
+                              "user_not_found");
+        }
+        auto body = nlohmann::json{
+            {"status", "ok"},
+            {"user_id", entry->user_id},
+            {"rank", entry->rank},
+            {"score", entry->score},
+        };
+        auto resp = make_response(body);
+        return v2::service::wrap_typed_response_if_needed(
+            decoded->typed_request, std::move(resp),
+            v3::proto::EnvelopeMessageKind::kLeaderboardRankResponse);
+    }
+
+    v2::service::BackendEnvelope handle_raft_request_vote(const v2::service::BackendEnvelope& req) {
+        if (!raft_node_) {
+            return make_error(-1003, "raft_not_initialized");
+        }
+
+        v3::cluster::RequestVoteArgs args;
+        try {
+            args = v3::cluster::parse_request_vote(req.payload);
+        } catch (const std::exception&) {
+            return make_error(-1004, "invalid_json");
+        }
+
+        auto reply = raft_node_->handle_request_vote(args);
+        v2::service::BackendEnvelope resp;
+        resp.kind = v2::service::MessageKind::kResponse;
+        resp.payload = v3::cluster::serialize_request_vote_reply(
+            reply, v3::cluster::detect_raft_wire_format(req.payload));
+        return resp;
+    }
+
+    v2::service::BackendEnvelope
+    handle_raft_append_entries(const v2::service::BackendEnvelope& req) {
+        if (!raft_node_) {
+            return make_error(-1003, "raft_not_initialized");
+        }
+
+        v3::cluster::AppendEntriesArgs args;
+        try {
+            args = v3::cluster::parse_append_entries(req.payload);
+        } catch (const std::exception&) {
+            return make_error(-1004, "invalid_json");
+        }
+
+        auto reply = raft_node_->handle_append_entries(args);
+        v2::service::BackendEnvelope resp;
+        resp.kind = v2::service::MessageKind::kResponse;
+        resp.payload = v3::cluster::serialize_append_entries_reply(
+            reply, v3::cluster::detect_raft_wire_format(req.payload));
+        return resp;
+    }
+
+    v2::service::BackendEnvelope handle_raft_capabilities(
+        const v2::service::BackendEnvelope& req) {
+        if (!raft_node_) {
+            return make_error(-1003, "raft_not_initialized");
+        }
+        try {
+            const auto reply = raft_node_->handle_capability_request(
+                v3::cluster::parse_raft_capability_request(req.payload));
+            v2::service::BackendEnvelope resp;
+            resp.kind = v2::service::MessageKind::kResponse;
+            resp.payload = v3::cluster::serialize_raft_capability_reply(reply);
+            return resp;
+        } catch (const std::exception&) {
+            return make_error(-1004, "invalid_raft_capability");
+        }
+    }
+
+    void apply_submit(const std::string& user_id, const std::string& display_name,
+                      std::int64_t score) {
+        // Capture previous score before submission
+        std::int64_t previous_score = 0;
+        bool had_previous_score = false;
+        if (redis_lb_ && redis_lb_->available()) {
+            if (auto entry = redis_lb_->rank_of(user_id); entry.has_value()) {
+                previous_score = entry->score;
+                had_previous_score = true;
+            }
+        }
+        if (!had_previous_score) {
+            if (auto entry = leaderboard_.rank_of(user_id); entry.has_value()) {
+                previous_score = entry->score;
+            }
+        }
+
+        leaderboard_.submit(user_id, display_name, score);
+        if (redis_lb_ && redis_lb_->available()) {
+            redis_lb_->submit(user_id, display_name, score);
+        }
+
+        // Record score event (optional — Redis might be down)
+        if (event_store_) {
+            nlohmann::json payload{
+                {"user_id", user_id},
+                {"score", score},
+                {"leaderboard_id", "global"},
+                {"display_name", display_name},
+                {"previous_score", previous_score},
+            };
+            v3::persistence::EventRecord event;
+            event.event_type = "score_submitted";
+            event.aggregate_id = "leaderboard:global";
+            event.payload = payload.dump();
+            try {
+                event_store_->append(std::move(event));
+            } catch (const std::exception&) {
+                // Redis might be down — leaderboard should still function
+            }
+        }
+    }
+
+    std::optional<std::int64_t> rank_of(const std::string& user_id) const {
+        if (redis_lb_ && redis_lb_->available()) {
+            if (auto entry = redis_lb_->rank_of(user_id); entry.has_value()) {
+                return entry->rank;
+            }
+        }
+        if (auto entry = leaderboard_.rank_of(user_id); entry.has_value()) {
+            return entry->rank;
+        }
+        return std::nullopt;
+    }
+
+    bool apply_raft_entry(const std::string& encoded) {
+        const auto command = v3::cluster::parse_raft_command(encoded);
+        if (command.kind != v3::cluster::RaftCommandKind::kLeaderboardSubmit) {
+            throw std::invalid_argument("matchmaking command routed to leaderboard state machine");
+        }
+        apply_submit(command.user_id, command.display_name, command.score);
+        return true;
+    }
+};
+
+LeaderboardService::LeaderboardService(std::uint16_t port) : impl_(std::make_unique<Impl>(port)) {}
+LeaderboardService::~LeaderboardService() = default;
+void LeaderboardService::start() {
+    impl_->start();
+}
+void LeaderboardService::stop() {
+    impl_->stop();
+}
+std::uint16_t LeaderboardService::local_port() const {
+    return impl_->local_port();
+}
+
+void LeaderboardService::set_redis_leaderboard(
+    std::shared_ptr<v3::persistence::RedisLeaderboard> redis_lb) {
+    impl_->set_redis_leaderboard(std::move(redis_lb));
+}
+
+void LeaderboardService::set_redis_event_store(
+    std::shared_ptr<v3::persistence::RedisEventStore> event_store) {
+    impl_->set_redis_event_store(std::move(event_store));
+}
+
+void LeaderboardService::set_raft_config(v3::cluster::RaftConfig config) {
+    impl_->set_raft_config(std::move(config));
+}
+
+bool LeaderboardService::is_raft_leader() const {
+    return impl_->is_raft_leader();
+}
+
+void LeaderboardService::set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config) {
+    impl_->set_tls_config(std::move(tls_config));
+}
+
+} // namespace v2::leaderboard

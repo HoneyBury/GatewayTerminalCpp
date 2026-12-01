@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>BoostGateway.Sdk</RootNamespace>
+    <AssemblyName>BoostGateway.Sdk</AssemblyName>
+    <Version>4.2.1</Version>
+    <Description>Boost Gateway Game Server SDK - C# Bindings</Description>
+    <Authors>BoostGateway Team</Authors>
+    <PackageTags>game-server;gateway;boost</PackageTags>
+    <PackageProjectUrl>https://github.com/HoneyBury/boost_gateway</PackageProjectUrl>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageId>BoostGateway.Sdk</PackageId>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/HoneyBury/boost_gateway</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <IncludeSymbols>false</IncludeSymbols>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.dylib;.so</AllowedOutputExtensionsInPackageBuildOutputFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="$(NativeLibrary)" Condition="'$(NativeLibrary)' != ''" PackagePath="runtimes\$(RuntimeIdentifier)\native\">
+      <Pack>true</Pack>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="$(NativeManifest)" Condition="'$(NativeManifest)' != ''" PackagePath="runtimes\$(RuntimeIdentifier)\native\_native_manifest.json">
+      <Pack>true</Pack>
+    </Content>
+    <Content Include="$(NativeLibraryLinuxX64)" Condition="'$(NativeLibraryLinuxX64)' != ''" PackagePath="runtimes\linux-x64\native\">
+      <Pack>true</Pack>
+    </Content>
+    <Content Include="$(NativeManifestLinuxX64)" Condition="'$(NativeManifestLinuxX64)' != ''" PackagePath="runtimes\linux-x64\native\_native_manifest.json">
+      <Pack>true</Pack>
+    </Content>
+    <Content Include="$(NativeLibraryLinuxArm64)" Condition="'$(NativeLibraryLinuxArm64)' != ''" PackagePath="runtimes\linux-arm64\native\">
+      <Pack>true</Pack>
+    </Content>
+    <Content Include="$(NativeManifestLinuxArm64)" Condition="'$(NativeManifestLinuxArm64)' != ''" PackagePath="runtimes\linux-arm64\native\_native_manifest.json">
+      <Pack>true</Pack>
+    </Content>
+    <Content Include="$(NativeLibraryOsxArm64)" Condition="'$(NativeLibraryOsxArm64)' != ''" PackagePath="runtimes\osx-arm64\native\">
+      <Pack>true</Pack>
+    </Content>
+    <Content Include="$(NativeManifestOsxArm64)" Condition="'$(NativeManifestOsxArm64)' != ''" PackagePath="runtimes\osx-arm64\native\_native_manifest.json">
+      <Pack>true</Pack>
+    </Content>
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="" />
+    <None Include="..\docs\README.md" Pack="true" PackagePath="docs\" />
+  </ItemGroup>
+</Project>
