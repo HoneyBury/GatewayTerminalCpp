@@ -73,9 +73,9 @@ int main(int argc, char* argv[]) {
     const auto alice_score = base_score;
     const auto bob_score = base_score + 100;
 
-    sdk::SdkClient alice, bob;
     std::mutex push_mutex;
     std::vector<sdk::PushMessage> pushes;
+    sdk::SdkClient alice, bob;
     auto on_push = [&](const sdk::PushMessage& push) {
         std::lock_guard<std::mutex> lock(push_mutex);
         pushes.push_back(push);
@@ -319,7 +319,9 @@ int main(int argc, char* argv[]) {
     std::cout << "  Disconnected. Reconnecting..." << std::endl;
     CHECK(alice.connect(host, port, kRequestTimeout), "Reconnect failed");
     auto relogin = alice.login(alice_id, "token:" + alice_id, kRequestTimeout);
-    std::cout << "  Relogin: " << (relogin.ok ? "OK" : "FAILED") << std::endl;
+    CHECK(relogin.ok, "Relogin failed: " + relogin.error_message);
+    CHECK(relogin.user_id == alice_id, "Relogin returned unexpected user: " + relogin.user_id);
+    std::cout << "  Relogin: OK" << std::endl;
 
     // ══════════════════════════════════════════════════════════════�?    // CLEANUP
     // ══════════════════════════════════════════════════════════════�?    alice.leave_room(reconnect_room_id, kRequestTimeout);
