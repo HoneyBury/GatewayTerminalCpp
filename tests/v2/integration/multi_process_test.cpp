@@ -5,6 +5,7 @@
 #include <boost/asio.hpp>
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -30,7 +31,26 @@ using tcp = asio::ip::tcp;
 
 struct ProcessGuard::ChildHandle {
     pid_t pid = -1;
-    bool terminated = false;
+    std::optional<int> exit_code;
+
+    void reap(int options) {
+        if (pid <= 0) return;
+        int status = 0;
+        pid_t result;
+        do {
+            result = waitpid(pid, &status, options);
+        } while (result == -1 && errno == EINTR);
+        if (result == pid) {
+            if (WIFEXITED(status)) {
+                exit_code = WEXITSTATUS(status);
+            } else if (WIFSIGNALED(status)) {
+                exit_code = -WTERMSIG(status);
+            }
+            pid = -1;
+        } else if (result == -1 && errno == ECHILD) {
+            pid = -1;
+        }
+    }
 };
 
 ProcessGuard::ProcessGuard(const std::string& binary,
@@ -91,18 +111,14 @@ ProcessGuard& ProcessGuard::operator=(ProcessGuard&& other) noexcept {
 }
 
 void ProcessGuard::terminate() {
-    if (!child_ || child_->terminated) return;
-    child_->terminated = true;
-
-    if (child_->pid <= 0) return;
+    if (!is_running()) return;
 
     // 1. Graceful signal
     ::kill(child_->pid, SIGTERM);
 
     // 2. Wait up to 5 seconds
     for (int i = 0; i < 50; ++i) {
-        int status = 0;
-        if (waitpid(child_->pid, &status, WNOHANG) == child_->pid) {
+        if (!is_running()) {
             return;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -110,28 +126,19 @@ void ProcessGuard::terminate() {
 
     // 3. Force kill
     ::kill(child_->pid, SIGKILL);
-    waitpid(child_->pid, nullptr, 0);
+    child_->reap(0);
 }
 
 bool ProcessGuard::is_running() const {
-    if (!child_ || child_->terminated || !started_) return false;
-    if (child_->pid <= 0) return false;
-    int status = 0;
-    pid_t result = waitpid(child_->pid, &status, WNOHANG);
-    if (result == 0) return true;    // still running
-    if (result == child_->pid) return false; // exited
-    return false;  // error
+    if (!child_) return false;
+    child_->reap(WNOHANG);
+    return child_->pid > 0;
 }
 
 std::optional<int> ProcessGuard::exit_code() const {
-    if (!child_ || !started_) return std::nullopt;
-    if (child_->pid <= 0) return std::nullopt;
-    int status = 0;
-    pid_t result = waitpid(child_->pid, &status, WNOHANG);
-    if (result != child_->pid) return std::nullopt;
-    if (WIFEXITED(status)) return WEXITSTATUS(status);
-    if (WIFSIGNALED(status)) return -WTERMSIG(status);
-    return std::nullopt;
+    if (!child_) return std::nullopt;
+    child_->reap(WNOHANG);
+    return child_->exit_code;
 }
 
 // ─── TestClient ────────────────────────────────────────────────────
@@ -307,6 +314,12 @@ std::string MultiProcessFixture::battle_binary() { return V2_BATTLE_BINARY; }
 std::string MultiProcessFixture::battle_binary() { return "v2_battle_backend"; }
 #endif
 
+#ifdef V2_MATCHMAKING_BINARY
+std::string MultiProcessFixture::matchmaking_binary() { return V2_MATCHMAKING_BINARY; }
+#else
+std::string MultiProcessFixture::matchmaking_binary() { return "v2_match_backend"; }
+#endif
+
 #ifdef V2_LEADERBOARD_BINARY
 std::string MultiProcessFixture::leaderboard_binary() { return V2_LEADERBOARD_BINARY; }
 #else
@@ -353,6 +366,7 @@ void MultiProcessFixture::SetUp() {
     login_port_ = reserve_distinct_port();
     room_port_ = reserve_distinct_port();
     battle_port_ = reserve_distinct_port();
+    matchmaking_port_ = reserve_distinct_port();
     leaderboard_port_ = reserve_distinct_port();
     setenv("CONFIG_PATH", "/tmp/boost_gateway_multi_process_no_config.json", 1);
     setenv("BOOST_DISABLE_REDIS_AUTO_CONNECT", "1", 1);
@@ -365,13 +379,13 @@ void MultiProcessFixture::TearDown() {
     unsetenv("CONFIG_PATH");
 }
 
-bool MultiProcessFixture::start_all() {
+bool MultiProcessFixture::start_all(bool with_matchmaking) {
     if (all_started_) return true;
 
-    // Start in order: login → room → battle → leaderboard → gateway
     if (!start_service("login")) return false;
     if (!start_service("room")) return false;
     if (!start_service("battle")) return false;
+    if (with_matchmaking && !start_service("matchmaking")) return false;
     if (!start_service("leaderboard")) return false;
     if (!start_service("gateway")) return false;
 
@@ -383,6 +397,7 @@ void MultiProcessFixture::stop_all() {
     // Stop in reverse order
     stop_service("gateway");
     stop_service("leaderboard");
+    stop_service("matchmaking");
     stop_service("battle");
     stop_service("room");
     stop_service("login");
@@ -421,6 +436,12 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
             "--leaderboard-host", "127.0.0.1",
             "--leaderboard-port", std::to_string(leaderboard_port_),
         };
+        if (find_service("matchmaking") != nullptr) {
+            args.insert(args.end(), {
+                "--matchmaking-host", "127.0.0.1",
+                "--matchmaking-port", std::to_string(matchmaking_port_),
+            });
+        }
     } else if (service_id == "login") {
         binary = login_binary();
         port = login_port_;
@@ -433,6 +454,10 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
         binary = battle_binary();
         port = battle_port_;
         args = {std::to_string(battle_port_)};
+    } else if (service_id == "matchmaking") {
+        binary = matchmaking_binary();
+        port = matchmaking_port_;
+        args = {std::to_string(matchmaking_port_)};
     } else if (service_id == "leaderboard") {
         binary = leaderboard_binary();
         port = leaderboard_port_;

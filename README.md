@@ -38,6 +38,8 @@ ctest --preset release
 
 用 `ctest --preset release -L smoke` 快速验证进程内业务流程。用 `-L unit`、`-L integration` 或 `-L e2e` 选择其他测试。连接 Redis 的用例使用本机的 `127.0.0.1:6379`。
 
+用 `ctest --preset release -R SdkFullFlowWithAllBackends` 自动启动六个本地进程并执行 C++ SDK 的完整业务流程。
+
 Debug 构建在 Conan 命令中加入 `-s:h build_type=Debug`，将锁文件名中的 `release` 换成 `debug`，再使用 `debug` preset。
 
 ## 本地运行

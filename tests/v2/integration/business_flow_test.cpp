@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <string>
+#include <thread>
 
 using namespace std::chrono_literals;
 
@@ -16,6 +17,22 @@ using namespace std::chrono_literals;
 // the real v2 OS processes (gateway + 3 backends).
 
 using v2_test::MultiProcessFixture;
+TEST_F(MultiProcessFixture, SdkFullFlowWithAllBackends) {
+    ASSERT_TRUE(start_all(true)) << startup_error();
+
+    v2_test::ProcessGuard client(SDK_FULL_FLOW_CLIENT_BINARY,
+                                 {"127.0.0.1", std::to_string(gateway_port_)});
+    ASSERT_TRUE(client.started()) << client.startup_error();
+
+    const auto deadline = std::chrono::steady_clock::now() + 90s;
+    while (client.is_running() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(100ms);
+    }
+    const auto status = client.exit_code();
+    ASSERT_TRUE(status.has_value()) << "SDK full-flow client did not exit within 90 seconds";
+    EXPECT_EQ(*status, 0);
+}
+
 TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
     SKIP_IF_V2_RUNTIME_UNAVAILABLE(*this);
 

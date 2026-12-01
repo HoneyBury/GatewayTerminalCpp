@@ -19,7 +19,7 @@
 namespace v2_test {
 
 // ─── ProcessGuard ──────────────────────────────────────────────────
-// RAII wrapper around a child OS process (boost::process under the hood).
+// RAII wrapper around a native child process.
 //
 // Spawns a binary on construction, sends a graceful shutdown signal on
 // destruction, waits up to 5 s, then force-kills.
@@ -48,7 +48,7 @@ public:
     [[nodiscard]] const std::string& startup_error() const { return startup_error_; }
 
 private:
-    // Forward-declared; the full type (bp::child) is only needed in the .cpp.
+    // The process handle is defined in the implementation file.
     struct ChildHandle;
     std::unique_ptr<ChildHandle> child_;
     bool started_ = false;
@@ -115,8 +115,7 @@ private:
 };
 
 // ─── MultiProcessFixture ───────────────────────────────────────────
-// Google Test fixture that manages all four v2 services as real OS
-// processes.
+// Google Test fixture that manages the v2 services as real OS processes.
 //
 // Usage (in TEST_F):
 //   TEST_F(MultiProcessFixture, MyTest) {
@@ -133,16 +132,15 @@ protected:
     void SetUp() override;
     void TearDown() override;
 
-    /// Launch all four services (login → room → battle → gateway).
+    /// Launch the gateway and backends. SDK flows also need matchmaking.
     /// Returns false on any failure; stores a human-readable error in
     /// `startup_error()`.
-    [[nodiscard]] bool start_all();
+    [[nodiscard]] bool start_all(bool with_matchmaking = false);
 
     /// Stop all services (reverse order).
     void stop_all();
 
-    /// Stop a single service by name ("gateway", "login", "room",
-    /// "battle").  Idempotent — no-op if not running.
+    /// Stop a single service by name. Idempotent.
     void stop_service(const std::string& service_id);
 
     /// (Re)start a single service by name.
@@ -163,6 +161,7 @@ protected:
     static std::string login_binary();
     static std::string room_binary();
     static std::string battle_binary();
+    static std::string matchmaking_binary();
     static std::string leaderboard_binary();
     static std::uint16_t reserve_free_port();
 
@@ -176,6 +175,7 @@ protected:
     std::uint16_t login_port_ = 0;
     std::uint16_t room_port_ = 0;
     std::uint16_t battle_port_ = 0;
+    std::uint16_t matchmaking_port_ = 0;
     std::uint16_t leaderboard_port_ = 0;
 };
 

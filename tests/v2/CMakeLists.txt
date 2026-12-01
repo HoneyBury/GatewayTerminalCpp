@@ -180,7 +180,9 @@ add_dependencies(project_v2_multi_process_tests
     v2_login_backend
     v2_room_backend
     v2_battle_backend
+    v2_match_backend
     v2_leaderboard_backend
+    sdk_full_flow_client
 )
 target_compile_definitions(project_v2_multi_process_tests
     PRIVATE
@@ -188,7 +190,9 @@ target_compile_definitions(project_v2_multi_process_tests
         V2_LOGIN_BINARY="$<TARGET_FILE:v2_login_backend>"
         V2_ROOM_BINARY="$<TARGET_FILE:v2_room_backend>"
         V2_BATTLE_BINARY="$<TARGET_FILE:v2_battle_backend>"
+        V2_MATCHMAKING_BINARY="$<TARGET_FILE:v2_match_backend>"
         V2_LEADERBOARD_BINARY="$<TARGET_FILE:v2_leaderboard_backend>"
+        SDK_FULL_FLOW_CLIENT_BINARY="$<TARGET_FILE:sdk_full_flow_client>"
 )
 target_link_libraries(project_v2_multi_process_tests
     PRIVATE
