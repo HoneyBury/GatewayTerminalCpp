@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(boost_gateway
-    VERSION 3.6.7
+    VERSION 3.6.8
     DESCRIPTION "GatewayTerminalCpp realtime service framework"
     LANGUAGES CXX
 )
@@ -99,4 +99,16 @@ if(TARGET tank_battle_demo)
 endif()
 if(TARGET realtime_echo_plugin)
     install(TARGETS realtime_echo_plugin RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+
+# Release automation supplies the Git revision of the installed build.
+if(DEFINED GATEWAY_RELEASE_REVISION)
+    string(LENGTH "${GATEWAY_RELEASE_REVISION}" release_revision_length)
+    if(NOT GATEWAY_RELEASE_REVISION MATCHES "^[0-9a-f]+$" OR
+       NOT (release_revision_length EQUAL 40 OR release_revision_length EQUAL 64))
+        message(FATAL_ERROR "GATEWAY_RELEASE_REVISION must be a full Git commit hash")
+    endif()
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/RELEASE-METADATA.txt"
+        CONTENT "version=${PROJECT_VERSION}\nrevision=${GATEWAY_RELEASE_REVISION}\n")
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/RELEASE-METADATA.txt" DESTINATION .)
 endif()

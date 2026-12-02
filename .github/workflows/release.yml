@@ -1,0 +1,171 @@
+name: Linux release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/sanitizers.yml
+      - CMakeLists.txt
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure and build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-11 g++-11 python3-venv
+          python3 -m venv .venv
+          .venv/bin/pip install conan==2.8.1
+          .venv/bin/conan remote update conancenter --url=https://center2.conan.io
+          .venv/bin/conan install . --profile:all=conan/profiles/ubuntu-gcc11 \
+            --lockfile=conan/locks/linux-gcc-x64-release-nogrpc-nosqlite.lock \
+            --output-folder=build/conan --build=missing -c:a tools.build:jobs=2
+          cmake --preset release -DGATEWAY_RELEASE_REVISION="$GITHUB_SHA"
+          cmake --build --preset release --parallel 2
+      - name: Package Linux x86-64 server and SDK
+        working-directory: build/release
+        run: |
+          version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' CMakeCache.txt)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          package="GatewayTerminalCpp-${version}-linux-x86_64"
+          mkdir -p release-assets
+          cmake --install . --prefix "$PWD/$package"
+          tar -czf "release-assets/$package.tar.gz" "$package"
+          tar -czf release-driver.tar.gz -C tests/v2 project_v2_multi_process_tests
+          cd release-assets
+          sha256sum "$package.tar.gz" > SHA256SUMS
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: linux-x86_64-candidate
+          path: build/release/release-assets/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: linux-x86_64-test-driver
+          path: build/release/release-driver.tar.gz
+          if-no-files-found: error
+
+  sanitizers:
+    if: github.ref_type == 'branch'
+    uses: ./.github/workflows/sanitizers.yml
+
+  verify:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: linux-x86_64-candidate
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: linux-x86_64-test-driver
+          path: ${{ runner.temp }}/driver
+      - name: Verify downloaded package
+        working-directory: ${{ runner.temp }}/candidate
+        run: |
+          archive=(GatewayTerminalCpp-*-linux-x86_64.tar.gz)
+          [[ ${#archive[@]} == 1 && -f "${archive[0]}" ]]
+          sha256sum --check SHA256SUMS
+          tar -xzf "${archive[0]}"
+          prefix="$PWD/${archive[0]%.tar.gz}"
+          metadata="$prefix/RELEASE-METADATA.txt"
+          version=$(sed -n 's/^version=//p' "$metadata")
+          test "${archive[0]}" = "GatewayTerminalCpp-${version}-linux-x86_64.tar.gz"
+          grep -Fx "revision=$GITHUB_SHA" "$metadata"
+
+          cmake -S "$GITHUB_WORKSPACE/tests/install_consumer" -B "$RUNNER_TEMP/sdk-consumer" \
+            -DCMAKE_PREFIX_PATH="$prefix"
+          cmake --build "$RUNNER_TEMP/sdk-consumer"
+          ctest --test-dir "$RUNNER_TEMP/sdk-consumer" --output-on-failure --no-tests=error
+
+          tar -xzf "$RUNNER_TEMP/driver/release-driver.tar.gz" -C "$RUNNER_TEMP/driver"
+          GATEWAY_TEST_BINARY_DIR="$prefix/bin" \
+            "$RUNNER_TEMP/driver/project_v2_multi_process_tests" \
+            --gtest_filter=MultiProcessFixture.SdkFullFlowWithAllBackends | tee "$RUNNER_TEMP/sdk-flow.log"
+          grep -Fx '[  PASSED  ] 1 test.' "$RUNNER_TEMP/sdk-flow.log"
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: verified-linux-x86_64-release
+          path: |
+            ${{ runner.temp }}/candidate/*.tar.gz
+            ${{ runner.temp }}/candidate/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency: release-${{ github.ref }}
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch the verified package for this tag
+        working-directory: ${{ runner.temp }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          revision=$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq '.sha')
+          run_id=$(gh run list --workflow release.yml --commit "$revision" \
+            --status success --limit 30 --json databaseId,headBranch,event \
+            --jq '[.[] | select(.headBranch == "main" and (.event == "push" or .event == "workflow_dispatch"))][0].databaseId // empty')
+          if [[ -z "$run_id" ]]; then
+            echo "::error::Run Linux release on main successfully before tagging this commit"
+            exit 1
+          fi
+          gh run download "$run_id" --name verified-linux-x86_64-release --dir verified
+          cd verified
+          package="GatewayTerminalCpp-${GITHUB_REF_NAME#v}-linux-x86_64"
+          sha256sum --check SHA256SUMS
+          tar -xOzf "$package.tar.gz" "$package/RELEASE-METADATA.txt" > release-metadata.txt
+          grep -Fx "version=${GITHUB_REF_NAME#v}" release-metadata.txt
+          grep -Fx "revision=$revision" release-metadata.txt
+          printf '候选包验证记录：%s/actions/runs/%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$run_id" > release-notes.md
+          {
+            printf '\n## Linux x86-64\n\n服务端与 C++ SDK 安装包。下载后运行 `sha256sum -c SHA256SUMS` 校验。\n\n'
+            printf '构建提交：`%s`\n' "$revision"
+            printf '\n[单节点交付说明](%s/blob/%s/docs/SINGLE_NODE.md)\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$revision"
+          } >> release-notes.md
+      - name: Create and verify release assets
+        working-directory: ${{ runner.temp }}/verified
+        run: |
+          archive="GatewayTerminalCpp-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz"
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" == true ]]; then
+              gh release upload "$GITHUB_REF_NAME" "$archive" SHA256SUMS --clobber
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" "$archive" SHA256SUMS \
+              --draft --verify-tag --title "GatewayTerminalCpp $GITHUB_REF_NAME" --notes-file release-notes.md
+            draft=true
+          fi
+          gh release download "$GITHUB_REF_NAME" --pattern "$archive" --pattern SHA256SUMS --dir uploaded
+          cmp "$archive" "uploaded/$archive"
+          cmp SHA256SUMS uploaded/SHA256SUMS
+          if [[ "$draft" == true ]]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          fi
+          gh release view "$GITHUB_REF_NAME" --json url --jq '.url'
