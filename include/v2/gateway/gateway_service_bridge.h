@@ -10,6 +10,8 @@
 #include "v3/cluster/tls_config.h"
 #include "v3/tracing/otel_exporter.h"
 
+#include <stop_token>
+
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -62,10 +64,9 @@ class GatewayServiceBridge {
     /// Route a message to a backend. When shard_key is non-empty and
     /// a ShardRouter is configured, consistent hashing picks which
     /// backend node to use (session-affinity for rooms/battles).
-    [[nodiscard]] BackendRoutingResult route(v2::service::ServiceId target,
-                                             const std::string& message_type,
-                                             const std::string& payload,
-                                             const std::string& shard_key = "");
+    [[nodiscard]] BackendRoutingResult
+    route(v2::service::ServiceId target, const std::string& message_type,
+          const std::string& payload, const std::string& shard_key = "", std::stop_token stop = {});
 
     [[nodiscard]] bool is_backend_available(v2::service::ServiceId service) const;
 

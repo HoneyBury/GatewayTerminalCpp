@@ -681,6 +681,9 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     add_counter("gateway_leaderboard_settlement_delivery_failures_total",
                 "Failed leaderboard settlement delivery attempts since Gateway start",
                 settlements.delivery_failures);
+    add_counter("gateway_leaderboard_settlement_rejected_scores_total",
+                "Permanently rejected settlement scores since Gateway start",
+                settlements.rejected_scores);
     add_gauge("gateway_battle_route_queued_tasks",
               "Battle backend route tasks waiting for a worker", diag.battle_route.queued_tasks);
     add_gauge("gateway_battle_route_queue_capacity",

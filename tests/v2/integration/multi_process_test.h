@@ -43,6 +43,7 @@ class ProcessGuard {
     void terminate();
     void kill();
     bool send_signal(int signal) const;
+    std::optional<std::uint64_t> resident_kib() const;
 
     [[nodiscard]] bool is_running() const;
     [[nodiscard]] std::optional<int> exit_code() const;
