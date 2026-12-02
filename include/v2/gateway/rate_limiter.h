@@ -92,6 +92,16 @@ class RateLimiter {
     explicit RateLimiter(Config config)
         : config_(std::move(config)), login_bucket_(config_.login_limit, config_.login_limit) {}
 
+    struct Counts {
+        std::size_t connections;
+        std::size_t users;
+    };
+
+    [[nodiscard]] Counts counts() const {
+        std::scoped_lock lock(mutex_);
+        return {connection_buckets_.size(), user_buckets_.size()};
+    }
+
     // Check whether the request described by `envelope` is allowed.
     // `session_id` identifies the TCP/WS connection.
     // `ip_hint` is the remote address (may be empty).
@@ -152,7 +162,7 @@ class RateLimiter {
 
     Config config_;
     TokenBucket login_bucket_;
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::unordered_map<SessionId, TokenBucket> connection_buckets_;
     std::unordered_map<std::string, TokenBucket> ip_buckets_;
     std::unordered_map<std::string, TokenBucket> user_buckets_;

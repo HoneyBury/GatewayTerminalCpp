@@ -142,7 +142,9 @@ std::string build_replay_payload(const v2::battle::BattleSettlementPreparedMsg& 
 
 Runtime::Runtime(v2::runtime::ActorSystem& actor_system, SessionWriteSink& write_sink,
                  BattleArchiveSink* archive_sink)
-    : actor_system_(actor_system), write_sink_(write_sink), archive_sink_(archive_sink),
+    : actor_system_(actor_system), write_sink_(write_sink),
+      rate_limiter_(std::make_unique<RateLimiter>(load_rate_limiter_config())),
+      archive_sink_(archive_sink),
       diagnostics_(std::make_unique<v2::diagnostics::DiagnosticsManager>()),
       health_check_(std::make_unique<v2::diagnostics::HealthCheck>()) {}
 
@@ -207,6 +209,16 @@ Runtime::BattleRouteDiagnostics Runtime::battle_route_diagnostics() const noexce
     };
 }
 
+Runtime::RetainedStateMetrics Runtime::retained_state_metrics() const {
+    const auto counts = rate_limiter_->counts();
+    return {
+        .connection_buckets = counts.connections,
+        .user_buckets = counts.users,
+        .battle_completion_records = battle_completion_records_.load(std::memory_order_relaxed),
+        .settlement_keys = settlement_key_count_.load(std::memory_order_relaxed),
+    };
+}
+
 v2::actor::ActorRef Runtime::create_gateway_actor() {
     if (battle_frame_push_every_ == 0) {
         battle_frame_push_every_ = read_nonzero_uint32_override("V2_BATTLE_FRAME_PUSH_EVERY", 1);
@@ -219,15 +231,13 @@ v2::actor::ActorRef Runtime::create_gateway_actor() {
             read_nonzero_uint32_override("V2_BATTLE_ROUTE_QUEUE_CAPACITY", 1024);
     }
     start_battle_route_workers();
-    auto rate_limiter = std::make_shared<RateLimiter>(load_rate_limiter_config());
     return actor_system_.create_actor(std::make_unique<GatewayActor>(
         write_sink_, this,
-        [rate_limiter, this](const ClientEnvelope& envelope,
-                             SessionId session_id) -> RateLimitResult {
+        [this](const ClientEnvelope& envelope, SessionId session_id) -> RateLimitResult {
             // IP hint is not yet available in this context; pass empty.
             const std::string ip_hint;
             const auto user_id = lookup_.user_id_for(session_id);
-            return rate_limiter->check(envelope, session_id, ip_hint, user_id);
+            return rate_limiter_->check(envelope, session_id, ip_hint, user_id);
         },
         [this](const GatewayCommand& command) { return is_authenticated(command); }));
 }
@@ -2290,10 +2300,16 @@ bool Runtime::persist_bridge_battle_finished_push(nlohmann::json& push, const st
         submit_battle_finished_push_to_leaderboard(push, room_id);
     } catch (const std::exception& error) {
         unpersisted_battle_settlements_.insert_or_assign(battle_id, push);
+        battle_completion_records_.store(completed_bridge_battle_ids_.size() +
+                                             unpersisted_battle_settlements_.size(),
+                                         std::memory_order_relaxed);
         SPDLOG_ERROR("Failed to persist battle settlement {}: {}", battle_id, error.what());
         return false;
     }
     unpersisted_battle_settlements_.erase(battle_id);
+    battle_completion_records_.store(completed_bridge_battle_ids_.size() +
+                                         unpersisted_battle_settlements_.size(),
+                                     std::memory_order_relaxed);
     return true;
 }
 
@@ -2303,6 +2319,9 @@ void Runtime::process_bridge_battle_finished_push(const nlohmann::json& push,
     if (battle_id.empty() || !completed_bridge_battle_ids_.insert(battle_id).second)
         return;
 
+    battle_completion_records_.store(completed_bridge_battle_ids_.size() +
+                                         unpersisted_battle_settlements_.size(),
+                                     std::memory_order_relaxed);
     broadcast_to_room(room_id, net::protocol::kBattleStatePush, push.dump());
 
     nlohmann::json room_finish_payload{
@@ -2440,6 +2459,7 @@ void Runtime::open_leaderboard_settlements(const std::filesystem::path& director
 
 void Runtime::update_leaderboard_settlement_backlog() {
     // 运行时线程维护队列，HTTP 管理线程只读取受锁保护的统计快照。
+    settlement_key_count_.store(leaderboard_settlement_keys_.size(), std::memory_order_relaxed);
     std::lock_guard lock(settlement_metrics_mutex_);
     settlement_metrics_.pending_batches = pending_leaderboard_settlements_.size();
     settlement_metrics_.pending_bytes =

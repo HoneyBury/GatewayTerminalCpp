@@ -45,6 +45,7 @@ class HealthCheck;
 namespace v2::gateway {
 
 class BattleArchiveSink;
+class RateLimiter;
 
 class Runtime final : public GatewayCommandSink,
                       public v2::battle::BattleEventSink,
@@ -118,6 +119,13 @@ class Runtime final : public GatewayCommandSink,
     void set_backend_metrics_for_diagnostics(std::shared_ptr<BackendMetrics> m);
     void set_service_registry_for_diagnostics(std::shared_ptr<v2::service::ServiceRegistry> r);
     [[nodiscard]] BattleRouteDiagnostics battle_route_diagnostics() const noexcept;
+    struct RetainedStateMetrics {
+        std::size_t connection_buckets = 0;
+        std::size_t user_buckets = 0;
+        std::size_t battle_completion_records = 0;
+        std::size_t settlement_keys = 0;
+    };
+    [[nodiscard]] RetainedStateMetrics retained_state_metrics() const;
     using BattleRouteCompletionDispatcher = std::function<bool(std::function<void()>)>;
     void set_battle_route_completion_dispatcher(BattleRouteCompletionDispatcher dispatcher);
     void shutdown_battle_route_workers();
@@ -227,6 +235,7 @@ class Runtime final : public GatewayCommandSink,
     v2::runtime::ActorSystem& actor_system_;
     SessionWriteSink& write_sink_;
     SessionLookup lookup_;
+    std::unique_ptr<RateLimiter> rate_limiter_;
     std::unordered_map<std::string, v2::actor::ActorRef> battles_by_room_id_;
     std::unordered_map<std::string, std::string> room_to_battle_id_;
     std::unordered_map<SessionId, PendingResponse> pending_login_;
@@ -290,6 +299,8 @@ class Runtime final : public GatewayCommandSink,
     };
     std::unordered_map<std::string, DisconnectedBattlePlayer> disconnected_battle_players_;
     std::unordered_set<std::string> completed_bridge_battle_ids_;
+    std::atomic<std::size_t> battle_completion_records_{0};
+    std::atomic<std::size_t> settlement_key_count_{0};
     std::unordered_map<std::string, nlohmann::json> unpersisted_battle_settlements_;
     BattleArchiveSink* archive_sink_ = nullptr;
     std::unique_ptr<GatewayServiceBridge> bridge_;

@@ -679,6 +679,15 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     add_gauge("gateway_runtime_queue_max_wait_us",
               "Maximum Gateway runtime queue wait in microseconds",
               diag.gateway_queue.max_queue_wait_ns / 1000);
+    const auto retained = runtime_.retained_state_metrics();
+    add_gauge("gateway_rate_limit_connection_buckets", "Retained per-connection token buckets",
+              retained.connection_buckets);
+    add_gauge("gateway_rate_limit_user_buckets", "Retained per-user token buckets",
+              retained.user_buckets);
+    add_gauge("gateway_battle_completion_records", "Retained bridge battle completion records",
+              retained.battle_completion_records);
+    add_gauge("gateway_leaderboard_settlement_keys",
+              "Retained gateway settlement deduplication keys", retained.settlement_keys);
     const auto settlements = runtime_.leaderboard_settlement_metrics();
     add_gauge("gateway_leaderboard_settlement_pending_bytes", "Bytes of pending settlement records",
               settlements.pending_bytes);
