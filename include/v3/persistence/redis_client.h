@@ -47,6 +47,16 @@ class RedisClient {
     bool hset(const std::string& key, const std::string& field, const std::string& value);
     std::optional<std::string> hget(const std::string& key, const std::string& field);
 
+    struct ScoreWrite {
+        std::optional<std::int64_t> rank;
+        bool duplicate = false;
+    };
+
+    // Update score and display name together with the optional settlement marker.
+    std::optional<ScoreWrite> write_score(const std::string& key, const std::string& member,
+                                          const std::string& display_name, std::int64_t score,
+                                          const std::string& settlement_id);
+
     // Sorted set operations
     bool zadd(const std::string& key, double score, const std::string& member);
     std::vector<std::pair<std::string, double>>

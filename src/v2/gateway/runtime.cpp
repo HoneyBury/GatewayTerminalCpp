@@ -1437,18 +1437,22 @@ bool Runtime::handle(const GatewayCommand& command) {
             {"display_name", submit->display_name},
             {"score", submit->score},
         };
-        bridge_route(
-            bridge_.get(), v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
-            payload.dump(),
-            [&](const nlohmann::json& resp) {
-                emit(net::protocol::kLeaderboardSubmitResponse, command.session_id,
-                     command.request_id, static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
-                     resp.dump());
-            },
-            [&](const std::string& reason) {
-                emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
-                     static_cast<std::int32_t>(net::protocol::ErrorCode::kSessionNotFound), reason);
-            });
+        auto result = bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
+                                     payload.dump());
+        auto body = nlohmann::json::parse(result.response_payload, nullptr, false);
+        if (result.success && body.is_object() && body.value("status", "") == "ok") {
+            emit(net::protocol::kLeaderboardSubmitResponse, command.session_id, command.request_id,
+                 0, body.dump());
+        } else {
+            const auto code =
+                result.error == v2::service::ServiceErrorCode::kStorageUnavailable
+                    ? v2::service::to_client_error(result.error)
+                    : static_cast<std::int32_t>(net::protocol::ErrorCode::kSessionNotFound);
+            emit(net::protocol::kErrorResponse, command.session_id, command.request_id, code,
+                 result.success && body.is_discarded()
+                     ? "leaderboard_submit_failed"
+                     : backend_error_reason(result, "leaderboard_submit_failed"));
+        }
         return true;
     }
     case GatewayCommandType::kLeaderboardTop: {

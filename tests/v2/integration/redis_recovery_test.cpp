@@ -1,6 +1,8 @@
 #include "multi_process_test.h"
 
 #include "boost_gateway/sdk/client.h"
+#include "v2/service/backend_connection.h"
+#include "v2/service/error_codes.h"
 #include "v3/persistence/redis_client.h"
 
 #include <nlohmann/json.hpp>
@@ -8,6 +10,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <filesystem>
+#include <future>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -124,6 +127,27 @@ TEST_F(RedisRecoveryTest, LeaderboardRecoversPersistedScoresAfterRestarts) {
     redis_.terminate();
     ASSERT_EQ(redis_.exit_code(), 0);
     EXPECT_FALSE(client.leaderboard_rank(kPlayer).ok);
+    const auto unavailable = client.leaderboard_submit(kPlayer, "Redis Recovery Player", 1234);
+    EXPECT_FALSE(unavailable.ok);
+    EXPECT_EQ(unavailable.error_code,
+              v2::service::to_client_error(v2::service::ServiceErrorCode::kStorageUnavailable));
+
+    const auto settle = [&](const std::string& user, int score, const std::string& key) {
+        v2::service::BackendConnection connection({.host = kRedisHost, .port = leaderboard_port_});
+        if (!connection.connect())
+            return std::optional<v2::service::BackendEnvelope>{};
+        return connection.send_request({
+            .target_service = v2::service::ServiceId::kLeaderboard,
+            .kind = v2::service::MessageKind::kRequest,
+            .payload = nlohmann::json{{"user_id", user}, {"score", score}, {"idempotency_key", key}}
+                           .dump(),
+            .message_type = "leaderboard_submit",
+        });
+    };
+    const auto failed_settlement = settle(kPlayer, kRecoveredScore, "battle:player");
+    ASSERT_TRUE(failed_settlement);
+    EXPECT_EQ(failed_settlement->error_code,
+              static_cast<int>(v2::service::ServiceErrorCode::kStorageUnavailable));
 
     ASSERT_NO_FATAL_FAILURE(start_redis());
     ASSERT_NO_FATAL_FAILURE(expect_redis_score(kInitialScore));
@@ -137,6 +161,24 @@ TEST_F(RedisRecoveryTest, LeaderboardRecoversPersistedScoresAfterRestarts) {
     submit = client.leaderboard_submit(kPlayer, "Redis Recovery Player", kRecoveredScore);
     ASSERT_TRUE(submit.ok) << submit.error_message;
     ASSERT_NO_FATAL_FAILURE(expect_redis_score(kRecoveredScore));
+
+    // Concurrent backend sessions must hold separate Redis connections.
+    auto another_player = std::async(std::launch::async, settle, "other_player", 1, "battle:other");
+    const auto settled = settle(kPlayer, kRecoveredScore, "battle:player");
+    const auto other_result = another_player.get();
+    ASSERT_TRUE(settled);
+    ASSERT_TRUE(other_result);
+    EXPECT_EQ(settled->kind, v2::service::MessageKind::kResponse);
+    EXPECT_EQ(other_result->kind, v2::service::MessageKind::kResponse);
+    EXPECT_FALSE(nlohmann::json::parse(settled->payload).value("idempotent", false));
+
+    stop_service("leaderboard");
+    ASSERT_TRUE(start_service("leaderboard")) << startup_error();
+    const auto duplicate = settle(kPlayer, 1111, "battle:player");
+    ASSERT_TRUE(duplicate);
+    ASSERT_EQ(duplicate->kind, v2::service::MessageKind::kResponse);
+    EXPECT_TRUE(nlohmann::json::parse(duplicate->payload).value("idempotent", false));
+    ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
 }
 
 } // namespace
