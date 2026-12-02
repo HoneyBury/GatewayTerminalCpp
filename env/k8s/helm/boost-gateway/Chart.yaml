@@ -1,6 +1,6 @@
 apiVersion: v2
 name: boost-gateway
-description: BoostGateway - High-Performance Game Server Framework
+description: GatewayTerminalCpp - High-Performance Game Server Framework
 type: application
 version: 3.0.0
 appVersion: "3.0.0"
@@ -10,4 +10,4 @@ keywords:
   - cpp
   - multiplayer
 maintainers:
-  - name: BoostGateway Team
+  - name: GatewayTerminalCpp

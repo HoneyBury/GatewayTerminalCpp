@@ -121,7 +121,7 @@ template <typename Stream>
 std::string read_response(Stream& stream, const ParsedUri& uri, const JwksHttpOptions& options) {
     http::request<http::empty_body> request{http::verb::get, uri.target, 11};
     request.set(http::field::host, uri.host);
-    request.set(http::field::user_agent, "BoostGateway-JWKS/3.6");
+    request.set(http::field::user_agent, "GatewayTerminalCpp-JWKS/3.6");
     request.set(http::field::accept, "application/json");
     beast::get_lowest_layer(stream).expires_after(options.read_timeout);
     http::write(stream, request);

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://boost-gateway.local/schemas/gateway.schema.json",
-  "title": "Boost Gateway Config",
+  "title": "GatewayTerminalCpp Config",
   "type": "object",
   "additionalProperties": true,
   "required": ["gateway", "session", "backends"],

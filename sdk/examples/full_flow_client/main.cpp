@@ -62,7 +62,7 @@ int main(int argc, char* argv[]) {
     std::string host = argc > 1 ? argv[1] : "127.0.0.1";
     std::uint16_t port = argc > 2 ? static_cast<std::uint16_t>(std::atoi(argv[2])) : 9201;
 
-    std::cout << "=== BoostGateway SDK Full Flow Test ===" << std::endl;
+    std::cout << "=== GatewayTerminalCpp SDK Full Flow Test ===" << std::endl;
     std::cout << "Target: " << host << ":" << port << std::endl;
 
     const auto run_id = std::chrono::steady_clock::now().time_since_epoch().count();

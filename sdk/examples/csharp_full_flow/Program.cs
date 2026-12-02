@@ -13,7 +13,7 @@ static void Check(bool ok, string message)
 var host = args.Length > 0 ? args[0] : "127.0.0.1";
 var port = args.Length > 1 ? ushort.Parse(args[1]) : (ushort)9201;
 
-Console.WriteLine($"BoostGateway C# SDK full flow: {host}:{port}");
+Console.WriteLine($"GatewayTerminalCpp C# SDK full flow: {host}:{port}");
 Console.WriteLine($"Native SDK: {SdkClient.Version}");
 
 using var alice = new SdkClient();

@@ -1,4 +1,4 @@
-# BoostGateway Helm Chart - Default Values
+# GatewayTerminalCpp Helm Chart - Default Values
 
 global:
   imageRegistry: ghcr.io/honeybury
