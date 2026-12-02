@@ -37,9 +37,19 @@ mv -Tf /srv/gateway/current.next /srv/gateway/current
 
 Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下的 `runtime/gateway/<端口>/settlements`。部署时可用 `GATEWAY_SETTLEMENT_DIR` 指定独立的持久目录，每个 Gateway 进程使用一个目录。版本切换和进程重启时沿用该目录。Gateway 确认记录落盘后返回结算成功，并在后端恢复可用时继续投递。
 
+单机 Leaderboard 对同一玩家自动结算时，仅在新分数更高时更新榜单和显示名。较低分和同分也会确认结算，因此重复投递时仍按幂等键处理。SDK 主动提交按提交值更新榜单。
+
+管理端口的 `/metrics` 提供三项指标。
+
+- `gateway_leaderboard_settlement_pending_batches` 是待投递对局批次，包括正在处理的队首。
+- `gateway_leaderboard_settlement_oldest_age_ms` 是队首从入队至今的毫秒数。队列为空时为零。旧记录没有入队时间时，使用文件最后修改时间估算。
+- `gateway_leaderboard_settlement_delivery_failures_total` 是本次 Gateway 启动后失败的投递尝试。同一记录重试失败会多次计数。
+
+回滚至 `v3.6.9` 时，保留候选版留下的全部 `.pending` 文件和原 Redis 数据。重新运行候选版后，观察待投递批次和队首时长归零，并用 SDK 验证补交成绩。
+
 ## 本机演练
 
-构建并安装前后两个版本后，用以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩和从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
+构建并安装前后两个版本后，用以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩、待补交文件的保留、切回后补交，以及从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
 
 ```bash
 cmake --preset release -DBOOST_TEST_REDIS=ON

@@ -29,14 +29,14 @@ jobs:
       - name: Configure and build
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build gcc-11 g++-11 python3-venv
+          sudo apt-get install -y cmake ninja-build gcc-11 g++-11 python3-venv redis-server
           python3 -m venv .venv
           .venv/bin/pip install conan==2.8.1
           .venv/bin/conan remote update conancenter --url=https://center2.conan.io
           .venv/bin/conan install . --profile:all=conan/profiles/ubuntu-gcc11 \
             --lockfile=conan/locks/linux-gcc-x64-release-nogrpc-nosqlite.lock \
             --output-folder=build/conan --build=missing -c:a tools.build:jobs=2
-          cmake --preset release -DGATEWAY_RELEASE_REVISION="$GITHUB_SHA"
+          cmake --preset release -DGATEWAY_RELEASE_REVISION="$GITHUB_SHA" -DBOOST_TEST_REDIS=ON
           cmake --build --preset release --parallel 2
       - name: Package Linux x86-64 server and SDK
         working-directory: build/release
@@ -81,6 +81,24 @@ jobs:
         with:
           name: linux-x86_64-test-driver
           path: ${{ runner.temp }}/driver
+      - name: Install Redis for the rollback rehearsal
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-server
+      - name: Download and check the published rollback baseline
+        working-directory: ${{ runner.temp }}
+        run: |
+          baseline_version=3.6.9
+          baseline="GatewayTerminalCpp-${baseline_version}-linux-x86_64"
+          release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$baseline_version"
+          mkdir baseline
+          cd baseline
+          curl --fail --silent --show-error --location --retry 3 \
+            --remote-name "$release_url/SHA256SUMS" \
+            --remote-name "$release_url/$baseline.tar.gz"
+          sha256sum --check SHA256SUMS
+          tar -xzf "$baseline.tar.gz"
+          printf 'GATEWAY_TEST_BASELINE_BINARY_DIR=%s\n' "$PWD/$baseline/bin" >> "$GITHUB_ENV"
       - name: Verify downloaded package
         working-directory: ${{ runner.temp }}/candidate
         run: |
@@ -108,6 +126,12 @@ jobs:
             "$RUNNER_TEMP/driver/project_v2_multi_process_tests" \
             --gtest_filter=MultiProcessFixture.SdkFullFlowWithAllBackends | tee "$RUNNER_TEMP/sdk-flow.log"
           grep -Fx '[  PASSED  ] 1 test.' "$RUNNER_TEMP/sdk-flow.log"
+          GATEWAY_TEST_CANDIDATE_BINARY_DIR="$prefix/bin" \
+          GATEWAY_TEST_BINARY_DIR="$prefix/bin" \
+            "$RUNNER_TEMP/driver/project_v2_multi_process_tests" \
+            --gtest_filter='RedisRecoveryTest.SingleNodeInstallUpgradeRollbackAndRestore:RedisRecoveryTest.SettlementBacklogMetricsDuringLeaderboardOutage:RedisRecoveryTest.LeaderboardRecoversPersistedScoresAfterRestarts' \
+            | tee "$RUNNER_TEMP/settlement-rehearsal.log"
+          grep -Fx '[  PASSED  ] 3 tests.' "$RUNNER_TEMP/settlement-rehearsal.log"
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: verified-linux-x86_64-release
