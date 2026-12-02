@@ -1,3 +1,4 @@
+// 向分片归并器传入不同序列，检查无效输入和不完整消息的处理边界。
 // Boost Gateway — FragmentAssembler 模糊测试
 // 生成乱序/重复/缺失的 fragment 序列，测试 FragmentAssembler::feed() 的健壮性
 //

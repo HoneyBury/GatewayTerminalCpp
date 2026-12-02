@@ -1,3 +1,4 @@
+// Span 可先缓存在本地再批量导出。导出配置与队列指标由调用方管理。
 #pragma once
 // v3.0.0 D8: Lightweight OpenTelemetry exporter.
 // Extends v2 TraceContext to export spans in OTLP-compatible JSON format.

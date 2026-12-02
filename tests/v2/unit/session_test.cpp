@@ -1,3 +1,4 @@
+// 使用真实会话验证重复启动的帧读取行为与关闭边界。
 #include "app/logging.h"
 #include "net/packet_codec.h"
 #include "net/session.h"

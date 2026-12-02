@@ -1,3 +1,4 @@
+// 进程夹具绑定独立端口，根据环境选择构建或安装产物，并统一回收子进程。
 #include "multi_process_test.h"
 
 #include "app/logging.h"

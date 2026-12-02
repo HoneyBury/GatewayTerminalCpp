@@ -1,3 +1,4 @@
+// 后端为同一对局串行化输入、推进和恢复查询，同时独立回收结束实例的资源。
 #include "v2/battle/battle_backend_service.h"
 #include "v2/battle/battle_instance_plugin.h"
 #include "v2/battle/message_types.h"

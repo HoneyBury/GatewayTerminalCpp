@@ -1,3 +1,4 @@
+// 组合集群路由、Actor 定位、Raft 与事件追踪，核对跨模块集成。
 // v3.0.0 Integration: Cross-module tests for all v3 components
 #include "v2/tracing/trace_context.h"
 #include "v3/cluster/cluster_router.h"

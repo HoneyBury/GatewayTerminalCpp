@@ -1,3 +1,4 @@
+// 内部总线从服务注册表解析目标，连接对象负责异步收发后端消息。
 #pragma once
 
 #include "net/message_dispatcher.h"

@@ -1,3 +1,4 @@
+// 类型化负载与服务信封的元数据分开解码，适配层可独立校验消息种类与正文。
 #pragma once
 
 #include <cstdint>

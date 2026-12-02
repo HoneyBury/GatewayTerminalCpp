@@ -1,3 +1,4 @@
+// 用可选 SQLite 后端验证玩家数据保存、更新、读取和删除。
 #include <gtest/gtest.h>
 
 #include <chrono>

@@ -1,3 +1,4 @@
+// 用实例运行时验证坦克插件的移动、战斗和快照事件。
 #include <gtest/gtest.h>
 
 #include "v2/battle/tank_battle_plugin.h"

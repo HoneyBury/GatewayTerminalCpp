@@ -1,3 +1,4 @@
+// 会话持有读写缓冲区和心跳计时器，挂起写入受字节上限约束。
 #pragma once
 
 #include <boost/asio.hpp>

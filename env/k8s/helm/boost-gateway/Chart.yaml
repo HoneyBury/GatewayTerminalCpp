@@ -1,3 +1,4 @@
+# Helm 使用此元数据识别部署模板及应用版本。
 apiVersion: v2
 name: boost-gateway
 description: GatewayTerminalCpp - High-Performance Game Server Framework

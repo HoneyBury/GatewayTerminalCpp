@@ -11,6 +11,7 @@ include(GNUInstallDirs)
 
 option(ENABLE_WARNINGS "Enable compiler warnings" ON)
 option(BOOST_ENABLE_SANITIZERS "Instrument C++ targets with ASan and UBSan" OFF)
+# Sanitizer 插桩和链接参数在声明子目标前设置，保证专项测试能加载相应运行库。
 if(BOOST_ENABLE_SANITIZERS)
     if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
         message(FATAL_ERROR "BOOST_ENABLE_SANITIZERS requires GCC or Clang on Linux")
@@ -22,6 +23,7 @@ option(ENABLE_TESTING "Build tests" ${BUILD_TESTING})
 if(ENABLE_TESTING AND NOT BUILD_TESTING)
     enable_testing()
 endif()
+# 内部 Raft 与对外 gRPC 分开构建，TCP 默认交付也能回放 Raft protobuf 日志。
 option(BOOST_BUILD_GRPC "Build gRPC support (requires protoc and grpc_cpp_plugin)" OFF)
 option(BOOST_BUILD_RAFT_PROTOBUF "Build the internal Raft protobuf codec" ON)
 option(BOOST_BUILD_SQLITE "Build SQLite-backed storage (requires sqlite3)" OFF)
@@ -34,7 +36,7 @@ if(NOT BOOST_DEPENDENCY_PROVIDER STREQUAL "conan" AND
     "expected conan or fetchcontent")
 endif()
 
-# Batch B: Auto-detect gRPC if available (does NOT enable the gRPC listener at runtime)
+# 探测 gRPC 只用于给出构建提示。运行时监听由网关启动参数控制。
 find_package(gRPC QUIET)
 if(gRPC_FOUND AND NOT BOOST_BUILD_GRPC)
   message(STATUS "gRPC found — set BOOST_BUILD_GRPC=ON to compile gRPC gateway")
@@ -50,6 +52,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(cmake/Dependencies.cmake)
 include(cmake/CompilerWarnings.cmake)
 
+# 先声明生成协议目标和服务库，后续 SDK、示例及测试引用这些目标。
 add_subdirectory(proto)
 add_subdirectory(src)
 add_subdirectory(sdk)
@@ -83,6 +86,7 @@ install(TARGETS
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
 
+# 按项目名称安装环境配置和文档，版本切换时可从各自安装目录取样例。
 install(DIRECTORY config/
     DESTINATION "${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/config"
 )
@@ -93,7 +97,7 @@ install(FILES
     DESTINATION "${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}"
 )
 
-# Conditionally install optional demo/example targets
+# 可选演示程序只有在对应目标存在时才进入安装包。
 if(TARGET tank_battle_demo)
     install(TARGETS tank_battle_demo RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
@@ -101,7 +105,7 @@ if(TARGET realtime_echo_plugin)
     install(TARGETS realtime_echo_plugin RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
 
-# Release automation supplies the Git revision of the installed build.
+# 发布流程注入完整提交号，验收作业据此校验包内版本与构建来源。
 if(DEFINED GATEWAY_RELEASE_REVISION)
     string(LENGTH "${GATEWAY_RELEASE_REVISION}" release_revision_length)
     if(NOT GATEWAY_RELEASE_REVISION MATCHES "^[0-9a-f]+$" OR

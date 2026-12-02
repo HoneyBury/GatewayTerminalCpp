@@ -1,3 +1,4 @@
+// 入站信封与会话写出对象保存请求 ID，便于业务执行与网络回写解耦。
 #pragma once
 
 #include <cstdint>

@@ -1,3 +1,4 @@
+// 旁路桥接可以按消息域选择观察或回写，便于比较不同运行路径。
 #pragma once
 
 #include "app/config.h"

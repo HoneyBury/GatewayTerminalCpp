@@ -1,3 +1,4 @@
+// 分片归并以请求维度维护状态，拼齐后才向业务层交付完整消息。
 #pragma once
 
 #include "net/packet_codec.h"

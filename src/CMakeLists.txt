@@ -1,3 +1,4 @@
+# 先声明公共库，再由子目录登记源文件。服务层可复用配置、日志和网络基础组件。
 add_library(project_app STATIC)
 target_include_directories(project_app
     PUBLIC

@@ -1,3 +1,4 @@
+// 用真实服务验证登录与房间操作，客户端从公共 C++ 接口发起请求。
 // SDK v2.4.0: Full integration testing with live gateway server.
 // Tests complete business flows: login, reconnect, room lifecycle,
 // battle start/move/finish, service split data consistency.

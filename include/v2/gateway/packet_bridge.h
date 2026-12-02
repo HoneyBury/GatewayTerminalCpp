@@ -1,3 +1,4 @@
+// 桥接层用会话句柄操作数据包，调用方可使用不同网络实现。
 #pragma once
 
 #include "net/session.h"

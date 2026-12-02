@@ -1,3 +1,4 @@
+// 检查匹配模式、入队离队、评分和服务生命周期的约定。
 // v2.3.0 G1: Matchmaking unit tests
 
 #include <gtest/gtest.h>

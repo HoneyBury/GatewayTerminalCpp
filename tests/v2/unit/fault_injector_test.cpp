@@ -1,3 +1,4 @@
+// 检查测试注入器的延迟范围、失败配置和复位行为，保证故障场景可控。
 #include <gtest/gtest.h>
 
 #include <array>

@@ -1,3 +1,4 @@
+// 将当前后端可用性和指标整理为独立诊断项，并据此计算整体状态。
 #include "v2/diagnostics/health_check.h"
 
 #include <string>

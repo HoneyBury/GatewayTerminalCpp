@@ -1,3 +1,4 @@
+// SDK 错误区分本地连接或编解码失败与服务端响应，便于调用方统一判定。
 #pragma once
 // BoostGateway SDK: error codes.
 

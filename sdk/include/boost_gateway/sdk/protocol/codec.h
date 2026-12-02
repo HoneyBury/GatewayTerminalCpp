@@ -1,3 +1,4 @@
+// SDK 侧按固定的网络字节序读写数据包，字段约定与服务端协议同步。
 #pragma once
 // SDK v4.2.1: Standalone packet codec — zero server dependencies.
 // Encodes/decodes the BoostGateway binary protocol:

@@ -1,3 +1,4 @@
+// 排行榜同时支持内存、单机 Redis 和 Raft。启动前的配置决定后端采用的存储路径。
 #pragma once
 // v2.3.0 G2: In-memory sorted-set leaderboard service.
 // v3.2.0: Optional Redis backend via set_redis_leaderboard().

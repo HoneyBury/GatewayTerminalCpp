@@ -1,3 +1,4 @@
+// 用最小实例插件展示输入、快照和结算的回调边界。
 // EchoRealtimePlugin implementation
 
 #include "echo_plugin.h"

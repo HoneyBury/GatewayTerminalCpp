@@ -1,3 +1,4 @@
+// 对服务端动作校验逐项覆盖合法输入、越界及超速等拒绝原因。
 // v2.3.0: Anti-cheat tests — input validation, speed limits, cooldowns, damage bounds.
 
 #include <gtest/gtest.h>

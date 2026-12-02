@@ -1,3 +1,4 @@
+// 用可控归档存储验证异步写队列、等待 flush 和批量记录写出。
 #include <gtest/gtest.h>
 
 #include <memory>

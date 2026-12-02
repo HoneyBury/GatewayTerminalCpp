@@ -1,3 +1,4 @@
+// 检查文件时间戳的定时器由调用方提供的 executor 驱动，变更回调在该执行环境内触发。
 #pragma once
 
 #include "app/config.h"

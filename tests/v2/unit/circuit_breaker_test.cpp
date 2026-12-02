@@ -1,3 +1,4 @@
+// 覆盖关闭、熔断、半开状态和请求探测的转换条件。
 #include <gtest/gtest.h>
 
 #include <thread>

@@ -1,3 +1,4 @@
+// 公共结果结构统一暴露成功状态和错误信息，推送使用独立回调。
 #pragma once
 // BoostGateway SDK: public types and callbacks for the client SDK.
 

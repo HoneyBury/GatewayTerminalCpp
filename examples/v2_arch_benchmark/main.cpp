@@ -1,3 +1,4 @@
+// 直接驱动框架组件并采样耗时，用于隔离网络之外的运行时开销。
 #include "v2/actor/actor.h"
 #include "v2/battle/runtime_world.h"
 #include "v2/ecs/parallel_system_executor.h"

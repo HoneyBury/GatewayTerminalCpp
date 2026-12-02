@@ -1,3 +1,4 @@
+// 限流状态按会话或相应来源累计，时间配置用于暖机与登录失败后的冷却。
 #pragma once
 
 #include <chrono>

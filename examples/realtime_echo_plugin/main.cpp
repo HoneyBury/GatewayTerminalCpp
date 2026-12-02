@@ -1,3 +1,4 @@
+// 独立创建实例运行时和示例插件，复现从挂载到释放的调用顺序。
 // EchoRealtimePlugin Demo
 //
 // Standalone verification that the InstancePlugin SPI works end-to-end:

@@ -1,3 +1,4 @@
+// 同一用例验证 SDK 的登录、房间、对局、重连、匹配和排行操作。
 // SDK Full Business Flow Client
 // Runs complete lifecycle against a running gateway server.
 //

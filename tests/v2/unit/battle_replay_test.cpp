@@ -1,3 +1,4 @@
+// 检查输入历史、结算回放和快照的往返保存。
 // v2.5.0 T8: Battle replay payload generation and playback tests
 #include "v2/battle/battle_actor.h"
 #include "v2/battle/battle_snapshot.h"

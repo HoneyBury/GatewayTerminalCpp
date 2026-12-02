@@ -1,3 +1,4 @@
+// 核对 SDK 与服务端的包格式，正文长度和特殊字符应能往返。
 // v3.0.0 V2: SDK protocol encoding validation
 // Verifies protocol encoding/decoding consistency across SDK languages.
 

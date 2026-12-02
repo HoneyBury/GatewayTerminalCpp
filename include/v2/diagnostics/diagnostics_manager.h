@@ -1,3 +1,4 @@
+// 诊断视图从注册表、I/O 和后端指标等提供者汇总，便于一次查询多个组件的状态。
 #pragma once
 
 #include "v2/gateway/backend_metrics.h"

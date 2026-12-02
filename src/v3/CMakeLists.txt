@@ -1,3 +1,4 @@
+# 集群与 Redis 实现共用 v3 库。Raft protobuf 选项控制生成代码的链接。
 add_library(project_v3 STATIC)
 target_include_directories(project_v3
     PUBLIC

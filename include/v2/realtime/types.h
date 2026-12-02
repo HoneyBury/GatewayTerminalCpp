@@ -1,3 +1,4 @@
+// 实例与插件共用状态、输入、快照和结算类型，所有权由对应接口约定。
 #pragma once
 
 #include <chrono>

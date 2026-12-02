@@ -1,3 +1,4 @@
+// 后端指标按服务累计请求、错误与延迟，诊断线程读取快照。
 #pragma once
 
 #include "v2/service/service_id.h"

@@ -1,3 +1,4 @@
+// 哈希环使用虚拟节点分布分片路由，成员变化时只迁移相邻分片。
 #pragma once
 // v3.0.0 D3: Consistent Hash Ring for sharded data distribution.
 // Used to distribute rooms and battles across backend nodes.

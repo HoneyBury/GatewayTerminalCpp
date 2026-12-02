@@ -1,3 +1,4 @@
+// 读侧通过发布的 Actor 引用快照执行广播，更新侧负责替换快照和回收。
 #pragma once
 
 #include "v2/actor/actor_ref.h"

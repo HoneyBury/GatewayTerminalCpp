@@ -1,3 +1,4 @@
+// 用固定运行时快照核对 Prometheus、JSON 和文件输出。
 #include "v2/diagnostics/runtime_metrics_exporter.h"
 
 #include <filesystem>

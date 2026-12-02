@@ -1,3 +1,4 @@
+// 会话归属 I/O 核心。跨核心任务通过引擎投递，业务代码可按核心指定执行位置。
 #pragma once
 
 #include "net/session.h"

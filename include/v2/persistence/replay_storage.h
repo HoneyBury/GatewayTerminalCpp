@@ -1,3 +1,4 @@
+// 回放写入交给异步引擎，回放查询仍直接读取已落盘的文件。
 #pragma once
 
 #include <chrono>

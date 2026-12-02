@@ -1,3 +1,4 @@
+// 用可控插件触发生命周期、错误和异常，检查运行时隔离及回调契约。
 // SPI Compliance Test
 //
 // Verifies that the InstancePlugin SPI contract is upheld by the

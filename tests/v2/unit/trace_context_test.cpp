@@ -1,3 +1,4 @@
+// 检查 Trace 与 Span 的 ID 生成，以及子跨度是否继承正确的链路关系。
 #include <gtest/gtest.h>
 
 #include <chrono>

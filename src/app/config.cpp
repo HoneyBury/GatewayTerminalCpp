@@ -1,3 +1,4 @@
+// 在启动边界解析具体服务的环境变量和文件配置，最终传给服务的是类型化选项。
 #include "app/config.h"
 
 #include "app/logging.h"

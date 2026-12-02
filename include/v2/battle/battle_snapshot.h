@@ -1,3 +1,4 @@
+// 快照记录 ECS 中可恢复的状态，恢复入口将该状态重新写入世界。
 #pragma once
 
 #include <string>

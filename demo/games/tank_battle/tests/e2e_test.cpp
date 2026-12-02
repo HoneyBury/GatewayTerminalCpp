@@ -1,3 +1,4 @@
+// 在实例运行时中模拟完整对局，包括挂载玩家、结算与重连快照。
 // Tank Battle E2E Closed-Loop Test
 //
 // Tests the full lifecycle at the InstanceRuntime + TankPlugin level:

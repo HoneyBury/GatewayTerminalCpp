@@ -1,3 +1,4 @@
+// 验证未登记、停用、比例边界和按标识灰度的判断。
 #include <gtest/gtest.h>
 
 #include <atomic>

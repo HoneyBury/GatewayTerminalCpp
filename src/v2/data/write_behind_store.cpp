@@ -1,3 +1,4 @@
+// 任务中保留提交时的原始归档数据，工作线程负责调用存储并处理待写任务。
 #include "v2/data/write_behind_store.h"
 
 #include <nlohmann/json.hpp>

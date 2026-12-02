@@ -1,3 +1,4 @@
+// 停止 I/O 后统一读取最终消息计数，避免汇总仍在变化的数据。
 #pragma once
 
 #include <cstdint>

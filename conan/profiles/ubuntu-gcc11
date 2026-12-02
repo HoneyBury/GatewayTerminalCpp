@@ -1,3 +1,4 @@
+# 发布包在 Ubuntu 22.04 使用 GCC 11 构建。显式编译器路径避免受系统默认 GCC 影响。
 [settings]
 os=Linux
 arch=x86_64

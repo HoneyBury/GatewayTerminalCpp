@@ -1,3 +1,4 @@
+// 接受连接后选择归属核心，跨核心事件通过线程安全投递进入相应 I/O 循环。
 #include "v2/io/io_engine.h"
 #include "v2/runtime/actor_system.h"
 

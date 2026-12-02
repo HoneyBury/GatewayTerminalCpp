@@ -1,3 +1,4 @@
+// 对任意字节执行解码，并对可解码的包检查往返一致性。
 // Boost Gateway — 协议编解码器模糊测试
 // 使用 LLVMFuzzerTestOneInput 入口（libfuzzer 兼容）
 // 从任意字节序列测试 decode_length → parse_packet_view → decode_payload 的健壮性

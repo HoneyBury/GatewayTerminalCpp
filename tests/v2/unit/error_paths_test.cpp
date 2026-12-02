@@ -1,3 +1,4 @@
+// 从 SDK 业务入口覆盖断线、连接失败和多客户端独立状态。
 // v3.0.0 V4: Error path and boundary tests for SDK-server integration
 
 #include "boost_gateway/sdk/client.h"

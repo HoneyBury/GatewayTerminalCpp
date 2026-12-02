@@ -1,3 +1,4 @@
+// 驱动移动和战斗系统核对伤害、攻击冷却等边界条件。
 // v2.5.0 T3: Skill cooldowns and combat system integration tests
 #include "v2/battle/battle_actor.h"
 #include "v2/battle/input_validator.h"

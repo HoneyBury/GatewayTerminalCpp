@@ -1,3 +1,4 @@
+// 房间协议交换成员、准备状态和开局结果，开局响应供网关衔接对局服务。
 // v3.0.0: Room service protocol definition.
 syntax = "proto3";
 package boost.gateway.v3;

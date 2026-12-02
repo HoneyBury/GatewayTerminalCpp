@@ -1,3 +1,4 @@
+// 在启用可选 gRPC 构建时验证登录、认证与服务返回结果。
 // gateway_grpc_test.cpp — Unit tests for the gRPC Gateway server
 //
 // Tests the GatewayGrpcServer end-to-end by starting an embedded gRPC

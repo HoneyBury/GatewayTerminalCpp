@@ -1,3 +1,4 @@
+// 用 JSON、protobuf 和固定二进制样例验证命令兼容、严格解析及稳定编码。
 #include <gtest/gtest.h>
 
 #include "v3/cluster/raft_command_codec.h"

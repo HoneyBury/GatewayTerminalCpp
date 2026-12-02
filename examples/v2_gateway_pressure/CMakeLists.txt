@@ -1,3 +1,4 @@
+# 压力客户端作为独立程序运行，可和被测网关分别统计资源占用。
 add_executable(v2_gateway_pressure
     main.cpp
 )

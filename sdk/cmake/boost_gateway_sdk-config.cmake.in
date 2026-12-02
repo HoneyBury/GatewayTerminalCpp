@@ -1,3 +1,4 @@
+# 安装后从当前前缀恢复依赖与导出目标，外部工程可使用相同的 SDK 别名。
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)

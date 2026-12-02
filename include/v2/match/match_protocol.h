@@ -1,3 +1,4 @@
+// 匹配结果列出模式和参与者，房间与对局入口据此衔接下一步。
 #pragma once
 // v2.3.0 G1: Match protocol definitions for the matchmaking-to-battle flow.
 // Defines MatchFound push format, MatchToRoom request/response types.

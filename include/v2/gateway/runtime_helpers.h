@@ -1,3 +1,4 @@
+// 会话、用户和房间的索引在同一处更新，便于查找房间广播目标与当前绑定。
 #pragma once
 
 #include <algorithm>

@@ -1,3 +1,4 @@
+// 核对池对象的预分配、归还复用和分块扩容行为。
 #include <gtest/gtest.h>
 
 #include <atomic>

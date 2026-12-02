@@ -1,3 +1,4 @@
+// 核对排行榜服务的生命周期与后端不可用场景，分数接口统一报告状态。
 // v2.3.0 G2: Leaderboard unit tests
 // v3.2.0: RedisLeaderboard tests added.
 

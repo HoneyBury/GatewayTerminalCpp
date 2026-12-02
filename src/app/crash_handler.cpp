@@ -1,3 +1,4 @@
+// 崩溃处理将诊断输出写到独立文件，便于将退出原因和对应运行记录关联。
 #include "app/crash_handler.h"
 
 #include "app/logging.h"

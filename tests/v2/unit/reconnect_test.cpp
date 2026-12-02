@@ -1,3 +1,4 @@
+// 覆盖会话断线、房间恢复时限和对局继续运行的状态变化。
 // v2.5.0 T7: Disconnect and reconnect integration tests
 #include "v2/battle/battle_actor.h"
 #include "v2/player/player_actor.h"

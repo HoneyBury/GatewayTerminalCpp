@@ -1,3 +1,4 @@
+// 匹配服务负责队列和评分配对，Raft 模式下由主节点产生匹配结果。
 #pragma once
 // v2.3.0 G1: MMR-based matchmaking service
 // v3.0.0 B4: Raft consensus for leader election

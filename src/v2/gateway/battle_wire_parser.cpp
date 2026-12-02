@@ -1,3 +1,4 @@
+// 按消息种类选择相应的文本解析规则，允许调用方复用校验结果。
 #include "v2/gateway/battle_wire_parser.h"
 
 namespace v2::gateway {

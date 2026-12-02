@@ -1,3 +1,4 @@
+// 匹配进程将服务配置转为 Raft 节点参数，匹配状态由后端持有。
 // v2.3.0 G1: Matchmaking backend example — thin wrapper.
 #include "app/config.h"
 #include "app/graceful_shutdown.h"

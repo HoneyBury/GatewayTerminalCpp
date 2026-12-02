@@ -1,4 +1,4 @@
-# Internal protobuf and experimental gRPC code generation.
+# 内部 Raft 生成目标独立于可选 gRPC 服务。关闭两项功能时无需运行 protoc。
 
 if(NOT BOOST_BUILD_RAFT_PROTOBUF AND NOT BOOST_BUILD_GRPC)
   message(STATUS "Proto: all generated protocol targets are disabled")
@@ -60,8 +60,7 @@ if(NOT GRPC_CPP_PLUGIN)
   message(FATAL_ERROR "Proto: grpc_cpp_plugin is required when BOOST_BUILD_GRPC=ON")
 endif()
 
-# gateway.proto is intentionally self-contained. The per-domain schemas preserve
-# duplicate package message names and are validated separately.
+# gateway.proto 单独生成服务代码。各业务域 schema 含有同名消息，由协议测试分别验证。
 set(V3_PROTO_FILES "${PROTO_V3_DIR}/gateway.proto")
 set(PROTOBUF_GENERATED_SOURCES "")
 set(GRPC_GENERATED_SOURCES "")

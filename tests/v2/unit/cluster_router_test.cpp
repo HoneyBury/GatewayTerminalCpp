@@ -1,3 +1,4 @@
+// 校验节点登记和筛选结果，为轮询和故障摘除提供可复现输入。
 // v3.0.0 Phase 13: Cluster router and TLS config tests
 
 #include "v3/cluster/cluster_router.h"

@@ -1,3 +1,4 @@
+// WebSocket 辅助函数处理升级应答和帧转换，会话层负责管理连接。
 #pragma once
 
 #include <string>

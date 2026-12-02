@@ -1,3 +1,4 @@
+// 将生成的 gRPC 请求与响应转换为 SDK 数据结构，保留调用状态和错误。
 #include "boost_gateway/sdk/grpc_client.h"
 
 #include <algorithm>

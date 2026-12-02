@@ -1,3 +1,4 @@
+// 签名验证通过解析器按 kid 选择密钥，解析状态包含轮换相关指标。
 #pragma once
 
 #include <chrono>

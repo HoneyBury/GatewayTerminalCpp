@@ -1,3 +1,4 @@
+// 将真实服务实例注册到集群路由，验证轮转、健康变化和摘流后的选择结果。
 // v3.0.0 E2E: Cluster Router integration tests.
 //
 // Tests cover:

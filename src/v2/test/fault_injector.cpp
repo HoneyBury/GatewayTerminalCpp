@@ -1,3 +1,4 @@
+// 测试故障可随夹具启停，恢复后应能继续使用同一组业务连接。
 #include "v2/test/fault_injector.h"
 
 #include <boost/asio.hpp>

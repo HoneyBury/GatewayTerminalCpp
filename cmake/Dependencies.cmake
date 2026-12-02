@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# Local third-party archive directory (for offline / internal-network builds)
+# 查找离线或内网构建所用的本地源码、归档和构建缓存。
 # ---------------------------------------------------------------------------
 set(THIRD_PARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 set(THIRD_PARTY_CACHE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/_deps")
@@ -18,6 +18,7 @@ function(project_try_local_source dep_name local_dir sentinel out_var)
     endif()
 endfunction()
 
+# 先查项目内准备的源码，再查共享和当前构建目录下的缓存。
 function(project_resolve_source_dir dep_name sentinel out_var)
     set(_resolved "")
     project_try_local_source("${dep_name}" "${THIRD_PARTY_DIR}/${dep_name}-src" "${sentinel}" _resolved)
@@ -78,8 +79,7 @@ function(project_ensure_openssl)
         return()
     endif()
 
-    # Conan exports OpenSSL config packages. Try CONFIG first so its toolchain
-    # remains authoritative in the strict Conan provider mode.
+    # 优先使用配置包，再尝试系统 FindOpenSSL 和本地安装目录。
     find_package(OpenSSL CONFIG QUIET)
     if(TARGET OpenSSL::SSL AND TARGET OpenSSL::Crypto)
         message(STATUS "Using OpenSSL from CMake config package")
@@ -114,6 +114,7 @@ function(project_ensure_openssl)
     )
 endfunction()
 
+# Conan 模式直接要求工具链可解析的配置包，缺失时在配置阶段报告。
 if(BOOST_DEPENDENCY_PROVIDER STREQUAL "conan")
     message(STATUS "Dependency provider: strict Conan")
     find_package(fmt CONFIG REQUIRED)
@@ -334,6 +335,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Boost.Asio header-only interface target
 # ---------------------------------------------------------------------------
+# 通过同一个接口目标传递 Boost.Asio 头文件和所需编译定义。
 add_library(project_boost_asio INTERFACE)
 
 if(PROJECT_DEPENDENCY_PROVIDER STREQUAL "conan")

@@ -1,3 +1,4 @@
+// 注册器在运行期间维护心跳，停止后撤销对同一服务地址的注册。
 #pragma once
 
 #include "v3/cluster/cluster_router.h"

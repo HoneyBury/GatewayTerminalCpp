@@ -1,3 +1,4 @@
+// 运行时拥有实例状态，宿主通过事件接收快照和结算并决定如何发送或持久化。
 #pragma once
 
 #include "v2/perf/hot_path.h"

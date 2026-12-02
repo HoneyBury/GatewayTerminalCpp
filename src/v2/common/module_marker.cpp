@@ -1,3 +1,4 @@
+// 链接测试通过这一固定符号确认 v2 模块可用。
 #include "v2/common/module_marker.h"
 
 namespace v2::common {

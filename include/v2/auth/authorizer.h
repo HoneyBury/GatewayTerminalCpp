@@ -1,3 +1,4 @@
+// 网关在消息分派时按角色判断操作权限，授权决策使用客户端协议消息号。
 #pragma once
 // v2.2.0 Message-level RBAC Authorizer
 

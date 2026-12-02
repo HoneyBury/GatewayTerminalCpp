@@ -1,3 +1,4 @@
+// 每个玩家 Actor 持有其会话绑定，状态变化通过事件通知网关或房间。
 #pragma once
 
 #include "v2/actor/actor.h"

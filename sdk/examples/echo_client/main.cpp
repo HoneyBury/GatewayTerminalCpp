@@ -1,3 +1,4 @@
+// Echo 示例使用 SDK 建立连接并等待一轮请求与响应，便于验证端口可用。
 // BoostGateway SDK: Echo client example.
 // Connects to a gateway server, sends an echo request, prints the response.
 //

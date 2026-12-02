@@ -1,3 +1,4 @@
+// 独立房间服务负责成员和开局状态，配置控制房间及其后台清理行为。
 #pragma once
 
 #include <cstdint>

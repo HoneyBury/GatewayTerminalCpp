@@ -1,3 +1,4 @@
+// 核对任务投递的核心归属、监听分布和会话执行行为。
 #include <gtest/gtest.h>
 
 #include "app/logging.h"

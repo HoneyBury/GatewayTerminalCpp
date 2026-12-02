@@ -1,3 +1,4 @@
+// SDK 单独提供消息号与错误码声明，外部工程无需包含服务端头文件。
 #pragma once
 // SDK v4.2.1: Protocol message IDs and error codes — standalone, zero deps.
 

@@ -1,3 +1,4 @@
+// 传入 JSON 在服务调用前核对必填项、类型和值范围。
 #pragma once
 // v2.3.0: Lightweight message schema validation using nlohmann_json.
 // Validates JSON payloads against simple schema definitions

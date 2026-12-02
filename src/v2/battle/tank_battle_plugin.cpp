@@ -1,3 +1,4 @@
+// 兼容路径保留的坦克插件实现将动作和实体状态接到实例运行时接口。
 #include "v2/battle/tank_battle_plugin.h"
 
 #include "v2/battle/game_systems.h"

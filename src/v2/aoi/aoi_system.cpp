@@ -1,3 +1,4 @@
+// 每帧根据空间索引更新视野组件，离线参与者在计算阶段排除。
 #include "v2/aoi/aoi_system.h"
 
 #include "v2/battle/runtime_components.h"

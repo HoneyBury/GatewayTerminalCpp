@@ -1,3 +1,4 @@
+// 服务间 TLS 策略集中表达证书、信任链与对端验证要求。
 #pragma once
 // v3.0.0 D7: TLS/mTLS configuration for inter-service communication.
 // Requires OpenSSL. Feature-flagged via "v3_tls_enabled".

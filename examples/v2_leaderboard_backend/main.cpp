@@ -1,3 +1,4 @@
+// 启动时设置监听地址及可选 Redis 和 Raft，具体分数规则由服务实现。
 // v2.3.0 G2: Leaderboard backend example — thin wrapper.
 // v3.3.0 P0b: Optional Redis-backed persistence via REDIS_HOST env var.
 #include "app/config.h"

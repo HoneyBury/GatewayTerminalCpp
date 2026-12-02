@@ -1,3 +1,4 @@
+// 帧上下文把本次推进的时间和帧编号传给各 ECS 系统。
 #pragma once
 
 #include <chrono>

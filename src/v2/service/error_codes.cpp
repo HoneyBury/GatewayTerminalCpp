@@ -1,3 +1,4 @@
+// 从后端返回值转换为网关协议错误，客户端不需要依赖服务内部枚举。
 #include "v2/service/error_codes.h"
 
 namespace v2::service {

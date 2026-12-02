@@ -1,3 +1,4 @@
+// 客户端按请求 ID 匹配响应，收到异步推送时交给对应回调。
 // SDK v4.2.1: Standalone client — zero server dependencies.
 #include "boost_gateway/sdk/client.h"
 #include "boost_gateway/sdk/protocol/codec.h"
@@ -284,6 +285,7 @@ class SdkClient::Impl : public std::enable_shared_from_this<SdkClient::Impl> {
         }
         auto self = shared_from_this();
         auto callbacks_enabled = async_callbacks_enabled_;
+        // 回调移交独立执行器。执行用户回调时不持有接收路径上的锁。
         callback_executor_.post(
             [self = std::move(self), callbacks_enabled = std::move(callbacks_enabled),
              callback = std::move(callback), async_callback = std::move(async_callback),
@@ -344,6 +346,7 @@ class SdkClient::Impl : public std::enable_shared_from_this<SdkClient::Impl> {
                 dispatch_push(p);
                 continue;
             }
+            // 等待期间收到的其他请求响应可能已经超时，按请求 ID 丢弃。
             if (p.request_id != rid)
                 continue;
             if (p.message_id == msg::kErrorResponse)
@@ -374,6 +377,7 @@ class SdkClient::Impl : public std::enable_shared_from_this<SdkClient::Impl> {
     void shutdown_owner() {
         if (shutdown_started_.exchange(true))
             return;
+        // 先停止派发回调并解除 I/O 等待，再回收后台线程。
         *async_callbacks_enabled_ = false;
         heartbeat_running_ = false;
         heartbeat_cv_.notify_all();

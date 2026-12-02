@@ -1,3 +1,4 @@
+// 对独立进程验证正常关闭、崩溃后重启和重启次数上限。
 // Integration tests for ProcessSupervisor.
 //
 // These tests spawn real OS child processes (using cmd.exe on Windows,

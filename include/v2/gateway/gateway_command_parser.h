@@ -1,3 +1,4 @@
+// 将客户端输入拆成结构化字段，校验集中在命令进入运行时之前。
 #pragma once
 
 #include "v2/battle/message_types.h"

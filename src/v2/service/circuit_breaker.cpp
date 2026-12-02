@@ -1,3 +1,4 @@
+// 失败次数与状态切换由同一把锁保护，避免探测线程同时改变熔断状态。
 #include "v2/service/circuit_breaker.h"
 
 namespace v2::service {

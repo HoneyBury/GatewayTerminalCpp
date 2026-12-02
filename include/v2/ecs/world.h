@@ -1,3 +1,4 @@
+// World 持有实体、组件与系统的生命周期，调用方通过统一接口查询和推进一帧。
 #pragma once
 
 #include <chrono>

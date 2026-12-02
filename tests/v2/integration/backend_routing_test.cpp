@@ -1,3 +1,4 @@
+// 启动后端监听器验证路由、错误透传、Raft 换主和追踪信息。
 #include "app/logging.h"
 #include "net/packet_codec.h"
 #include "net/protocol.h"

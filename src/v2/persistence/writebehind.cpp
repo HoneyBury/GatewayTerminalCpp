@@ -1,3 +1,4 @@
+// 工作线程处理队列、失败重试和 flush 条件，避免写盘等待占据业务路径。
 #include "v2/persistence/writebehind.h"
 
 #include <spdlog/spdlog.h>
@@ -65,6 +66,7 @@ void WriteBehindEngine::push(std::function<bool()> task) {
 
 void WriteBehindEngine::flush() {
     std::unique_lock lock(mutex_);
+    // 队列为空时仍可能有写入在执行。工作线程也空闲后才能结束 flush。
     cv_.wait(lock, [this] { return queue_.empty() && worker_idle_; });
 }
 

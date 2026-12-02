@@ -1,3 +1,4 @@
+// 批次集合代表待补交记录，永久拒绝逐条归档，完成后才清理批次文件。
 #pragma once
 
 #include <cstdint>

@@ -1,3 +1,4 @@
+# 协议安全测试单独注册，覆盖网络层编解码和输入边界。
 option(BOOST_BUILD_SECURITY_TESTS "Build protocol security tests" ON)
 if(NOT BOOST_BUILD_SECURITY_TESTS)
     return()

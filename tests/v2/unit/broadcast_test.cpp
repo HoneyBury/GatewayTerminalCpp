@@ -1,3 +1,4 @@
+// 核对登录、房间和对局事件在业务边界是否产生预期的广播。
 // v2.5.0 T5: Global message broadcast integration tests
 #include "v2/battle/battle_actor.h"
 #include "v2/player/player_actor.h"

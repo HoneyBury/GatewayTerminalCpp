@@ -1,3 +1,4 @@
+// 分别记录客户端连接、鉴权和进入稳态的数量，确认实际生效的压测规模。
 #pragma once
 
 #include <atomic>

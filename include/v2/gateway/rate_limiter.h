@@ -1,3 +1,4 @@
+// 各级令牌桶一起限制入口流量，返回结果可包含建议的重试等待时间。
 #pragma once
 
 #include <algorithm>

@@ -1,3 +1,4 @@
+// 响应根据注册的状态提供者构建，实际健康判定仍由运行时完成。
 #include "net/http_manager.h"
 
 #include "app/logging.h"

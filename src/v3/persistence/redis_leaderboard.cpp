@@ -1,3 +1,4 @@
+// 查询与提交都通过统一的连接获取入口，可选择直连或连接池。
 // v3.2.0: Redis-backed leaderboard implementation.
 // Uses Redis ZSET for scores and a hash for display names.
 // v3.4.0: Supports RedisConnectionPool for multi-threaded access.

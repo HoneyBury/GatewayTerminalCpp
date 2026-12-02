@@ -1,3 +1,4 @@
+// 写入事件后可分别通过聚合和类型读取，序号用于重放时过滤旧记录。
 // v3.1.0: RedisEventStore implementation.
 // Events are stored as JSON strings in Redis lists per aggregate.
 // Global ordering is maintained via the es:{prefix}:next_seq counter.

@@ -1,3 +1,4 @@
+// 共识消息携带必要的任期和日志信息，通过版本化编码与旧节点交换。
 #include "v3/cluster/raft.h"
 
 #include "v3/cluster/raft_state_codec.h"

@@ -1,3 +1,4 @@
+// 此头文件提供旧包含路径，坦克插件接口由可选的 demo 目标实现。
 #pragma once
 
 // NOTE (Batch A, 2026-05-23): TankBattlePlugin implementation moved to

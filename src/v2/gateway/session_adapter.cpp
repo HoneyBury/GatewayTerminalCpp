@@ -1,3 +1,4 @@
+// 此处统一转换客户端包和会话回写请求，业务运行时无需持有 TCP 连接。
 #include "v2/gateway/session_adapter.h"
 
 #include <utility>

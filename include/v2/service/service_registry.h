@@ -1,3 +1,4 @@
+// 实例心跳和 TTL 使用单调时钟，系统时钟变化不会改变过期判断。
 #pragma once
 
 #include "v2/service/service_id.h"

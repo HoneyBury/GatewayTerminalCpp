@@ -1,3 +1,4 @@
+// 此实现受 SQLite 构建开关控制，连接归还时由池统一维护复用状态。
 #include "v2/persistence/storage_engine_sqlite.h"
 
 #include <spdlog/spdlog.h>

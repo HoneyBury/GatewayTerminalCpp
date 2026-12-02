@@ -1,3 +1,4 @@
+# 架构基准链接服务库，直接调用框架组件测量本地开销。
 add_executable(v2_arch_benchmark
     main.cpp
 )

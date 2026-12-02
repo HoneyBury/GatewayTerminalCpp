@@ -1,3 +1,4 @@
+// 归档写入通过队列转交工作线程，读取直接从底层存储取得当前可见值。
 #pragma once
 
 #include "v2/gateway/battle_data_store.h"

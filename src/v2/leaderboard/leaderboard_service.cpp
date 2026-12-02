@@ -1,3 +1,4 @@
+// 提交与查询在这里选择单机 Redis、内存或 Raft 路径，保留各模式的成功与重放语义。
 // v2.3.0 G2: In-memory sorted-set leaderboard backend service.
 // v3.2.0: Optional Redis backend via RedisLeaderboard.
 // Supports score submission, Top-K queries, and rank lookup.

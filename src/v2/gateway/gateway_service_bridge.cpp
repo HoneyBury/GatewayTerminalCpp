@@ -1,3 +1,4 @@
+// 路由先解析实例，再复用连接发送信封，并将传输和业务失败分别记录。
 #include "v2/gateway/gateway_service_bridge.h"
 
 #include "app/audit_log.h"

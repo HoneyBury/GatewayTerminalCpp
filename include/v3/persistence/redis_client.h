@@ -1,3 +1,4 @@
+// RedisClient 封装单连接资源，多线程并发访问由连接池分配独立连接。
 #pragma once
 // v3.1.0: Redis client wrapper around hiredis.
 // RAII connection management with PIMPL for ABI stability.

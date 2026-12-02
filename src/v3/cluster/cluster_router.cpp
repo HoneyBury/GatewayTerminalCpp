@@ -1,3 +1,4 @@
+// 探测结果更新实例健康状态，实际转发只使用当前符合条件的节点。
 // v3.0.0 D1: ClusterRouter implementation.
 
 #include "v3/cluster/cluster_router.h"

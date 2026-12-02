@@ -1,3 +1,4 @@
+// 句柄提供会话标识与操作入口，底层连接的生命周期仍由 I/O 层持有。
 #pragma once
 
 #include <compare>

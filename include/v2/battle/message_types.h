@@ -1,3 +1,4 @@
+// 对局消息携带帧号、结束原因及成员状态，供 Actor 和网关关联同一场对局。
 #pragma once
 
 #include <cstdint>

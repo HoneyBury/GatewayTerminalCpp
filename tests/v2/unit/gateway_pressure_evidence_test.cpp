@@ -1,3 +1,4 @@
+// 核对压力程序只统计就绪阶段之后的有效业务，固定错误处理和最终指标口径。
 #include "../../../examples/v2_gateway_pressure/completion_policy.h"
 #include "../../../examples/v2_gateway_pressure/final_message_counts.h"
 #include "../../../examples/v2_gateway_pressure/load_evidence.h"

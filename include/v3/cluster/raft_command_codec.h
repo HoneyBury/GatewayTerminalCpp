@@ -1,3 +1,4 @@
+// 日志命令兼容旧 JSON 与 protobuf，两种编码表达同一套状态机操作。
 #pragma once
 
 #include "v3/cluster/raft.h"

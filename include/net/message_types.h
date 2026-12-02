@@ -1,3 +1,4 @@
+// 这里的类型定义网络层共用的 Echo 消息和错误描述。
 #pragma once
 
 #include <cstdint>

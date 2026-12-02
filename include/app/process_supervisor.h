@@ -1,3 +1,4 @@
+// 监督器持有子进程状态，负责健康探测、重启和停止。
 #pragma once
 
 #include <atomic>

@@ -1,3 +1,4 @@
+// 验证客户端命令正文映射到结构化字段，并覆盖缺失或非法值。
 #include <gtest/gtest.h>
 
 #include "v2/gateway/gateway_command_parser.h"

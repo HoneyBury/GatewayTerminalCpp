@@ -1,3 +1,4 @@
+// 写入可先由缓存提供读后可见性，再交给对应的底层归档策略。
 #include "v2/data/cached_data_store.h"
 #include "v2/data/write_behind_store.h"
 

@@ -1,3 +1,4 @@
+// 入口将命令行和运行配置转为各后端地址、I/O 核心与管理端口。
 #include <atomic>
 #include <chrono>
 #include <csignal>

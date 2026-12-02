@@ -1,3 +1,4 @@
+// 示例库把问候字符串格式化封装在库内，入口只调用公共接口。
 #include "hello/hello.h"
 
 #include <fmt/core.h>

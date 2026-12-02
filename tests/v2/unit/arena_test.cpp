@@ -1,3 +1,4 @@
+// 检查线性分配的对齐、容量边界以及重置后是否复用同一块区域。
 #include <gtest/gtest.h>
 
 #include <cstring>

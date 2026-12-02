@@ -1,3 +1,4 @@
+// 本地引用直接走 Actor 运行时，远程引用先打包信封再由传输层送出。
 // v3.0.0 D2: RemoteActorRef::tell() implementation.
 // Routes messages to local ActorRef or serializes through the default transport.
 

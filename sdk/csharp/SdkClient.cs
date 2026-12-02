@@ -1,3 +1,4 @@
+// 托管接口通过 C ABI 操作原生客户端句柄，释放时由原生库回收资源。
 // SDK v4.2.1: Thin C# wrapper via C API (DllImport, zero deps).
 using System;
 using System.Runtime.InteropServices;

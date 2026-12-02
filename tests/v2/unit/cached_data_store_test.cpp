@@ -1,3 +1,4 @@
+// 分别检查三类归档的缓存命中以及委托存储回退。
 #include <gtest/gtest.h>
 
 #include <memory>

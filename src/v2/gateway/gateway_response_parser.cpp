@@ -1,3 +1,4 @@
+// 兼容已有响应正文的字段布局，便于调用方读取会话和房间状态。
 #include "v2/gateway/gateway_response_parser.h"
 
 #include <sstream>

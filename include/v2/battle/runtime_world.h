@@ -1,3 +1,4 @@
+// 这里定义世界的创建、输入、推进与恢复操作，Actor 和实例插件共用同一套对局规则。
 #pragma once
 
 #include "v2/battle/message_types.h"

@@ -1,3 +1,4 @@
+// 跨语言接口使用不透明客户端句柄、普通 C 类型和显式错误码。
 #pragma once
 // SDK v4.2.1: Stable C API for cross-language binding.
 // All functions use opaque handle and plain C types.

@@ -1,3 +1,4 @@
+// 在相同压测框架中采样 TCP 和可选 gRPC 请求的耗时与吞吐。
 #include <algorithm>
 #include <atomic>
 #include <chrono>

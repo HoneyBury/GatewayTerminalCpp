@@ -1,9 +1,7 @@
 # GatewayTerminalCpp Client SDK v4.2.1 — standalone or subdirectory
 option(BOOST_GATEWAY_SDK_STANDALONE "Build as standalone project" OFF)
 
-# SDK version — set explicitly so version.h.in populates correctly even in
-# subdirectory mode (where project() is skipped and @BoostGatewaySdk_VERSION_*@
-# generator variables don't exist).
+# SDK 版本独立于服务端。以子目录方式构建时，显式提供 version.h 模板所需变量。
 set(BOOST_GATEWAY_SDK_VERSION "4.2.1")
 set(BOOST_GATEWAY_SDK_VERSION_MAJOR 4)
 set(BOOST_GATEWAY_SDK_VERSION_MINOR 2)
@@ -157,7 +155,7 @@ endif()
 
 add_library(boost_gateway::sdk ALIAS boost_gateway_sdk)
 
-# Generated gRPC SDK transport remains opt-in with the experimental server.
+# gRPC SDK 与服务端共用生成的存根和启用选项。
 if(BOOST_BUILD_GRPC)
     add_library(boost_gateway_sdk_grpc STATIC
         src/grpc_client.cpp
@@ -185,7 +183,7 @@ endif()
 include(CMakePackageConfigHelpers)
 include(GNUInstallDirs)
 
-# nlohmann_json — header-only dependency, co-installed so the SDK package is self-contained.
+# 随 SDK 安装 JSON 头文件，外部工程可直接使用安装目录中的依赖。
 if(BOOST_GATEWAY_SDK_JSON_INCLUDE_ROOT)
     install(DIRECTORY "${BOOST_GATEWAY_SDK_JSON_INCLUDE_ROOT}/nlohmann"
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
@@ -236,6 +234,7 @@ configure_package_config_file(
     ${CMAKE_CURRENT_BINARY_DIR}/boost_gateway_sdk-config.cmake
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/boost_gateway_sdk)
 
+# CMake 按 SDK 主版本检查 find_package 的版本请求。
 write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/boost_gateway_sdk-config-version.cmake
     VERSION ${BOOST_GATEWAY_SDK_VERSION}

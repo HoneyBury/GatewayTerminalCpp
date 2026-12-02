@@ -1,3 +1,4 @@
+// 实例的健康时间随探测结果更新，可用实例供内部路由挑选。
 #pragma once
 
 #include "net/protocol.h"

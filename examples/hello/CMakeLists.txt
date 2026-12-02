@@ -1,3 +1,4 @@
+# 通过最小可执行目标验证基础库能够被外部入口链接。
 add_executable(example_hello_world
     main.cpp
 )

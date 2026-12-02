@@ -1,3 +1,4 @@
+// 适配器为可选 gRPC 监听器提供与演示程序一致的启动和关闭方式。
 #pragma once
 
 // grpc_adapter.h — GrpcGatewayAdapter: dual-stack adapter that wraps

@@ -1,3 +1,4 @@
+// 对局 Actor 串行消费实例消息，通过事件接收器通知网关而不直接操作会话。
 #pragma once
 
 #include "v2/actor/actor.h"

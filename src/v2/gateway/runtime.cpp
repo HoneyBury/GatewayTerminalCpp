@@ -1,3 +1,4 @@
+// 运行时衔接客户端命令、业务 Actor 与后端桥接，负责会话和对局状态迁移。
 #include "v2/gateway/runtime.h"
 
 #include <boost/asio/post.hpp>

@@ -1,3 +1,4 @@
+// 验证登录、房间和会话推送正文的解析兼容性。
 #include <gtest/gtest.h>
 
 #include "v2/gateway/gateway_response_parser.h"

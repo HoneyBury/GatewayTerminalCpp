@@ -1,3 +1,4 @@
+// 检查节点地址选择、远程信封往返和损坏消息拒绝。
 // v3.0.0 Phase 14: Remote Actor Transport + Consistent Hash tests
 
 #include <gtest/gtest.h>

@@ -1,3 +1,4 @@
+// ActorRef 持有路由所需的标识，投递可以跨核心，发送方不直接调用目标 Actor。
 #pragma once
 
 #include <chrono>

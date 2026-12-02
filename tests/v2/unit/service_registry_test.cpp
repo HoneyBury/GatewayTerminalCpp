@@ -1,3 +1,4 @@
+// 验证 TTL、手动健康标记与心跳更新是否正确影响实例筛选。
 #include <gtest/gtest.h>
 
 #include "v2/service/service_registry.h"

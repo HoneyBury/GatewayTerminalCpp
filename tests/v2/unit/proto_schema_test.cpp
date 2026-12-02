@@ -1,3 +1,4 @@
+// 分别核对各业务域的协议文件和公共信封字段，覆盖独立 schema 的约定。
 // v3.0.0 Phase 12: Proto schema validation tests.
 // Validates that the .proto definitions are complete and consistent.
 

@@ -1,3 +1,4 @@
+// 普通 Redis 命令共用连接生命周期，榜单写入在 Lua 中处理需要原子更新的键。
 // v3.1.0: RedisClient implementation backed by hiredis.
 
 #include "v3/persistence/redis_client.h"

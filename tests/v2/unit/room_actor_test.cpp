@@ -1,3 +1,4 @@
+// 通过房间消息检查房主、成员准备、开局条件与事件。
 #include <gtest/gtest.h>
 
 #include <memory>

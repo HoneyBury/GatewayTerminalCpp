@@ -1,3 +1,4 @@
+// 直接验证权威世界的帧推进、成员状态和输入接受边界。
 #include <gtest/gtest.h>
 
 #include "v2/battle/runtime_components.h"

@@ -1,3 +1,4 @@
+// 节点状态用于筛选可用实例，路由策略从筛选结果中选择实际目标。
 #pragma once
 // v3.0.0 D1: Cluster Router — cross-node service discovery and routing.
 

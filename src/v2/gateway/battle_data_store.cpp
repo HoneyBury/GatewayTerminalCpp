@@ -1,3 +1,4 @@
+// 文件归档按对局 ID 读取回放、结果和快照，各种记录可以独立保存。
 #include "v2/gateway/battle_data_store.h"
 
 #include "v2/data/replay_format.h"

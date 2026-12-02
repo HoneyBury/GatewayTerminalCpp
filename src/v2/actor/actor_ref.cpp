@@ -1,3 +1,4 @@
+// 投递通过句柄回到运行时或 I/O 引擎，目标处理器仍在其所属执行环境运行。
 #include "v2/actor/actor_ref.h"
 
 #include "v2/runtime/actor_system.h"

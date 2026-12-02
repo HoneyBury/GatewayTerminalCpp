@@ -1,3 +1,4 @@
+// Actor 负责将客户端消息映射为业务命令，回写则通过会话接收器转发。
 #pragma once
 
 #include <functional>

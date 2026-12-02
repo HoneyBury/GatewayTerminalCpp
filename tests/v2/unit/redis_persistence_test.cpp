@@ -1,3 +1,4 @@
+// 验证 Redis 客户端、连接池、事件和排行接口的连接与数据操作。
 // v3.2.0: Comprehensive unit tests for Redis persistence classes:
 //   RedisClient, RedisConnectionPool, RedisEventStore, RedisLeaderboard.
 //

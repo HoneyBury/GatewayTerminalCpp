@@ -1,3 +1,4 @@
+// 关联 ID 用于匹配一次后端调用的响应，业务错误和业务负载分别传递。
 #pragma once
 
 #include "v2/service/service_id.h"

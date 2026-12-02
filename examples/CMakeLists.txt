@@ -1,3 +1,4 @@
+# 按可执行程序组织示例，各目录单独声明主函数和最小链接依赖。
 add_subdirectory(hello)
 add_subdirectory(echo)
 add_subdirectory(v2_gateway_demo)

@@ -1,3 +1,4 @@
+// 可选 gRPC 客户端使用生成的存根，可配置单独的 TLS 选项。
 #pragma once
 
 // Experimental generated gRPC SDK transport. This does not replace the

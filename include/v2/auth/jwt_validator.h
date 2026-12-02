@@ -1,3 +1,4 @@
+// 令牌验证将签名、时效和声明检查归入统一结果，供登录边界使用。
 #pragma once
 // v2.2.0 JWT Validator.
 // Supports HS256 and RS256 verification, plus optional token generation

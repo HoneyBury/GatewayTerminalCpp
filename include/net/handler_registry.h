@@ -1,3 +1,4 @@
+// 处理器和消息号由注册表关联，消息分派依赖这里保存的回调。
 #pragma once
 
 #include "net/message_dispatcher.h"

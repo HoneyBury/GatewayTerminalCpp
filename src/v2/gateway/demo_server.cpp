@@ -1,3 +1,4 @@
+// I/O 和 Gateway 业务工作线程通过队列交接，管理 HTTP 从运行时取得数据快照。
 #include "v2/gateway/demo_server.h"
 
 #include "app/logging.h"

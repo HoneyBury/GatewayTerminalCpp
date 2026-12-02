@@ -1,3 +1,4 @@
+// 用独占目录和原子重命名保存结算，重启按序恢复待补交批次。
 #include "v2/gateway/leaderboard_settlement_store.h"
 
 #include <boost/interprocess/sync/file_lock.hpp>

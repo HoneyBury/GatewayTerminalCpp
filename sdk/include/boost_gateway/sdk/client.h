@@ -1,3 +1,4 @@
+// C++ 客户端封装连接、请求与推送，业务调用通过返回值报告结果。
 #pragma once
 // BoostGateway SDK: main client class.
 // High-level API for connecting to a BoostGateway server, sending requests,

@@ -1,3 +1,4 @@
+// 独立 Battle 进程负责实例、回放和归档，资源统计用于验证局终回收。
 #pragma once
 
 #include <cstddef>

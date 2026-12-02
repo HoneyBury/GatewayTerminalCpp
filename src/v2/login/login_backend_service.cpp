@@ -1,3 +1,4 @@
+// 登录入口分别处理令牌验证、账号状态校验和会话绑定，避免认证失败时写入在线状态。
 #include "v2/login/login_backend_service.h"
 #include "v2/auth/jwt_validator.h"
 #include "v2/diagnostics/diagnostics_manager.h"

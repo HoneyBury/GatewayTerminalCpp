@@ -1,3 +1,4 @@
+// 用小范围网格验证实体增删、位置更新和范围查询。
 #include <gtest/gtest.h>
 
 #include <algorithm>

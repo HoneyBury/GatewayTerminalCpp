@@ -1,3 +1,4 @@
+// 按服务标识匹配已注册的转发回调，协议处理与实际传输由调用方装配。
 #pragma once
 
 #include "net/message_dispatcher.h"

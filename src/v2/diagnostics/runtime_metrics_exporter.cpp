@@ -1,3 +1,4 @@
+// 采样后的统计量统一渲染和写出，便于同一次采集的不同格式互相核对。
 #include "v2/diagnostics/runtime_metrics_exporter.h"
 
 #include <fmt/format.h>

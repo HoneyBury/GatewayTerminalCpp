@@ -7,7 +7,7 @@ class GatewayTerminalCppConan(ConanFile):
     version = "0.1"
     package_type = "application"
 
-    # Conan >=2.0, <2.9 to avoid CMakeDeps header-only library regression in 2.30+
+    # 与 CI 一致使用 Conan 2.8 系列生成的依赖配置。
     conan_version = ">=2.0.0,<2.9.0"
 
     settings = "os", "arch", "compiler", "build_type"
@@ -16,6 +16,7 @@ class GatewayTerminalCppConan(ConanFile):
         "with_raft_protobuf": [True, False],
         "with_sqlite": [True, False],
     }
+    # 默认交付 TCP 和内部 Raft 编解码，gRPC 与 SQLite 按需加入依赖图。
     default_options = {
         "with_grpc": False,
         "with_raft_protobuf": True,
@@ -35,11 +36,13 @@ class GatewayTerminalCppConan(ConanFile):
         if bool(self.options.get_safe("with_sqlite")):
             self.requires("sqlite3/3.46.1")
         self.requires("gtest/1.15.0")
+        # Raft 与 gRPC 都用 protoc，任一路径启用时都要解析 protobuf。
         if bool(self.options.get_safe("with_raft_protobuf")) or bool(self.options.get_safe("with_grpc")):
             self.requires("protobuf/5.27.0")
         if bool(self.options.get_safe("with_grpc")):
             self.requires("grpc/1.67.1")
 
+    # 补齐未传入的功能选项，工具链采用相同的默认值。
     def configure(self):
         if self.options.get_safe("with_grpc") is None:
             self.options.with_grpc = False
@@ -56,6 +59,7 @@ class GatewayTerminalCppConan(ConanFile):
         deps.generate()
 
         tc = CMakeToolchain(self)
+        # 根目录的预设由仓库维护。将依赖选项透传给 CMake，保持代码生成与依赖图一致。
         tc.user_presets_path = False
         tc.variables["BOOST_DEPENDENCY_PROVIDER"] = "conan"
         tc.variables["BOOST_BUILD_GRPC"] = bool(self.options.get_safe("with_grpc"))

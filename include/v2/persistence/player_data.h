@@ -1,3 +1,4 @@
+// 玩家数据通过 SQLite 持久化，进程内 LRU 缓存减少相同玩家的重复查询。
 #pragma once
 
 #include <cstddef>

@@ -1,3 +1,4 @@
+// 请求的读写和连接关闭由同一连接锁协调，转发层按失败阶段决定是否重连。
 #include "v2/service/backend_connection.h"
 
 #include "app/logging.h"

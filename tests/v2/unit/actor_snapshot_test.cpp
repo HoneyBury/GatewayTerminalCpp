@@ -1,3 +1,4 @@
+// 检查默认 Actor 的快照约定，以及对局世界存在或缺失时的恢复行为。
 #include <gtest/gtest.h>
 
 #include <memory>

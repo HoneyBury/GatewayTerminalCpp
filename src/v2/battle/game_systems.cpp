@@ -1,3 +1,4 @@
+// 服务端系统依次消费输入并更新位置和战斗状态，动作约束在状态写入前检查。
 // v2.3.0: Anti-cheat hardened MovementSystem and CombatSystem.
 // MovementSystem: speed limits + teleport detection (no silent clamping).
 // CombatSystem: attack cooldown + damage bounds + attacks-per-frame limit.

@@ -1,3 +1,4 @@
+// 插件将 InstanceRuntime 的玩家与输入映射到 ECS 实体，沿用同一套对局推进规则。
 #include "v2/battle/battle_instance_plugin.h"
 
 #include "v2/battle/game_systems.h"

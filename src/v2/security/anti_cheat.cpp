@@ -1,3 +1,4 @@
+// 验证结果由服务端依据现有状态产生，供输入处理选择拒绝或记录。
 #include "v2/security/anti_cheat.h"
 
 #include <algorithm>

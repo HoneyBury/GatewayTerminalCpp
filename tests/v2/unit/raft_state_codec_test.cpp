@@ -1,3 +1,4 @@
+// 用临时磁盘状态覆盖损坏识别、原子写入和旧格式迁移保留。
 #include "v3/cluster/raft_state_codec.h"
 
 #include <gtest/gtest.h>

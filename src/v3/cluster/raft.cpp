@@ -1,3 +1,4 @@
+// 日志按任期复制，提交后才由状态机应用。换主与重启共用已提交进度。
 // v3.0.0 D4: RaftNode implementation.
 // v3.4.0: Adds in-memory log replication and commit tracking.
 
@@ -165,6 +166,7 @@ std::optional<std::uint64_t> RaftNode::failed_apply_index() const {
 }
 
 void RaftNode::on_apply(ApplyCallback cb) {
+    // 启动时先重放已记录为应用完成的前缀，为新建的状态机重建内存状态。
     std::vector<std::pair<std::uint64_t, LogEntry>> replayed;
     {
         std::lock_guard lock(mutex_);

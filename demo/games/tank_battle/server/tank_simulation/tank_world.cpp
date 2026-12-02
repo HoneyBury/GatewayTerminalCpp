@@ -1,3 +1,4 @@
+// 按帧推进坦克、地图和弹体状态，序列化输出供恢复与回放使用。
 #include "tank_world.h"
 
 #include <algorithm>

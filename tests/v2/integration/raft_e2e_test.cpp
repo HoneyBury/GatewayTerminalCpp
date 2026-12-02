@@ -1,3 +1,4 @@
+// 组合不同节点验证选主、日志复制和兼容格式的升级回滚。
 // v3.4.0: Raft consensus E2E integration tests.
 // Tests leader election, log replication, and non-leader redirect in a 3-node cluster.
 

@@ -1,3 +1,4 @@
+// 通过路由成功和不可用场景验证指标，检查运行时诊断能读到后端统计。
 #include "v2/gateway/backend_metrics.h"
 #include "v2/gateway/gateway_service_bridge.h"
 #include "v2/service/backend_server.h"

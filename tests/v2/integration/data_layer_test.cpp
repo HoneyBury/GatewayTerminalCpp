@@ -1,3 +1,4 @@
+// 组合缓存、异步写入和文件归档，验证写入、flush 与读取之间的可见性。
 #include <gtest/gtest.h>
 
 #include <memory>

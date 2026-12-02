@@ -1,3 +1,4 @@
+// 覆盖 SDK 的连接状态与业务调用边界，连接尚未建立时也检查返回值。
 // BoostGateway SDK unit tests.
 
 #include <gtest/gtest.h>

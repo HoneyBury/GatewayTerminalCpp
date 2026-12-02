@@ -1,3 +1,4 @@
+// 通过实例级同步保护插件与世界状态，宿主回调接收已经成形的快照和结算事件。
 #include "v2/realtime/instance_runtime.h"
 #include "app/audit_log.h"
 #include "v2/perf/hot_path.h"
@@ -121,8 +122,7 @@ class InstanceRuntime::Impl {
         }
         inst->state = InstanceState::kWaitingPlayers;
 
-        // Let the plugin initialise its state
-        // Error isolation: if the plugin throws, we log and abort creation
+        // 先初始化插件，再将实例放入注册表。初始化失败时外部无法查询到半成品。
         try {
             inst->plugin->on_instance_created(inst->ctx);
         } catch (const std::exception& e) {
@@ -174,6 +174,7 @@ class InstanceRuntime::Impl {
             if (it == instances_.end())
                 return;
             removed = it->second;
+            // 先标记失效。其他线程即使仍持有共享引用，也能识别已移除的实例。
             removed->registered.store(false, std::memory_order_release);
             instances_.erase(it);
         }
@@ -260,6 +261,7 @@ class InstanceRuntime::Impl {
             inst->ctx.players.erase(player_it);
             inst->player_input_state.erase(user_id);
 
+            // 移除该玩家尚未执行的输入，其余参与者的输入仍按原顺序处理。
             std::queue<InputEnvelope> retained_inputs;
             while (!inst->input_queue.empty()) {
                 auto input = std::move(inst->input_queue.front());

@@ -1,3 +1,4 @@
+# 坦克仿真与插件编入可复用库，启动程序单独装配 Gateway 和运行环境。
 # Tank battle demo server library
 add_library(tank_battle_server STATIC
     tank_simulation/tank_world.cpp

@@ -1,3 +1,4 @@
+// 通过访问顺序和有限容量验证 LRU 淘汰与查询行为。
 #include <gtest/gtest.h>
 
 #include "v2/data/lru_cache.h"

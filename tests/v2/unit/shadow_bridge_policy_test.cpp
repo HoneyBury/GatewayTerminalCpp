@@ -1,3 +1,4 @@
+// 从网关配置构造旁路策略，分别验证镜像和回写选择。
 #include "app/config.h"
 #include "app/logging.h"
 #include "net/protocol.h"

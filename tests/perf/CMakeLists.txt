@@ -1,3 +1,4 @@
+# TCP 基准可独立构建，启用 gRPC 时才加入对应协议对照。
 # Perf test — gRPC vs TCP protocol benchmark.
 #
 # Requires BOOST_BUILD_GRPC=ON for the gRPC benchmark path.

@@ -1,3 +1,4 @@
+// 客户端 gRPC 接口使用独立 schema，承载登录、房间、对局及推送订阅。
 // v3.0.0: Gateway service gRPC definition.
 // PoC for Stage E dual-stack (TCP + gRPC) support.
 syntax = "proto3";

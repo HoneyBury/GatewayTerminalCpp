@@ -1,3 +1,4 @@
+// 用实际 Redis 和已装配的子进程核对结算落盘、恢复、升级及回滚结果。
 #include "multi_process_test.h"
 
 #include "boost_gateway/sdk/client.h"

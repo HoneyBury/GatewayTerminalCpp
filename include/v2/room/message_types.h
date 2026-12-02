@@ -1,3 +1,4 @@
+// 房间消息涵盖成员、准备状态与对局衔接，供 Actor 内部处理和事件订阅使用。
 #pragma once
 
 #include <cstdint>

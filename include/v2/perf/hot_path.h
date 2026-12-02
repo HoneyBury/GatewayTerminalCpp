@@ -1,3 +1,4 @@
+// 冷热路径宏由编译器决定是否采用，可在不支持相应属性的环境中退化使用。
 #pragma once
 
 #include "v2/memory/cache_line.h"

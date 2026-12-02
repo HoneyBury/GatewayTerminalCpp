@@ -1,3 +1,4 @@
+// 进程监督通过独立检查循环更新健康状态，并按配置限制重启次数。
 #include "app/process_supervisor.h"
 
 #include "app/logging.h"

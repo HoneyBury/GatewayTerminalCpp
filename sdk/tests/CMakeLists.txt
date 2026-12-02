@@ -1,3 +1,4 @@
+# 分别构建 SDK 单元测试和业务链路测试，单元测试同时覆盖 C++ 和 C ABI。
 add_executable(sdk_tests
     unit/codec_test.cpp
     unit/client_test.cpp

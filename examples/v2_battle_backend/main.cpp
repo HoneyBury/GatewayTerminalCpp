@@ -1,3 +1,4 @@
+// 解析对局服务配置，装配归档并监听独立端口。
 #include "app/config.h"
 #include "app/graceful_shutdown.h"
 #include "app/logging.h"

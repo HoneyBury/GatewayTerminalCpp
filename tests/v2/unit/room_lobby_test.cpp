@@ -1,3 +1,4 @@
+// 固定大厅列表、详情、管理请求和对应的响应错误约定。
 #include <gtest/gtest.h>
 
 #include "v2/service/backend_envelope.h"

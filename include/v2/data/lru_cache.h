@@ -1,3 +1,4 @@
+// 通过访问顺序淘汰最近最少使用的条目，容量限制作用于整个缓存。
 #pragma once
 
 #include <cstddef>

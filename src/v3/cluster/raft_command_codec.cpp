@@ -1,3 +1,4 @@
+// 对当前可识别的日志操作校验字段，并按选定格式序列化同一条命令。
 #include "v3/cluster/raft_command_codec.h"
 
 #include "v3/cluster/raft_state_codec.h"

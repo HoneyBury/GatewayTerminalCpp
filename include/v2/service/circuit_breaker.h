@@ -1,3 +1,4 @@
+// 熔断后经过冷却才允许半开探测，探测结果决定恢复流量还是继续熔断。
 #pragma once
 
 #include <chrono>

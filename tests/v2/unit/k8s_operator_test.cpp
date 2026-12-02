@@ -1,3 +1,4 @@
+// 读取仓库中的 Helm 和 CRD 文件，验证交付模板保留约定的字段。
 #include "boost_gateway/sdk/client.h"
 
 #include <chrono>

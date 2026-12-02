@@ -1,3 +1,4 @@
+// 对象池批量扩容，通过归还和复用减少请求路径上的独立分配。
 #pragma once
 
 #include <cstddef>
