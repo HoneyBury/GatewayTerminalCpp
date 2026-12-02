@@ -20,11 +20,13 @@ mv -Tf /srv/gateway/current.next /srv/gateway/current
 
 ## 启动与验收
 
-在目标机上先启动 Redis，启用 AOF，并使用独立数据目录。为 Leaderboard 设置 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_LEADERBOARD_KEY`。如配置了 Redis 认证，使用服务管理器提供 `REDIS_PASSWORD`。按 README 的顺序从 `current/bin` 启动五个后端和 Gateway，使用 `--config` 为后端指定目标机配置。Gateway 可通过 `GATEWAY_CONFIG_PATH` 指定配置。 [本地运行方法](../README.md#本地运行)
+在目标机上先启动 Redis，启用 AOF，并使用独立数据目录。为 Leaderboard 设置 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_LEADERBOARD_KEY`。如配置了 Redis 认证，使用服务管理器提供 `REDIS_PASSWORD`。从 `current/bin` 先启动五个后端，再启动 Gateway。给每个后端传入 `--config /绝对路径/服务配置.json`。 [本地运行示例](../README.md#本地运行) · [后端配置加载](../src/app/config.cpp)
+
+Gateway 的 TCP 和管理端口分别由 `--port` 和 `--http-port` 设置。通过命令行指定各后端的主机与端口，例如 Login 使用 `--login-host` 和 `--login-port`，匹配服务使用 `--matchmaking-host` 和 `--matchmaking-port`。设置 `GATEWAY_CONFIG_PATH` 指定 Gateway 配置文件。若同时设置 `CONFIG_PATH`，Gateway 优先读取它。配置文件的 `backends` 段会更新命令行初始化的路由，部署时保持两处地址一致。 [Gateway 启动参数](../examples/v2_gateway_demo/main.cpp) · [Gateway 配置加载](../src/v2/gateway/demo_server.cpp)
 
 版本切换时可从安装包的 `share/GatewayTerminalCpp/config/environments/local/` 获取配置示例。`v3.6.8` 的对应目录为 `share/boost_gateway/config/environments/local/`。将部署配置和 Gateway 的结算目录放在版本目录之外。
 
-启用 Gateway 管理端口后，检查 `/health`，再通过 `current/bin/sdk_full_flow_client` 验证业务链路。升级前记录一个已知榜单分数，升级与回滚后通过 SDK 核对。
+启用 Gateway 管理端口后，检查 `/health` 和 `/ready` 的 JSON 响应正文，再通过 `current/bin/sdk_full_flow_client` 验证业务链路。全流程客户端会创建测试对局并写入成绩。使用独立验收环境或榜单。升级前记录一个已知榜单分数，升级与回滚后通过 SDK 核对。
 
 ## 升级、回滚与恢复
 
@@ -44,18 +46,17 @@ Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下�
 - `gateway_leaderboard_settlement_pending_batches` 是待投递对局批次，包括正在处理的队首。
 - `gateway_leaderboard_settlement_oldest_age_ms` 是队首从入队至今的毫秒数。队列为空时为零。旧记录没有入队时间时，使用文件最后修改时间估算。
 - `gateway_leaderboard_settlement_delivery_failures_total` 是本次 Gateway 启动后失败的投递尝试。同一记录重试失败会多次计数。
-
 - `gateway_leaderboard_settlement_rejected_scores_total` 统计本次 Gateway 启动后归档的永久拒绝条目。
 
 永久拒绝条目以 `.rejected` 文件留在结算目录，记录原始成绩、对局和幂等键、拒绝原因。处理时先备份原文件，再根据原因核对当前榜单和事件。关闭 Gateway 后才移动需要人工处理的文件。
 
 如果启动报告 `.pending` 损坏，按日志中的路径和解析原因检查备份。优先用同一条原始结算记录恢复。需要隔离文件时，保留损坏原件并记录缺失的对局与幂等键，重启后再核对榜单。
 
-回滚至 `v3.6.10` 时沿用结算目录和 Redis 数据。旧版能够消化已有积压，切回候选版后用 SDK 核对成绩和事件，确认重放不会重复写入。
+已用 `v3.6.11` 与 `v3.6.10` 安装包验证了单节点回滚。演练沿用结算目录和 Redis 数据，`v3.6.10` 可消化队列积压，切回 `v3.6.11` 后可核对榜单及事件，确认重放结果。
 
 ## 本机演练
 
-构建并安装前后两个版本后，用以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩、待补交文件的保留、切回后补交，以及从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
+构建安装或解压前后两个版本，并安装 `redis-server`。以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩、待补交文件的保留、切回后补交，以及从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
 
 ```bash
 cmake --preset release -DBOOST_TEST_REDIS=ON
@@ -65,21 +66,19 @@ GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/candidate/bin \
 ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
 ```
 
-
 ## 战斗重连与 Raft 排行榜
 
 正在运行的 Gateway 可在玩家重新登录后恢复进行中的房间会话。SDK 调用 `battle_state("")` 可读取该会话的恢复快照，再继续提交对局输入。
 
-集群各节点升级到支持结算日志的版本后，在每个 Leaderboard 配置中设置
-`raft.leaderboard_settlement_enabled` 为 `true`，并保留各节点的 Raft 数据目录。
+集群各节点升级到支持结算日志的版本（自 `v3.6.11` 起）后，在每个 Leaderboard 配置中设置
+`raft.leaderboard_settlement_enabled` 为 `true`，并保留各节点各自的 Raft 数据目录。
 启用后，服务从 Raft 已提交日志恢复排行榜和自动结算幂等键。榜单读取以该日志重放结果为准，
 单机 Redis 的成绩和事件属于独立的存储模式。切换前核对已有榜单是否完整记录在 Raft 日志中。
 写入新结算日志后，回滚时使用能读取该日志的版本。
 
 ## 发布包故障演练
 
-将上一版本和当前版本的安装包分别解压，保留两份安装目录。以下 C++ 用例验证三个
-Leaderboard 进程滚动升级、启用前回滚，以及启用结算日志后换主与节点重新加入。
+按「本机演练」配置 `BOOST_TEST_REDIS` 并构建测试目标。将上一版本和当前版本的安装包分别解压，保留两份安装目录。以下 C++ 用例验证三个 Leaderboard 进程滚动升级、启用结算日志前回滚，以及启用后换主与节点重新加入。
 
 ```bash
 GATEWAY_TEST_BASELINE_BINARY_DIR=/srv/gateway/releases/3.6.10/bin \
@@ -88,10 +87,10 @@ ctest --preset release -R InstalledRaftRollsVersionsAndResumesSettlements
 ```
 
 用以下命令记录单节点在三次排行榜停服和恢复期间的登录、建房、对局流程延迟、
-Gateway 队列等待、积压清空时间和进程 RSS。用例结束时核对 Redis 榜单和事件数。
+Gateway 队列等待、积压清空时间和进程 RSS。用例结束时核对 Redis 榜单和事件数。用 `--test-dir` 指定 Release 构建目录，并为 300 秒负载和收尾留出 420 秒。
 
 ```bash
 GATEWAY_TEST_BINARY_DIR=/srv/gateway/releases/3.6.11/bin \
 GATEWAY_TEST_SOAK_SECONDS=300 \
-ctest --preset release -V -R SettlementSoakRecordsLatencyAndRecovery
+ctest --test-dir build/release --timeout 420 -V -R SettlementSoakRecordsLatencyAndRecovery
 ```

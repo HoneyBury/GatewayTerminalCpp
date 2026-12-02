@@ -2,7 +2,7 @@
 
 ## CMake 接入
 
-按 [主 README](../README.md#本地运行) 安装项目。SDK 使用 C++20，在客户端项目中链接 `boost_gateway::sdk`。
+先安装项目，或解压 GitHub Release 安装包。SDK 使用 C++20，版本由 SDK 自己的构建配置维护。在客户端项目中，使用已导出的包名 `boost_gateway_sdk` 和目标 `boost_gateway::sdk`。 [项目安装](../README.md#本地运行) · [SDK 构建配置](CMakeLists.txt)
 
 ```cmake
 find_package(boost_gateway_sdk CONFIG REQUIRED)
@@ -21,6 +21,8 @@ cmake --build build
 ## API 和示例
 
 - [C++ API](include/boost_gateway/sdk/client.h) · [Echo 示例](examples/echo_client/main.cpp) · [完整业务示例](examples/full_flow_client/main.cpp)
-- [C ABI](include/boost_gateway/sdk/c_api.h) · [C# P/Invoke 绑定](csharp/SdkClient.cs)
+- Linux 安装包的 `lib/libboost_gateway_sdk.so` 提供 C ABI。C# 绑定以 .NET 8 为目标，运行时需能加载与托管绑定版本一致的原生库。 [C ABI](include/boost_gateway/sdk/c_api.h) · [C# P/Invoke 绑定](csharp/SdkClient.cs) · [.NET 项目](csharp/SdkClient.csproj)
 
-在 GatewayTerminalCpp 仓库根目录运行 `ctest --test-dir build/release/sdk/tests --output-on-failure` 执行 SDK 测试。
+## 验证
+
+在仓库根目录完成 Release 构建后，运行 `ctest --preset release -L sdk` 执行 SDK 单元和集成测试。运行 `ctest --preset release -R SdkFullFlowWithAllBackends` 验证六进程业务流。要验证安装后的 CMake 导出，可用指定安装前缀的独立消费者工程。 [消费者工程](../tests/install_consumer/CMakeLists.txt)
