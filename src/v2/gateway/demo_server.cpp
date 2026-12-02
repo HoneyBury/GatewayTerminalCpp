@@ -670,6 +670,16 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     add_gauge("gateway_runtime_queue_max_wait_us",
               "Maximum Gateway runtime queue wait in microseconds",
               diag.gateway_queue.max_queue_wait_ns / 1000);
+    const auto settlements = runtime_.leaderboard_settlement_metrics();
+    add_gauge("gateway_leaderboard_settlement_pending_batches",
+              "Battle settlement batches waiting for leaderboard delivery",
+              settlements.pending_batches);
+    add_gauge("gateway_leaderboard_settlement_oldest_age_ms",
+              "Milliseconds since the batch at the head of the settlement queue was enqueued",
+              settlements.oldest_age_ms);
+    add_counter("gateway_leaderboard_settlement_delivery_failures_total",
+                "Failed leaderboard settlement delivery attempts since Gateway start",
+                settlements.delivery_failures);
     add_gauge("gateway_battle_route_queued_tasks",
               "Battle backend route tasks waiting for a worker", diag.battle_route.queued_tasks);
     add_gauge("gateway_battle_route_queue_capacity",

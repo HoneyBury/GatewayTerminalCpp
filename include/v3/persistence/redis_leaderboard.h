@@ -42,10 +42,9 @@ class RedisLeaderboard {
     std::optional<std::int64_t> submit(const std::string& user_id, const std::string& display_name,
                                        std::int64_t score);
 
-    std::optional<RedisClient::ScoreWrite> submit_once(const std::string& user_id,
-                                                       const std::string& display_name,
-                                                       std::int64_t score,
-                                                       const std::string& settlement_id);
+    std::optional<RedisClient::ScoreWrite>
+    submit_once(const std::string& user_id, const std::string& display_name, std::int64_t score,
+                const std::string& settlement_id, bool keep_highest = false);
 
     /// Top-K entries by score (descending).
     std::vector<LeaderboardEntry> top_k(std::size_t k);

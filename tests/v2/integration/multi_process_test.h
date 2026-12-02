@@ -179,6 +179,7 @@ class MultiProcessFixture : public ::testing::Test {
     std::string startup_error_;
     bool all_started_ = false;
     std::uint16_t gateway_port_ = 0;
+    std::uint16_t gateway_http_port_ = 0;
     std::uint16_t login_port_ = 0;
     std::uint16_t room_port_ = 0;
     std::uint16_t battle_port_ = 0;

@@ -5,16 +5,22 @@
 #include "v2/service/error_codes.h"
 #include "v3/persistence/redis_client.h"
 
+#include <boost/asio.hpp>
+#include <boost/beast/core.hpp>
+#include <boost/beast/http.hpp>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <iostream>
 #include <map>
 #include <optional>
 #include <signal.h>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -23,6 +29,11 @@ namespace {
 
 constexpr auto kRedisHost = "127.0.0.1";
 constexpr auto kLeaderboardKey = "gateway_test_leaderboard";
+constexpr auto kLeaderboardEvents = "es:leaderboard:global";
+constexpr auto kPendingMetric = "gateway_leaderboard_settlement_pending_batches";
+constexpr auto kAgeMetric = "gateway_leaderboard_settlement_oldest_age_ms";
+constexpr auto kFailureMetric = "gateway_leaderboard_settlement_delivery_failures_total";
+namespace fs = std::filesystem;
 constexpr auto kPlayer = "redis_recovery_player";
 constexpr int kInitialScore = 420;
 constexpr int kRecoveredScore = 840;
@@ -95,12 +106,70 @@ class RedisRecoveryTest : public v2_test::MultiProcessFixture {
     }
 
     void check_battle_settlement_recovery(bool restart_gateway);
+    void finish_battle(const std::string& name) const;
+    std::map<std::string, std::uint64_t> settlement_metrics() const;
 
     std::filesystem::path test_dir_;
     std::filesystem::path redis_dir_;
     v2_test::ProcessGuard redis_;
     std::uint16_t redis_port_ = 0;
 };
+
+void RedisRecoveryTest::finish_battle(const std::string& name) const {
+    SdkClient first;
+    SdkClient second;
+    ASSERT_TRUE(first.connect(kRedisHost, gateway_port_));
+    ASSERT_TRUE(second.connect(kRedisHost, gateway_port_));
+    ASSERT_TRUE(first.login(name + "_first", "token:first").ok);
+    ASSERT_TRUE(second.login(name + "_second", "token:second").ok);
+    ASSERT_TRUE(first.create_room(name).ok);
+    ASSERT_TRUE(second.join_room(name).ok);
+    ASSERT_TRUE(first.set_ready(true).ok);
+    ASSERT_TRUE(second.set_ready(true).ok);
+    ASSERT_TRUE(first.start_battle(name).ok);
+    const auto finished = first.send_battle_input("finish:surrender");
+    ASSERT_TRUE(finished.ok) << finished.error_message;
+    EXPECT_NE(finished.error_message.find("battle_end_accepted:surrender"), std::string::npos);
+}
+
+std::map<std::string, std::uint64_t> RedisRecoveryTest::settlement_metrics() const {
+    namespace asio = boost::asio;
+    namespace beast = boost::beast;
+    namespace http = beast::http;
+    asio::io_context io;
+    asio::ip::tcp::socket socket(io);
+    socket.connect({asio::ip::address_v4::loopback(), gateway_http_port_});
+    http::request<http::empty_body> request{http::verb::get, "/metrics", 11};
+    request.set(http::field::host, kRedisHost);
+    http::write(socket, request);
+    beast::flat_buffer buffer;
+    http::response<http::string_body> response;
+    http::read(socket, buffer, response);
+    EXPECT_EQ(response.result(), http::status::ok);
+    std::map<std::string, std::uint64_t> metrics;
+    std::istringstream lines(response.body());
+    std::string line;
+    while (std::getline(lines, line)) {
+        std::istringstream item(line);
+        std::string name;
+        std::uint64_t value;
+        if (item >> name >> value)
+            metrics.emplace(std::move(name), value);
+    }
+    return metrics;
+}
+
+std::map<fs::path, std::string> pending_records(const fs::path& directory) {
+    std::map<fs::path, std::string> records;
+    for (const auto& entry : fs::directory_iterator(directory)) {
+        if (entry.path().extension() != ".pending")
+            continue;
+        std::ifstream file(entry.path(), std::ios::binary);
+        EXPECT_TRUE(file.is_open()) << entry.path();
+        records.emplace(entry.path(), std::string(std::istreambuf_iterator<char>(file), {}));
+    }
+    return records;
+}
 
 void expect_rank(SdkClient& client, int score) {
     const auto result = client.leaderboard_rank(kPlayer);
@@ -148,7 +217,10 @@ TEST_F(RedisRecoveryTest, LeaderboardRecoversPersistedScoresAfterRestarts) {
         return connection.send_request({
             .target_service = v2::service::ServiceId::kLeaderboard,
             .kind = v2::service::MessageKind::kRequest,
-            .payload = nlohmann::json{{"user_id", user}, {"score", score}, {"idempotency_key", key}}
+            .payload = nlohmann::json{{"user_id", user},
+                                      {"score", score},
+                                      {"source", "battle_settlement"},
+                                      {"idempotency_key", key}}
                            .dump(),
             .message_type = "leaderboard_submit",
         });
@@ -171,9 +243,9 @@ TEST_F(RedisRecoveryTest, LeaderboardRecoversPersistedScoresAfterRestarts) {
     ASSERT_TRUE(submit.ok) << submit.error_message;
     ASSERT_NO_FATAL_FAILURE(expect_redis_score(kRecoveredScore));
 
-    // Concurrent backend sessions must hold separate Redis connections.
+    // 并发后端会话需要独立的 Redis 连接。
     auto another_player = std::async(std::launch::async, settle, "other_player", 1, "battle:other");
-    const auto settled = settle(kPlayer, kRecoveredScore, "battle:player");
+    const auto settled = settle(kPlayer, kRecoveredScore + 100, "newer-battle:player");
     const auto other_result = another_player.get();
     ASSERT_TRUE(settled);
     ASSERT_TRUE(other_result);
@@ -181,13 +253,26 @@ TEST_F(RedisRecoveryTest, LeaderboardRecoversPersistedScoresAfterRestarts) {
     EXPECT_EQ(other_result->kind, v2::service::MessageKind::kResponse);
     EXPECT_FALSE(nlohmann::json::parse(settled->payload).value("idempotent", false));
 
+    // 模拟较早的一场对局迟到。它应结清幂等键，但保留新对局写入的较高分。
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    ASSERT_TRUE(redis.reconnect());
+    const auto events = redis.llen(kLeaderboardEvents);
+    const auto late = settle(kPlayer, kInitialScore, "older-battle:player");
+    ASSERT_TRUE(late);
+    ASSERT_EQ(late->kind, v2::service::MessageKind::kResponse);
+    EXPECT_FALSE(nlohmann::json::parse(late->payload).value("idempotent", false));
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), events);
+    ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore + 100));
+
+    ASSERT_TRUE(client.leaderboard_submit(kPlayer, "Redis Recovery Player", 100).ok);
     stop_service("leaderboard");
     ASSERT_TRUE(start_service("leaderboard")) << startup_error();
-    const auto duplicate = settle(kPlayer, 1111, "battle:player");
+    const auto duplicate = settle(kPlayer, kInitialScore, "older-battle:player");
     ASSERT_TRUE(duplicate);
     ASSERT_EQ(duplicate->kind, v2::service::MessageKind::kResponse);
     EXPECT_TRUE(nlohmann::json::parse(duplicate->payload).value("idempotent", false));
-    ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
+    ASSERT_NO_FATAL_FAILURE(expect_rank(client, 100));
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), events + 1);
 }
 
 void RedisRecoveryTest::check_battle_settlement_recovery(bool restart_gateway) {
@@ -258,7 +343,7 @@ void RedisRecoveryTest::check_battle_settlement_recovery(bool restart_gateway) {
             std::this_thread::sleep_for(50ms);
         ASSERT_FALSE(std::filesystem::exists(record));
 
-        // Restore the same record to model a crash after Redis committed but before cleanup.
+        // 恢复同一条记录，模拟 Redis 写入成功后、网关清理记录前崩溃。
         stop_service("gateway");
         ASSERT_TRUE(std::filesystem::copy_file(replay, record));
         ASSERT_TRUE(start_service("gateway")) << startup_error();
@@ -285,8 +370,87 @@ TEST_F(RedisRecoveryTest, BattleSettlementSurvivesGatewayCrash) {
     check_battle_settlement_recovery(true);
 }
 
+TEST_F(RedisRecoveryTest, SettlementBacklogMetricsDuringLeaderboardOutage) {
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
+    const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
+    const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
+    const ScopedEnvironmentOverride key("REDIS_LEADERBOARD_KEY", kLeaderboardKey);
+    const auto settlements = test_dir_ / "settlements";
+    const ScopedEnvironmentOverride settlement_directory("GATEWAY_SETTLEMENT_DIR",
+                                                         settlements.string());
+    // 演练集中使用回环地址，放宽登录限流以单独测量排行榜故障对延迟的影响。
+    const ScopedEnvironmentOverride login_limit("V2_RATE_LIMIT_LOGIN", "1000");
+    gateway_http_port_ = reserve_fixture_port();
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    ASSERT_TRUE(start_all(true)) << startup_error();
+    ASSERT_TRUE(wait_for_port(gateway_http_port_));
+    EXPECT_EQ(settlement_metrics().at(kPendingMetric), 0);
+
+    const auto probe = [&](const std::string& user, auto& login_max, auto& room_max) {
+        SdkClient client;
+        ASSERT_TRUE(client.connect(kRedisHost, gateway_port_));
+        auto start = Clock::now();
+        const auto login = client.login(user, "token:" + user);
+        ASSERT_TRUE(login.ok) << login.error_message;
+        login_max = std::max(login_max, Clock::now() - start);
+        start = Clock::now();
+        ASSERT_TRUE(client.create_room(user).ok);
+        room_max = std::max(room_max, Clock::now() - start);
+    };
+    Clock::duration healthy_login_max{}, healthy_room_max{}, outage_login_max{}, outage_room_max{};
+    constexpr int batches = 8;
+    for (int i = 0; i < batches; ++i) {
+        ASSERT_NO_FATAL_FAILURE(
+            probe("healthy_" + std::to_string(i), healthy_login_max, healthy_room_max));
+    }
+
+    stop_service("leaderboard");
+    for (int i = 0; i < batches; ++i) {
+        ASSERT_NO_FATAL_FAILURE(finish_battle("outage_" + std::to_string(i)));
+        ASSERT_NO_FATAL_FAILURE(
+            probe("probe_" + std::to_string(i), outage_login_max, outage_room_max));
+        std::this_thread::sleep_for(300ms);
+    }
+    const auto offline = settlement_metrics();
+    EXPECT_EQ(offline.at(kPendingMetric), batches);
+    EXPECT_GE(offline.at(kAgeMetric), 2000);
+    EXPECT_GT(offline.at(kFailureMetric), 0);
+    EXPECT_EQ(pending_records(settlements).size(), batches);
+
+    const auto restored_at = Clock::now();
+    ASSERT_TRUE(start_service("leaderboard")) << startup_error();
+    auto recovered = settlement_metrics();
+    // 后端连续失败会触发 30 秒熔断。保留生产默认值，验证半开后自动补交。
+    const auto deadline = restored_at + 40s;
+    while (recovered.at(kPendingMetric) > 0 && Clock::now() < deadline) {
+        std::this_thread::sleep_for(50ms);
+        recovered = settlement_metrics();
+    }
+    EXPECT_EQ(recovered.at(kPendingMetric), 0);
+    EXPECT_EQ(recovered.at(kAgeMetric), 0);
+    EXPECT_GE(recovered.at(kFailureMetric), offline.at(kFailureMetric));
+    const auto micros = [](auto duration) {
+        return std::chrono::duration_cast<std::chrono::microseconds>(duration).count();
+    };
+    std::cout << "settlement outage batches=" << batches << " oldest_ms=" << offline.at(kAgeMetric)
+              << " failed_attempts=" << offline.at(kFailureMetric)
+              << " recover_us=" << micros(Clock::now() - restored_at)
+              << " healthy_login_max_us=" << micros(healthy_login_max)
+              << " healthy_room_max_us=" << micros(healthy_room_max)
+              << " outage_login_max_us=" << micros(outage_login_max)
+              << " outage_room_max_us=" << micros(outage_room_max) << '\n';
+
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    ASSERT_TRUE(redis.reconnect());
+    EXPECT_EQ(redis.zcard(kLeaderboardKey), batches * 2);
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), batches * 2);
+    EXPECT_TRUE(pending_records(settlements).empty());
+}
+
 TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
-    namespace fs = std::filesystem;
+    using namespace std::chrono_literals;
     const auto* baseline_binary_dir = std::getenv("GATEWAY_TEST_BASELINE_BINARY_DIR");
     const auto* candidate_binary_dir = std::getenv("GATEWAY_TEST_CANDIDATE_BINARY_DIR");
     if (!baseline_binary_dir && !candidate_binary_dir)
@@ -300,6 +464,9 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     const auto current = test_dir_ / "current";
     const auto next = test_dir_ / "current.next";
     const auto gateway_config = test_dir_ / "gateway.json";
+    const auto settlements = test_dir_ / "settlements";
+    const ScopedEnvironmentOverride settlement_directory("GATEWAY_SETTLEMENT_DIR",
+                                                         settlements.string());
     const auto activate = [&](const fs::path& binaries) {
         stop_all();
         const auto share = binaries.parent_path() / "share";
@@ -354,11 +521,17 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kInitialScore));
     ASSERT_TRUE(client.leaderboard_submit(kPlayer, "Installed Player", kRecoveredScore).ok);
     ASSERT_NO_FATAL_FAILURE(expect_redis_score(kRecoveredScore));
+    stop_service("leaderboard");
+    ASSERT_NO_FATAL_FAILURE(finish_battle("rollback_pending"));
+    const auto pending = pending_records(settlements);
+    ASSERT_EQ(pending.size(), 1);
 
     client.disconnect();
     ASSERT_NO_FATAL_FAILURE(activate(baseline));
     ASSERT_NO_FATAL_FAILURE(connect());
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
+    // 旧版运行期间应完整保留候选版留下的待补交文件。
+    EXPECT_EQ(pending_records(settlements), pending);
 
     client.disconnect();
     stop_all();
@@ -374,6 +547,15 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     ASSERT_NO_FATAL_FAILURE(activate(candidate));
     ASSERT_NO_FATAL_FAILURE(connect());
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    ASSERT_TRUE(redis.reconnect());
+    const auto deadline = std::chrono::steady_clock::now() + 10s;
+    while (!pending_records(settlements).empty() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(50ms);
+    ASSERT_TRUE(pending_records(settlements).empty());
+    EXPECT_TRUE(redis.zscore(kLeaderboardKey, "rollback_pending_first"));
+    EXPECT_TRUE(redis.zscore(kLeaderboardKey, "rollback_pending_second"));
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), 4);
 }
 
 } // namespace

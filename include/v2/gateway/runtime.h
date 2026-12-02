@@ -119,6 +119,12 @@ class Runtime final : public GatewayCommandSink,
     void shutdown_battle_route_workers();
     [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
     next_leaderboard_retry() const;
+    struct SettlementMetrics {
+        std::uint64_t pending_batches = 0;
+        std::uint64_t oldest_age_ms = 0;
+        std::uint64_t delivery_failures = 0;
+    };
+    [[nodiscard]] SettlementMetrics leaderboard_settlement_metrics() const;
     void retry_leaderboard_settlement();
     void open_leaderboard_settlements(const std::filesystem::path& directory);
 
@@ -229,6 +235,10 @@ class Runtime final : public GatewayCommandSink,
     std::unordered_set<std::string> leaderboard_settlement_keys_;
     std::unique_ptr<LeaderboardSettlementStore> leaderboard_settlement_store_;
     std::deque<LeaderboardSettlementBatch> pending_leaderboard_settlements_;
+    void update_leaderboard_settlement_backlog();
+    mutable std::mutex settlement_metrics_mutex_;
+    SettlementMetrics settlement_metrics_;
+    std::uint64_t oldest_settlement_enqueued_at_ms_ = 0;
     std::size_t next_settlement_score_ = 0;
     std::chrono::steady_clock::time_point leaderboard_retry_at_;
     std::uint64_t next_battle_id_ = 1;

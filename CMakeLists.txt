@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(GatewayTerminalCpp
-    VERSION 3.6.9
+    VERSION 3.6.10
     DESCRIPTION "GatewayTerminalCpp realtime service framework"
     LANGUAGES CXX
 )
