@@ -132,3 +132,31 @@ GATEWAY_TEST_BINARY_DIR=/srv/gateway/releases/3.6.11/bin \
 GATEWAY_TEST_SOAK_SECONDS=300 \
 ctest --test-dir build/release --timeout 420 -V -R SettlementSoakRecordsLatencyAndRecovery
 ```
+
+## 单节点容量基线
+
+使用单独的 Room 配置，将 `battle.max_frames` 设为 6000，覆盖本轮对局和收尾所需时间。本地默认值为 3 帧，适用于功能验证。按「启动与验收」运行五个后端和 Gateway，连接独立 Redis 并启用 Gateway 管理端口。运行下一组前重启服务，使用新的榜单键和结算目录。
+
+```bash
+current/bin/v2_gateway_pressure --host 127.0.0.1 --port 9201 --scenario battle \
+  --clients 16 --room-group-size 2 --load-model closed-loop --interval 100 \
+  --duration 60 --ramp-clients-per-second 100 --ramp-timeout 10 --io-threads 2 \
+  --user-prefix capacity --room capacity --output normal.json
+```
+
+突发场景启动 Gateway 时设置 `GATEWAY_TCP_QUEUE_MAX_PACKETS=8`，压测参数改为 `--clients 64 --load-model open-loop --interval 10 --duration 12 --ramp-clients-per-second 300 --output burst.json`。各场景均使用一个 Gateway I/O 核和 `V2_RATE_LIMIT_LOGIN=10000`。
+
+退出码 0 对应 `completed` 或 `completed_with_overload`。后者表示已达到压测目标且收到过已知的过载拒绝。退出码 1 对应 `failed` 或 `incomplete`。退出码 2 表示结果文件打开失败。退出码 3 表示超时，具体阶段见 `timeout_reason`。
+
+- `expected_overload_responses` 包括 TCP 业务队列拒绝、限流、Battle 路由饱和和结算积压满时的明确拒绝，统计范围覆盖准备、负载和收尾。准备和结算请求使用新请求 ID 有界重试。
+- `business_response_errors` 统计与在途负载请求匹配的错误响应。它包含负载阶段的过载响应。终止会话的其他异常响应计入 `unexpected_error_responses`，终止会话的过载拒绝计入 `rejected_clients`。
+- 对照 `/metrics` 的 `gateway_runtime_queue_rejected_packets_total`、`gateway_runtime_queue_peak_depth` 和 `gateway_runtime_queue_max_wait_us`。队列深度包括会话关闭及后台完成通知，8 包限制作用于 TCP 业务包。压测 P99 来自延迟直方图，包含与负载请求匹配的错误响应。
+
+2026-12-02 在同一台 Linux x86-64 主机上运行 Release 服务、Redis 和压测程序，CPU 为 Intel Core i7-14650HX。Gateway RSS 每 250 ms 采样一次。
+
+| 负载 | 结果 | 业务成功响应/秒 | 响应 P99 | Gateway RSS 峰值 | 压测过载响应 | TCP 队列拒绝 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 16 客户端，闭环 60 秒 | `completed` | 156.6 | 5 ms | 8,988 KiB | 0 | 0 |
+| 64 客户端，开环 12 秒，TCP 队列限额 8 | `completed_with_overload` | 357.3 | 20 ms | 9,188 KiB | 70,301 | 200 |
+
+同机的 300 秒排行榜恢复演练使用 `753632f` 的 Release 安装产物，完成 673 场对局并核对 Redis 榜单和事件数。积压峰值为 5 批，三次恢复分别在 712、711 和 662 ms 清空。登录、建房和完整对局流程的 P99 分别为 10.151、5.101 和 172.266 ms。Gateway RSS 起始、峰值和结束分别为 7,992、9,484 和 9,484 KiB。下一轮用小时级负载跟踪 RSS 和积压变化，并在目标主机复测。

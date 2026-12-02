@@ -103,11 +103,49 @@ TEST(GatewayPressureEvidenceTest, StallWatchdogDefersToRampAndDurationLifecycles
               Action::kStopMonitoring);
 }
 
-TEST(GatewayPressureEvidenceTest, BattleErrorsAfterGlobalCompletionAreTeardown) {
-    EXPECT_TRUE(v2::gateway_pressure::is_expected_shutdown_error(true, true));
-    EXPECT_FALSE(v2::gateway_pressure::is_expected_shutdown_error(true, false));
-    EXPECT_FALSE(v2::gateway_pressure::is_expected_shutdown_error(false, true));
-    EXPECT_LT(v2::gateway_pressure::kBattleCleanupTimeout, v2::gateway_pressure::kBattleStopGrace);
+TEST(GatewayPressureEvidenceTest, OnlyMissingBattleErrorsDuringShutdownAreTeardown) {
+    using v2::gateway_pressure::is_expected_shutdown_error;
+
+    EXPECT_TRUE(is_expected_shutdown_error(true, true, "battle_not_found"));
+    EXPECT_TRUE(is_expected_shutdown_error(true, true, "battle_not_started"));
+    EXPECT_FALSE(is_expected_shutdown_error(true, false, "battle_not_found"));
+    EXPECT_FALSE(is_expected_shutdown_error(false, true, "battle_not_found"));
+    EXPECT_FALSE(is_expected_shutdown_error(true, true, "battle_finish_failed"));
+}
+
+TEST(GatewayPressureEvidenceTest, OverloadRequiresExpectedErrorCodeAndReason) {
+    using net::protocol::ErrorCode;
+    const auto check = [](ErrorCode code, std::string_view body) {
+        return v2::gateway_pressure::is_expected_overload_response(static_cast<std::int32_t>(code),
+                                                                   body);
+    };
+    EXPECT_TRUE(check(ErrorCode::kRateLimited, "gateway_queue_overloaded"));
+    EXPECT_TRUE(check(ErrorCode::kRateLimited, "rate_limited,retry_after_ms=50"));
+    EXPECT_TRUE(check(ErrorCode::kBattleRouteOverloaded, "battle_route_overloaded"));
+    EXPECT_TRUE(check(ErrorCode::kBattleBackendUnavailable, "leaderboard_settlement_backlog_full"));
+    EXPECT_FALSE(check(ErrorCode::kBattleBackendUnavailable, "battle_route_overloaded"));
+    EXPECT_FALSE(check(ErrorCode::kBattleBackendUnavailable, "battle_backend_not_connected"));
+}
+
+TEST(GatewayPressureEvidenceTest, RunOutcomeDistinguishesOverloadFailureAndTimeout) {
+    using v2::gateway_pressure::pressure_run_outcome;
+
+    EXPECT_EQ(pressure_run_outcome("clients_completed", true, false, false).name, "completed");
+    const auto overload = pressure_run_outcome("steady_duration_elapsed", true, false, true);
+    EXPECT_EQ(overload.name, "completed_with_overload");
+    EXPECT_EQ(overload.exit_code, 0);
+    const auto failure = pressure_run_outcome("steady_duration_elapsed", true, true, true);
+    EXPECT_EQ(failure.name, "failed");
+    EXPECT_EQ(failure.exit_code, 1);
+    const auto incomplete = pressure_run_outcome("steady_duration_elapsed", false, false, true);
+    EXPECT_EQ(incomplete.name, "incomplete");
+    EXPECT_EQ(incomplete.exit_code, 1);
+    for (const auto reason :
+         {"stall_watchdog", "ramp_timeout", "hard_timeout", "shutdown_timeout"}) {
+        const auto timeout = pressure_run_outcome(reason, false, true, true);
+        EXPECT_EQ(timeout.name, "timeout");
+        EXPECT_EQ(timeout.exit_code, 3);
+    }
 }
 
 TEST(GatewayPressureEvidenceTest, MultiRoomCompletionWaitsForEveryClient) {
@@ -133,15 +171,6 @@ TEST(GatewayPressureEvidenceTest, OpenLoopModelUsesAbsoluteFixedIntervalDeadline
     const auto second =
         v2::gateway_pressure::next_open_loop_deadline<Clock>(first, std::chrono::milliseconds(20));
     EXPECT_EQ(second - start, std::chrono::milliseconds(40));
-
-    EXPECT_TRUE(v2::gateway_pressure::is_open_loop_overload_response(
-        LoadModel::kOpenLoop, true, true, "battle_route_overloaded"));
-    EXPECT_FALSE(v2::gateway_pressure::is_open_loop_overload_response(
-        LoadModel::kClosedLoop, true, true, "battle_route_overloaded"));
-    EXPECT_FALSE(v2::gateway_pressure::is_open_loop_overload_response(
-        LoadModel::kOpenLoop, true, false, "battle_route_overloaded"));
-    EXPECT_FALSE(v2::gateway_pressure::is_open_loop_overload_response(LoadModel::kOpenLoop, true,
-                                                                      true, "backend_error"));
 }
 
 } // namespace
