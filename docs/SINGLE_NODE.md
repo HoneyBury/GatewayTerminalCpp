@@ -125,13 +125,17 @@ ctest --preset release -R InstalledGatewayDrainsSettlementsAfterRaftLeadershipCh
 ```
 
 用以下命令记录单节点在三次排行榜停服和恢复期间的登录、建房、对局流程延迟、
-Gateway 队列等待、积压清空时间和进程 RSS。用例结束时核对 Redis 榜单和事件数。用 `--test-dir` 指定 Release 构建目录，并为 300 秒负载和收尾留出 420 秒。
+Gateway 队列等待、积压清空时间和进程 RSS。用例每分钟及每次停服、恢复时输出一行 `settlement soak sample`，记录 RSS、待补交批次、字节数和队首年龄。每轮停服期间完成五场对局，检查五份结算记录落盘。恢复后核对批次和字节数均归零，用例结束时核对 Redis 榜单人数及成绩事件数。
+
+在待验收主机上构建启用 `BOOST_TEST_REDIS` 的 Release 测试目标，指定候选安装包的 `bin` 目录。测试会启动独立的六个服务和启用 AOF 的 Redis，使用临时数据目录与端口。保留带 `-V` 的输出，连同包内 `RELEASE-METADATA.txt` 和主机配置记录归档。
 
 ```bash
 GATEWAY_TEST_BINARY_DIR=/srv/gateway/releases/3.6.11/bin \
-GATEWAY_TEST_SOAK_SECONDS=300 \
-ctest --test-dir build/release --timeout 420 -V -R SettlementSoakRecordsLatencyAndRecovery
+GATEWAY_TEST_SOAK_SECONDS=3600 \
+ctest --test-dir build/release --timeout 3780 -V -R SettlementSoakRecordsLatencyAndRecovery
 ```
+
+可将负载时间和 CTest 超时改为 300 和 420 秒进行短测。比较机器间的结果时使用相同候选包和负载时长，核对每轮清空耗时，并对照整个时段的 RSS 样本。
 
 ## 单节点容量基线
 

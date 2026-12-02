@@ -1293,7 +1293,10 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
     RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
     const auto start = Clock::now();
     std::vector<std::int64_t> login_us, room_us, battle_us, drain_ms;
+    constexpr auto pending_bytes_metric = "gateway_leaderboard_settlement_pending_bytes";
     std::uint64_t peak_batches = 0;
+    std::uint64_t peak_bytes = 0;
+    auto next_sample = start + 60s;
     const auto& gateway = find_service("gateway")->process;
     const auto initial_rss = gateway.resident_kib();
     ASSERT_TRUE(initial_rss);
@@ -1302,6 +1305,25 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
         return std::chrono::duration_cast<std::chrono::microseconds>(delta).count();
     };
     int battles = 0;
+    int sample_minutes = 0;
+    const auto sample = [&](std::string_view phase, const auto& metrics) {
+        const auto rss = gateway.resident_kib();
+        ASSERT_TRUE(rss) << phase;
+        peak_rss = std::max(peak_rss, *rss);
+        const auto batches = metrics.at(kPendingMetric);
+        const auto bytes = metrics.at(pending_bytes_metric);
+        peak_batches = std::max(peak_batches, batches);
+        peak_bytes = std::max(peak_bytes, bytes);
+        if (phase == "minute") {
+            ++sample_minutes;
+        }
+        std::cout << "settlement soak sample phase=" << phase
+                  << " elapsed_s=" << micros(Clock::now() - start) / 1000000
+                  << " battles=" << battles << " gateway_rss_kib=" << *rss
+                  << " pending_batches=" << batches << " pending_bytes=" << bytes
+                  << " oldest_age_ms=" << metrics.at(kAgeMetric) << std::endl;
+    };
+    ASSERT_NO_FATAL_FAILURE(sample("start", settlement_metrics()));
     const auto probe = [&](const std::string& user) {
         SdkClient client;
         ASSERT_TRUE(client.connect(kRedisHost, gateway_port_));
@@ -1318,24 +1340,41 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
         const auto measured_at = Clock::now();
         ASSERT_NO_FATAL_FAILURE(finish_battle(name));
         battle_us.push_back(micros(Clock::now() - measured_at));
-        peak_batches = std::max(peak_batches, settlement_metrics().at(kPendingMetric));
-        if (const auto rss = gateway.resident_kib())
-            peak_rss = std::max(peak_rss, *rss);
         ASSERT_NO_FATAL_FAILURE(probe("probe_" + name));
+        const auto metrics = settlement_metrics();
+        peak_batches = std::max(peak_batches, metrics.at(kPendingMetric));
+        peak_bytes = std::max(peak_bytes, metrics.at(pending_bytes_metric));
+        if (const auto rss = gateway.resident_kib()) {
+            peak_rss = std::max(peak_rss, *rss);
+        }
+        // 定期打印当前值。峰值继续从每场对局后采集，避免漏掉两次输出之间的积压。
+        if (Clock::now() >= next_sample) {
+            ASSERT_NO_FATAL_FAILURE(sample("minute", metrics));
+            next_sample += 60s;
+        }
     };
     // 每轮先积压五场对局，再记录恢复时间，剩余时段继续运行健康负载。
     for (int cycle = 0; cycle < 3; ++cycle) {
         stop_service("leaderboard");
         for (int i = 0; i < 5; ++i)
             ASSERT_NO_FATAL_FAILURE(play());
-        ASSERT_FALSE(pending_records(directory).empty());
+        ASSERT_EQ(pending_records(directory).size(), 5U);
+        const auto offline = settlement_metrics();
+        ASSERT_EQ(offline.at(kPendingMetric), 5U);
+        ASSERT_GT(offline.at(pending_bytes_metric), 0U);
+        ASSERT_NO_FATAL_FAILURE(sample("offline", offline));
         const auto restored = Clock::now();
         ASSERT_TRUE(start_service("leaderboard")) << startup_error();
         const auto deadline = restored + 40s;
-        while (settlement_metrics().at(kPendingMetric) && Clock::now() < deadline)
+        auto recovered = settlement_metrics();
+        while (recovered.at(kPendingMetric) && Clock::now() < deadline) {
             std::this_thread::sleep_for(50ms);
-        ASSERT_EQ(settlement_metrics().at(kPendingMetric), 0U);
+            recovered = settlement_metrics();
+        }
+        ASSERT_EQ(recovered.at(kPendingMetric), 0U);
+        ASSERT_EQ(recovered.at(pending_bytes_metric), 0U);
         drain_ms.push_back(micros(Clock::now() - restored) / 1000);
+        ASSERT_NO_FATAL_FAILURE(sample("recovered", recovered));
         const auto next_cycle = start + (run_for * (cycle + 1)) / 3;
         while (Clock::now() < next_cycle) {
             ASSERT_NO_FATAL_FAILURE(play());
@@ -1346,18 +1385,27 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
     while (settlement_metrics().at(kPendingMetric) && Clock::now() < deadline)
         std::this_thread::sleep_for(50ms);
     EXPECT_TRUE(pending_records(directory).empty());
-    EXPECT_EQ(redis.zcard(kLeaderboardKey), battles * 2);
-    EXPECT_EQ(redis.llen(kLeaderboardEvents), battles * 2);
+    const auto leaderboard_members = redis.zcard(kLeaderboardKey);
+    const auto leaderboard_events = redis.llen(kLeaderboardEvents);
+    EXPECT_EQ(leaderboard_members, battles * 2);
+    EXPECT_EQ(leaderboard_events, battles * 2);
     const auto p99 = [](std::vector<std::int64_t>& values) {
         std::sort(values.begin(), values.end());
         return values[(values.size() * 99 + 99) / 100 - 1];
     };
     const auto metrics = settlement_metrics();
+    EXPECT_EQ(metrics.at(kPendingMetric), 0U);
+    EXPECT_EQ(metrics.at(pending_bytes_metric), 0U);
+    ASSERT_NO_FATAL_FAILURE(sample("end", metrics));
+    const auto final_rss = gateway.resident_kib();
+    ASSERT_TRUE(final_rss);
     std::cout << "settlement soak seconds=" << micros(Clock::now() - start) / 1000000
-              << " battles=" << battles << " peak_batches=" << peak_batches
-              << " gateway_rss_kib=" << *initial_rss << '/' << peak_rss << '/'
-              << gateway.resident_kib().value_or(0) << " login_p99_us=" << p99(login_us)
-              << " room_p99_us=" << p99(room_us) << " battle_flow_p99_us=" << p99(battle_us)
+              << " battles=" << battles << " leaderboard_members=" << leaderboard_members
+              << " leaderboard_events=" << leaderboard_events << " samples=" << sample_minutes
+              << " peak_batches=" << peak_batches << " peak_bytes=" << peak_bytes
+              << " gateway_rss_kib=" << *initial_rss << '/' << std::max(peak_rss, *final_rss) << '/'
+              << *final_rss << " login_p99_us=" << p99(login_us) << " room_p99_us=" << p99(room_us)
+              << " battle_flow_p99_us=" << p99(battle_us)
               << " gateway_queue_wait_max_us=" << metrics.at("gateway_runtime_queue_max_wait_us")
               << " drain_ms=" << drain_ms[0] << '/' << drain_ms[1] << '/' << drain_ms[2] << '\n';
 }
