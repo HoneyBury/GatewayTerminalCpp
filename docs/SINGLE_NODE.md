@@ -36,6 +36,7 @@ Gateway 的 TCP 和管理端口分别由 `--port` 和 `--http-port` 设置。通
 2. 将 `current` 切到候选版本，按启动顺序重启并执行验收。保留原 Redis 数据目录。
 3. 若验收失败，停止服务，将 `current` 指回上一版本，再启动并检查候选版本期间成功保存的成绩。
 4. 独立演练数据恢复。停止 Redis 后复制完整数据目录作为一致性备份。恢复时使用独立目录和端口启动同版本 Redis，先通过 SDK 验证榜单，再决定目标环境切换。Redis 7 启用 AOF 时，备份应包含整个 AOF 子目录和 manifest。
+5. 停止 Gateway 后复制完整结算目录。使用原样保留的文件和幂等键恢复到独立目录，再启动 Gateway 补交。若 Redis 的恢复点已包含这些成绩，确认重放后的成绩事件数保持一致。
 
 ## 结算目录
 
@@ -71,15 +72,15 @@ Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下�
 
 ## 本机演练
 
-构建安装或解压前后两个版本，并安装 `redis-server`。以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩、待补交文件的保留、切回后补交，以及从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
-演练使用临时 RSA 密钥，测试客户端用 RS256 签名，Login 只加载公钥。每次切换均验证开发口令拒绝和签名令牌登录。
+构建安装或解压前后两个版本，并安装 `redis-server`。以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩、待补交文件的保留、切回后补交，以及从 Redis 和 Gateway 结算目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
+演练使用临时 RSA 密钥，测试客户端用 RS256 签名，Login 只加载公钥。每次切换均验证开发口令拒绝和签名令牌登录。用 `-V` 查看每个阶段的毫秒耗时。 [预生产验收记录](PREPRODUCTION.md)
 
 ```bash
 cmake --preset release -DBOOST_TEST_REDIS=ON
 cmake --build --preset release --target project_v2_multi_process_tests
 GATEWAY_TEST_BASELINE_BINARY_DIR=/srv/gateway/releases/previous/bin \
 GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/candidate/bin \
-ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
+ctest --preset release -V -R SingleNodeInstallUpgradeRollbackAndRestore
 ```
 
 ## 战斗重连与 Raft 排行榜
