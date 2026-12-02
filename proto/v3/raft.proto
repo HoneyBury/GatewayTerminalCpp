@@ -97,6 +97,7 @@ message LeaderboardSubmitCommand {
   int64 score = 3;
 }
 
+// 自动结算把幂等键写入日志，便于换主和重放时恢复去重状态。
 message LeaderboardSettleCommand {
   string user_id = 1;
   string display_name = 2;

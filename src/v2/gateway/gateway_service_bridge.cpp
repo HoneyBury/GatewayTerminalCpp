@@ -624,6 +624,7 @@ GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& me
     const auto send_start = std::chrono::steady_clock::now();
     auto response = conn->send_request(request, stop);
     bool retry_attempted = false;
+    // 检测到关停取消时跳过重连。待补交请求将由原来的磁盘记录恢复。
     if (!response && !stop.stop_requested()) {
         retry_attempted = true;
         record_transport_failure(target, conn->last_failure_stage());

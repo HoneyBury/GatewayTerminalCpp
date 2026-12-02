@@ -99,6 +99,7 @@ jobs:
           sha256sum --check SHA256SUMS
           tar -xzf "$baseline.tar.gz"
           printf 'GATEWAY_TEST_BASELINE_BINARY_DIR=%s\n' "$PWD/$baseline/bin" >> "$GITHUB_ENV"
+      # 独立验收作业使用解包后的服务程序和 SDK，覆盖实际交付产物。
       - name: Verify downloaded package
         working-directory: ${{ runner.temp }}/candidate
         run: |
@@ -152,6 +153,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      # 标签发布复用同一提交已通过验收的压缩包，确保公开资产与受测产物一致。
       - name: Fetch the verified package for this tag
         working-directory: ${{ runner.temp }}
         run: |

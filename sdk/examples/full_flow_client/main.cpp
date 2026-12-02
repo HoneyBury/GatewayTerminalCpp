@@ -209,7 +209,7 @@ int main(int argc, char* argv[]) {
     std::this_thread::sleep_for(200ms);
 
     // 10. BATTLE INPUT
-    // 对局中重连后用当前会话查询快照，并继续提交同一场对局的输入。
+    // 首帧前断开，重登后用空对局 ID 让网关从恢复的房间定位对局，再验证输入。
     bob.disconnect();
     CHECK(bob.connect(host, port, kRequestTimeout), "Battle reconnect failed");
     const auto battle_login = bob.login(bob_id, "token:" + bob_id, kRequestTimeout);

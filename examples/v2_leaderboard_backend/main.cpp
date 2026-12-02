@@ -31,6 +31,7 @@ std::optional<v3::cluster::RaftConfig> to_raft_config(const app::config::RaftSer
     config.election_timeout_max = source.election_timeout_max;
     config.heartbeat_interval = source.heartbeat_interval;
     config.protobuf_writer_enabled = source.protobuf_writer_enabled;
+    // 集群各节点都能读取结算命令后再启用。此开关独立于 Raft 的 protobuf 写入配置。
     config.leaderboard_settlement_enabled = source.leaderboard_settlement_enabled;
 
     for (const auto& peer : source.peers) {

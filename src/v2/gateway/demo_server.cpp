@@ -293,6 +293,7 @@ void DemoServer::stop() {
             snapshot.active_sessions = 0;
         }
     }
+    // 先停止产生新的补交任务，再取消进行中的请求并等待工作线程退出。
     runtime_.shutdown_battle_route_workers();
     stop_gateway_worker();
     runtime_.stop_leaderboard_settlement_worker();
@@ -1017,6 +1018,7 @@ void DemoServer::start_gateway_worker() {
                 const auto ready = [this]() {
                     return gateway_worker_stopping_ || !gateway_queue_.empty();
                 };
+                // 即使没有客户端流量，也按时推进补交和领取后台结果。
                 if (const auto retry_at = runtime_.next_leaderboard_retry()) {
                     gateway_queue_cv_.wait_until(lock, *retry_at, ready);
                 } else {

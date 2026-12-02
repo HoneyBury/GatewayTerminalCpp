@@ -204,6 +204,7 @@ RaftCommand parse_legacy(const std::string& data) {
         result.mode = parse_mode_string(require_string(document, "mode"));
         result.user_ids = require_users(document, "user_ids");
     } else if (op == "leaderboard_submit" || op == "leaderboard_settle") {
+        // 两种操作分别校验字段，保留旧提交日志的格式及更新语义。
         if (op == "leaderboard_settle") {
             require_exact_keys(document,
                                std::array<std::string_view, 6>{"v", "op", "user_id", "display_name",
