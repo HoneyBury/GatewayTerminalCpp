@@ -68,3 +68,17 @@ cmake --preset release -DBOOST_TEST_REDIS=ON
 cmake --build --preset release --target project_v2_multi_process_tests
 ctest --preset release -R '^RedisRecoveryTest[.]'
 ```
+
+## Battle 资源检查
+
+准备 Release Conan 依赖后，在 Linux 上运行以下命令。CTest 用同一组测试验证 ASan、UBSan 和 LSan，包括 2,048 局循环、帧上限结束和回放持久化。GitHub Actions 的 Battle sanitizers 工作流也可手动运行。
+
+```bash
+cmake --preset sanitizers
+cmake --build --preset sanitizers --parallel 2
+ctest --preset sanitizers
+```
+
+## 单节点安装验收
+
+按单节点交付说明安装基线和候选版本，使用 CTest 演练版本切换与 Redis 数据恢复。 [单节点交付说明](docs/SINGLE_NODE.md)

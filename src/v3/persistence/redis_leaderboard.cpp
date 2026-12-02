@@ -4,6 +4,8 @@
 
 #include "v3/persistence/redis_leaderboard.h"
 
+#include <algorithm>
+#include <mutex>
 #include <utility>
 
 namespace v3::persistence {
@@ -18,103 +20,76 @@ class RedisLeaderboard::Impl {
         }
     }
 
-    std::optional<std::int64_t> submit(const std::string& user_id, const std::string& display_name,
-                                       std::int64_t score) {
-        auto* client = prep_client();
-        if (!client)
-            return std::nullopt;
-
-        if (!client->zadd(zset_key_, static_cast<double>(score), user_id)) {
-            return std::nullopt;
-        }
-        if (!display_name.empty()) {
-            if (!client->hset(names_key_, user_id, display_name)) {
-                return std::nullopt;
-            }
-        }
-
-        auto rank = client->zrevrank(zset_key_, user_id);
-        if (!rank.has_value())
-            return std::nullopt;
-        return *rank + 1; // convert 0-based to 1-based
+    std::optional<RedisClient::ScoreWrite> submit_once(const std::string& user_id,
+                                                       const std::string& display_name,
+                                                       std::int64_t score,
+                                                       const std::string& settlement_id) {
+        return with_client([&](RedisClient& client) {
+            return client.write_score(zset_key_, user_id, display_name, score, settlement_id);
+        });
     }
 
     std::vector<LeaderboardEntry> top_k(std::size_t k) {
-        std::vector<LeaderboardEntry> result;
-        auto* client = prep_client();
-        if (!client || k == 0)
+        return with_client([&](RedisClient& client) {
+            std::vector<LeaderboardEntry> result;
+            if (k == 0)
+                return result;
+            auto pairs =
+                client.zrevrange_with_scores(zset_key_, 0, static_cast<std::int64_t>(k) - 1);
+            result.reserve(pairs.size());
+            std::int64_t rank = 1;
+            for (auto& [user_id, score] : pairs) {
+                auto name = client.hget(names_key_, user_id);
+                result.push_back({.user_id = std::move(user_id),
+                                  .display_name = name.value_or(""),
+                                  .score = static_cast<std::int64_t>(score),
+                                  .rank = rank++});
+            }
             return result;
-
-        auto pairs = client->zrevrange_with_scores(zset_key_, 0, static_cast<std::int64_t>(k) - 1);
-
-        result.reserve(pairs.size());
-        std::int64_t rank = 1;
-        for (auto& [user_id, score] : pairs) {
-            LeaderboardEntry entry;
-            entry.user_id = std::move(user_id);
-            entry.score = static_cast<std::int64_t>(score);
-            entry.rank = rank++;
-            // Resolve display name
-            auto name = client->hget(names_key_, entry.user_id);
-            if (name.has_value())
-                entry.display_name = *name;
-            result.push_back(std::move(entry));
-        }
-        return result;
+        });
     }
 
     std::optional<LeaderboardEntry> rank_of(const std::string& user_id) {
-        auto* client = prep_client();
-        if (!client)
-            return std::nullopt;
-
-        auto rank = client->zrevrank(zset_key_, user_id);
-        if (!rank.has_value())
-            return std::nullopt;
-
-        auto score = client->zscore(zset_key_, user_id);
-        if (!score.has_value())
-            return std::nullopt;
-
-        LeaderboardEntry entry;
-        entry.user_id = user_id;
-        entry.rank = *rank + 1;
-        entry.score = static_cast<std::int64_t>(*score);
-
-        auto name = client->hget(names_key_, user_id);
-        if (name.has_value())
-            entry.display_name = *name;
-
-        return entry;
+        return with_client([&](RedisClient& client) -> std::optional<LeaderboardEntry> {
+            auto rank = client.zrevrank(zset_key_, user_id);
+            if (!rank)
+                return std::nullopt;
+            auto score = client.zscore(zset_key_, user_id);
+            if (!score)
+                return std::nullopt;
+            return LeaderboardEntry{.user_id = user_id,
+                                    .display_name = client.hget(names_key_, user_id).value_or(""),
+                                    .score = static_cast<std::int64_t>(*score),
+                                    .rank = *rank + 1};
+        });
     }
 
     std::size_t size() {
-        auto* client = prep_client();
-        if (!client)
-            return 0;
-        auto n = client->zcard(zset_key_);
-        return n >= 0 ? static_cast<std::size_t>(n) : 0;
+        return with_client([&](RedisClient& client) {
+            return static_cast<std::size_t>(std::max<std::int64_t>(0, client.zcard(zset_key_)));
+        });
     }
 
     bool available() {
-        auto* client = prep_client();
-        return client != nullptr;
+        return with_client([](RedisClient&) { return true; });
     }
 
   private:
-    RedisClient* prep_client() {
+    template <class Operation>
+    auto with_client(Operation operation) -> decltype(operation(std::declval<RedisClient&>())) {
         if (pool_) {
-            conn_holder_ = pool_->acquire();
-            return conn_holder_ ? conn_holder_.get() : nullptr;
+            auto lease = pool_->try_acquire();
+            return lease ? operation(*lease) : decltype(operation(*lease)){};
         }
-        if (direct_client_->is_connected())
-            return direct_client_.get();
-        return direct_client_->reconnect() ? direct_client_.get() : nullptr;
+        std::lock_guard lock(direct_mutex_);
+        if (direct_client_->is_connected() || direct_client_->reconnect())
+            return operation(*direct_client_);
+        return {};
     }
 
     std::shared_ptr<RedisConnectionPool> pool_;
     std::unique_ptr<RedisClient> direct_client_;
-    PooledConnection conn_holder_;
+    std::mutex direct_mutex_;
     std::string zset_key_;
     std::string names_key_;
 };
@@ -132,7 +107,14 @@ RedisLeaderboard& RedisLeaderboard::operator=(RedisLeaderboard&&) noexcept = def
 std::optional<std::int64_t> RedisLeaderboard::submit(const std::string& user_id,
                                                      const std::string& display_name,
                                                      std::int64_t score) {
-    return impl_->submit(user_id, display_name, score);
+    auto result = submit_once(user_id, display_name, score, "");
+    return result ? result->rank : std::nullopt;
+}
+
+std::optional<RedisClient::ScoreWrite>
+RedisLeaderboard::submit_once(const std::string& user_id, const std::string& display_name,
+                              std::int64_t score, const std::string& settlement_id) {
+    return impl_->submit_once(user_id, display_name, score, settlement_id);
 }
 
 std::vector<LeaderboardEntry> RedisLeaderboard::top_k(std::size_t k) {

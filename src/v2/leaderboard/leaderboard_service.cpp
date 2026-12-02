@@ -267,8 +267,7 @@ class LeaderboardService::Impl {
         tls_config_ = std::move(tls_config);
     }
 
-    // Batch C: Try auto-connect Redis on startup, fallback to in-memory.
-    // Batch C: Try auto-connect Redis on startup, fallback to in-memory.
+    // Try auto-connect Redis on startup, falling back to in-memory if unconfigured.
     void try_auto_connect_redis() {
         if (redis_lb_)
             return; // already configured explicitly
@@ -335,6 +334,7 @@ class LeaderboardService::Impl {
     v3::cluster::RaftConfig raft_config_;
     std::unique_ptr<v3::cluster::RaftNode> raft_node_;
     std::atomic<bool> leader_{false};
+    std::mutex event_store_mutex_;
     std::mutex idempotency_mutex_;
     std::set<std::string> applied_idempotency_keys_;
 
@@ -368,18 +368,41 @@ class LeaderboardService::Impl {
         if (user_id.empty())
             return make_error(-1004, "empty_user_id");
 
-        if (!idempotency_key.empty()) {
-            std::lock_guard lock(idempotency_mutex_);
-            const auto [_, inserted] = applied_idempotency_keys_.insert(idempotency_key);
-            if (!inserted) {
-                nlohmann::json body{{"status", "ok"}, {"user_id", user_id}, {"idempotent", true}};
-                if (auto current_rank = rank_of(user_id); current_rank.has_value()) {
-                    body["rank"] = *current_rank;
-                }
-                auto resp = make_response(body);
+        const auto reply = [&](nlohmann::json body) {
+            return v2::service::wrap_typed_response_if_needed(
+                decoded->typed_request, make_response(std::move(body)),
+                v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+        };
+
+        if (redis_lb_ && !raft_node_) {
+            const auto previous = event_store_ ? redis_lb_->rank_of(user_id) : std::nullopt;
+            const auto written =
+                redis_lb_->submit_once(user_id, display_name, score, idempotency_key);
+            if (!written) {
                 return v2::service::wrap_typed_response_if_needed(
-                    decoded->typed_request, std::move(resp),
+                    decoded->typed_request,
+                    make_error(static_cast<int>(v2::service::ServiceErrorCode::kStorageUnavailable),
+                               "storage_unavailable"),
                     v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+            }
+            nlohmann::json body{{"status", "ok"}, {"user_id", user_id}};
+            if (written->rank)
+                body["rank"] = *written->rank;
+            if (written->duplicate)
+                body["idempotent"] = true;
+            else
+                record_score_event(user_id, display_name, score, previous ? previous->score : 0);
+            return reply(std::move(body));
+        }
+
+        std::unique_lock lock(idempotency_mutex_, std::defer_lock);
+        if (!idempotency_key.empty()) {
+            lock.lock();
+            if (applied_idempotency_keys_.contains(idempotency_key)) {
+                nlohmann::json body{{"status", "ok"}, {"user_id", user_id}, {"idempotent", true}};
+                if (auto current_rank = rank_of(user_id); current_rank.has_value())
+                    body["rank"] = *current_rank;
+                return reply(std::move(body));
             }
         }
 
@@ -401,14 +424,12 @@ class LeaderboardService::Impl {
             apply_submit(user_id, display_name, score);
         }
 
+        if (!idempotency_key.empty())
+            applied_idempotency_keys_.insert(idempotency_key);
         nlohmann::json body{{"status", "ok"}, {"user_id", user_id}};
-        if (auto new_rank = rank_of(user_id); new_rank.has_value()) {
+        if (auto new_rank = rank_of(user_id); new_rank.has_value())
             body["rank"] = *new_rank;
-        }
-        auto resp = make_response(body);
-        return v2::service::wrap_typed_response_if_needed(
-            decoded->typed_request, std::move(resp),
-            v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
+        return reply(std::move(body));
     }
 
     v2::service::BackendEnvelope handle_top(const v2::service::BackendEnvelope& req) {
@@ -585,24 +606,30 @@ class LeaderboardService::Impl {
             redis_lb_->submit(user_id, display_name, score);
         }
 
-        // Record score event (optional — Redis might be down)
-        if (event_store_) {
-            nlohmann::json payload{
-                {"user_id", user_id},
-                {"score", score},
-                {"leaderboard_id", "global"},
-                {"display_name", display_name},
-                {"previous_score", previous_score},
-            };
-            v3::persistence::EventRecord event;
-            event.event_type = "score_submitted";
-            event.aggregate_id = "leaderboard:global";
-            event.payload = payload.dump();
-            try {
-                event_store_->append(std::move(event));
-            } catch (const std::exception&) {
-                // Redis might be down — leaderboard should still function
-            }
+        record_score_event(user_id, display_name, score, previous_score);
+    }
+
+    void record_score_event(const std::string& user_id, const std::string& display_name,
+                            std::int64_t score, std::int64_t previous_score) {
+        if (!event_store_)
+            return;
+        nlohmann::json payload{
+            {"user_id", user_id},
+            {"score", score},
+            {"leaderboard_id", "global"},
+            {"display_name", display_name},
+            {"previous_score", previous_score},
+        };
+        v3::persistence::EventRecord event;
+        event.event_type = "score_submitted";
+        event.aggregate_id = "leaderboard:global";
+        event.payload = payload.dump();
+        try {
+            std::lock_guard lock(event_store_mutex_);
+            if (!event_store_->append(std::move(event)))
+                SPDLOG_WARN("Leaderboard: score event write failed for {}", user_id);
+        } catch (const std::exception& ex) {
+            SPDLOG_WARN("Leaderboard: score event write failed for {}: {}", user_id, ex.what());
         }
     }
 

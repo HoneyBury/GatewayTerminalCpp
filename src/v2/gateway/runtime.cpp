@@ -12,6 +12,8 @@
 #include "v2/service/error_codes.h"
 #include "v2/tracing/trace_context.h"
 
+#include <boost/uuid/random_generator.hpp>
+#include <boost/uuid/uuid_io.hpp>
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 #include <nlohmann/json.hpp>
@@ -1437,18 +1439,22 @@ bool Runtime::handle(const GatewayCommand& command) {
             {"display_name", submit->display_name},
             {"score", submit->score},
         };
-        bridge_route(
-            bridge_.get(), v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
-            payload.dump(),
-            [&](const nlohmann::json& resp) {
-                emit(net::protocol::kLeaderboardSubmitResponse, command.session_id,
-                     command.request_id, static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
-                     resp.dump());
-            },
-            [&](const std::string& reason) {
-                emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
-                     static_cast<std::int32_t>(net::protocol::ErrorCode::kSessionNotFound), reason);
-            });
+        auto result = bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
+                                     payload.dump());
+        auto body = nlohmann::json::parse(result.response_payload, nullptr, false);
+        if (result.success && body.is_object() && body.value("status", "") == "ok") {
+            emit(net::protocol::kLeaderboardSubmitResponse, command.session_id, command.request_id,
+                 0, body.dump());
+        } else {
+            const auto code =
+                result.error == v2::service::ServiceErrorCode::kStorageUnavailable
+                    ? v2::service::to_client_error(result.error)
+                    : static_cast<std::int32_t>(net::protocol::ErrorCode::kSessionNotFound);
+            emit(net::protocol::kErrorResponse, command.session_id, command.request_id, code,
+                 result.success && body.is_discarded()
+                     ? "leaderboard_submit_failed"
+                     : backend_error_reason(result, "leaderboard_submit_failed"));
+        }
         return true;
     }
     case GatewayCommandType::kLeaderboardTop: {
@@ -2284,7 +2290,9 @@ void Runtime::submit_battle_settlement_to_leaderboard(
         if (score.user_id.empty()) {
             continue;
         }
-        const auto idempotency_key = battle_id + ":" + score.user_id;
+        if (settlement_namespace_.empty())
+            settlement_namespace_ = boost::uuids::to_string(boost::uuids::random_generator()());
+        const auto idempotency_key = settlement_namespace_ + ":" + battle_id + ":" + score.user_id;
         if (!leaderboard_settlement_keys_.insert(idempotency_key).second) {
             continue;
         }
@@ -2300,15 +2308,45 @@ void Runtime::submit_battle_settlement_to_leaderboard(
             {"reason", reason},
         };
 
-        auto result = bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
-                                     payload.dump(), score.user_id);
-        if (!result.success) {
-            leaderboard_settlement_keys_.erase(idempotency_key);
-            SPDLOG_ERROR("leaderboard settlement submit failed battle_id={} user_id={} reason={} "
-                         "service_error={}",
-                         battle_id, score.user_id, reason, static_cast<int>(result.error));
-        }
+        const bool send_now = pending_leaderboard_settlements_.empty();
+        pending_leaderboard_settlements_.push_back(
+            {.key = idempotency_key, .user_id = score.user_id, .payload = payload.dump()});
+        if (send_now)
+            retry_leaderboard_settlement();
     }
+}
+
+std::optional<std::chrono::steady_clock::time_point> Runtime::next_leaderboard_retry() const {
+    if (pending_leaderboard_settlements_.empty())
+        return std::nullopt;
+    return leaderboard_retry_at_;
+}
+
+void Runtime::retry_leaderboard_settlement() {
+    const auto ready_at = next_leaderboard_retry();
+    if (!bridge_ || !ready_at || *ready_at > std::chrono::steady_clock::now())
+        return;
+
+    leaderboard_retry_at_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    const auto& settlement = pending_leaderboard_settlements_.front();
+    const auto result = bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
+                                       settlement.payload, settlement.user_id);
+    using v2::service::ServiceErrorCode;
+    const auto reason = backend_error_reason(result, v2::service::to_string(result.error));
+    if (!result.success && (result.error == ServiceErrorCode::kTimeout ||
+                            result.error == ServiceErrorCode::kUnavailable ||
+                            result.error == ServiceErrorCode::kCircuitOpen ||
+                            result.error == ServiceErrorCode::kStorageUnavailable ||
+                            result.error == ServiceErrorCode::kInternalError ||
+                            reason.starts_with("not_raft_leader:"))) {
+        SPDLOG_DEBUG("Leaderboard settlement {} pending: {}", settlement.key, reason);
+        return;
+    }
+
+    if (!result.success)
+        SPDLOG_ERROR("Leaderboard settlement {} rejected: {}", settlement.key, reason);
+    pending_leaderboard_settlements_.pop_front();
+    leaderboard_retry_at_ = {};
 }
 
 void Runtime::archive_battle(const v2::battle::BattleSettlementPreparedMsg& settlement) {

@@ -84,35 +84,19 @@ int main(int argc, char* argv[]) {
 
         auto pool = std::make_shared<v3::persistence::RedisConnectionPool>(std::move(pool_config));
 
-        // Quick verification that Redis is reachable
-        const bool pool_ok = [&pool] {
-            auto c = pool->try_acquire();
-            return static_cast<bool>(c);
-        }();
+        v3::persistence::RedisLeaderboard::Config lb_config;
+        lb_config.key = config.redis.leaderboard_key;
+        service.set_redis_leaderboard(
+            std::make_shared<v3::persistence::RedisLeaderboard>(std::move(lb_config), pool));
 
-        if (pool_ok) {
-            v3::persistence::RedisLeaderboard::Config lb_config;
-            lb_config.key = config.redis.leaderboard_key;
-
-            auto redis_lb =
-                std::make_shared<v3::persistence::RedisLeaderboard>(std::move(lb_config), pool);
-            service.set_redis_leaderboard(std::move(redis_lb));
-
-            // Wire RedisEventStore for score event recording
-            v3::persistence::RedisEventStore::Config es_config;
-            es_config.redis.host = config.redis.host;
-            es_config.redis.port = config.redis.port;
-            es_config.redis.password = config.redis.password;
-            auto event_store =
-                std::make_shared<v3::persistence::RedisEventStore>(std::move(es_config));
-            service.set_redis_event_store(std::move(event_store));
-
-            std::cout << "Redis leaderboard and event store enabled (" << config.redis.host << ":"
-                      << config.redis.port << ")" << std::endl;
-        } else {
-            std::cerr << "Redis unavailable at " << config.redis.host
-                      << ", falling back to in-memory" << std::endl;
-        }
+        v3::persistence::RedisEventStore::Config es_config;
+        es_config.redis.host = config.redis.host;
+        es_config.redis.port = config.redis.port;
+        es_config.redis.password = config.redis.password;
+        service.set_redis_event_store(
+            std::make_shared<v3::persistence::RedisEventStore>(std::move(es_config)));
+        std::cout << "Redis leaderboard configured (" << config.redis.host << ":"
+                  << config.redis.port << ")" << std::endl;
     } else {
         std::cout << "Redis not configured, using in-memory leaderboard" << std::endl;
     }

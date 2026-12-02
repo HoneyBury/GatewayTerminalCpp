@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -115,6 +116,9 @@ class Runtime final : public GatewayCommandSink,
     using BattleRouteCompletionDispatcher = std::function<bool(std::function<void()>)>;
     void set_battle_route_completion_dispatcher(BattleRouteCompletionDispatcher dispatcher);
     void shutdown_battle_route_workers();
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+    next_leaderboard_retry() const;
+    void retry_leaderboard_settlement();
 
     // ── Authorizer integration ─────────────────────────────────────────
     // Store the role for a session after successful authentication.
@@ -217,7 +221,15 @@ class Runtime final : public GatewayCommandSink,
     std::unordered_map<std::string, PendingSettlementAck> pending_settlement_acks_;
     std::unordered_map<std::string, v2::battle::BattleFinishedMsg> deferred_finished_events_;
     std::unordered_map<std::string, v2::runtime::ScheduleHandle> pending_battle_timeout_;
+    struct LeaderboardSettlement {
+        std::string key;
+        std::string user_id;
+        std::string payload;
+    };
+    std::string settlement_namespace_;
     std::unordered_set<std::string> leaderboard_settlement_keys_;
+    std::deque<LeaderboardSettlement> pending_leaderboard_settlements_;
+    std::chrono::steady_clock::time_point leaderboard_retry_at_;
     std::uint64_t next_battle_id_ = 1;
     std::uint32_t battle_frame_push_every_ = 0;
     std::uint32_t battle_route_worker_count_ = 0;

@@ -39,6 +39,9 @@ class RedisClient::Impl {
         if (!ctx_ || ctx_->err)
             return false;
 
+        if (redisSetTimeout(ctx_, tv) != REDIS_OK)
+            return false;
+
         if (!config_.password.empty()) {
             auto* reply =
                 static_cast<redisReply*>(redisCommand(ctx_, "AUTH %s", config_.password.c_str()));
@@ -176,6 +179,51 @@ class RedisClient::Impl {
         }
         std::string result(reply->str, reply->len);
         freeReplyObject(reply);
+        return result;
+    }
+
+    std::optional<ScoreWrite> write_score(const std::string& key, const std::string& member,
+                                          const std::string& display_name, std::int64_t score,
+                                          const std::string& settlement_id) {
+        if (!ensure_connected())
+            return std::nullopt;
+        // Check key types before writing. Redis serializes this command across connections.
+        static constexpr auto script = R"lua(
+            local function has_type(key, expected)
+                local actual = redis.call('TYPE', key).ok
+                return actual == 'none' or actual == expected
+            end
+            if not has_type(KEYS[1], 'zset') or not has_type(KEYS[2], 'hash')
+                or not has_type(KEYS[3], 'hash') then
+                return redis.error_reply('unexpected leaderboard key type')
+            end
+            local duplicate = ARGV[4] ~= '' and redis.call('HEXISTS', KEYS[3], ARGV[4]) == 1
+            if not duplicate then
+                redis.call('ZADD', KEYS[1], ARGV[3], ARGV[1])
+                if ARGV[2] ~= '' then redis.call('HSET', KEYS[2], ARGV[1], ARGV[2]) end
+                if ARGV[4] ~= '' then redis.call('HSET', KEYS[3], ARGV[4], 1) end
+            end
+            local rank = redis.call('ZREVRANK', KEYS[1], ARGV[1])
+            return {duplicate and 1 or 0, rank or -1}
+        )lua";
+        const auto names = key + ":names";
+        const auto settlements = key + ":settlements";
+        const auto score_text = std::to_string(score);
+        auto* reply = cmd("EVAL %s 3 %b %b %b %b %b %s %b", script, key.data(), key.size(),
+                          names.data(), names.size(), settlements.data(), settlements.size(),
+                          member.data(), member.size(), display_name.data(), display_name.size(),
+                          score_text.c_str(), settlement_id.data(), settlement_id.size());
+        std::optional<ScoreWrite> result;
+        if (reply && reply->type == REDIS_REPLY_ARRAY && reply->elements == 2 &&
+            reply->element[0]->type == REDIS_REPLY_INTEGER &&
+            reply->element[1]->type == REDIS_REPLY_INTEGER) {
+            const auto rank = reply->element[1]->integer;
+            result = ScoreWrite{
+                .rank = rank < 0 ? std::nullopt : std::optional<std::int64_t>(rank + 1),
+                .duplicate = reply->element[0]->integer != 0,
+            };
+        }
+        free_if(reply);
         return result;
     }
 
@@ -341,6 +389,14 @@ std::vector<std::string> RedisClient::lrange(const std::string& key, std::int64_
 
 std::int64_t RedisClient::llen(const std::string& key) {
     return impl_->llen(key);
+}
+
+std::optional<RedisClient::ScoreWrite> RedisClient::write_score(const std::string& key,
+                                                                const std::string& member,
+                                                                const std::string& display_name,
+                                                                std::int64_t score,
+                                                                const std::string& settlement_id) {
+    return impl_->write_score(key, member, display_name, score, settlement_id);
 }
 
 bool RedisClient::zadd(const std::string& key, double score, const std::string& member) {

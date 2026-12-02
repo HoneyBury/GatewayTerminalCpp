@@ -995,16 +995,20 @@ void DemoServer::start_gateway_worker() {
         batch.reserve(kMaxBatchSize);
         for (;;) {
             batch.clear();
+            bool stopping = false;
             {
                 std::unique_lock lock(gateway_queue_mutex_);
-                gateway_queue_cv_.wait(
-                    lock, [this]() { return gateway_worker_stopping_ || !gateway_queue_.empty(); });
-                if (gateway_queue_.empty()) {
-                    if (gateway_worker_stopping_) {
-                        return;
-                    }
-                    continue;
+                const auto ready = [this]() {
+                    return gateway_worker_stopping_ || !gateway_queue_.empty();
+                };
+                if (const auto retry_at = runtime_.next_leaderboard_retry()) {
+                    gateway_queue_cv_.wait_until(lock, *retry_at, ready);
+                } else {
+                    gateway_queue_cv_.wait(lock, ready);
                 }
+                stopping = gateway_worker_stopping_;
+                if (gateway_queue_.empty() && stopping)
+                    return;
                 const auto batch_size = std::min(kMaxBatchSize, gateway_queue_.size());
                 for (std::size_t i = 0; i < batch_size; ++i) {
                     batch.push_back(std::move(gateway_queue_.front()));
@@ -1012,6 +1016,15 @@ void DemoServer::start_gateway_worker() {
                 }
                 gateway_queue_depth_.store(gateway_queue_.size(), std::memory_order_relaxed);
             }
+            if (!stopping) {
+                try {
+                    runtime_.retry_leaderboard_settlement();
+                } catch (const std::exception& ex) {
+                    LOG_WARN("DemoServer: settlement retry failed: {}", ex.what());
+                }
+            }
+            if (batch.empty())
+                continue;
             gateway_queue_batches_.fetch_add(1, std::memory_order_relaxed);
             update_max(gateway_queue_max_batch_, batch.size());
 

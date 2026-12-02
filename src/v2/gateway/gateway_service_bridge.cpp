@@ -677,7 +677,8 @@ GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& me
     if (response->kind == v2::service::MessageKind::kError) {
         result.error = static_cast<v2::service::ServiceErrorCode>(response->error_code);
         result.response_payload = std::move(response->payload);
-        if (result.error == v2::service::ServiceErrorCode::kRejected) {
+        if (result.error == v2::service::ServiceErrorCode::kRejected ||
+            result.error == v2::service::ServiceErrorCode::kStorageUnavailable) {
             slot.breaker.on_success();
         } else {
             slot.breaker.on_failure();
