@@ -50,12 +50,14 @@ class RedisClient {
     struct ScoreWrite {
         std::optional<std::int64_t> rank;
         bool duplicate = false;
+        bool updated = false;
     };
 
-    // Update score and display name together with the optional settlement marker.
+    // 原子更新分数、显示名和结算幂等标记。
     std::optional<ScoreWrite> write_score(const std::string& key, const std::string& member,
                                           const std::string& display_name, std::int64_t score,
-                                          const std::string& settlement_id);
+                                          const std::string& settlement_id,
+                                          bool keep_highest = false);
 
     // Sorted set operations
     bool zadd(const std::string& key, double score, const std::string& member);

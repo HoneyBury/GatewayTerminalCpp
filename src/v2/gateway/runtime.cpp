@@ -2301,6 +2301,16 @@ void Runtime::submit_battle_finished_push_to_leaderboard(const nlohmann::json& p
                                             push.value("reason", std::string{"finished"}), scores);
 }
 
+namespace {
+
+std::uint64_t settlement_time_ms() {
+    const auto elapsed = std::chrono::system_clock::now().time_since_epoch();
+    return static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+}
+
+} // namespace
+
 void Runtime::submit_battle_settlement_to_leaderboard(
     const std::string& battle_id, const std::string& room_id, const std::string& reason,
     const std::vector<v2::battle::BattleScore>& scores) {
@@ -2338,13 +2348,15 @@ void Runtime::submit_battle_settlement_to_leaderboard(
     }
     if (batch.scores.empty())
         return;
+    batch.enqueued_at_ms = settlement_time_ms();
     if (leaderboard_settlement_store_)
-        batch.sequence = leaderboard_settlement_store_->append(batch.scores);
+        batch.sequence = leaderboard_settlement_store_->append(batch);
 
     const bool send_now =
         pending_leaderboard_settlements_.empty() && !leaderboard_settlement_store_;
     leaderboard_settlement_keys_.merge(batch_keys);
     pending_leaderboard_settlements_.push_back(std::move(batch));
+    update_leaderboard_settlement_backlog();
     if (send_now)
         retry_leaderboard_settlement();
 }
@@ -2357,6 +2369,26 @@ void Runtime::open_leaderboard_settlements(const std::filesystem::path& director
         pending_leaderboard_settlements_.push_back(std::move(batch));
     }
     leaderboard_settlement_store_ = std::move(store);
+    update_leaderboard_settlement_backlog();
+}
+
+void Runtime::update_leaderboard_settlement_backlog() {
+    // 运行时线程维护队列，HTTP 管理线程只读取受锁保护的统计快照。
+    std::lock_guard lock(settlement_metrics_mutex_);
+    settlement_metrics_.pending_batches = pending_leaderboard_settlements_.size();
+    oldest_settlement_enqueued_at_ms_ =
+        pending_leaderboard_settlements_.empty()
+            ? 0
+            : pending_leaderboard_settlements_.front().enqueued_at_ms;
+}
+
+Runtime::SettlementMetrics Runtime::leaderboard_settlement_metrics() const {
+    std::lock_guard lock(settlement_metrics_mutex_);
+    auto metrics = settlement_metrics_;
+    const auto now = settlement_time_ms();
+    if (oldest_settlement_enqueued_at_ms_ > 0 && now > oldest_settlement_enqueued_at_ms_)
+        metrics.oldest_age_ms = now - oldest_settlement_enqueued_at_ms_;
+    return metrics;
 }
 
 std::optional<std::chrono::steady_clock::time_point> Runtime::next_leaderboard_retry() const {
@@ -2379,6 +2411,10 @@ void Runtime::retry_leaderboard_settlement() {
                            settlement.payload, settlement.user_id);
         using v2::service::ServiceErrorCode;
         const auto reason = backend_error_reason(result, v2::service::to_string(result.error));
+        if (!result.success) {
+            std::lock_guard lock(settlement_metrics_mutex_);
+            ++settlement_metrics_.delivery_failures;
+        }
         if (!result.success && (result.error == ServiceErrorCode::kTimeout ||
                                 result.error == ServiceErrorCode::kUnavailable ||
                                 result.error == ServiceErrorCode::kCircuitOpen ||
@@ -2396,6 +2432,7 @@ void Runtime::retry_leaderboard_settlement() {
     if (batch.sequence != 0)
         leaderboard_settlement_store_->complete(batch.sequence);
     pending_leaderboard_settlements_.pop_front();
+    update_leaderboard_settlement_backlog();
     next_settlement_score_ = 0;
     leaderboard_retry_at_ = {};
 }

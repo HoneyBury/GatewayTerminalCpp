@@ -16,6 +16,7 @@ struct LeaderboardSettlement {
 
 struct LeaderboardSettlementBatch {
     std::uint64_t sequence = 0;
+    std::uint64_t enqueued_at_ms = 0;
     std::vector<LeaderboardSettlement> scores;
 };
 
@@ -25,7 +26,7 @@ class LeaderboardSettlementStore {
     ~LeaderboardSettlementStore();
 
     [[nodiscard]] std::vector<LeaderboardSettlementBatch> load();
-    std::uint64_t append(const std::vector<LeaderboardSettlement>& scores);
+    std::uint64_t append(const LeaderboardSettlementBatch& batch);
     void complete(std::uint64_t sequence) const;
 
   private:

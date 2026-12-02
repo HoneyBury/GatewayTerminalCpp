@@ -46,18 +46,23 @@ struct ScoreCompare {
 
 class SortedSet {
   public:
-    void submit(const std::string& user_id, const std::string& display_name, std::int64_t score) {
+    std::optional<std::int64_t> submit(const std::string& user_id, const std::string& display_name,
+                                       std::int64_t score, bool keep_highest = false) {
         std::lock_guard lock(mutex_);
-        // Remove old entry if exists
-        auto old = user_scores_.find(user_id);
+        // 在同一把锁下比较并更新，避免较低分的自动结算覆盖较高分。
+        const auto old = user_scores_.find(user_id);
+        const auto previous = old == user_scores_.end() ? 0 : old->second;
         if (old != user_scores_.end()) {
-            sorted_.erase({old->second, user_id});
+            if (keep_highest && score <= previous)
+                return std::nullopt;
+            sorted_.erase({previous, user_id});
         }
         user_scores_[user_id] = score;
         sorted_.insert({score, user_id});
         if (!display_name.empty()) {
             display_names_[user_id] = display_name;
         }
+        return previous;
     }
 
     std::vector<LeaderboardEntry> top_k(std::size_t k) const {
@@ -364,6 +369,7 @@ class LeaderboardService::Impl {
         const std::string display_name = doc.value("display_name", "");
         const std::int64_t score = doc.value("score", 0);
         const std::string idempotency_key = doc.value("idempotency_key", "");
+        const bool keep_highest = doc.value("source", "") == "battle_settlement";
 
         if (user_id.empty())
             return make_error(-1004, "empty_user_id");
@@ -377,7 +383,7 @@ class LeaderboardService::Impl {
         if (redis_lb_ && !raft_node_) {
             const auto previous = event_store_ ? redis_lb_->rank_of(user_id) : std::nullopt;
             const auto written =
-                redis_lb_->submit_once(user_id, display_name, score, idempotency_key);
+                redis_lb_->submit_once(user_id, display_name, score, idempotency_key, keep_highest);
             if (!written) {
                 return v2::service::wrap_typed_response_if_needed(
                     decoded->typed_request,
@@ -390,7 +396,7 @@ class LeaderboardService::Impl {
                 body["rank"] = *written->rank;
             if (written->duplicate)
                 body["idempotent"] = true;
-            else
+            if (written->updated)
                 record_score_event(user_id, display_name, score, previous ? previous->score : 0);
             return reply(std::move(body));
         }
@@ -421,7 +427,9 @@ class LeaderboardService::Impl {
                     v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
             }
         } else {
-            apply_submit(user_id, display_name, score);
+            if (const auto previous =
+                    leaderboard_.submit(user_id, display_name, score, keep_highest))
+                record_score_event(user_id, display_name, score, *previous);
         }
 
         if (!idempotency_key.empty())
@@ -586,7 +594,7 @@ class LeaderboardService::Impl {
 
     void apply_submit(const std::string& user_id, const std::string& display_name,
                       std::int64_t score) {
-        // Capture previous score before submission
+        // 应用 Raft 已提交的日志条目时，先取写入前的分数。
         std::int64_t previous_score = 0;
         bool had_previous_score = false;
         if (redis_lb_ && redis_lb_->available()) {

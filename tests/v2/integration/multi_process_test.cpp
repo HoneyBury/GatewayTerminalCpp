@@ -483,6 +483,8 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
             "--leaderboard-port",
             std::to_string(leaderboard_port_),
         };
+        if (gateway_http_port_ != 0)
+            args.insert(args.end(), {"--http-port", std::to_string(gateway_http_port_)});
         if (find_service("matchmaking") != nullptr) {
             args.insert(args.end(), {
                                         "--matchmaking-host",

@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
@@ -34,7 +35,7 @@ void sync_path(const fs::path& path) {
     if (result < 0)
         throw std::system_error(error, std::generic_category(), path.string());
 #else
-    // Closing the file before renaming protects against a process restart.
+    // 重命名前关闭文件，确保进程重启后仍可读取记录。
     (void)path;
 #endif
 }
@@ -70,6 +71,17 @@ class LeaderboardSettlementStore::Impl {
             const auto document = nlohmann::json::parse(file);
             LeaderboardSettlementBatch record{
                 .sequence = document.at("sequence").get<std::uint64_t>(), .scores = {}};
+            if (const auto timestamp = document.find("enqueued_at_ms");
+                timestamp != document.end()) {
+                record.enqueued_at_ms = timestamp->get<std::uint64_t>();
+            } else {
+                // 旧版记录没有入队时间，使用文件的最后修改时间估算积压时长。
+                const auto modified = fs::file_time_type::clock::to_sys(fs::last_write_time(path));
+                const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                        modified.time_since_epoch())
+                                        .count();
+                record.enqueued_at_ms = millis > 0 ? static_cast<std::uint64_t>(millis) : 0;
+            }
             const auto& scores = document.at("scores");
             if (document.at("version") != 1 || record.sequence <= last_sequence_ ||
                 !scores.is_array() || scores.empty() || path != record_path(record.sequence)) {
@@ -89,7 +101,7 @@ class LeaderboardSettlementStore::Impl {
         return records;
     }
 
-    std::uint64_t append(const std::vector<LeaderboardSettlement>& scores) {
+    std::uint64_t append(const LeaderboardSettlementBatch& batch) {
         if (last_sequence_ == std::numeric_limits<std::uint64_t>::max())
             throw std::overflow_error("Settlement sequence exhausted");
 
@@ -98,12 +110,14 @@ class LeaderboardSettlementStore::Impl {
         auto temporary = target;
         temporary.replace_extension(".tmp");
         auto payloads = nlohmann::json::array();
-        for (const auto& score : scores)
+        for (const auto& score : batch.scores)
             payloads.push_back(nlohmann::json::parse(score.payload));
 
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file << nlohmann::json{
-            {"version", 1}, {"sequence", sequence}, {"scores", std::move(payloads)}};
+        file << nlohmann::json{{"version", 1},
+                               {"sequence", sequence},
+                               {"enqueued_at_ms", batch.enqueued_at_ms},
+                               {"scores", std::move(payloads)}};
         file.close();
         if (!file)
             throw std::runtime_error("Cannot write settlement record " + temporary.string());
@@ -137,8 +151,8 @@ std::vector<LeaderboardSettlementBatch> LeaderboardSettlementStore::load() {
     return impl_->load();
 }
 
-std::uint64_t LeaderboardSettlementStore::append(const std::vector<LeaderboardSettlement>& scores) {
-    return impl_->append(scores);
+std::uint64_t LeaderboardSettlementStore::append(const LeaderboardSettlementBatch& batch) {
+    return impl_->append(batch);
 }
 
 void LeaderboardSettlementStore::complete(std::uint64_t sequence) const {
