@@ -5,22 +5,22 @@
 | 项目 | 记录 |
 | --- | --- |
 | 上一正式版 | `v3.6.11`，提交 `c548916fbdb43ffe8f30aa7a530ef5bba346cbd2400e36a6b4ba369ca92c71a0`，GitHub Release 的 Linux x86-64 安装包 |
-| 候选提交 | `8145eca8d77851d68d418434bb5e49b02c32e520677200f26e2b10801177fa06`，本地 Release 构建和安装 |
+| 候选提交 | `8145eca8d77851d68d418434bb5e49b02c32e520677200f26e2b10801177fa06`，GitHub Actions 的 `linux-x86_64-candidate` |
 | 环境 | Ubuntu 22.04.5 x86-64 主机，Docker 29.9.3，Ubuntu 24.04 服务容器，Redis 7.4.12 |
 | 配置 | 以安装包内 production 样例为基础，后端的 `config_version` 为 `single-node-rehearsal-v1-<服务>`。单节点 Redis 使用独立的 `lb:preproduction`，开启 AOF，每次写入同步。Login 使用演练签发方 `preproduction-local-issuer`，受众为 `gateway-sdk` |
 | 数据与网络 | 服务共享隔离网络命名空间，通过回环端口通信。配置、Redis 和 Gateway 结算文件分别放在版本目录之外。容器未向主机发布服务端口 |
 
-两个版本的压缩包都核对了 SHA-256。上一正式版为 `b78f11fbcef0fdd476a3f38a56f0b5cdfd3a1d4305fd89daf3f4877ae6538b45`，本地候选包为 `c01fc04f05ac61975bdb782bf37e05b3b33ccf8be49311245d3ad82c20b32cbe`。候选包的版本元数据与 Git 提交一致。 [正式包](https://github.com/HoneyBury/GatewayTerminalCpp/releases/tag/v3.6.11) · [GitHub 候选工作流](https://github.com/HoneyBury/GatewayTerminalCpp/actions/runs/46873584792)
+两个 Linux x86-64 安装包都通过了 `SHA256SUMS` 校验。上一正式版压缩包 SHA-256 为 `b78f11fbcef0fdd476a3f38a56f0b5cdfd3a1d4305fd89daf3f4877ae6538b45`，GitHub 候选版为 `b97ed6327cc3c72d0add002f69cfe10dbd1df604050aa3f6e4cc9c8eba0a4b24`。候选 artifact 的 ZIP SHA-256 与 GitHub 工作流公布的摘要一致，包内版本元数据与 Git 提交一致。 [正式包](https://github.com/HoneyBury/GatewayTerminalCpp/releases/tag/v3.6.11) · [GitHub 候选工作流](https://github.com/HoneyBury/GatewayTerminalCpp/actions/runs/46873584792)
 
 本次六份配置文件的校验清单 SHA-256 为 `788a147426c8cdbed32b6b54c6c7864f4034a63c305bdf7138261b8bffd32785`。重新签发测试密钥后应重新记录配置摘要。
 
 | 阶段 | 演练结果 | 实测耗时 |
 | --- | --- | ---: |
-| 上一正式版启动 | `/health` 和 `/ready` 均通过。SDK 使用有效 RS256 令牌登录，开发口令和过期令牌均被拒绝。写入并读回 420 分 | 1.50 秒 |
-| 升级候选版 | 原子切换 `current` 后启动六个服务，健康检查通过。SDK 读回 420 分，再写入并读回 840 分 | 3.29 秒 |
-| Gateway 异常退出 | Docker 按 `on-failure:3` 启动新进程。重启计数增加一次，`/ready` 恢复后 SDK 读回 840 分 | 0.43 秒 |
-| 带积压回滚 | 停止 Leaderboard 后，`/ready` 返回 `ready: false`。一场对局成功结束并留下一个批次。停止 Gateway 并备份结算目录，回滚后批次清空，SDK 查到 840 分及两名参赛玩家 | 3.17 秒 |
-| 从备份恢复 | 停止 Redis 后备份 AOF 目录。把 Redis 和结算备份分别恢复到新目录，再启动候选版。SDK 查到三名玩家，四条成绩事件保持不变，待补交批次清空 | 3.88 秒 |
+| 上一正式版启动 | `/health` 和 `/ready` 均通过。SDK 使用有效 RS256 令牌登录，开发口令和过期令牌均被拒绝。写入并读回 420 分 | 1.52 秒 |
+| 升级候选版 | 原子切换 `current` 后启动六个服务，健康检查通过。SDK 读回 420 分，再写入并读回 840 分 | 3.31 秒 |
+| Gateway 异常退出 | Docker 按 `on-failure:3` 启动新进程。重启计数增加一次，`/ready` 恢复后 SDK 读回 840 分 | 0.41 秒 |
+| 带积压回滚 | 停止 Leaderboard 后，`/ready` 返回 `ready: false`。一场对局成功结束并留下一个批次。停止 Gateway 并备份结算目录，回滚后批次清空，SDK 查到 840 分及两名参赛玩家 | 3.22 秒 |
+| 从备份恢复 | 停止 Redis 后备份 AOF 目录。把 Redis 和结算备份分别恢复到新目录，再启动候选版。SDK 查到三名玩家，四条成绩事件保持不变，待补交批次清空 | 3.71 秒 |
 
 耗时从对应操作开始记录到 SDK 查验完成。带积压回滚从开始停止服务算起。恢复耗时包含备份、复制、启动和重放。本机结果用于对照同类演练。
 
@@ -33,6 +33,6 @@
 
 已有 C++ 验收用例可复跑 RS256 登录、安装包切换、带积压回滚及双目录恢复，并输出各阶段耗时。执行命令见单节点指南。 [CTest 命令](SINGLE_NODE.md#本机演练)
 
-Release 全量回归运行了 1,113 个通过用例，64 个用例按构建环境跳过，另有 1 个压力用例禁用。安装后的独立 CMake SDK 消费者通过。
+同提交的本地 Release 构建通过全量回归，共 1,113 项通过、64 项按构建环境跳过、1 项禁用。GitHub 候选包通过独立 CMake SDK 消费者、六进程 SDK 全流程及新版双目录恢复用例。
 
 实际预生产目标主机和目标身份服务仍待接入。完成该环境的验收后，再按发布指南决定是否创建正式版本标签。 [发布指南](RELEASE.md#发布)
