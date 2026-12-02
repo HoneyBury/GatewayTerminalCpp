@@ -64,6 +64,10 @@ Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下�
 - `gateway_leaderboard_settlement_pending_bytes` 统计未清理的待补交记录字节数。
 - `gateway_leaderboard_settlement_backlog_refusals_total` 统计因积压已满而被拒绝的战斗请求。
 
+- `gateway_rate_limit_connection_buckets` 随连接关闭回收。短时间用同一用户重连仍消耗已有用户桶的余额。空闲至少 30 秒且令牌可补满的用户和地址桶在维护时回收。通过 `gateway_rate_limit_user_buckets` 观察用户桶数量。
+- `gateway_battle_completion_records` 统计尚待持久化重试的桥接对局结果。当前对局成功结束后清理房间中的对局标记，旧局的迟到回包不会再次落盘或修改新局。
+- `gateway_leaderboard_settlement_keys` 统计网关为待投递批次保留的去重键。整批投递和磁盘清理完成后释放这些内存条目，Redis 或 Raft 继续按原始幂等键处理重放。
+
 永久拒绝条目以 `.rejected` 文件留在结算目录，记录原始成绩、对局和幂等键、拒绝原因。处理时先备份原文件，再根据原因核对当前榜单和事件。关闭 Gateway 后才移动需要人工处理的文件。
 
 如果启动报告 `.pending` 损坏，按日志中的路径和解析原因检查备份。优先用同一条原始结算记录恢复。需要隔离文件时，保留损坏原件并记录缺失的对局与幂等键，重启后再核对榜单。
@@ -137,6 +141,8 @@ ctest --test-dir build/release --timeout 3780 -V -R SettlementSoakRecordsLatency
 
 可将负载时间和 CTest 超时改为 300 和 420 秒进行短测。比较机器间的结果时使用相同候选包和负载时长，核对每轮清空耗时，并对照整个时段的 RSS 样本。
 
+在相同安装产物上用 `GATEWAY_TEST_SOAK_WORKLOAD` 选择 `reconnect`（同一用户反复登录、建房和退出）、`reuse`（固定用户持续对局）或默认的 `unique`（每场使用新用户）。对照负载可运行 30 秒，使用 `--timeout 70`。加上 `GATEWAY_TEST_SOAK_VERIFY_RECLAMATION=1` 可断言已关闭连接的桶、完成记录和已交付结算键均已清理。通过 Redis 中已应用的结算键数核对每场对局，固定用户的同分补交只增加结算键。
+
 ## 单节点容量基线
 
 使用单独的 Room 配置，将 `battle.max_frames` 设为 6000，覆盖本轮对局和收尾所需时间。本地默认值为 3 帧，适用于功能验证。按「启动与验收」运行五个后端和 Gateway，连接独立 Redis 并启用 Gateway 管理端口。运行下一组前重启服务，使用新的榜单键和结算目录。
@@ -181,3 +187,17 @@ current/bin/v2_gateway_pressure --host 127.0.0.1 --port 9201 --scenario battle \
 Gateway RSS 在负载结束前仍持续增加。第 10 到第 59 分钟的 `smaps_rollup` 样本显示私有脏页从 2,896 KiB 增至 9,992 KiB，共享干净页维持 3,916 KiB。代码排查入口包括限流器保留的会话与用户桶，以及 Gateway 按 ID 保留的已完成对局集合。各容器的内存占比待进一步测量。 [限流桶](../include/v2/gateway/rate_limiter.h) · [对局完成状态](../src/v2/gateway/gateway_runtime.cpp)
 
 实际预生产目标主机的复测待接入。
+
+### 网关状态回收对照
+
+使用只增加指标的 `fdb5df4` 作为基线，与修复后的 `4fbe93c` 在同一主机上分别跑三组 30 秒负载。下表按连接桶、用户桶、对局完成记录、结算键的顺序记录结束时的数量。
+
+| 负载 | 完成量 | 修改前 | 修改后 |
+| --- | ---: | --- | --- |
+| 同一用户反复重连 | 82 次 | 82 / 1 / 0 / 0 | 0 / 1 / 0 / 0 |
+| 固定用户持续对局 | 73 场 | 219 / 3 / 73 / 146 | 0 / 3 / 0 / 0 |
+| 新用户持续对局 | 73 场 | 219 / 219 / 73 / 146 | 0 / 219 / 0 / 0 |
+
+两组对局各核对了 146 个已应用的 Redis 结算键。新用户桶保留时间达到一轮维护周期后再开始回收。
+
+`4fbe93c` 的本地 Release 候选包通过包校验、安装版 SDK 消费者、六进程全流程，及同正式版 `v3.6.11` 的切换、带积压回滚与双目录恢复。C++ 验收还覆盖 Gateway 崩溃后的补交和排行榜 Raft 换主。
