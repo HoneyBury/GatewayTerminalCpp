@@ -91,6 +91,7 @@ class GatewayServiceBridge {
 
     // v2.2.0: Set trace context for cross-service distributed tracing.
     void set_trace_context(std::uint64_t trace_id, std::uint64_t span_id) {
+        std::scoped_lock lock(mutex_);
         current_trace_id_ = trace_id;
         current_span_id_ = span_id;
     }
@@ -127,20 +128,20 @@ class GatewayServiceBridge {
 
     struct BackendSlot {
         std::optional<BackendConfig> config;
-        std::unique_ptr<v2::service::BackendConnection> connection;
-        std::vector<std::unique_ptr<v2::service::BackendConnection>> connection_pool;
+        std::shared_ptr<v2::service::BackendConnection> connection;
+        std::vector<std::shared_ptr<v2::service::BackendConnection>> connection_pool;
         std::size_t next_connection_index = 0;
-        std::unordered_map<std::string, std::unique_ptr<v2::service::BackendConnection>>
+        std::unordered_map<std::string, std::shared_ptr<v2::service::BackendConnection>>
             cluster_connections;
         std::unordered_map<std::string,
-                           std::vector<std::unique_ptr<v2::service::BackendConnection>>>
+                           std::vector<std::shared_ptr<v2::service::BackendConnection>>>
             cluster_connection_pools;
         std::unordered_map<std::string, std::size_t> cluster_next_connection_index;
         v2::service::CircuitBreaker breaker;
     };
 
-    v2::service::BackendConnection* ensure_connection(v2::service::ServiceId service,
-                                                      const std::string& shard_key = "");
+    std::shared_ptr<v2::service::BackendConnection>
+    ensure_connection(v2::service::ServiceId service, const std::string& shard_key = "");
     [[nodiscard]] std::optional<ResolvedBackend>
     resolve_backend(v2::service::ServiceId service, const std::string& shard_key = "") const;
     BackendSlot& slot_for(v2::service::ServiceId service);

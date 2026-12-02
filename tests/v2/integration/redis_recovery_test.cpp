@@ -449,6 +449,132 @@ TEST_F(RedisRecoveryTest, SettlementBacklogMetricsDuringLeaderboardOutage) {
     EXPECT_TRUE(pending_records(settlements).empty());
 }
 
+TEST_F(RedisRecoveryTest, SettlementRetriesWhenEventStorageRejectsWrite) {
+    using namespace std::chrono_literals;
+    const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
+    const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
+    const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
+    const ScopedEnvironmentOverride key("REDIS_LEADERBOARD_KEY", kLeaderboardKey);
+    const auto settlements = test_dir_ / "settlements";
+    const ScopedEnvironmentOverride directory("GATEWAY_SETTLEMENT_DIR", settlements.string());
+    gateway_http_port_ = reserve_fixture_port();
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    ASSERT_TRUE(start_all(true)) << startup_error();
+    ASSERT_TRUE(wait_for_port(gateway_http_port_));
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    constexpr auto type_key = "es:by_type:score_submitted";
+    // 损坏事件索引后，分数和幂等键都应等待同一笔写入重试。
+    ASSERT_TRUE(redis.set(type_key, "wrong-type"));
+    ASSERT_NO_FATAL_FAILURE(finish_battle("atomic_event"));
+    const auto failure_deadline = std::chrono::steady_clock::now() + 5s;
+    while (settlement_metrics().at(kFailureMetric) == 0 &&
+           std::chrono::steady_clock::now() < failure_deadline)
+        std::this_thread::sleep_for(50ms);
+    ASSERT_GT(settlement_metrics().at(kFailureMetric), 0U);
+    EXPECT_EQ(redis.zcard(kLeaderboardKey), 0);
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), 0);
+    EXPECT_EQ(pending_records(settlements).size(), 1U);
+    ASSERT_TRUE(redis.del(type_key));
+    const auto recovery_deadline = std::chrono::steady_clock::now() + 5s;
+    while (settlement_metrics().at(kPendingMetric) != 0 &&
+           std::chrono::steady_clock::now() < recovery_deadline)
+        std::this_thread::sleep_for(50ms);
+    EXPECT_TRUE(pending_records(settlements).empty());
+    EXPECT_EQ(redis.zcard(kLeaderboardKey), 2);
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), 2);
+    EXPECT_EQ(redis.lrange(kLeaderboardEvents, 0, -1), redis.lrange(type_key, 0, -1));
+}
+
+TEST_F(RedisRecoveryTest, SlowLeaderboardDoesNotBlockLoginRoomOrBattle) {
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    using Latencies = std::vector<Clock::duration>;
+    constexpr auto queue_wait = "gateway_runtime_queue_max_wait_us";
+    const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
+    const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
+    const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
+    const ScopedEnvironmentOverride key("REDIS_LEADERBOARD_KEY", kLeaderboardKey);
+    const ScopedEnvironmentOverride directory("GATEWAY_SETTLEMENT_DIR",
+                                              (test_dir_ / "settlements").string());
+    const ScopedEnvironmentOverride login_limit("V2_RATE_LIMIT_LOGIN", "1000");
+    gateway_http_port_ = reserve_fixture_port();
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    ASSERT_TRUE(start_all(true)) << startup_error();
+    ASSERT_TRUE(wait_for_port(gateway_http_port_));
+    SdkClient player;
+    SdkClient opponent;
+    ASSERT_TRUE(player.connect(kRedisHost, gateway_port_));
+    ASSERT_TRUE(opponent.connect(kRedisHost, gateway_port_));
+    ASSERT_TRUE(player.login("slow_player", "token:slow_player").ok);
+    ASSERT_TRUE(opponent.login("slow_opponent", "token:slow_opponent").ok);
+    ASSERT_TRUE(player.create_room("slow_active").ok);
+    ASSERT_TRUE(opponent.join_room("slow_active").ok);
+    ASSERT_TRUE(player.set_ready(true).ok);
+    ASSERT_TRUE(opponent.set_ready(true).ok);
+    ASSERT_TRUE(player.start_battle("slow_active").ok);
+    ASSERT_TRUE(player.leaderboard_top(1).ok);
+
+    const auto sample = [&](std::string_view name, Latencies& login_times, Latencies& room_times) {
+        for (int i = 0; i < 12; ++i) {
+            SdkClient probe;
+            const auto user = std::string(name) + std::to_string(i);
+            ASSERT_TRUE(probe.connect(kRedisHost, gateway_port_));
+            auto start = Clock::now();
+            ASSERT_TRUE(probe.login(user, "token:" + user, 2s).ok);
+            login_times.push_back(Clock::now() - start);
+            start = Clock::now();
+            ASSERT_TRUE(probe.create_room(user, 2s).ok);
+            room_times.push_back(Clock::now() - start);
+        }
+    };
+    Latencies healthy_login, healthy_room, paused_login, paused_room;
+    ASSERT_NO_FATAL_FAILURE(sample("slow_healthy_", healthy_login, healthy_room));
+    const auto baseline_start = Clock::now();
+    ASSERT_TRUE(player.send_battle_input("move:1,2", 2s).ok);
+    const auto healthy_input = Clock::now() - baseline_start;
+    const auto healthy_wait = settlement_metrics().at(queue_wait);
+
+    auto& leaderboard = find_service("leaderboard")->process;
+    struct ResumeService {
+        v2_test::ProcessGuard& process;
+        ~ResumeService() {
+            (void)process.send_signal(SIGCONT);
+        }
+    } resume{leaderboard};
+    // 保留 TCP 连接并暂停后端进程，让补交线程实际等待响应。
+    ASSERT_TRUE(leaderboard.send_signal(SIGSTOP));
+    auto finish = std::async(std::launch::async, [&] { finish_battle("slow_pending"); });
+    ASSERT_EQ(finish.wait_for(3s), std::future_status::ready);
+    finish.get();
+    auto login_and_room =
+        std::async(std::launch::async, [&] { sample("slow_paused_", paused_login, paused_room); });
+    const auto paused_start = Clock::now();
+    EXPECT_TRUE(player.send_battle_input("move:3,4", 2s).ok);
+    const auto paused_input = Clock::now() - paused_start;
+    login_and_room.get();
+    ASSERT_EQ(paused_login.size(), healthy_login.size());
+    ASSERT_EQ(paused_room.size(), healthy_room.size());
+    const auto micros = [](Clock::duration duration) {
+        return std::chrono::duration_cast<std::chrono::microseconds>(duration).count();
+    };
+    const auto p99 = [&](Latencies& times) {
+        std::sort(times.begin(), times.end());
+        return micros(times[(times.size() * 99 + 99) / 100 - 1]);
+    };
+    std::cout << "slow leaderboard login_p99_us=" << p99(healthy_login) << '/' << p99(paused_login)
+              << " room_p99_us=" << p99(healthy_room) << '/' << p99(paused_room)
+              << " battle_input_us=" << micros(healthy_input) << '/' << micros(paused_input)
+              << " queue_max_us=" << healthy_wait << '/' << settlement_metrics().at(queue_wait)
+              << '\n';
+    ASSERT_TRUE(leaderboard.send_signal(SIGCONT));
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    ASSERT_TRUE(redis.reconnect());
+    const auto deadline = std::chrono::steady_clock::now() + 10s;
+    while (redis.llen(kLeaderboardEvents) != 2 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(50ms);
+    EXPECT_EQ(redis.llen(kLeaderboardEvents), 2);
+}
+
 TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     using namespace std::chrono_literals;
     const auto* baseline_binary_dir = std::getenv("GATEWAY_TEST_BASELINE_BINARY_DIR");

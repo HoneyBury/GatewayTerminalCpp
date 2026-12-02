@@ -35,9 +35,9 @@ mv -Tf /srv/gateway/current.next /srv/gateway/current
 
 ## 结算目录
 
-Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下的 `runtime/gateway/<端口>/settlements`。部署时可用 `GATEWAY_SETTLEMENT_DIR` 指定独立的持久目录，每个 Gateway 进程使用一个目录。版本切换和进程重启时沿用该目录。Gateway 确认记录落盘后返回结算成功，并在后端恢复可用时继续投递。
+Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下的 `runtime/gateway/<端口>/settlements`。部署时可用 `GATEWAY_SETTLEMENT_DIR` 指定独立的持久目录，每个 Gateway 进程使用一个目录。版本切换和进程重启时沿用该目录。Gateway 确认记录落盘后返回结算成功，并在后端恢复可用时继续投递。补交由独立线程逐批执行。
 
-单机 Leaderboard 对同一玩家自动结算时，仅在新分数更高时更新榜单和显示名。较低分和同分也会确认结算，因此重复投递时仍按幂等键处理。SDK 主动提交按提交值更新榜单。
+单机 Leaderboard 对同一玩家自动结算时，仅在新分数更高时更新榜单和显示名。较低分和同分也会确认结算，因此重复投递时仍按幂等键处理。SDK 主动提交按提交值更新榜单。配置 Redis 后，成绩、幂等标记和成绩事件一起写入。事件索引类型错误时，Gateway 保留自动结算记录并重试。
 
 管理端口的 `/metrics` 提供三项指标。
 
@@ -58,3 +58,14 @@ GATEWAY_TEST_BASELINE_BINARY_DIR=/srv/gateway/releases/previous/bin \
 GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/candidate/bin \
 ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
 ```
+
+
+## 战斗重连与 Raft 排行榜
+
+正在运行的 Gateway 可在玩家重新登录后恢复进行中的房间会话。SDK 调用 `battle_state("")` 可读取该会话的恢复快照，再继续提交对局输入。
+
+集群各节点升级到支持结算日志的版本后，在每个 Leaderboard 配置中设置
+`raft.leaderboard_settlement_enabled` 为 `true`，并保留各节点的 Raft 数据目录。
+启用后，服务从 Raft 已提交日志恢复排行榜和自动结算幂等键。榜单读取以该日志重放结果为准，
+单机 Redis 的成绩和事件属于独立的存储模式。切换前核对已有榜单是否完整记录在 Raft 日志中。
+写入新结算日志后，回滚时使用能读取该日志的版本。

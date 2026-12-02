@@ -109,6 +109,13 @@ class SortedSet {
         return entry;
     }
 
+    void clear() {
+        std::lock_guard lock(mutex_);
+        sorted_.clear();
+        user_scores_.clear();
+        display_names_.clear();
+    }
+
     std::size_t size() const {
         std::lock_guard lock(mutex_);
         return sorted_.size();
@@ -160,13 +167,16 @@ auto make_raft_rpc_sender() {
 }
 
 std::string make_submit_command(const std::string& user_id, const std::string& display_name,
-                                std::int64_t score, v3::cluster::RaftWireFormat format) {
+                                std::int64_t score, const std::string& settlement_id,
+                                v3::cluster::RaftWireFormat format) {
     return v3::cluster::serialize_raft_command(
         v3::cluster::RaftCommand{
-            .kind = v3::cluster::RaftCommandKind::kLeaderboardSubmit,
+            .kind = settlement_id.empty() ? v3::cluster::RaftCommandKind::kLeaderboardSubmit
+                                          : v3::cluster::RaftCommandKind::kLeaderboardSettle,
             .user_id = user_id,
             .display_name = display_name,
             .score = score,
+            .settlement_id = settlement_id,
         },
         format);
 }
@@ -180,8 +190,15 @@ class LeaderboardService::Impl {
     explicit Impl(std::uint16_t port) : port_(port) {}
 
     void start() {
-        // Batch C: Auto-connect Redis (default localhost:6379), fallback to in-memory
-        try_auto_connect_redis();
+        if (raft_config_.leaderboard_settlement_enabled && !raft_config_.peers.empty()) {
+            // 重放必须从空状态开始，避免已见过的幂等键跳过前序日志。
+            std::lock_guard lock(raft_settlement_mutex_);
+            leaderboard_.clear();
+            raft_settlements_.clear();
+            applied_idempotency_keys_.clear();
+        } else {
+            try_auto_connect_redis();
+        }
 
         v2::service::BackendServer::HandlerMap handlers;
         handlers["leaderboard_submit"] = [this](const auto& req) { return handle_submit(req); };
@@ -342,6 +359,12 @@ class LeaderboardService::Impl {
     std::mutex event_store_mutex_;
     std::mutex idempotency_mutex_;
     std::set<std::string> applied_idempotency_keys_;
+    std::mutex raft_settlement_mutex_;
+    std::set<std::string> raft_settlements_;
+
+    bool raft_owns_leaderboard() const {
+        return raft_node_ && raft_config_.leaderboard_settlement_enabled;
+    }
 
     v2::service::BackendEnvelope make_response(nlohmann::json body) {
         v2::service::BackendEnvelope resp;
@@ -381,9 +404,9 @@ class LeaderboardService::Impl {
         };
 
         if (redis_lb_ && !raft_node_) {
-            const auto previous = event_store_ ? redis_lb_->rank_of(user_id) : std::nullopt;
             const auto written =
-                redis_lb_->submit_once(user_id, display_name, score, idempotency_key, keep_highest);
+                redis_lb_->submit_once(user_id, display_name, score, idempotency_key, keep_highest,
+                                       event_store_ ? event_store_->key_prefix() : std::string{});
             if (!written) {
                 return v2::service::wrap_typed_response_if_needed(
                     decoded->typed_request,
@@ -396,13 +419,15 @@ class LeaderboardService::Impl {
                 body["rank"] = *written->rank;
             if (written->duplicate)
                 body["idempotent"] = true;
-            if (written->updated)
-                record_score_event(user_id, display_name, score, previous ? previous->score : 0);
             return reply(std::move(body));
         }
 
+        const bool replicated_settlement = raft_owns_leaderboard() && keep_highest;
+        if (replicated_settlement && idempotency_key.empty())
+            return make_error(-1004, "missing_settlement_id");
+
         std::unique_lock lock(idempotency_mutex_, std::defer_lock);
-        if (!idempotency_key.empty()) {
+        if (!idempotency_key.empty() && !replicated_settlement) {
             lock.lock();
             if (applied_idempotency_keys_.contains(idempotency_key)) {
                 nlohmann::json body{{"status", "ok"}, {"user_id", user_id}, {"idempotent", true}};
@@ -419,8 +444,20 @@ class LeaderboardService::Impl {
                     decoded->typed_request, std::move(resp),
                     v3::proto::EnvelopeMessageKind::kLeaderboardSubmitResponse);
             }
-            if (!raft_node_->append_command(make_submit_command(
-                    user_id, display_name, score, raft_node_->active_writer_format()))) {
+            if (replicated_settlement) {
+                std::lock_guard state_lock(raft_settlement_mutex_);
+                if (raft_settlements_.contains(idempotency_key)) {
+                    nlohmann::json body{
+                        {"status", "ok"}, {"user_id", user_id}, {"idempotent", true}};
+                    if (const auto rank = rank_of(user_id))
+                        body["rank"] = *rank;
+                    return reply(std::move(body));
+                }
+            }
+            if (!raft_node_->append_command(
+                    make_submit_command(user_id, display_name, score,
+                                        replicated_settlement ? idempotency_key : std::string{},
+                                        raft_node_->active_writer_format()))) {
                 auto resp = make_error(-1005, "raft_commit_failed");
                 return v2::service::wrap_typed_response_if_needed(
                     decoded->typed_request, std::move(resp),
@@ -432,7 +469,7 @@ class LeaderboardService::Impl {
                 record_score_event(user_id, display_name, score, *previous);
         }
 
-        if (!idempotency_key.empty())
+        if (lock.owns_lock())
             applied_idempotency_keys_.insert(idempotency_key);
         nlohmann::json body{{"status", "ok"}, {"user_id", user_id}};
         if (auto new_rank = rank_of(user_id); new_rank.has_value())
@@ -452,7 +489,7 @@ class LeaderboardService::Impl {
 
         nlohmann::json arr = nlohmann::json::array();
 
-        if (redis_lb_ && redis_lb_->available()) {
+        if (!raft_owns_leaderboard() && redis_lb_ && redis_lb_->available()) {
             auto entries = redis_lb_->top_k(k);
             if (entries.empty() && leaderboard_.size() > 0) {
                 auto fallback_entries = leaderboard_.top_k(k);
@@ -504,7 +541,7 @@ class LeaderboardService::Impl {
 
         std::optional<v3::persistence::LeaderboardEntry> entry;
 
-        if (redis_lb_ && redis_lb_->available()) {
+        if (!raft_owns_leaderboard() && redis_lb_ && redis_lb_->available()) {
             entry = redis_lb_->rank_of(user_id);
         }
         if (!entry.has_value()) {
@@ -597,7 +634,7 @@ class LeaderboardService::Impl {
         // 应用 Raft 已提交的日志条目时，先取写入前的分数。
         std::int64_t previous_score = 0;
         bool had_previous_score = false;
-        if (redis_lb_ && redis_lb_->available()) {
+        if (!raft_owns_leaderboard() && redis_lb_ && redis_lb_->available()) {
             if (auto entry = redis_lb_->rank_of(user_id); entry.has_value()) {
                 previous_score = entry->score;
                 had_previous_score = true;
@@ -610,7 +647,7 @@ class LeaderboardService::Impl {
         }
 
         leaderboard_.submit(user_id, display_name, score);
-        if (redis_lb_ && redis_lb_->available()) {
+        if (!raft_owns_leaderboard() && redis_lb_ && redis_lb_->available()) {
             redis_lb_->submit(user_id, display_name, score);
         }
 
@@ -642,7 +679,7 @@ class LeaderboardService::Impl {
     }
 
     std::optional<std::int64_t> rank_of(const std::string& user_id) const {
-        if (redis_lb_ && redis_lb_->available()) {
+        if (!raft_owns_leaderboard() && redis_lb_ && redis_lb_->available()) {
             if (auto entry = redis_lb_->rank_of(user_id); entry.has_value()) {
                 return entry->rank;
             }
@@ -655,10 +692,24 @@ class LeaderboardService::Impl {
 
     bool apply_raft_entry(const std::string& encoded) {
         const auto command = v3::cluster::parse_raft_command(encoded);
+        if (command.kind == v3::cluster::RaftCommandKind::kLeaderboardSettle) {
+            // 幂等键随已提交日志重放。新主节点按同样的顺序应用高分规则。
+            std::lock_guard lock(raft_settlement_mutex_);
+            if (!raft_settlements_.contains(command.settlement_id)) {
+                leaderboard_.submit(command.user_id, command.display_name, command.score, true);
+                raft_settlements_.insert(command.settlement_id);
+            }
+            return true;
+        }
         if (command.kind != v3::cluster::RaftCommandKind::kLeaderboardSubmit) {
             throw std::invalid_argument("matchmaking command routed to leaderboard state machine");
         }
-        apply_submit(command.user_id, command.display_name, command.score);
+        if (raft_owns_leaderboard()) {
+            // 此模式以 Raft 日志重放为准，避免各副本并发改写同一个 Redis 榜单。
+            leaderboard_.submit(command.user_id, command.display_name, command.score);
+        } else {
+            apply_submit(command.user_id, command.display_name, command.score);
+        }
         return true;
     }
 };

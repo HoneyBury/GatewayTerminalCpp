@@ -138,6 +138,10 @@ void ProcessGuard::kill() {
     child_->reap(0);
 }
 
+bool ProcessGuard::send_signal(int signal) const {
+    return is_running() && ::kill(child_->pid, signal) == 0;
+}
+
 bool ProcessGuard::is_running() const {
     if (!child_)
         return false;

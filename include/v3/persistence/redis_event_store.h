@@ -34,6 +34,7 @@ class RedisEventStore : public IEventStore {
     /// Direct access to the underlying Redis client (for leaderboard etc).
     [[nodiscard]] RedisClient& client();
     [[nodiscard]] bool redis_available() const;
+    [[nodiscard]] const std::string& key_prefix() const;
 
   private:
     class Impl;

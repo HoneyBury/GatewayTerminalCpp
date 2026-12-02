@@ -782,7 +782,20 @@ class BattleBackendService::Impl {
         std::optional<CachedBattleSnapshot> cached;
         bool should_release = false;
         std::string settlement_str;
-        if (instance_found) {
+        const bool snapshot_only = doc.value("snapshot_only", false);
+        if (snapshot_only) {
+            // 首帧前也能生成恢复快照，由实时运行时确认该玩家属于对局。
+            auto snapshot = runtime_.get_resume_snapshot(battle_id, doc.value("user_id", ""));
+            if (snapshot.payload.empty())
+                return make_error(-2003, "battle_snapshot_unavailable");
+            auto payload = nlohmann::json::parse(snapshot.payload, nullptr, false);
+            if (payload.is_object()) {
+                enrich_snapshot_with_items(payload, battle_id);
+                snapshot.payload = payload.dump();
+            }
+            cached = CachedBattleSnapshot{.frame_number = frame_number,
+                                          .payload = std::move(snapshot.payload)};
+        } else if (instance_found) {
             const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count();
@@ -805,7 +818,8 @@ class BattleBackendService::Impl {
                 }
             }
         }
-        cached = latest_snapshot(battle_id);
+        if (!snapshot_only)
+            cached = latest_snapshot(battle_id);
         if (should_release) {
             settlement_str = sync_capture_.consume_settlement(battle_id);
             if (archive_store_ && cached.has_value()) {

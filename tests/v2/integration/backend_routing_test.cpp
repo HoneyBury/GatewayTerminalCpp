@@ -3077,6 +3077,7 @@ TEST(V2BackendRoutingTest, LeaderboardReelectsAndLogicalRestartCatchesUpOverBack
     app::logging::init("project_tests");
     DisableRedisAutoConnectForTest redis_guard;
 
+    ScopedBackendRaftStorage storage("leaderboard-settlement-failover");
     constexpr std::uint16_t kPort1 = 19491;
     constexpr std::uint16_t kPort2 = 19492;
     constexpr std::uint16_t kPort3 = 19493;
@@ -3090,6 +3091,9 @@ TEST(V2BackendRoutingTest, LeaderboardReelectsAndLogicalRestartCatchesUpOverBack
     auto make_cfg = [&](const std::string& node_id) {
         v3::cluster::RaftConfig cfg;
         cfg.node_id = node_id;
+        cfg.storage_dir = (storage.path() / node_id).string();
+        std::filesystem::create_directories(cfg.storage_dir);
+        cfg.leaderboard_settlement_enabled = true;
         cfg.peers = peers;
         cfg.election_timeout_min = std::chrono::milliseconds(150);
         cfg.election_timeout_max = std::chrono::milliseconds(300);
@@ -3147,6 +3151,11 @@ TEST(V2BackendRoutingTest, LeaderboardReelectsAndLogicalRestartCatchesUpOverBack
     auto submit_response = leader_conn.send_request(submit_request);
     ASSERT_TRUE(submit_response.has_value());
     ASSERT_EQ(submit_response->kind, v2::service::MessageKind::kResponse);
+    submit_request.payload =
+        R"({"user_id":"eve","score":1800,"source":"battle_settlement","idempotency_key":"new-battle:eve"})";
+    const auto initial_settlement = leader_conn.send_request(submit_request);
+    ASSERT_TRUE(initial_settlement);
+    ASSERT_EQ(initial_settlement->kind, v2::service::MessageKind::kResponse);
     leader_conn.close();
 
     stopped_leader->stop();
@@ -3193,6 +3202,29 @@ TEST(V2BackendRoutingTest, LeaderboardReelectsAndLogicalRestartCatchesUpOverBack
     auto failover_submit_response = new_leader_conn.send_request(submit_request);
     ASSERT_TRUE(failover_submit_response.has_value());
     EXPECT_EQ(failover_submit_response->kind, v2::service::MessageKind::kResponse);
+    // 新主节点应保留较高分，并记住换主前提交过的幂等键。
+    const auto submit = [&](std::string payload) {
+        submit_request.payload = std::move(payload);
+        return new_leader_conn.send_request(submit_request);
+    };
+    const auto late = submit(
+        R"({"user_id":"eve","score":500,"source":"battle_settlement","idempotency_key":"old-battle:eve"})");
+    ASSERT_TRUE(late);
+    ASSERT_EQ(late->kind, v2::service::MessageKind::kResponse);
+    v2::service::BackendEnvelope eve_rank{
+        .target_service = v2::service::ServiceId::kLeaderboard,
+        .kind = v2::service::MessageKind::kRequest,
+        .payload = R"({"user_id":"eve"})",
+        .message_type = "leaderboard_rank",
+    };
+    const auto high = new_leader_conn.send_request(eve_rank);
+    ASSERT_TRUE(high);
+    EXPECT_EQ(nlohmann::json::parse(high->payload).value("score", 0), 1800);
+    ASSERT_TRUE(submit(R"({"user_id":"eve","score":100})"));
+    const auto duplicate = submit(
+        R"({"user_id":"eve","score":1800,"source":"battle_settlement","idempotency_key":"new-battle:eve"})");
+    ASSERT_TRUE(duplicate);
+    EXPECT_TRUE(nlohmann::json::parse(duplicate->payload).value("idempotent", false));
     new_leader_conn.close();
 
     stopped_leader->start();
@@ -3238,6 +3270,23 @@ TEST(V2BackendRoutingTest, LeaderboardReelectsAndLogicalRestartCatchesUpOverBack
     node1.stop();
     node2.stop();
     node3.stop();
+
+    const auto restored_config = [&](std::uint16_t port) {
+        if (port == kPort1)
+            return make_cfg("lb-roll-1");
+        if (port == kPort2)
+            return make_cfg("lb-roll-2");
+        return make_cfg("lb-roll-3");
+    };
+    v2::leaderboard::LeaderboardService restored(new_leader_port);
+    restored.set_raft_config(restored_config(new_leader_port));
+    restored.start();
+    v2::service::BackendConnection replayed({.host = "127.0.0.1", .port = new_leader_port});
+    ASSERT_TRUE(replayed.connect());
+    const auto after_restart = replayed.send_request(eve_rank);
+    ASSERT_TRUE(after_restart);
+    EXPECT_EQ(nlohmann::json::parse(after_restart->payload).value("score", 0), 100);
+    restored.stop();
 }
 
 // ─── v3.0.0 B5: OpenTelemetry export integration tests ───────────────

@@ -47,6 +47,7 @@ RaftCommand sample(RaftCommandKind kind) {
     command.queued_at_ms = 9876;
     command.avg_mmr = 1200;
     command.score = 42;
+    command.settlement_id = "battle:user-1";
     command.user_ids = {"user-1", "user-2", "user-3", "user-4"};
     return command;
 }
@@ -74,6 +75,9 @@ void expect_equal(const RaftCommand& actual, const RaftCommand& expected) {
         EXPECT_EQ(actual.mode, expected.mode);
         EXPECT_EQ(actual.user_ids, expected.user_ids);
         break;
+    case RaftCommandKind::kLeaderboardSettle:
+        EXPECT_EQ(actual.settlement_id, expected.settlement_id);
+        [[fallthrough]];
     case RaftCommandKind::kLeaderboardSubmit:
         EXPECT_EQ(actual.user_id, expected.user_id);
         EXPECT_EQ(actual.display_name, expected.display_name);
@@ -88,7 +92,7 @@ TEST(RaftCommandCodecTest, LegacyAndProtobufRoundTripEveryCommandKind) {
     constexpr std::array kinds{
         RaftCommandKind::kMatchJoin,         RaftCommandKind::kMatchLeave,
         RaftCommandKind::kMatchFound,        RaftCommandKind::kMatchPurge,
-        RaftCommandKind::kLeaderboardSubmit,
+        RaftCommandKind::kLeaderboardSubmit, RaftCommandKind::kLeaderboardSettle,
     };
     for (const auto kind : kinds) {
         const auto command = sample(kind);

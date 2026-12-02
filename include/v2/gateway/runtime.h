@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -16,6 +17,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include <boost/asio/thread_pool.hpp>
 #include <nlohmann/json.hpp>
 
 #include "v2/auth/authorizer.h"
@@ -126,6 +128,7 @@ class Runtime final : public GatewayCommandSink,
     };
     [[nodiscard]] SettlementMetrics leaderboard_settlement_metrics() const;
     void retry_leaderboard_settlement();
+    void stop_leaderboard_settlement_worker();
     void open_leaderboard_settlements(const std::filesystem::path& directory);
 
     // ── Authorizer integration ─────────────────────────────────────────
@@ -236,6 +239,14 @@ class Runtime final : public GatewayCommandSink,
     std::unique_ptr<LeaderboardSettlementStore> leaderboard_settlement_store_;
     std::deque<LeaderboardSettlementBatch> pending_leaderboard_settlements_;
     void update_leaderboard_settlement_backlog();
+    struct SettlementDelivery {
+        std::size_t next_score;
+        std::uint64_t failures = 0;
+    };
+    SettlementDelivery deliver_leaderboard_batch(const LeaderboardSettlementBatch& batch,
+                                                 std::size_t next_score);
+    std::unique_ptr<boost::asio::thread_pool> settlement_worker_;
+    std::future<SettlementDelivery> settlement_delivery_;
     mutable std::mutex settlement_metrics_mutex_;
     SettlementMetrics settlement_metrics_;
     std::uint64_t oldest_settlement_enqueued_at_ms_ = 0;
@@ -265,6 +276,11 @@ class Runtime final : public GatewayCommandSink,
     std::atomic<std::uint64_t> battle_route_max_backend_route_us_{0};
     std::atomic<std::uint64_t> battle_route_total_response_dispatch_us_{0};
     std::atomic<std::uint64_t> battle_route_max_response_dispatch_us_{0};
+    struct DisconnectedBattlePlayer {
+        std::string room_id;
+        std::string battle_id;
+    };
+    std::unordered_map<std::string, DisconnectedBattlePlayer> disconnected_battle_players_;
     std::unordered_set<std::string> completed_bridge_battle_ids_;
     std::unordered_map<std::string, nlohmann::json> unpersisted_battle_settlements_;
     BattleArchiveSink* archive_sink_ = nullptr;

@@ -74,6 +74,9 @@ void validate_command(const RaftCommand& command) {
         validate_mode(command.mode);
         validate_users(command.user_ids);
         break;
+    case RaftCommandKind::kLeaderboardSettle:
+        validate_string(command.settlement_id, 4096, "settlement_id");
+        [[fallthrough]];
     case RaftCommandKind::kLeaderboardSubmit:
         validate_string(command.user_id, kMaxIdentityBytes, "user_id");
         validate_string(command.display_name, kMaxDisplayNameBytes, "display_name", true);
@@ -200,10 +203,18 @@ RaftCommand parse_legacy(const std::string& data) {
         result.kind = RaftCommandKind::kMatchPurge;
         result.mode = parse_mode_string(require_string(document, "mode"));
         result.user_ids = require_users(document, "user_ids");
-    } else if (op == "leaderboard_submit") {
-        require_exact_keys(document, std::array<std::string_view, 5>{"v", "op", "user_id",
-                                                                     "display_name", "score"});
-        result.kind = RaftCommandKind::kLeaderboardSubmit;
+    } else if (op == "leaderboard_submit" || op == "leaderboard_settle") {
+        if (op == "leaderboard_settle") {
+            require_exact_keys(document,
+                               std::array<std::string_view, 6>{"v", "op", "user_id", "display_name",
+                                                               "score", "settlement_id"});
+            result.kind = RaftCommandKind::kLeaderboardSettle;
+            result.settlement_id = require_string(document, "settlement_id");
+        } else {
+            require_exact_keys(document, std::array<std::string_view, 5>{"v", "op", "user_id",
+                                                                         "display_name", "score"});
+            result.kind = RaftCommandKind::kLeaderboardSubmit;
+        }
         result.user_id = require_string(document, "user_id");
         result.display_name = require_string(document, "display_name");
         result.score = require_integer(document, "score");
@@ -280,6 +291,14 @@ std::string encode_protobuf(const RaftCommand& command) {
             payload->add_user_ids(user);
         break;
     }
+    case RaftCommandKind::kLeaderboardSettle: {
+        auto* payload = envelope.mutable_leaderboard_settle();
+        payload->set_user_id(command.user_id);
+        payload->set_display_name(command.display_name);
+        payload->set_score(command.score);
+        payload->set_settlement_id(command.settlement_id);
+        break;
+    }
     case RaftCommandKind::kLeaderboardSubmit: {
         auto* payload = envelope.mutable_leaderboard_submit();
         payload->set_user_id(command.user_id);
@@ -351,6 +370,13 @@ RaftCommand parse_protobuf(const std::string& data) {
         result.display_name = envelope.leaderboard_submit().display_name();
         result.score = envelope.leaderboard_submit().score();
         break;
+    case command_proto::CommandEnvelope::kLeaderboardSettle:
+        result.kind = RaftCommandKind::kLeaderboardSettle;
+        result.user_id = envelope.leaderboard_settle().user_id();
+        result.display_name = envelope.leaderboard_settle().display_name();
+        result.score = envelope.leaderboard_settle().score();
+        result.settlement_id = envelope.leaderboard_settle().settlement_id();
+        break;
     case command_proto::CommandEnvelope::PAYLOAD_NOT_SET:
         command_error("protobuf envelope has no payload");
     }
@@ -413,6 +439,13 @@ std::string serialize_raft_command(const RaftCommand& command, RaftWireFormat fo
         document.update({{"op", "match_purge"},
                          {"mode", mode_string(command.mode)},
                          {"user_ids", command.user_ids}});
+        break;
+    case RaftCommandKind::kLeaderboardSettle:
+        document.update({{"op", "leaderboard_settle"},
+                         {"user_id", command.user_id},
+                         {"display_name", command.display_name},
+                         {"score", command.score},
+                         {"settlement_id", command.settlement_id}});
         break;
     case RaftCommandKind::kLeaderboardSubmit:
         document.update({{"op", "leaderboard_submit"},

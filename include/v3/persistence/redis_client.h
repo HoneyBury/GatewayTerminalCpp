@@ -57,7 +57,8 @@ class RedisClient {
     std::optional<ScoreWrite> write_score(const std::string& key, const std::string& member,
                                           const std::string& display_name, std::int64_t score,
                                           const std::string& settlement_id,
-                                          bool keep_highest = false);
+                                          bool keep_highest = false,
+                                          const std::string& event_prefix = {});
 
     // Sorted set operations
     bool zadd(const std::string& key, double score, const std::string& member);
