@@ -1,0 +1,44 @@
+# Linux x86-64 单节点交付
+
+## 构建与安装
+
+在与目标机兼容的 Linux x86-64 环境中按 README 准备 Release 依赖。每个提交安装到独立目录。Redis 数据目录和服务配置放在版本目录之外。
+
+```bash
+cmake --preset release
+cmake --build --preset release --parallel 4
+revision=$(git rev-parse --short HEAD)
+cmake --install build/release --prefix "/srv/gateway/releases/$revision"
+```
+
+目标机只需安装产物。保留上一个版本目录，并记录构建提交和配置版本。首次激活可建立指向版本目录的 `current` 链接。
+
+```bash
+ln -s "/srv/gateway/releases/$revision" /srv/gateway/current.next
+mv -Tf /srv/gateway/current.next /srv/gateway/current
+```
+
+## 启动与验收
+
+在目标机上先启动 Redis，启用 AOF，并使用独立数据目录。为 Leaderboard 设置 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_LEADERBOARD_KEY`。如配置了 Redis 认证，使用服务管理器提供 `REDIS_PASSWORD`。按 README 的顺序从 `current/bin` 启动五个后端和 Gateway，使用 `--config` 为后端指定目标机配置。Gateway 可通过 `GATEWAY_CONFIG_PATH` 指定配置。 [本地运行方法](../README.md#本地运行)
+
+启用 Gateway 管理端口后，检查 `/health`，再通过 `current/bin/sdk_full_flow_client` 验证业务链路。升级前记录一个已知榜单分数，升级与回滚后通过 SDK 核对。
+
+## 升级、回滚与恢复
+
+1. 结束正在进行的对局并停止 Gateway，再停止五个后端。确认所有服务已退出。
+2. 将 `current` 切到候选版本，按启动顺序重启并执行验收。保留原 Redis 数据目录。
+3. 若验收失败，停止服务，将 `current` 指回上一版本，再启动并检查候选版本期间成功保存的成绩。
+4. 独立演练数据恢复。停止 Redis 后复制完整数据目录作为一致性备份。恢复时使用独立目录和端口启动同版本 Redis，先通过 SDK 验证榜单，再决定目标环境切换。Redis 7 启用 AOF 时，备份应包含整个 AOF 子目录和 manifest。
+
+## 本机演练
+
+构建并安装前后两个版本后，用以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩和从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
+
+```bash
+cmake --preset release -DBOOST_TEST_REDIS=ON
+cmake --build --preset release --target project_v2_multi_process_tests
+GATEWAY_TEST_BASELINE_BINARY_DIR=/srv/gateway/releases/previous/bin \
+GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/candidate/bin \
+ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
+```

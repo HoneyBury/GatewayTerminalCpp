@@ -78,3 +78,7 @@ cmake --preset sanitizers
 cmake --build --preset sanitizers --parallel 2
 ctest --preset sanitizers
 ```
+
+## 单节点安装验收
+
+按单节点交付说明安装基线和候选版本，使用 CTest 演练版本切换与 Redis 数据恢复。 [单节点交付说明](docs/SINGLE_NODE.md)

@@ -60,15 +60,17 @@ class RedisRecoveryTest : public v2_test::MultiProcessFixture {
         redis_port_ = reserve_fixture_port();
         auto path = (std::filesystem::temp_directory_path() / "gateway-redis-XXXXXX").string();
         ASSERT_NE(::mkdtemp(path.data()), nullptr);
-        redis_dir_ = path;
+        test_dir_ = path;
+        redis_dir_ = test_dir_ / "redis";
+        std::filesystem::create_directory(redis_dir_);
     }
 
     void TearDown() override {
         MultiProcessFixture::TearDown();
         redis_.terminate();
-        if (!redis_dir_.empty()) {
+        if (!test_dir_.empty()) {
             std::error_code error;
-            std::filesystem::remove_all(redis_dir_, error);
+            std::filesystem::remove_all(test_dir_, error);
             EXPECT_FALSE(error) << error.message();
         }
     }
@@ -89,6 +91,7 @@ class RedisRecoveryTest : public v2_test::MultiProcessFixture {
         ASSERT_EQ(redis.zscore(kLeaderboardKey, kPlayer), score);
     }
 
+    std::filesystem::path test_dir_;
     std::filesystem::path redis_dir_;
     v2_test::ProcessGuard redis_;
     std::uint16_t redis_port_ = 0;
@@ -224,6 +227,73 @@ TEST_F(RedisRecoveryTest, BattleSettlementRetriesWhileLeaderboardIsOffline) {
     ASSERT_TRUE(alice.leaderboard_submit("settlement_alice", "Alice", 99).ok);
     EXPECT_FALSE(alice.send_battle_input("finish:surrender").ok);
     EXPECT_EQ(redis.zscore(kLeaderboardKey, "settlement_alice"), 99);
+}
+
+TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
+    namespace fs = std::filesystem;
+    const auto* baseline_binary_dir = std::getenv("GATEWAY_TEST_BASELINE_BINARY_DIR");
+    const auto* candidate_binary_dir = std::getenv("GATEWAY_TEST_CANDIDATE_BINARY_DIR");
+    if (!baseline_binary_dir && !candidate_binary_dir)
+        GTEST_SKIP() << "Provide the installed baseline and candidate binary directories";
+    ASSERT_NE(baseline_binary_dir, nullptr);
+    ASSERT_NE(candidate_binary_dir, nullptr);
+    const auto baseline = fs::canonical(baseline_binary_dir);
+    const auto candidate = fs::canonical(candidate_binary_dir);
+    ASSERT_NE(baseline, candidate);
+
+    const auto current = test_dir_ / "current";
+    const auto next = test_dir_ / "current.next";
+    const auto activate = [&](const fs::path& binaries) {
+        stop_all();
+        fs::create_directory_symlink(binaries, next);
+        fs::rename(next, current);
+        ASSERT_TRUE(start_all(true)) << startup_error();
+    };
+
+    const ScopedEnvironmentOverride binaries("GATEWAY_TEST_BINARY_DIR", current.string());
+    const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
+    const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
+    const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
+    const ScopedEnvironmentOverride key("REDIS_LEADERBOARD_KEY", kLeaderboardKey);
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+
+    SdkClient client;
+    const auto connect = [&]() {
+        ASSERT_TRUE(client.connect(kRedisHost, gateway_port_));
+        ASSERT_TRUE(client.login(kPlayer, std::string("token:") + kPlayer).ok);
+    };
+
+    ASSERT_NO_FATAL_FAILURE(activate(baseline));
+    ASSERT_NO_FATAL_FAILURE(connect());
+    ASSERT_TRUE(client.leaderboard_submit(kPlayer, "Installed Player", kInitialScore).ok);
+    ASSERT_NO_FATAL_FAILURE(expect_redis_score(kInitialScore));
+
+    client.disconnect();
+    ASSERT_NO_FATAL_FAILURE(activate(candidate));
+    ASSERT_NO_FATAL_FAILURE(connect());
+    ASSERT_NO_FATAL_FAILURE(expect_rank(client, kInitialScore));
+    ASSERT_TRUE(client.leaderboard_submit(kPlayer, "Installed Player", kRecoveredScore).ok);
+    ASSERT_NO_FATAL_FAILURE(expect_redis_score(kRecoveredScore));
+
+    client.disconnect();
+    ASSERT_NO_FATAL_FAILURE(activate(baseline));
+    ASSERT_NO_FATAL_FAILURE(connect());
+    ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
+
+    client.disconnect();
+    stop_all();
+    redis_.terminate();
+    ASSERT_EQ(redis_.exit_code(), 0);
+    const auto backup = test_dir_ / "backup";
+    fs::copy(redis_dir_, backup, fs::copy_options::recursive);
+    redis_dir_ = test_dir_ / "restored";
+    fs::copy(backup, redis_dir_, fs::copy_options::recursive);
+    redis_port_ = reserve_fixture_port();
+    const ScopedEnvironmentOverride restored_port("REDIS_PORT", std::to_string(redis_port_));
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    ASSERT_NO_FATAL_FAILURE(activate(candidate));
+    ASSERT_NO_FATAL_FAILURE(connect());
+    ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
 }
 
 } // namespace
