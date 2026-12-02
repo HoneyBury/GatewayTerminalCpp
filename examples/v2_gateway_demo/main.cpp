@@ -1,12 +1,15 @@
 // 入口将命令行和运行配置转为各后端地址、I/O 核心与管理端口。
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 
 #include <fmt/core.h>
@@ -24,6 +27,18 @@
 #include "v2/platform/highres_timer.h"
 
 namespace {
+
+std::size_t read_capacity(const char* name, std::size_t fallback) {
+    const auto* raw = std::getenv(name);
+    if (!raw || *raw == '\0')
+        return fallback;
+    const std::string_view value(raw);
+    std::size_t capacity = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), capacity);
+    if (error != std::errc{} || end != value.data() + value.size() || capacity == 0)
+        throw std::invalid_argument(std::string(name) + " must be a positive integer");
+    return capacity;
+}
 
 std::atomic<bool> g_keep_running{true};
 
@@ -290,6 +305,13 @@ int main(int argc, char* argv[]) {
                 .matchmaking_backend_config = matchmaking_backend_config,
                 .leaderboard_backend_config = leaderboard_backend_config,
                 .leaderboard_settlement_directory = std::move(settlement_directory),
+                .gateway_queue_packet_limit = read_capacity("GATEWAY_TCP_QUEUE_MAX_PACKETS", 4096),
+                .gateway_queue_body_limit =
+                    read_capacity("GATEWAY_TCP_QUEUE_MAX_BODY_BYTES", 32 * 1024 * 1024),
+                .settlement_limits = {.batches =
+                                          read_capacity("GATEWAY_SETTLEMENT_MAX_BATCHES", 4096),
+                                      .bytes = read_capacity("GATEWAY_SETTLEMENT_MAX_BYTES",
+                                                             64 * 1024 * 1024)},
             },
             std::move(io_engine));
 #ifdef BOOST_BUILD_GRPC

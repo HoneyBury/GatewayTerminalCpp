@@ -6,6 +6,8 @@
 #include "v2/service/error_codes.h"
 
 #include "app/audit_log.h"
+#include <boost/uuid/random_generator.hpp>
+#include <boost/uuid/uuid_io.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -52,7 +54,6 @@ struct RoomState {
 struct RoomStateManager {
     std::unordered_map<std::string, RoomState> rooms_;
     mutable std::mutex mutex_;
-    int next_battle_id_ = 1;
 
     RoomState* find(const std::string& room_id) {
         auto it = rooms_.find(room_id);
@@ -473,8 +474,9 @@ class RoomBackendService::Impl {
             return make_error(v2::service::ServiceErrorCode::kRejected, "not_all_ready");
         }
 
-        // Generate battle_id and record it on the room
-        std::string battle_id = "battle_" + std::to_string(room_manager_.next_battle_id_++);
+        // 对局编号同时用于回放和结算去重，Room 独立重启时也必须生成新编号。
+        const auto battle_id =
+            "battle_" + boost::uuids::to_string(boost::uuids::random_generator()());
         room->active_battle_id = battle_id;
         room->status = RoomStatus::kInInstance;
         room->version++;

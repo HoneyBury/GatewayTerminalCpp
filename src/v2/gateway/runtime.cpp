@@ -1110,6 +1110,18 @@ bool Runtime::handle(const GatewayCommand& command) {
             std::string bridge_battle_id =
                 battle_id_it != room_to_battle_id_.end() ? battle_id_it->second : "";
 
+            // 队列已满时保留当前对局，避免 Battle 先结束回合却无法持久化成绩。
+            if (leaderboard_settlement_store_ && leaderboard_settlement_store_->full()) {
+                {
+                    std::lock_guard lock(settlement_metrics_mutex_);
+                    ++settlement_metrics_.backlog_refusals;
+                }
+                emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
+                     static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleBackendUnavailable),
+                     "leaderboard_settlement_backlog_full");
+                return true;
+            }
+
             if (battle_input->is_finish_request) {
                 nlohmann::json finish_payload{
                     {"user_id", user_id},
@@ -2412,8 +2424,9 @@ void Runtime::submit_battle_settlement_to_leaderboard(
         retry_leaderboard_settlement();
 }
 
-void Runtime::open_leaderboard_settlements(const std::filesystem::path& directory) {
-    auto store = std::make_unique<LeaderboardSettlementStore>(directory);
+void Runtime::open_leaderboard_settlements(const std::filesystem::path& directory,
+                                           LeaderboardSettlementLimits limits) {
+    auto store = std::make_unique<LeaderboardSettlementStore>(directory, limits);
     // 从旧到新恢复批次，同时以磁盘中的幂等键重建去重状态。
     for (auto& batch : store->load()) {
         for (const auto& score : batch.scores)
@@ -2429,6 +2442,8 @@ void Runtime::update_leaderboard_settlement_backlog() {
     // 运行时线程维护队列，HTTP 管理线程只读取受锁保护的统计快照。
     std::lock_guard lock(settlement_metrics_mutex_);
     settlement_metrics_.pending_batches = pending_leaderboard_settlements_.size();
+    settlement_metrics_.pending_bytes =
+        leaderboard_settlement_store_ ? leaderboard_settlement_store_->pending_bytes() : 0;
     oldest_settlement_enqueued_at_ms_ =
         pending_leaderboard_settlements_.empty()
             ? 0

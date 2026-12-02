@@ -28,6 +28,8 @@ Gateway 的 TCP 和管理端口分别由 `--port` 和 `--http-port` 设置。通
 
 启用 Gateway 管理端口后，检查 `/health` 和 `/ready` 的 JSON 响应正文，再通过 `current/bin/sdk_full_flow_client` 验证业务链路。全流程客户端会创建测试对局并写入成绩。使用独立验收环境或榜单。升级前记录一个已知榜单分数，升级与回滚后通过 SDK 核对。
 
+使用外部鉴权的环境按 Login 配置部署 RS256 公钥或 JWKS，并核对签发方与受众。用目标身份服务签发的测试令牌通过 SDK 登录，验证开发口令被拒绝。随包的全流程客户端使用开发口令，可在隔离环境运行。 [生产 Login 配置样例](../config/environments/production/login-jwks.example.json)
+
 ## 升级、回滚与恢复
 
 1. 结束正在进行的对局并停止 Gateway，再停止五个后端。确认所有服务已退出。
@@ -39,6 +41,17 @@ Gateway 的 TCP 和管理端口分别由 `--port` 和 `--http-port` 设置。通
 
 Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下的 `runtime/gateway/<端口>/settlements`。部署时可用 `GATEWAY_SETTLEMENT_DIR` 指定独立的持久目录，每个 Gateway 进程使用一个目录。版本切换和进程重启时沿用该目录。Gateway 确认记录落盘后返回结算成功，并在后端恢复可用时继续投递。补交由独立线程逐批执行。
 
+| 环境变量 | 默认值 | 生效范围 |
+| --- | ---: | --- |
+| `GATEWAY_TCP_QUEUE_MAX_PACKETS` | 4096 | Gateway 业务线程待领取的 TCP 业务包数 |
+| `GATEWAY_TCP_QUEUE_MAX_BODY_BYTES` | 33554432 | 上述业务包正文的合计字节数 |
+| `GATEWAY_SETTLEMENT_MAX_BATCHES` | 4096 | 磁盘待补交批次数 |
+| `GATEWAY_SETTLEMENT_MAX_BYTES` | 67108864 | 磁盘待补交记录的序列化字节数 |
+
+四项均接受正整数并在 Gateway 启动时读取。TCP 入队达到上限时返回 `gateway_queue_overloaded`，客户端可在队列回落后重试该请求。心跳、Echo、断连清理和后台完成通知仍按原流程处理。通过 `gateway_runtime_queue_rejected_packets_total` 查看拒绝次数。
+
+待补交已达上限时，Gateway 在发送新的战斗输入或主动结束请求前返回 `leaderboard_settlement_backlog_full`。积压下降后可重试。若单批记录超出剩余空间，写入失败会返回 `battle_settlement_persistence_failed`。已确认记录仍按原键补交，降低配置值时继续恢复和清空既有记录。永久拒绝归档和运维备份单独管理，磁盘需为这些文件留出空间。
+
 单机 Leaderboard 对同一玩家自动结算时，仅在新分数更高时更新榜单和显示名。较低分和同分也会确认结算，因此重复投递时仍按幂等键处理。SDK 主动提交按提交值更新榜单。配置 Redis 后，成绩、幂等标记和成绩事件一起写入。事件索引类型错误时，Gateway 保留自动结算记录并重试。
 
 管理端口的 `/metrics` 提供以下指标。
@@ -47,6 +60,8 @@ Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下�
 - `gateway_leaderboard_settlement_oldest_age_ms` 是队首从入队至今的毫秒数。队列为空时为零。旧记录没有入队时间时，使用文件最后修改时间估算。
 - `gateway_leaderboard_settlement_delivery_failures_total` 是本次 Gateway 启动后失败的投递尝试。同一记录重试失败会多次计数。
 - `gateway_leaderboard_settlement_rejected_scores_total` 统计本次 Gateway 启动后归档的永久拒绝条目。
+- `gateway_leaderboard_settlement_pending_bytes` 统计未清理的待补交记录字节数。
+- `gateway_leaderboard_settlement_backlog_refusals_total` 统计因积压已满而被拒绝的战斗请求。
 
 永久拒绝条目以 `.rejected` 文件留在结算目录，记录原始成绩、对局和幂等键、拒绝原因。处理时先备份原文件，再根据原因核对当前榜单和事件。关闭 Gateway 后才移动需要人工处理的文件。
 
@@ -57,6 +72,7 @@ Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下�
 ## 本机演练
 
 构建安装或解压前后两个版本，并安装 `redis-server`。以下 CTest 用例在回环端口运行六个服务，验证切换期间的成绩、待补交文件的保留、切回后补交，以及从 Redis 数据目录副本恢复。两个环境变量都应指向对应安装目录下的 `bin/`。
+演练使用临时 RSA 密钥，测试客户端用 RS256 签名，Login 只加载公钥。每次切换均验证开发口令拒绝和签名令牌登录。
 
 ```bash
 cmake --preset release -DBOOST_TEST_REDIS=ON
@@ -71,10 +87,24 @@ ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
 正在运行的 Gateway 可在玩家重新登录后恢复进行中的房间会话。SDK 调用 `battle_state("")` 可读取该会话的恢复快照，再继续提交对局输入。
 
 集群各节点升级到支持结算日志的版本（自 `v3.6.11` 起）后，在每个 Leaderboard 配置中设置
-`raft.leaderboard_settlement_enabled` 为 `true`，并保留各节点各自的 Raft 数据目录。
+`raft.leaderboard_settlement_enabled` 为 `true`。首次启动前创建各节点自己的 Raft 数据目录，并在重启和升级时保留。
 启用后，服务从 Raft 已提交日志恢复排行榜和自动结算幂等键。榜单读取以该日志重放结果为准，
 单机 Redis 的成绩和事件属于独立的存储模式。切换前核对已有榜单是否完整记录在 Raft 日志中。
 写入新结算日志后，回滚时使用能读取该日志的版本。
+
+在 Gateway 的 `backends.leaderboard.raft_peers` 中列出集群各节点的 `host` 和 `port`，最多九个地址。启动时继续传入 Leaderboard 地址参数。Gateway 遇到拒绝写入的 follower 时会尝试配置中的其他节点。网络中断后，读取与带幂等键的自动结算可以换节点重试。排行榜读取可能命中仍在同步的 follower。
+
+```json
+{
+  "host": "leaderboard-1",
+  "port": 9505,
+  "raft_peers": [
+    { "host": "leaderboard-1", "port": 9505 },
+    { "host": "leaderboard-2", "port": 9506 },
+    { "host": "leaderboard-3", "port": 9507 }
+  ]
+}
+```
 
 ## 发布包故障演练
 
@@ -84,6 +114,13 @@ ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
 GATEWAY_TEST_BASELINE_BINARY_DIR=/srv/gateway/releases/3.6.10/bin \
 GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/3.6.11/bin \
 ctest --preset release -R InstalledRaftRollsVersionsAndResumesSettlements
+```
+
+对支持 `raft_peers` 的候选安装包运行经 Gateway 的补交演练。测试会停止旧主与一个 follower，待 Gateway 落盘后恢复多数节点，从 SDK 核对新主写入以及积压成绩。
+
+```bash
+GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/candidate/bin \
+ctest --preset release -R InstalledGatewayDrainsSettlementsAfterRaftLeadershipChanges
 ```
 
 用以下命令记录单节点在三次排行榜停服和恢复期间的登录、建房、对局流程延迟、

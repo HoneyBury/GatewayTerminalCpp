@@ -88,6 +88,7 @@ class GatewayServiceBridge {
     [[nodiscard]] std::shared_ptr<v3::cluster::ShardRouter> get_shard_router() const;
 
     void update_backend_config(v2::service::ServiceId service, std::optional<BackendConfig> config);
+    void set_leaderboard_raft_peers(std::vector<BackendConfig> peers);
     void configure_circuit_breaker(v2::service::ServiceId service,
                                    v2::service::CircuitBreakerOptions options);
 
@@ -144,6 +145,9 @@ class GatewayServiceBridge {
 
     std::shared_ptr<v2::service::BackendConnection>
     ensure_connection(v2::service::ServiceId service, const std::string& shard_key = "");
+    std::shared_ptr<v2::service::BackendConnection> connect_backend(v2::service::ServiceId service,
+                                                                    const ResolvedBackend& target);
+    [[nodiscard]] std::vector<ResolvedBackend> leaderboard_raft_peers() const;
     [[nodiscard]] std::optional<ResolvedBackend>
     resolve_backend(v2::service::ServiceId service, const std::string& shard_key = "") const;
     BackendSlot& slot_for(v2::service::ServiceId service);
@@ -157,6 +161,7 @@ class GatewayServiceBridge {
     BackendSlot battle_slot_;
     BackendSlot matchmaking_slot_;
     BackendSlot leaderboard_slot_;
+    std::vector<BackendConfig> leaderboard_raft_peers_;
     std::shared_ptr<BackendMetrics> metrics_;
     std::shared_ptr<v2::service::ServiceRegistry> registry_;
     std::shared_ptr<v3::cluster::ClusterRouter> cluster_router_;

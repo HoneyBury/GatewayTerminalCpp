@@ -128,11 +128,14 @@ class Runtime final : public GatewayCommandSink,
         std::uint64_t oldest_age_ms = 0;
         std::uint64_t delivery_failures = 0;
         std::uint64_t rejected_scores = 0;
+        std::uint64_t pending_bytes = 0;
+        std::uint64_t backlog_refusals = 0;
     };
     [[nodiscard]] SettlementMetrics leaderboard_settlement_metrics() const;
     void retry_leaderboard_settlement();
     void stop_leaderboard_settlement_worker();
-    void open_leaderboard_settlements(const std::filesystem::path& directory);
+    void open_leaderboard_settlements(const std::filesystem::path& directory,
+                                      LeaderboardSettlementLimits limits = {});
 
     // ── Authorizer integration ─────────────────────────────────────────
     // Store the role for a session after successful authentication.

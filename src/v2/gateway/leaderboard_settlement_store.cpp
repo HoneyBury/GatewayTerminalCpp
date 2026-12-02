@@ -11,6 +11,7 @@
 #include <chrono>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <stdexcept>
 
 #ifndef _WIN32
@@ -47,7 +48,8 @@ void sync_path(const fs::path& path) {
 
 class LeaderboardSettlementStore::Impl {
   public:
-    explicit Impl(fs::path directory) : directory_(std::move(directory)) {
+    explicit Impl(fs::path directory, LeaderboardSettlementLimits limits)
+        : directory_(std::move(directory)), limits_(limits) {
         fs::create_directories(directory_);
         // 独占目录，防止两个网关使用相同批次序号或清理对方的待补交文件。
         const auto lock_path = (directory_ / ".lock").string();
@@ -105,6 +107,9 @@ class LeaderboardSettlementStore::Impl {
                     record.scores.push_back({std::move(key), std::move(user_id), payload.dump()});
                 }
                 last_sequence_ = record.sequence;
+                const auto size = fs::file_size(path);
+                pending_sizes_.emplace(record.sequence, size);
+                pending_bytes_ += size;
                 records.push_back(std::move(record));
             } catch (const std::exception& error) {
                 // 报出原路径并中止启动，保留记录供人工恢复。
@@ -119,39 +124,69 @@ class LeaderboardSettlementStore::Impl {
         if (last_sequence_ == std::numeric_limits<std::uint64_t>::max())
             throw std::overflow_error("Settlement sequence exhausted");
 
-        const auto sequence = ++last_sequence_;
+        const auto sequence = last_sequence_ + 1;
         const auto target = record_path(sequence);
         auto payloads = nlohmann::json::array();
         for (const auto& score : batch.scores)
             payloads.push_back(nlohmann::json::parse(score.payload));
 
-        write_record(target, {{"version", 1},
-                              {"sequence", sequence},
-                              {"enqueued_at_ms", batch.enqueued_at_ms},
-                              {"scores", std::move(payloads)}});
+        const auto contents =
+            nlohmann::json{
+                {"version", 1},
+                {"sequence", sequence},
+                {"enqueued_at_ms", batch.enqueued_at_ms},
+                {"scores", std::move(payloads)},
+            }
+                .dump();
+        if (full() || contents.size() > limits_.bytes - pending_bytes_)
+            throw std::runtime_error("Leaderboard settlement backlog limit reached");
+
+        // 目录同步失败时目标文件可能已可见，保留序号避免覆盖该记录。
+        last_sequence_ = sequence;
+        pending_sizes_.emplace(sequence, contents.size());
+        try {
+            write_record(target, contents);
+        } catch (...) {
+            pending_sizes_.erase(sequence);
+            throw;
+        }
+        pending_bytes_ += contents.size();
         return sequence;
+    }
+
+    bool full() const {
+        return pending_sizes_.size() >= limits_.batches || pending_bytes_ >= limits_.bytes;
+    }
+
+    std::uint64_t pending_bytes() const {
+        return pending_bytes_;
     }
 
     void reject(const LeaderboardSettlement& score, const std::string& reason) const {
         // 幂等键决定拒绝文件名，重启重投时仍对应同一份拒绝记录。
         const boost::uuids::name_generator_sha1 name(boost::uuids::ns::url());
         const auto target = directory_ / (boost::uuids::to_string(name(score.key)) + ".rejected");
-        write_record(
-            target,
-            {{"version", 1}, {"reason", reason}, {"score", nlohmann::json::parse(score.payload)}});
+        write_record(target, nlohmann::json{{"version", 1},
+                                            {"reason", reason},
+                                            {"score", nlohmann::json::parse(score.payload)}}
+                                 .dump());
     }
 
-    void complete(std::uint64_t sequence) const {
+    void complete(std::uint64_t sequence) {
         fs::remove(record_path(sequence));
         sync_path(directory_);
+        if (const auto it = pending_sizes_.find(sequence); it != pending_sizes_.end()) {
+            pending_bytes_ -= it->second;
+            pending_sizes_.erase(it);
+        }
     }
 
   private:
-    void write_record(const fs::path& target, const nlohmann::json& document) const {
+    void write_record(const fs::path& target, const std::string& contents) const {
         auto temporary = target;
         temporary += ".tmp";
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file << document;
+        file << contents;
         file.close();
         if (!file)
             throw std::runtime_error("Cannot write settlement record " + temporary.string());
@@ -166,12 +201,16 @@ class LeaderboardSettlementStore::Impl {
     }
 
     fs::path directory_;
+    LeaderboardSettlementLimits limits_;
+    std::map<std::uint64_t, std::uint64_t> pending_sizes_;
+    std::uint64_t pending_bytes_ = 0;
     boost::interprocess::file_lock lock_;
     std::uint64_t last_sequence_ = 0;
 };
 
-LeaderboardSettlementStore::LeaderboardSettlementStore(std::filesystem::path directory)
-    : impl_(std::make_unique<Impl>(std::move(directory))) {}
+LeaderboardSettlementStore::LeaderboardSettlementStore(std::filesystem::path directory,
+                                                       LeaderboardSettlementLimits limits)
+    : impl_(std::make_unique<Impl>(std::move(directory), limits)) {}
 
 LeaderboardSettlementStore::~LeaderboardSettlementStore() = default;
 
@@ -188,8 +227,16 @@ void LeaderboardSettlementStore::reject(const LeaderboardSettlement& score,
     impl_->reject(score, reason);
 }
 
-void LeaderboardSettlementStore::complete(std::uint64_t sequence) const {
+void LeaderboardSettlementStore::complete(std::uint64_t sequence) {
     impl_->complete(sequence);
+}
+
+bool LeaderboardSettlementStore::full() const {
+    return impl_->full();
+}
+
+std::uint64_t LeaderboardSettlementStore::pending_bytes() const {
+    return impl_->pending_bytes();
 }
 
 } // namespace v2::gateway
