@@ -1,0 +1,36 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace v2::gateway {
+
+struct LeaderboardSettlement {
+    std::string key;
+    std::string user_id;
+    std::string payload;
+};
+
+struct LeaderboardSettlementBatch {
+    std::uint64_t sequence = 0;
+    std::vector<LeaderboardSettlement> scores;
+};
+
+class LeaderboardSettlementStore {
+  public:
+    explicit LeaderboardSettlementStore(std::filesystem::path directory);
+    ~LeaderboardSettlementStore();
+
+    [[nodiscard]] std::vector<LeaderboardSettlementBatch> load();
+    std::uint64_t append(const std::vector<LeaderboardSettlement>& scores);
+    void complete(std::uint64_t sequence) const;
+
+  private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace v2::gateway

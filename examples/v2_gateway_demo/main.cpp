@@ -2,6 +2,7 @@
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -267,19 +268,29 @@ int main(int argc, char* argv[]) {
             parse_backend_config(argc, argv, "--matchmaking-host", "--matchmaking-port");
         const auto leaderboard_backend_config =
             parse_backend_config(argc, argv, "--leaderboard-host", "--leaderboard-port");
+        std::filesystem::path settlement_directory;
+        if (leaderboard_backend_config) {
+            const auto* directory = std::getenv("GATEWAY_SETTLEMENT_DIR");
+            settlement_directory = directory && *directory
+                                       ? std::filesystem::path(directory)
+                                       : std::filesystem::path("runtime/gateway") /
+                                             std::to_string(gateway_port) / "settlements";
+        }
         auto io_engine = std::make_unique<v2::io::AsioIoEngine>(io_cores);
-        v2::gateway::DemoServer server(gateway_port, {},
-                                       v2::gateway::DemoServerOptions{
-                                           .acceptor_core_id = acceptor_core,
-                                           .http_management_port = http_port,
-                                           .max_connections = std::nullopt,
-                                           .login_backend_config = login_backend_config,
-                                           .room_backend_config = room_backend_config,
-                                           .battle_backend_config = battle_backend_config,
-                                           .matchmaking_backend_config = matchmaking_backend_config,
-                                           .leaderboard_backend_config = leaderboard_backend_config,
-                                       },
-                                       std::move(io_engine));
+        v2::gateway::DemoServer server(
+            gateway_port, {},
+            v2::gateway::DemoServerOptions{
+                .acceptor_core_id = acceptor_core,
+                .http_management_port = http_port,
+                .max_connections = std::nullopt,
+                .login_backend_config = login_backend_config,
+                .room_backend_config = room_backend_config,
+                .battle_backend_config = battle_backend_config,
+                .matchmaking_backend_config = matchmaking_backend_config,
+                .leaderboard_backend_config = leaderboard_backend_config,
+                .leaderboard_settlement_directory = std::move(settlement_directory),
+            },
+            std::move(io_engine));
 #ifdef BOOST_BUILD_GRPC
         std::unique_ptr<v2::grpc::GrpcGatewayAdapter> grpc_adapter;
         if (enable_grpc) {

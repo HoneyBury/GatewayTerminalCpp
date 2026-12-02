@@ -1,0 +1,148 @@
+#include "v2/gateway/leaderboard_settlement_store.h"
+
+#include <boost/interprocess/sync/file_lock.hpp>
+#include <fmt/format.h>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <fstream>
+#include <limits>
+#include <stdexcept>
+
+#ifndef _WIN32
+#include <cerrno>
+#include <fcntl.h>
+#include <system_error>
+#include <unistd.h>
+#endif
+
+namespace v2::gateway {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr auto kRecordExtension = ".pending";
+
+void sync_path(const fs::path& path) {
+#ifndef _WIN32
+    const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (file < 0)
+        throw std::system_error(errno, std::generic_category(), path.string());
+    const int result = ::fsync(file);
+    const int error = errno;
+    ::close(file);
+    if (result < 0)
+        throw std::system_error(error, std::generic_category(), path.string());
+#else
+    // Closing the file before renaming protects against a process restart.
+    (void)path;
+#endif
+}
+
+} // namespace
+
+class LeaderboardSettlementStore::Impl {
+  public:
+    explicit Impl(fs::path directory) : directory_(std::move(directory)) {
+        fs::create_directories(directory_);
+        const auto lock_path = (directory_ / ".lock").string();
+        {
+            std::ofstream lock_file(lock_path, std::ios::app);
+            if (!lock_file)
+                throw std::runtime_error("Cannot open settlement lock " + lock_path);
+        }
+        lock_ = boost::interprocess::file_lock(lock_path.c_str());
+        if (!lock_.try_lock())
+            throw std::runtime_error("Settlement directory is in use: " + directory_.string());
+    }
+
+    std::vector<LeaderboardSettlementBatch> load() {
+        std::vector<fs::path> paths;
+        for (const auto& entry : fs::directory_iterator(directory_)) {
+            if (entry.path().extension() == kRecordExtension)
+                paths.push_back(entry.path());
+        }
+        std::sort(paths.begin(), paths.end());
+
+        std::vector<LeaderboardSettlementBatch> records;
+        for (const auto& path : paths) {
+            std::ifstream file(path);
+            const auto document = nlohmann::json::parse(file);
+            LeaderboardSettlementBatch record{
+                .sequence = document.at("sequence").get<std::uint64_t>(), .scores = {}};
+            const auto& scores = document.at("scores");
+            if (document.at("version") != 1 || record.sequence <= last_sequence_ ||
+                !scores.is_array() || scores.empty() || path != record_path(record.sequence)) {
+                throw std::runtime_error("Invalid settlement record " + path.string());
+            }
+            for (const auto& entry : scores) {
+                const auto& payload = entry;
+                auto key = payload.at("idempotency_key").get<std::string>();
+                auto user_id = payload.at("user_id").get<std::string>();
+                if (key.empty() || user_id.empty() || !payload.at("score").is_number_integer())
+                    throw std::runtime_error("Invalid settlement entry " + path.string());
+                record.scores.push_back({std::move(key), std::move(user_id), payload.dump()});
+            }
+            last_sequence_ = record.sequence;
+            records.push_back(std::move(record));
+        }
+        return records;
+    }
+
+    std::uint64_t append(const std::vector<LeaderboardSettlement>& scores) {
+        if (last_sequence_ == std::numeric_limits<std::uint64_t>::max())
+            throw std::overflow_error("Settlement sequence exhausted");
+
+        const auto sequence = ++last_sequence_;
+        const auto target = record_path(sequence);
+        auto temporary = target;
+        temporary.replace_extension(".tmp");
+        auto payloads = nlohmann::json::array();
+        for (const auto& score : scores)
+            payloads.push_back(nlohmann::json::parse(score.payload));
+
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file << nlohmann::json{
+            {"version", 1}, {"sequence", sequence}, {"scores", std::move(payloads)}};
+        file.close();
+        if (!file)
+            throw std::runtime_error("Cannot write settlement record " + temporary.string());
+        sync_path(temporary);
+        fs::rename(temporary, target);
+        sync_path(directory_);
+        return sequence;
+    }
+
+    void complete(std::uint64_t sequence) const {
+        fs::remove(record_path(sequence));
+        sync_path(directory_);
+    }
+
+  private:
+    fs::path record_path(std::uint64_t sequence) const {
+        return directory_ / fmt::format("{:020}{}", sequence, kRecordExtension);
+    }
+
+    fs::path directory_;
+    boost::interprocess::file_lock lock_;
+    std::uint64_t last_sequence_ = 0;
+};
+
+LeaderboardSettlementStore::LeaderboardSettlementStore(std::filesystem::path directory)
+    : impl_(std::make_unique<Impl>(std::move(directory))) {}
+
+LeaderboardSettlementStore::~LeaderboardSettlementStore() = default;
+
+std::vector<LeaderboardSettlementBatch> LeaderboardSettlementStore::load() {
+    return impl_->load();
+}
+
+std::uint64_t LeaderboardSettlementStore::append(const std::vector<LeaderboardSettlement>& scores) {
+    return impl_->append(scores);
+}
+
+void LeaderboardSettlementStore::complete(std::uint64_t sequence) const {
+    impl_->complete(sequence);
+}
+
+} // namespace v2::gateway

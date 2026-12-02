@@ -41,6 +41,7 @@ class ProcessGuard {
 
     /// Graceful-then-forced termination.  Idempotent.
     void terminate();
+    void kill();
 
     [[nodiscard]] bool is_running() const;
     [[nodiscard]] std::optional<int> exit_code() const;

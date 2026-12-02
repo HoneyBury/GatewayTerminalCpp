@@ -23,6 +23,7 @@
 #include "v2/gateway/backend_metrics.h"
 #include "v2/gateway/gateway_actor.h"
 #include "v2/gateway/gateway_service_bridge.h"
+#include "v2/gateway/leaderboard_settlement_store.h"
 #include "v2/gateway/runtime_helpers.h"
 #include "v2/gateway/schema_validator.h"
 #include "v2/match/match_protocol.h"
@@ -119,6 +120,7 @@ class Runtime final : public GatewayCommandSink,
     [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
     next_leaderboard_retry() const;
     void retry_leaderboard_settlement();
+    void open_leaderboard_settlements(const std::filesystem::path& directory);
 
     // ── Authorizer integration ─────────────────────────────────────────
     // Store the role for a session after successful authentication.
@@ -169,8 +171,10 @@ class Runtime final : public GatewayCommandSink,
     void archive_battle(const v2::battle::BattleSettlementPreparedMsg& settlement);
     void submit_battle_finished_push_to_leaderboard(const nlohmann::json& push,
                                                     const std::string& room_id);
-    void process_bridge_battle_finished_push(const nlohmann::json& push, const std::string& room_id,
+    bool persist_bridge_battle_finished_push(nlohmann::json& push, const std::string& room_id,
                                              const std::string& fallback_battle_id);
+    void process_bridge_battle_finished_push(const nlohmann::json& push,
+                                             const std::string& room_id);
     void complete_bridge_battle_input(SessionId session_id, std::uint32_t request_id,
                                       const std::string& room_id, const std::string& battle_id,
                                       GatewayServiceBridge::BackendRoutingResult result);
@@ -221,14 +225,11 @@ class Runtime final : public GatewayCommandSink,
     std::unordered_map<std::string, PendingSettlementAck> pending_settlement_acks_;
     std::unordered_map<std::string, v2::battle::BattleFinishedMsg> deferred_finished_events_;
     std::unordered_map<std::string, v2::runtime::ScheduleHandle> pending_battle_timeout_;
-    struct LeaderboardSettlement {
-        std::string key;
-        std::string user_id;
-        std::string payload;
-    };
     std::string settlement_namespace_;
     std::unordered_set<std::string> leaderboard_settlement_keys_;
-    std::deque<LeaderboardSettlement> pending_leaderboard_settlements_;
+    std::unique_ptr<LeaderboardSettlementStore> leaderboard_settlement_store_;
+    std::deque<LeaderboardSettlementBatch> pending_leaderboard_settlements_;
+    std::size_t next_settlement_score_ = 0;
     std::chrono::steady_clock::time_point leaderboard_retry_at_;
     std::uint64_t next_battle_id_ = 1;
     std::uint32_t battle_frame_push_every_ = 0;
@@ -255,6 +256,7 @@ class Runtime final : public GatewayCommandSink,
     std::atomic<std::uint64_t> battle_route_total_response_dispatch_us_{0};
     std::atomic<std::uint64_t> battle_route_max_response_dispatch_us_{0};
     std::unordered_set<std::string> completed_bridge_battle_ids_;
+    std::unordered_map<std::string, nlohmann::json> unpersisted_battle_settlements_;
     BattleArchiveSink* archive_sink_ = nullptr;
     std::unique_ptr<GatewayServiceBridge> bridge_;
     SchemaValidator schema_validator_;

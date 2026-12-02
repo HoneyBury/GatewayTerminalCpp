@@ -19,6 +19,7 @@
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <utility>
@@ -1093,31 +1094,31 @@ bool Runtime::handle(const GatewayCommand& command) {
                 if (result.success) {
                     auto resp = nlohmann::json::parse(result.response_payload, nullptr, false);
                     if (!resp.is_discarded() && resp.value("status", "") == "ok") {
+                        auto pushes = resp.value("push_to_sessions", nlohmann::json::array());
+                        auto finish = std::ranges::find_if(pushes, [](const auto& push) {
+                            return push.is_object() && push.value("kind", "") == "battle_finished";
+                        });
+                        auto finished_push =
+                            finish == pushes.end()
+                                ? nlohmann::json{{"kind", "battle_finished"},
+                                                 {"battle_id", bridge_battle_id},
+                                                 {"reason", v2::battle::to_string(
+                                                                battle_input->finish_reason)}}
+                                : std::move(*finish);
+                        if (!persist_bridge_battle_finished_push(finished_push, session_room_id,
+                                                                 bridge_battle_id)) {
+                            emit(net::protocol::kErrorResponse, command.session_id,
+                                 command.request_id,
+                                 static_cast<std::int32_t>(
+                                     net::protocol::ErrorCode::kBattleBackendUnavailable),
+                                 "battle_settlement_persistence_failed");
+                            return true;
+                        }
                         emit(net::protocol::kBattleInputResponse, command.session_id,
                              command.request_id,
                              static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
                              format_battle_end_accepted_body(battle_input->finish_reason));
-
-                        bool finished_push_processed = false;
-                        if (resp.contains("push_to_sessions") &&
-                            resp["push_to_sessions"].is_array()) {
-                            for (const auto& push : resp["push_to_sessions"]) {
-                                if (push.value("kind", "") == "battle_finished") {
-                                    finished_push_processed = true;
-                                }
-                                process_bridge_battle_finished_push(push, session_room_id,
-                                                                    bridge_battle_id);
-                            }
-                        }
-                        if (!finished_push_processed) {
-                            process_bridge_battle_finished_push(
-                                nlohmann::json{
-                                    {"kind", "battle_finished"},
-                                    {"battle_id", bridge_battle_id},
-                                    {"reason", v2::battle::to_string(battle_input->finish_reason)},
-                                },
-                                session_room_id, bridge_battle_id);
-                        }
+                        process_bridge_battle_finished_push(finished_push, session_room_id);
                         return true;
                     }
                 }
@@ -2194,45 +2195,66 @@ void Runtime::complete_bridge_battle_input(SessionId session_id, std::uint32_t r
         return;
     }
 
+    auto pushes = resp.value("push_to_sessions", nlohmann::json::array());
+    if (!pushes.is_array())
+        pushes = nlohmann::json::array();
+    for (auto& push : pushes) {
+        if (push.value("kind", "") == "battle_finished" &&
+            !persist_bridge_battle_finished_push(push, room_id, battle_id)) {
+            emit(net::protocol::kErrorResponse, session_id, request_id,
+                 static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleBackendUnavailable),
+                 "battle_settlement_persistence_failed");
+            return;
+        }
+    }
     emit(net::protocol::kBattleInputResponse, session_id, request_id,
          static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
          format_battle_input_response_body(resp.value("input_seq", std::uint64_t{0})));
 
-    if (!resp.contains("push_to_sessions") || !resp["push_to_sessions"].is_array()) {
-        return;
-    }
-    for (const auto& push : resp["push_to_sessions"]) {
+    for (const auto& push : pushes) {
         const auto kind = push.value("kind", std::string{});
         if (kind == "frame_advanced") {
             const auto current_battle = room_to_battle_id_.find(room_id);
-            if (current_battle == room_to_battle_id_.end() || current_battle->second != battle_id) {
+            if (current_battle == room_to_battle_id_.end() || current_battle->second != battle_id)
                 continue;
-            }
             const auto frame_number = push.value("frame_number", std::uint64_t{0});
-            if (should_emit_battle_frame_push(room_id, frame_number)) {
+            if (should_emit_battle_frame_push(room_id, frame_number))
                 broadcast_to_room(room_id, net::protocol::kBattleStatePush, push.dump());
-            }
         } else if (kind == "battle_finished") {
-            process_bridge_battle_finished_push(push, room_id, battle_id);
+            process_bridge_battle_finished_push(push, room_id);
         }
     }
 }
 
-void Runtime::process_bridge_battle_finished_push(const nlohmann::json& push,
-                                                  const std::string& room_id,
+bool Runtime::persist_bridge_battle_finished_push(nlohmann::json& push, const std::string& room_id,
                                                   const std::string& fallback_battle_id) {
-    if (!push.is_object() || push.value("kind", "") != "battle_finished") {
-        return;
-    }
     const auto battle_id = push.value("battle_id", fallback_battle_id);
-    if (battle_id.empty() || !completed_bridge_battle_ids_.insert(battle_id).second) {
-        return;
-    }
+    if (battle_id.empty() || completed_bridge_battle_ids_.contains(battle_id))
+        return true;
 
-    auto normalized_push = push;
-    normalized_push["battle_id"] = battle_id;
-    submit_battle_finished_push_to_leaderboard(normalized_push, room_id);
-    broadcast_to_room(room_id, net::protocol::kBattleStatePush, normalized_push.dump());
+    if (auto previous = unpersisted_battle_settlements_.find(battle_id);
+        previous != unpersisted_battle_settlements_.end()) {
+        push = previous->second;
+    }
+    push["battle_id"] = battle_id;
+    try {
+        submit_battle_finished_push_to_leaderboard(push, room_id);
+    } catch (const std::exception& error) {
+        unpersisted_battle_settlements_.insert_or_assign(battle_id, push);
+        SPDLOG_ERROR("Failed to persist battle settlement {}: {}", battle_id, error.what());
+        return false;
+    }
+    unpersisted_battle_settlements_.erase(battle_id);
+    return true;
+}
+
+void Runtime::process_bridge_battle_finished_push(const nlohmann::json& push,
+                                                  const std::string& room_id) {
+    const auto battle_id = push.value("battle_id", std::string{});
+    if (battle_id.empty() || !completed_bridge_battle_ids_.insert(battle_id).second)
+        return;
+
+    broadcast_to_room(room_id, net::protocol::kBattleStatePush, push.dump());
 
     nlohmann::json room_finish_payload{
         {"room_id", room_id},
@@ -2286,6 +2308,8 @@ void Runtime::submit_battle_settlement_to_leaderboard(
         return;
     }
 
+    LeaderboardSettlementBatch batch;
+    std::unordered_set<std::string> batch_keys;
     for (const auto& score : scores) {
         if (score.user_id.empty()) {
             continue;
@@ -2293,7 +2317,8 @@ void Runtime::submit_battle_settlement_to_leaderboard(
         if (settlement_namespace_.empty())
             settlement_namespace_ = boost::uuids::to_string(boost::uuids::random_generator()());
         const auto idempotency_key = settlement_namespace_ + ":" + battle_id + ":" + score.user_id;
-        if (!leaderboard_settlement_keys_.insert(idempotency_key).second) {
+        if (leaderboard_settlement_keys_.contains(idempotency_key) ||
+            !batch_keys.insert(idempotency_key).second) {
             continue;
         }
 
@@ -2308,12 +2333,30 @@ void Runtime::submit_battle_settlement_to_leaderboard(
             {"reason", reason},
         };
 
-        const bool send_now = pending_leaderboard_settlements_.empty();
-        pending_leaderboard_settlements_.push_back(
+        batch.scores.push_back(
             {.key = idempotency_key, .user_id = score.user_id, .payload = payload.dump()});
-        if (send_now)
-            retry_leaderboard_settlement();
     }
+    if (batch.scores.empty())
+        return;
+    if (leaderboard_settlement_store_)
+        batch.sequence = leaderboard_settlement_store_->append(batch.scores);
+
+    const bool send_now =
+        pending_leaderboard_settlements_.empty() && !leaderboard_settlement_store_;
+    leaderboard_settlement_keys_.merge(batch_keys);
+    pending_leaderboard_settlements_.push_back(std::move(batch));
+    if (send_now)
+        retry_leaderboard_settlement();
+}
+
+void Runtime::open_leaderboard_settlements(const std::filesystem::path& directory) {
+    auto store = std::make_unique<LeaderboardSettlementStore>(directory);
+    for (auto& batch : store->load()) {
+        for (const auto& score : batch.scores)
+            leaderboard_settlement_keys_.insert(score.key);
+        pending_leaderboard_settlements_.push_back(std::move(batch));
+    }
+    leaderboard_settlement_store_ = std::move(store);
 }
 
 std::optional<std::chrono::steady_clock::time_point> Runtime::next_leaderboard_retry() const {
@@ -2328,24 +2371,32 @@ void Runtime::retry_leaderboard_settlement() {
         return;
 
     leaderboard_retry_at_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-    const auto& settlement = pending_leaderboard_settlements_.front();
-    const auto result = bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
-                                       settlement.payload, settlement.user_id);
-    using v2::service::ServiceErrorCode;
-    const auto reason = backend_error_reason(result, v2::service::to_string(result.error));
-    if (!result.success && (result.error == ServiceErrorCode::kTimeout ||
-                            result.error == ServiceErrorCode::kUnavailable ||
-                            result.error == ServiceErrorCode::kCircuitOpen ||
-                            result.error == ServiceErrorCode::kStorageUnavailable ||
-                            result.error == ServiceErrorCode::kInternalError ||
-                            reason.starts_with("not_raft_leader:"))) {
-        SPDLOG_DEBUG("Leaderboard settlement {} pending: {}", settlement.key, reason);
-        return;
-    }
+    const auto& batch = pending_leaderboard_settlements_.front();
+    while (next_settlement_score_ < batch.scores.size()) {
+        const auto& settlement = batch.scores[next_settlement_score_];
+        const auto result =
+            bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
+                           settlement.payload, settlement.user_id);
+        using v2::service::ServiceErrorCode;
+        const auto reason = backend_error_reason(result, v2::service::to_string(result.error));
+        if (!result.success && (result.error == ServiceErrorCode::kTimeout ||
+                                result.error == ServiceErrorCode::kUnavailable ||
+                                result.error == ServiceErrorCode::kCircuitOpen ||
+                                result.error == ServiceErrorCode::kStorageUnavailable ||
+                                result.error == ServiceErrorCode::kInternalError ||
+                                reason.starts_with("not_raft_leader:"))) {
+            SPDLOG_DEBUG("Leaderboard settlement {} pending: {}", settlement.key, reason);
+            return;
+        }
 
-    if (!result.success)
-        SPDLOG_ERROR("Leaderboard settlement {} rejected: {}", settlement.key, reason);
+        if (!result.success)
+            SPDLOG_ERROR("Leaderboard settlement {} rejected: {}", settlement.key, reason);
+        ++next_settlement_score_;
+    }
+    if (batch.sequence != 0)
+        leaderboard_settlement_store_->complete(batch.sequence);
     pending_leaderboard_settlements_.pop_front();
+    next_settlement_score_ = 0;
     leaderboard_retry_at_ = {};
 }
 

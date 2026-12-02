@@ -18,6 +18,7 @@ add_library(project_v2 STATIC
     ecs/parallel_system_executor.cpp
     ecs/world.cpp
     gateway/battle_data_store.cpp
+    gateway/leaderboard_settlement_store.cpp
     service/backend_envelope.cpp
     service/envelope_adapter.cpp
     service/backend_connection.cpp
