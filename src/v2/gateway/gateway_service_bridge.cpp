@@ -9,6 +9,7 @@
 #include "v2/tracing/trace_context.h"
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/consistent_hash.h"
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -321,12 +322,13 @@ GatewayServiceBridge::resolve_backend(v2::service::ServiceId service,
 std::shared_ptr<v2::service::BackendConnection>
 GatewayServiceBridge::ensure_connection(v2::service::ServiceId service,
                                         const std::string& shard_key) {
-    auto resolved = resolve_backend(service, shard_key);
-    if (!resolved.has_value()) {
-        return nullptr;
-    }
+    const auto resolved = resolve_backend(service, shard_key);
+    return resolved ? connect_backend(service, *resolved) : nullptr;
+}
 
-    const auto& target = *resolved;
+std::shared_ptr<v2::service::BackendConnection>
+GatewayServiceBridge::connect_backend(v2::service::ServiceId service,
+                                      const ResolvedBackend& target) {
     const auto desired_pool_size = backend_connection_pool_size();
     {
         std::scoped_lock lock(mutex_);
@@ -604,7 +606,20 @@ GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& me
         return result;
     }
 
-    auto conn = ensure_connection(target, shard_key);
+    const auto raft_peers = target == v2::service::ServiceId::kLeaderboard
+                                ? leaderboard_raft_peers()
+                                : std::vector<ResolvedBackend>{};
+    auto next_peer = raft_peers.begin();
+    const auto connect_next = [&]() -> std::shared_ptr<v2::service::BackendConnection> {
+        if (raft_peers.empty())
+            return ensure_connection(target, shard_key);
+        while (next_peer != raft_peers.end() && !stop.stop_requested()) {
+            if (auto conn = connect_backend(target, *next_peer++))
+                return conn;
+        }
+        return nullptr;
+    };
+    auto conn = raft_peers.empty() || resolve_backend(target, shard_key) ? connect_next() : nullptr;
     if (!conn) {
         if (metrics_)
             metrics_->record_transport_not_connected(target);
@@ -624,9 +639,36 @@ GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& me
 
     const auto send_start = std::chrono::steady_clock::now();
     auto response = conn->send_request(request, stop);
+    if (!raft_peers.empty()) {
+        // 仅访问配置中的节点。显式拒绝表示未写入；传输结果不明时只重试读取和幂等结算。
+        const auto body = nlohmann::json::parse(payload, nullptr, false);
+        const bool safe_to_retry =
+            message_type == "leaderboard_top" || message_type == "leaderboard_rank" ||
+            (body.is_object() && body.value("source", "") == "battle_settlement" &&
+             !body.value("idempotency_key", std::string{}).empty());
+        while (!stop.stop_requested()) {
+            if (response) {
+                constexpr std::string_view legacy_rejection =
+                    R"({"status":"error","reason":"not_raft_leader:)";
+                if (response->kind != v2::service::MessageKind::kError ||
+                    response->error_code !=
+                        static_cast<int>(v2::service::ServiceErrorCode::kRejected) ||
+                    (!response->payload.starts_with(legacy_rejection) &&
+                     response->payload.find(R"("reason":"not_raft_leader:)") == std::string::npos))
+                    break;
+            } else if (!safe_to_retry) {
+                break;
+            }
+            auto alternate = connect_next();
+            if (!alternate)
+                break;
+            conn = std::move(alternate);
+            response = conn->send_request(request, stop);
+        }
+    }
     bool retry_attempted = false;
     // 检测到关停取消时跳过重连。待补交请求将由原来的磁盘记录恢复。
-    if (!response && !stop.stop_requested()) {
+    if (raft_peers.empty() && !response && !stop.stop_requested()) {
         retry_attempted = true;
         record_transport_failure(target, conn->last_failure_stage());
         conn->close();
@@ -699,8 +741,40 @@ std::shared_ptr<v2::service::ServiceRegistry> GatewayServiceBridge::get_registry
 }
 
 bool GatewayServiceBridge::is_backend_available(v2::service::ServiceId service) const {
+    if (service == v2::service::ServiceId::kLeaderboard) {
+        const auto peers = leaderboard_raft_peers();
+        if (!peers.empty()) {
+            return resolve_backend(service).has_value() &&
+                   std::any_of(peers.begin(), peers.end(), [&](const auto& peer) {
+                       return const_cast<GatewayServiceBridge*>(this)->connect_backend(
+                                  service, peer) != nullptr;
+                   });
+        }
+    }
     auto conn = const_cast<GatewayServiceBridge*>(this)->ensure_connection(service);
     return conn != nullptr;
+}
+
+void GatewayServiceBridge::set_leaderboard_raft_peers(std::vector<BackendConfig> peers) {
+    std::scoped_lock lock(mutex_);
+    leaderboard_raft_peers_ = std::move(peers);
+    leaderboard_slot_.cluster_connection_pools.clear();
+    leaderboard_slot_.cluster_next_connection_index.clear();
+}
+
+std::vector<GatewayServiceBridge::ResolvedBackend>
+GatewayServiceBridge::leaderboard_raft_peers() const {
+    std::scoped_lock lock(mutex_);
+    std::vector<ResolvedBackend> peers;
+    peers.reserve(leaderboard_raft_peers_.size());
+    for (const auto& config : leaderboard_raft_peers_) {
+        peers.push_back(
+            {.config = config,
+             .connection_key = "raft:" + config.host + ":" + std::to_string(config.port),
+             .node = std::nullopt,
+             .from_cluster = true});
+    }
+    return peers;
 }
 
 void GatewayServiceBridge::set_cluster_router(std::shared_ptr<v3::cluster::ClusterRouter> router) {

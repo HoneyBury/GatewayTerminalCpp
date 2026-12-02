@@ -44,6 +44,9 @@ struct DemoServerOptions {
     std::optional<GatewayServiceBridge::BackendConfig> matchmaking_backend_config;
     std::optional<GatewayServiceBridge::BackendConfig> leaderboard_backend_config;
     std::filesystem::path leaderboard_settlement_directory;
+    std::size_t gateway_queue_packet_limit = 4096;
+    std::size_t gateway_queue_body_limit = 32 * 1024 * 1024;
+    LeaderboardSettlementLimits settlement_limits;
 };
 
 struct DemoServerIoCoreSnapshot {
@@ -64,6 +67,7 @@ struct DemoServerGatewayQueueSnapshot {
     std::uint64_t max_queue_wait_ns = 0;
     std::uint64_t total_handle_ns = 0;
     std::uint64_t max_handle_ns = 0;
+    std::uint64_t rejected_packets = 0;
 };
 
 struct DemoServerDiagnostics {
@@ -120,7 +124,7 @@ class DemoServer final : public DownstreamSessionWriteSink {
 
     void do_accept();
     void dispatch_write(SessionId session_id, SessionWriteTask task);
-    void enqueue_packet(SessionId session_id, v2::io::IoSession::PacketMessage message);
+    bool enqueue_packet(SessionId session_id, v2::io::IoSession::PacketMessage&& message);
     void enqueue_session_closed(SessionId session_id);
     bool enqueue_runtime_task(std::function<void()> task);
     void start_gateway_worker();
@@ -175,6 +179,9 @@ class DemoServer final : public DownstreamSessionWriteSink {
     // Runtime and ActorSystem state are owned exclusively by gateway_worker_.
     // I/O callbacks enqueue both packets and close notifications here.
     std::deque<GatewayQueueItem> gateway_queue_;
+    std::size_t gateway_queued_packets_ = 0;
+    std::size_t gateway_queued_body_bytes_ = 0;
+    std::atomic<std::uint64_t> gateway_queue_rejected_packets_{0};
     std::unique_ptr<std::thread> gateway_worker_;
     bool gateway_worker_stopping_ = false;
     std::atomic<std::uint64_t> gateway_queue_depth_{0};

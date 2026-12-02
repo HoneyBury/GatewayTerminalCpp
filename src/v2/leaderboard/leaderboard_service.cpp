@@ -380,7 +380,7 @@ class LeaderboardService::Impl {
         v2::service::BackendEnvelope resp;
         resp.kind = v2::service::MessageKind::kError;
         resp.error_code = code;
-        resp.payload = R"({"status":"error","reason":")" + reason + "\"}";
+        resp.payload = nlohmann::json{{"status", "error"}, {"reason", reason}}.dump();
         return resp;
     }
 

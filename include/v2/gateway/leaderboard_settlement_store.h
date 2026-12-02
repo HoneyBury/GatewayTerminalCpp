@@ -21,15 +21,23 @@ struct LeaderboardSettlementBatch {
     std::vector<LeaderboardSettlement> scores;
 };
 
+struct LeaderboardSettlementLimits {
+    std::size_t batches = 4096;
+    std::uint64_t bytes = 64 * 1024 * 1024;
+};
+
 class LeaderboardSettlementStore {
   public:
-    explicit LeaderboardSettlementStore(std::filesystem::path directory);
+    explicit LeaderboardSettlementStore(std::filesystem::path directory,
+                                        LeaderboardSettlementLimits limits = {});
     ~LeaderboardSettlementStore();
 
     [[nodiscard]] std::vector<LeaderboardSettlementBatch> load();
     std::uint64_t append(const LeaderboardSettlementBatch& batch);
     void reject(const LeaderboardSettlement& score, const std::string& reason) const;
-    void complete(std::uint64_t sequence) const;
+    void complete(std::uint64_t sequence);
+    [[nodiscard]] bool full() const;
+    [[nodiscard]] std::uint64_t pending_bytes() const;
 
   private:
     class Impl;

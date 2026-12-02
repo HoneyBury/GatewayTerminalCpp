@@ -178,7 +178,8 @@ DemoServer::DemoServer(std::uint16_t port, net::SessionOptions session_options,
         std::make_unique<v2::data::CachedBattleDataStore>(std::move(archive_delegate), 1000);
     runtime_.set_archive_sink(archive_store_.get());
     if (!options_.leaderboard_settlement_directory.empty())
-        runtime_.open_leaderboard_settlements(options_.leaderboard_settlement_directory);
+        runtime_.open_leaderboard_settlements(options_.leaderboard_settlement_directory,
+                                              options_.settlement_limits);
 }
 
 DemoServer::~DemoServer() {
@@ -423,6 +424,7 @@ DemoServerDiagnostics DemoServer::diagnostics() const {
         .max_queue_wait_ns = gateway_queue_max_wait_ns_.load(std::memory_order_relaxed),
         .total_handle_ns = gateway_queue_total_handle_ns_.load(std::memory_order_relaxed),
         .max_handle_ns = gateway_queue_max_handle_ns_.load(std::memory_order_relaxed),
+        .rejected_packets = gateway_queue_rejected_packets_.load(std::memory_order_relaxed),
     };
     result.battle_route = runtime_.battle_route_diagnostics();
     if (const auto* bridge = runtime_.service_bridge()) {
@@ -460,6 +462,7 @@ std::string DemoServer::diagnostics_json() const {
         {"queued_items", snapshot.gateway_queue.queued_items},
         {"peak_queued_items", snapshot.gateway_queue.peak_queued_items},
         {"enqueued_items", snapshot.gateway_queue.enqueued_items},
+        {"rejected_packets", snapshot.gateway_queue.rejected_packets},
         {"processed_items", processed_gateway_items},
         {"processed_batches", processed_gateway_batches},
         {"average_batch_size", processed_gateway_batches == 0
@@ -667,6 +670,9 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     add_gauge("gateway_runtime_queue_peak_depth",
               "Peak Gateway runtime queue depth since process start",
               diag.gateway_queue.peak_queued_items);
+    add_counter("gateway_runtime_queue_rejected_packets_total",
+                "TCP business packets rejected by queue admission limits",
+                diag.gateway_queue.rejected_packets);
     add_counter("gateway_runtime_queue_processed_total",
                 "Gateway runtime work items processed by the owner thread",
                 diag.gateway_queue.processed_items);
@@ -674,6 +680,11 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
               "Maximum Gateway runtime queue wait in microseconds",
               diag.gateway_queue.max_queue_wait_ns / 1000);
     const auto settlements = runtime_.leaderboard_settlement_metrics();
+    add_gauge("gateway_leaderboard_settlement_pending_bytes", "Bytes of pending settlement records",
+              settlements.pending_bytes);
+    add_counter("gateway_leaderboard_settlement_backlog_refusals_total",
+                "Battle requests refused while settlement backlog is full",
+                settlements.backlog_refusals);
     add_gauge("gateway_leaderboard_settlement_pending_batches",
               "Battle settlement batches waiting for leaderboard delivery",
               settlements.pending_batches);
@@ -817,7 +828,14 @@ void DemoServer::do_accept() {
                                       std::move(message.body), message.flags, true);
                     return;
                 }
-                enqueue_packet(session_id, std::move(message));
+                if (!enqueue_packet(session_id, std::move(message))) {
+                    if (const auto session_ref = weak_session.lock()) {
+                        session_ref->send(
+                            net::protocol::kErrorResponse, message.request_id,
+                            static_cast<std::int32_t>(net::protocol::ErrorCode::kRateLimited),
+                            "gateway_queue_overloaded", message.flags, true);
+                    }
+                }
             });
         bool registered = false;
         std::string registration_error;
@@ -950,22 +968,31 @@ void DemoServer::do_accept() {
     });
 }
 
-void DemoServer::enqueue_packet(SessionId session_id, v2::io::IoSession::PacketMessage message) {
-    if (stop_requested_.load(std::memory_order_acquire)) {
-        return;
-    }
+bool DemoServer::enqueue_packet(SessionId session_id, v2::io::IoSession::PacketMessage&& message) {
     {
         std::scoped_lock lock(gateway_queue_mutex_);
+        if (stop_requested_.load(std::memory_order_acquire) || gateway_worker_stopping_)
+            return true;
+        // 业务包限额仅统计 TCP 数据。会话关闭和后台完成通知必须保留原有入队顺序。
+        const auto body_size = message.body.size();
+        if (gateway_queued_packets_ >= options_.gateway_queue_packet_limit ||
+            body_size > options_.gateway_queue_body_limit - gateway_queued_body_bytes_) {
+            gateway_queue_rejected_packets_.fetch_add(1, std::memory_order_relaxed);
+            return false;
+        }
         gateway_queue_.push_back(GatewayQueueItem{
             .session_id = session_id,
             .message = std::move(message),
         });
+        ++gateway_queued_packets_;
+        gateway_queued_body_bytes_ += body_size;
         const auto depth = gateway_queue_.size();
         gateway_queue_depth_.store(depth, std::memory_order_relaxed);
         update_max(gateway_queue_peak_depth_, depth);
         gateway_queue_enqueued_.fetch_add(1, std::memory_order_relaxed);
     }
     gateway_queue_cv_.notify_one();
+    return true;
 }
 
 void DemoServer::enqueue_session_closed(SessionId session_id) {
@@ -1030,6 +1057,10 @@ void DemoServer::start_gateway_worker() {
                     return;
                 const auto batch_size = std::min(kMaxBatchSize, gateway_queue_.size());
                 for (std::size_t i = 0; i < batch_size; ++i) {
+                    if (const auto& message = gateway_queue_.front().message) {
+                        --gateway_queued_packets_;
+                        gateway_queued_body_bytes_ -= message->body.size();
+                    }
                     batch.push_back(std::move(gateway_queue_.front()));
                     gateway_queue_.pop_front();
                 }
@@ -1126,6 +1157,32 @@ void DemoServer::load_gateway_config() {
         return;
 
     const auto& backends = doc.value("backends", nlohmann::json::object());
+    std::vector<GatewayServiceBridge::BackendConfig> raft_peers;
+    if (backends.contains("leaderboard")) {
+        const auto peers = backends.at("leaderboard").value("raft_peers", nlohmann::json::array());
+        if (!peers.is_array() || peers.size() > 9) {
+            LOG_WARN("DemoServer: invalid leaderboard raft_peers");
+            return;
+        }
+        for (const auto& peer : peers) {
+            if (!peer.is_object() || !peer.contains("host") || !peer["host"].is_string() ||
+                !peer.contains("port") || !peer["port"].is_number_integer()) {
+                LOG_WARN("DemoServer: leaderboard raft_peers requires an address and port");
+                return;
+            }
+            const auto host = peer["host"].get<std::string>();
+            const auto port = peer["port"].get<std::uint64_t>();
+            if (host.empty() || port == 0 || port > 65535 ||
+                std::any_of(raft_peers.begin(), raft_peers.end(), [&](const auto& existing) {
+                    return existing.host == host && existing.port == port;
+                })) {
+                LOG_WARN("DemoServer: invalid or duplicated leaderboard Raft endpoint");
+                return;
+            }
+            raft_peers.push_back({.host = host, .port = static_cast<std::uint16_t>(port)});
+        }
+    }
+    bridge->set_leaderboard_raft_peers(std::move(raft_peers));
     for (const auto& [key, entry] : backends.items()) {
         v2::service::ServiceId service_id;
         if (key == "login") {
