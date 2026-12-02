@@ -246,7 +246,12 @@ bool Runtime::is_authenticated(const GatewayCommand& command) const {
     return !lookup_.user_id_for(command.session_id).empty();
 }
 
+void Runtime::prune_rate_limit_buckets() {
+    rate_limiter_->prune_idle();
+}
+
 void Runtime::on_session_closed(SessionId session_id) {
+    rate_limiter_->close_session(session_id);
     const auto user_id = lookup_.user_id_for(session_id);
     const auto room_id = lookup_.room_id_for(session_id);
 
@@ -1170,7 +1175,8 @@ bool Runtime::handle(const GatewayCommand& command) {
                              command.request_id,
                              static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
                              format_battle_end_accepted_body(battle_input->finish_reason));
-                        process_bridge_battle_finished_push(finished_push, session_room_id);
+                        process_bridge_battle_finished_push(finished_push, session_room_id,
+                                                            bridge_battle_id);
                         return true;
                     }
                 }
@@ -2279,7 +2285,7 @@ void Runtime::complete_bridge_battle_input(SessionId session_id, std::uint32_t r
             if (should_emit_battle_frame_push(room_id, frame_number))
                 broadcast_to_room(room_id, net::protocol::kBattleStatePush, push.dump());
         } else if (kind == "battle_finished") {
-            process_bridge_battle_finished_push(push, room_id);
+            process_bridge_battle_finished_push(push, room_id, battle_id);
         }
     }
 }
@@ -2287,12 +2293,16 @@ void Runtime::complete_bridge_battle_input(SessionId session_id, std::uint32_t r
 bool Runtime::persist_bridge_battle_finished_push(nlohmann::json& push, const std::string& room_id,
                                                   const std::string& fallback_battle_id) {
     const auto battle_id = push.value("battle_id", fallback_battle_id);
-    if (battle_id.empty() || completed_bridge_battle_ids_.contains(battle_id))
+    if (battle_id.empty() || battle_id != fallback_battle_id)
         return true;
 
-    // 上次写盘失败时保留了原始成绩。后端重试只返回结束状态时，仍使用原始结果。
-    if (auto previous = unpersisted_battle_settlements_.find(battle_id);
-        previous != unpersisted_battle_settlements_.end()) {
+    const auto previous = unpersisted_battle_settlements_.find(battle_id);
+    // 异步输入可能在旧对局结束后返回。只有当前对局或已保存的失败记录需要结算。
+    if (previous == unpersisted_battle_settlements_.end()) {
+        if (battle_id_for_room(room_id) != battle_id)
+            return true;
+    } else {
+        // 后端重试有时只返回结束状态，沿用首次失败时的完整成绩。
         push = previous->second;
     }
     push["battle_id"] = battle_id;
@@ -2300,28 +2310,33 @@ bool Runtime::persist_bridge_battle_finished_push(nlohmann::json& push, const st
         submit_battle_finished_push_to_leaderboard(push, room_id);
     } catch (const std::exception& error) {
         unpersisted_battle_settlements_.insert_or_assign(battle_id, push);
-        battle_completion_records_.store(completed_bridge_battle_ids_.size() +
-                                             unpersisted_battle_settlements_.size(),
+        battle_completion_records_.store(unpersisted_battle_settlements_.size(),
                                          std::memory_order_relaxed);
         SPDLOG_ERROR("Failed to persist battle settlement {}: {}", battle_id, error.what());
         return false;
     }
-    unpersisted_battle_settlements_.erase(battle_id);
-    battle_completion_records_.store(completed_bridge_battle_ids_.size() +
-                                         unpersisted_battle_settlements_.size(),
-                                     std::memory_order_relaxed);
+    if (previous != unpersisted_battle_settlements_.end()) {
+        unpersisted_battle_settlements_.erase(previous);
+        battle_completion_records_.store(unpersisted_battle_settlements_.size(),
+                                         std::memory_order_relaxed);
+    }
     return true;
 }
 
 void Runtime::process_bridge_battle_finished_push(const nlohmann::json& push,
-                                                  const std::string& room_id) {
+                                                  const std::string& room_id,
+                                                  const std::string& expected_battle_id) {
     const auto battle_id = push.value("battle_id", std::string{});
-    if (battle_id.empty() || !completed_bridge_battle_ids_.insert(battle_id).second)
+    const auto current_battle = room_to_battle_id_.find(room_id);
+    if (battle_id.empty() || battle_id != expected_battle_id ||
+        current_battle == room_to_battle_id_.end() || current_battle->second != battle_id)
         return;
 
-    battle_completion_records_.store(completed_bridge_battle_ids_.size() +
-                                         unpersisted_battle_settlements_.size(),
-                                     std::memory_order_relaxed);
+    // 落盘成功后撤销当前对局标记，迟到回包不会再次广播、落盘或修改下一局。
+    room_to_battle_id_.erase(current_battle);
+    battles_by_room_id_.erase(room_id);
+    last_emitted_battle_frame_.erase(room_id);
+
     broadcast_to_room(room_id, net::protocol::kBattleStatePush, push.dump());
 
     nlohmann::json room_finish_payload{
@@ -2333,13 +2348,6 @@ void Runtime::process_bridge_battle_finished_push(const nlohmann::json& push,
     if (!room_finish.success) {
         SPDLOG_WARN("Runtime: failed to mark bridge room battle finished for room={} battle={}",
                     room_id, battle_id);
-    }
-
-    const auto current_battle = room_to_battle_id_.find(room_id);
-    if (current_battle != room_to_battle_id_.end() && current_battle->second == battle_id) {
-        battles_by_room_id_.erase(room_id);
-        room_to_battle_id_.erase(current_battle);
-        last_emitted_battle_frame_.erase(room_id);
     }
 
     // 对局结束后清理未返回的成员，避免旧对局状态覆盖玩家下一次登录。
@@ -2408,7 +2416,7 @@ void Runtime::submit_battle_settlement_to_leaderboard(
         if (settlement_namespace_.empty())
             settlement_namespace_ = boost::uuids::to_string(boost::uuids::random_generator()());
         const auto idempotency_key = settlement_namespace_ + ":" + battle_id + ":" + score.user_id;
-        if (leaderboard_settlement_keys_.contains(idempotency_key) ||
+        if (pending_leaderboard_settlement_keys_.contains(idempotency_key) ||
             !batch_keys.insert(idempotency_key).second) {
             continue;
         }
@@ -2436,7 +2444,7 @@ void Runtime::submit_battle_settlement_to_leaderboard(
     const bool send_now =
         pending_leaderboard_settlements_.empty() && !leaderboard_settlement_store_;
     // 启用持久化时，只有落盘成功才登记幂等键，写盘失败后可以用原键重试。
-    leaderboard_settlement_keys_.merge(batch_keys);
+    pending_leaderboard_settlement_keys_.merge(batch_keys);
     pending_leaderboard_settlements_.push_back(std::move(batch));
     update_leaderboard_settlement_backlog();
     if (send_now)
@@ -2449,7 +2457,7 @@ void Runtime::open_leaderboard_settlements(const std::filesystem::path& director
     // 从旧到新恢复批次，同时以磁盘中的幂等键重建去重状态。
     for (auto& batch : store->load()) {
         for (const auto& score : batch.scores)
-            leaderboard_settlement_keys_.insert(score.key);
+            pending_leaderboard_settlement_keys_.insert(score.key);
         pending_leaderboard_settlements_.push_back(std::move(batch));
     }
     leaderboard_settlement_store_ = std::move(store);
@@ -2459,7 +2467,8 @@ void Runtime::open_leaderboard_settlements(const std::filesystem::path& director
 
 void Runtime::update_leaderboard_settlement_backlog() {
     // 运行时线程维护队列，HTTP 管理线程只读取受锁保护的统计快照。
-    settlement_key_count_.store(leaderboard_settlement_keys_.size(), std::memory_order_relaxed);
+    settlement_key_count_.store(pending_leaderboard_settlement_keys_.size(),
+                                std::memory_order_relaxed);
     std::lock_guard lock(settlement_metrics_mutex_);
     settlement_metrics_.pending_batches = pending_leaderboard_settlements_.size();
     settlement_metrics_.pending_bytes =
@@ -2573,6 +2582,9 @@ void Runtime::retry_leaderboard_settlement() {
     // 游标只保存在内存。全部条目处理后才删文件，途中重启会依靠幂等键重放整批。
     if (batch.sequence != 0)
         leaderboard_settlement_store_->complete(batch.sequence);
+    // 在整批得到处理并清理磁盘记录后释放网关去重键，重放仍使用持久化的原键。
+    for (const auto& score : batch.scores)
+        pending_leaderboard_settlement_keys_.erase(score.key);
     pending_leaderboard_settlements_.pop_front();
     update_leaderboard_settlement_backlog();
     next_settlement_score_ = 0;

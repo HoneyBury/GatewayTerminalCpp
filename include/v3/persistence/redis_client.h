@@ -47,6 +47,7 @@ class RedisClient {
     // Hash operations
     bool hset(const std::string& key, const std::string& field, const std::string& value);
     std::optional<std::string> hget(const std::string& key, const std::string& field);
+    std::int64_t hlen(const std::string& key);
 
     struct ScoreWrite {
         std::optional<std::int64_t> rank;

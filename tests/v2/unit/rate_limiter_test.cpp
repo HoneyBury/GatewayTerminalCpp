@@ -3,6 +3,7 @@
 
 #include <thread>
 
+#include "net/client_protocol_ids.h"
 #include "v2/gateway/rate_limiter.h"
 
 namespace v2::gateway {
@@ -178,6 +179,27 @@ TEST(RateLimiterTest, BlocksAfterExhaustingMessageTypeLimit) {
     EXPECT_FALSE(result.allowed);
     EXPECT_EQ(result.reason, "message_type_rate_limited");
     EXPECT_GT(result.retry_after_ms, 0);
+}
+
+TEST(RateLimiterTest, ClosingConnectionRetainsUserBudgetUntilIdle) {
+    RateLimiter::Config config;
+    config.user_limit = 1;
+    RateLimiter limiter(config);
+    const ClientEnvelope request{.protocol_message_id = net::protocol::kRoomCreateRequest,
+                                 .body = {}};
+
+    ASSERT_TRUE(limiter.check(request, 1, {}, "reconnect_user").allowed);
+    limiter.close_session(1);
+    EXPECT_EQ(limiter.counts().connections, 0U);
+    EXPECT_EQ(limiter.counts().users, 1U);
+
+    const auto retried = limiter.check(request, 2, {}, "reconnect_user");
+    EXPECT_FALSE(retried.allowed);
+    EXPECT_EQ(retried.reason, "user_rate_limited");
+    limiter.close_session(2);
+    limiter.prune_idle(RateLimiter::Clock::now() + RateLimiter::kIdleRetention);
+    EXPECT_EQ(limiter.counts().users, 0U);
+    EXPECT_TRUE(limiter.check(request, 3, {}, "reconnect_user").allowed);
 }
 
 TEST(RateLimiterTest, AllowsDifferentUsersIndependently) {
