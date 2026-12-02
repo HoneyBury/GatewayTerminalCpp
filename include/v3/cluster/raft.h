@@ -76,6 +76,7 @@ struct RaftConfig {
     std::chrono::milliseconds election_timeout_max{300};
     std::chrono::milliseconds heartbeat_interval{50};
     bool protobuf_writer_enabled = false;
+    bool leaderboard_settlement_enabled = false;
     std::vector<RaftNodeId> peers;
 };
 

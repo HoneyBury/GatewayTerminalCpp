@@ -295,6 +295,7 @@ void DemoServer::stop() {
     }
     runtime_.shutdown_battle_route_workers();
     stop_gateway_worker();
+    runtime_.stop_leaderboard_settlement_worker();
     io_engine_->stop();
     acceptor_.reset();
 }

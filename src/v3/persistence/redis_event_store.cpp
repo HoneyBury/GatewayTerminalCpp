@@ -103,6 +103,10 @@ class RedisEventStore::Impl {
         }
     }
 
+    const std::string& key_prefix() const {
+        return key_prefix_;
+    }
+
     RedisClient& client() {
         return client_;
     }
@@ -183,6 +187,10 @@ RedisClient& RedisEventStore::client() {
 
 bool RedisEventStore::redis_available() const {
     return impl_->redis_available();
+}
+
+const std::string& RedisEventStore::key_prefix() const {
+    return impl_->key_prefix();
 }
 
 } // namespace v3::persistence

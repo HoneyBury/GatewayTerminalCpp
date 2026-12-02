@@ -350,6 +350,9 @@ void fill_backend_from_store(const ConfigStore& store, BackendServiceConfig& con
     if (const auto value = store.get_bool("raft.protobuf_writer_enabled")) {
         config.raft.protobuf_writer_enabled = *value;
     }
+    if (const auto value = store.get_bool("raft.leaderboard_settlement_enabled")) {
+        config.raft.leaderboard_settlement_enabled = *value;
+    }
     if (const auto value = store.get_string("raft.peers")) {
         config.raft.peers = parse_raft_peers(*value);
     }

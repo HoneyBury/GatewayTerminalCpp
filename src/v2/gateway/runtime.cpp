@@ -1,5 +1,7 @@
 #include "v2/gateway/runtime.h"
 
+#include <boost/asio/post.hpp>
+
 #include "app/audit_log.h"
 #include "net/protocol.h"
 #include "v2/diagnostics/diagnostics_manager.h"
@@ -145,6 +147,7 @@ Runtime::Runtime(v2::runtime::ActorSystem& actor_system, SessionWriteSink& write
 
 Runtime::~Runtime() {
     stop_battle_route_workers();
+    stop_leaderboard_settlement_worker();
 }
 
 void Runtime::set_battle_route_completion_dispatcher(BattleRouteCompletionDispatcher dispatcher) {
@@ -259,9 +262,13 @@ void Runtime::on_session_closed(SessionId session_id) {
         }
     }
 
-    // Notify room service that the player disconnected (leave room).
+    // 对局进行中保留房间成员关系，登录成功后才能恢复到同一场对局。
     if (!user_id.empty() && !room_id.empty()) {
-        if (bridge_ != nullptr) {
+        const auto battle_id = bridge_ ? battle_id_for_room(room_id) : std::string{};
+        if (!battle_id.empty()) {
+            disconnected_battle_players_.insert_or_assign(
+                user_id, DisconnectedBattlePlayer{.room_id = room_id, .battle_id = battle_id});
+        } else if (bridge_ != nullptr) {
             nlohmann::json room_payload{
                 {"user_id", user_id},
                 {"room_id", room_id},
@@ -363,10 +370,16 @@ bool Runtime::handle(const GatewayCommand& command) {
                     std::string role_str = resp.value("role", "player");
                     set_session_role(command.session_id, v2::auth::role_from_string(role_str));
 
-                    // Kick old session on duplicate login
+                    std::string resumed_room;
+                    // 新连接可能先于旧连接的断开事件到达，需要同时处理两种顺序。
                     if (is_duplicate) {
                         auto old_session = lookup_.session_for_user(login_body->user_id);
-                        if (old_session.has_value()) {
+                        if (old_session.has_value() && *old_session != command.session_id) {
+                            const auto old_room = lookup_.room_id_for(*old_session);
+                            if (!battle_id_for_room(old_room).empty()) {
+                                resumed_room = old_room;
+                                lookup_.erase_session_room(*old_session);
+                            }
                             emit(net::protocol::kSessionKickedPush, *old_session, 0,
                                  static_cast<std::int32_t>(
                                      net::protocol::ErrorCode::kDuplicateLogin),
@@ -385,9 +398,22 @@ bool Runtime::handle(const GatewayCommand& command) {
                     }
 
                     lookup_.set_session_user(command.session_id, login_body->user_id);
+                    if (auto saved = disconnected_battle_players_.find(login_body->user_id);
+                        saved != disconnected_battle_players_.end()) {
+                        if (battle_id_for_room(saved->second.room_id) == saved->second.battle_id)
+                            resumed_room = saved->second.room_id;
+                        disconnected_battle_players_.erase(saved);
+                    }
+                    if (!resumed_room.empty())
+                        lookup_.set_session_room(command.session_id, resumed_room);
                     emit(net::protocol::kLoginResponse, command.session_id, command.request_id,
                          static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
                          "login_ok:" + login_body->user_id);
+                    if (!resumed_room.empty()) {
+                        emit(net::protocol::kSessionResumedPush, command.session_id, 0,
+                             static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
+                             resumed_room);
+                    }
                     AUDIT_LOG("login_success", "user_id=" + login_body->user_id + " session_id=" +
                                                    std::to_string(command.session_id));
                     return true;
@@ -1257,7 +1283,12 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
+        // 查询当前会话的恢复快照时不推进模拟帧。
         nlohmann::json payload{{"battle_id", requested_battle_id}};
+        if (command.body.empty()) {
+            payload["snapshot_only"] = true;
+            payload["user_id"] = user_id;
+        }
         auto result =
             bridge_->route(v2::service::ServiceId::kBattle, "battle_state", payload.dump());
         if (!result.success) {
@@ -2273,6 +2304,18 @@ void Runtime::process_bridge_battle_finished_push(const nlohmann::json& push,
         room_to_battle_id_.erase(current_battle);
         last_emitted_battle_frame_.erase(room_id);
     }
+
+    // 对局结束后清理未返回的成员，避免旧对局状态覆盖玩家下一次登录。
+    for (auto it = disconnected_battle_players_.begin();
+         it != disconnected_battle_players_.end();) {
+        if (it->second.battle_id != battle_id) {
+            ++it;
+            continue;
+        }
+        const nlohmann::json leave{{"room_id", it->second.room_id}, {"user_id", it->first}};
+        (void)bridge_->route(v2::service::ServiceId::kRoom, "room_leave", leave.dump(), room_id);
+        it = disconnected_battle_players_.erase(it);
+    }
 }
 
 void Runtime::submit_battle_finished_push_to_leaderboard(const nlohmann::json& push,
@@ -2369,6 +2412,7 @@ void Runtime::open_leaderboard_settlements(const std::filesystem::path& director
         pending_leaderboard_settlements_.push_back(std::move(batch));
     }
     leaderboard_settlement_store_ = std::move(store);
+    settlement_worker_ = std::make_unique<boost::asio::thread_pool>(1);
     update_leaderboard_settlement_backlog();
 }
 
@@ -2397,38 +2441,79 @@ std::optional<std::chrono::steady_clock::time_point> Runtime::next_leaderboard_r
     return leaderboard_retry_at_;
 }
 
-void Runtime::retry_leaderboard_settlement() {
-    const auto ready_at = next_leaderboard_retry();
-    if (!bridge_ || !ready_at || *ready_at > std::chrono::steady_clock::now())
-        return;
+void Runtime::stop_leaderboard_settlement_worker() {
+    if (settlement_worker_)
+        settlement_worker_->join();
+}
 
-    leaderboard_retry_at_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-    const auto& batch = pending_leaderboard_settlements_.front();
-    while (next_settlement_score_ < batch.scores.size()) {
-        const auto& settlement = batch.scores[next_settlement_score_];
+Runtime::SettlementDelivery
+Runtime::deliver_leaderboard_batch(const LeaderboardSettlementBatch& batch,
+                                   std::size_t next_score) {
+    SettlementDelivery outcome{.next_score = next_score};
+    while (outcome.next_score < batch.scores.size()) {
+        const auto& settlement = batch.scores[outcome.next_score];
         const auto result =
             bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
                            settlement.payload, settlement.user_id);
         using v2::service::ServiceErrorCode;
-        const auto reason = backend_error_reason(result, v2::service::to_string(result.error));
         if (!result.success) {
-            std::lock_guard lock(settlement_metrics_mutex_);
-            ++settlement_metrics_.delivery_failures;
+            ++outcome.failures;
+            const auto reason = backend_error_reason(result, v2::service::to_string(result.error));
+            if (result.error == ServiceErrorCode::kTimeout ||
+                result.error == ServiceErrorCode::kUnavailable ||
+                result.error == ServiceErrorCode::kCircuitOpen ||
+                result.error == ServiceErrorCode::kStorageUnavailable ||
+                result.error == ServiceErrorCode::kInternalError ||
+                reason.starts_with("not_raft_leader:")) {
+                SPDLOG_DEBUG("Leaderboard settlement {} pending: {}", settlement.key, reason);
+                break;
+            }
+            SPDLOG_ERROR("Leaderboard settlement {} rejected: {}", settlement.key, reason);
         }
-        if (!result.success && (result.error == ServiceErrorCode::kTimeout ||
-                                result.error == ServiceErrorCode::kUnavailable ||
-                                result.error == ServiceErrorCode::kCircuitOpen ||
-                                result.error == ServiceErrorCode::kStorageUnavailable ||
-                                result.error == ServiceErrorCode::kInternalError ||
-                                reason.starts_with("not_raft_leader:"))) {
-            SPDLOG_DEBUG("Leaderboard settlement {} pending: {}", settlement.key, reason);
+        ++outcome.next_score;
+    }
+    return outcome;
+}
+
+void Runtime::retry_leaderboard_settlement() {
+    using namespace std::chrono_literals;
+    const auto ready_at = next_leaderboard_retry();
+    const auto now = std::chrono::steady_clock::now();
+    if (!bridge_ || !ready_at || *ready_at > now)
+        return;
+
+    const auto& batch = pending_leaderboard_settlements_.front();
+    leaderboard_retry_at_ = now + 1s;
+    SettlementDelivery delivered{.next_score = next_settlement_score_};
+    if (settlement_delivery_.valid()) {
+        if (settlement_delivery_.wait_for(0ms) != std::future_status::ready) {
+            leaderboard_retry_at_ = now + 10ms;
             return;
         }
-
-        if (!result.success)
-            SPDLOG_ERROR("Leaderboard settlement {} rejected: {}", settlement.key, reason);
-        ++next_settlement_score_;
+        delivered = settlement_delivery_.get();
+    } else if (next_settlement_score_ < batch.scores.size()) {
+        if (settlement_worker_) {
+            // 每次只投递一个批次，队列和落盘记录由网关线程在收到结果后更新。
+            std::packaged_task<SettlementDelivery()> task(
+                [this, batch, next_score = next_settlement_score_] {
+                    return deliver_leaderboard_batch(batch, next_score);
+                });
+            auto result = task.get_future();
+            boost::asio::post(*settlement_worker_, [task = std::move(task)]() mutable { task(); });
+            settlement_delivery_ = std::move(result);
+            leaderboard_retry_at_ = now + 10ms;
+            return;
+        }
+        delivered = deliver_leaderboard_batch(batch, next_settlement_score_);
     }
+
+    next_settlement_score_ = delivered.next_score;
+    if (delivered.failures > 0) {
+        std::lock_guard lock(settlement_metrics_mutex_);
+        settlement_metrics_.delivery_failures += delivered.failures;
+    }
+    if (next_settlement_score_ < batch.scores.size())
+        return;
     if (batch.sequence != 0)
         leaderboard_settlement_store_->complete(batch.sequence);
     pending_leaderboard_settlements_.pop_front();

@@ -209,13 +209,25 @@ int main(int argc, char* argv[]) {
     std::this_thread::sleep_for(200ms);
 
     // 10. BATTLE INPUT
+    // 对局中重连后用当前会话查询快照，并继续提交同一场对局的输入。
+    bob.disconnect();
+    CHECK(bob.connect(host, port, kRequestTimeout), "Battle reconnect failed");
+    const auto battle_login = bob.login(bob_id, "token:" + bob_id, kRequestTimeout);
+    CHECK(battle_login.ok && battle_login.user_id == bob_id, "Battle relogin failed");
+    const auto resumed = bob.battle_state("", kRequestTimeout);
+    CHECK(resumed.ok, "Battle snapshot after reconnect failed: " + resumed.error_message);
+    CHECK(!battle_manual.battle_id.empty() &&
+              resumed.response_body.find("\"battle_id\":\"" + battle_manual.battle_id + "\"") !=
+                  std::string::npos &&
+              resumed.response_body.find("\"is_resume\":true") != std::string::npos &&
+              resumed.response_body.find("\"snapshot\":{") != std::string::npos,
+          "Reconnect returned a different battle or no snapshot");
+    const auto resumed_input = bob.send_battle_input("move:61,61", kRequestTimeout);
+    CHECK(resumed_input.ok, "Battle input after reconnect failed: " + resumed_input.error_message);
+
     auto move1_manual = alice.send_battle_input("move:50,50", kRequestTimeout);
     CHECK(move1_manual.ok, "Alice move rejected: " + move1_manual.error_message);
     std::cout << "  Alice move: accepted" << std::endl;
-
-    auto move2_manual = bob.send_battle_input("move:60,60", kRequestTimeout);
-    CHECK(move2_manual.ok, "Bob move rejected: " + move2_manual.error_message);
-    std::cout << "  Bob move: accepted" << std::endl;
 
     // 11. FINISH BATTLE
     auto finish_manual = alice.send_battle_input("finish:surrender", kRequestTimeout);

@@ -14,6 +14,7 @@ enum class RaftCommandKind : std::uint8_t {
     kMatchFound = 2,
     kMatchPurge = 3,
     kLeaderboardSubmit = 4,
+    kLeaderboardSettle = 5,
 };
 
 enum class RaftMatchMode : std::uint8_t {
@@ -32,6 +33,7 @@ struct RaftCommand {
     std::uint64_t queued_at_ms = 0;
     std::int64_t avg_mmr = 0;
     std::int64_t score = 0;
+    std::string settlement_id;
     std::vector<std::string> user_ids;
 };
 

@@ -97,6 +97,13 @@ message LeaderboardSubmitCommand {
   int64 score = 3;
 }
 
+message LeaderboardSettleCommand {
+  string user_id = 1;
+  string display_name = 2;
+  int64 score = 3;
+  string settlement_id = 4;
+}
+
 message CommandEnvelope {
   uint32 command_version = 1;
 
@@ -106,5 +113,6 @@ message CommandEnvelope {
     MatchFoundCommand match_found = 12;
     MatchPurgeCommand match_purge = 13;
     LeaderboardSubmitCommand leaderboard_submit = 14;
+    LeaderboardSettleCommand leaderboard_settle = 15;
   }
 }

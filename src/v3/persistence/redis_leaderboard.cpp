@@ -22,10 +22,11 @@ class RedisLeaderboard::Impl {
 
     std::optional<RedisClient::ScoreWrite>
     submit_once(const std::string& user_id, const std::string& display_name, std::int64_t score,
-                const std::string& settlement_id, bool keep_highest) {
+                const std::string& settlement_id, bool keep_highest,
+                const std::string& event_prefix) {
         return with_client([&](RedisClient& client) {
             return client.write_score(zset_key_, user_id, display_name, score, settlement_id,
-                                      keep_highest);
+                                      keep_highest, event_prefix);
         });
     }
 
@@ -114,8 +115,9 @@ std::optional<std::int64_t> RedisLeaderboard::submit(const std::string& user_id,
 std::optional<RedisClient::ScoreWrite>
 RedisLeaderboard::submit_once(const std::string& user_id, const std::string& display_name,
                               std::int64_t score, const std::string& settlement_id,
-                              bool keep_highest) {
-    return impl_->submit_once(user_id, display_name, score, settlement_id, keep_highest);
+                              bool keep_highest, const std::string& event_prefix) {
+    return impl_->submit_once(user_id, display_name, score, settlement_id, keep_highest,
+                              event_prefix);
 }
 
 std::vector<LeaderboardEntry> RedisLeaderboard::top_k(std::size_t k) {

@@ -4,6 +4,8 @@
 
 #if __has_include(<hiredis/hiredis.h>)
 #include <hiredis/hiredis.h>
+#include <nlohmann/json.hpp>
+#include <string_view>
 #else
 #include <hiredis.h>
 #endif
@@ -184,7 +186,8 @@ class RedisClient::Impl {
 
     std::optional<ScoreWrite> write_score(const std::string& key, const std::string& member,
                                           const std::string& display_name, std::int64_t score,
-                                          const std::string& settlement_id, bool keep_highest) {
+                                          const std::string& settlement_id, bool keep_highest,
+                                          const std::string& event_prefix) {
         if (!ensure_connected())
             return std::nullopt;
         // 先检查键类型，再原子比较分数并记录结算，避免并发补交互相覆盖。
@@ -203,6 +206,24 @@ class RedisClient::Impl {
                 local current = redis.call('ZSCORE', KEYS[1], ARGV[1])
                 updated = ARGV[5] ~= '1' or not current or tonumber(ARGV[3]) > tonumber(current)
                 if updated then
+                    if KEYS[4] then
+                        -- Lua 运行错误不会回滚已执行的命令，所有类型和序列校验都放在写入前。
+                        if not has_type(KEYS[4], 'string') or not has_type(KEYS[5], 'list')
+                            or not has_type(KEYS[6], 'list') then
+                            return redis.error_reply('unexpected leaderboard event key type')
+                        end
+                        local previous = tonumber(current or '0')
+                        if not previous or previous == math.huge or previous == -math.huge then
+                            return redis.error_reply('invalid previous leaderboard score')
+                        end
+                        local seq = redis.pcall('INCR', KEYS[4])
+                        if type(seq) == 'table' then return seq end
+                        local event = ARGV[6] .. [[,\"previous_score\":]]
+                            .. string.format('%.0f', previous) .. '}","seq":'
+                            .. redis.call('GET', KEYS[4]) .. '}'
+                        redis.call('LPUSH', KEYS[5], event)
+                        redis.call('LPUSH', KEYS[6], event)
+                    end
                     redis.call('ZADD', KEYS[1], ARGV[3], ARGV[1])
                     if ARGV[2] ~= '' then redis.call('HSET', KEYS[2], ARGV[1], ARGV[2]) end
                 end
@@ -215,11 +236,48 @@ class RedisClient::Impl {
         const auto names = key + ":names";
         const auto settlements = key + ":settlements";
         const auto score_text = std::to_string(score);
-        auto* reply =
-            cmd("EVAL %s 3 %b %b %b %b %b %s %b %d", script, key.data(), key.size(), names.data(),
-                names.size(), settlements.data(), settlements.size(), member.data(), member.size(),
-                display_name.data(), display_name.size(), score_text.c_str(), settlement_id.data(),
-                settlement_id.size(), keep_highest ? 1 : 0);
+        const auto seq_key = event_prefix + ":next_seq";
+        const auto aggregate_key = event_prefix + ":leaderboard:global";
+        const auto type_key = event_prefix + ":by_type:score_submitted";
+        const bool write_event = !event_prefix.empty();
+        std::string event_json;
+        if (write_event) {
+            const auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count();
+            event_json = nlohmann::json{
+                {"type", "score_submitted"},
+                {"aggregate_id", "leaderboard:global"},
+                {"ts", timestamp},
+                {"trace_id",
+                 0}}.dump();
+            auto payload = nlohmann::json{
+                {"user_id", member},
+                {"display_name", display_name},
+                {"leaderboard_id", "global"},
+                {"score",
+                 score}}.dump();
+            // C++ 先处理 JSON 转义，Lua 在原子写入时补上旧分数和事件序号。
+            event_json.pop_back();
+            payload.pop_back();
+            event_json += ",\"payload\":" + nlohmann::json(payload).dump();
+            event_json.pop_back();
+        }
+        std::vector<std::string_view> args{"EVAL", script, write_event ? "6" : "3",
+                                           key,    names,  settlements};
+        if (write_event) {
+            args.insert(args.end(), {seq_key, aggregate_key, type_key});
+        }
+        args.insert(args.end(), {member, display_name, score_text, settlement_id,
+                                 keep_highest ? "1" : "0", event_json});
+        std::vector<const char*> argv;
+        std::vector<std::size_t> lengths;
+        for (const auto arg : args) {
+            argv.push_back(arg.data());
+            lengths.push_back(arg.size());
+        }
+        auto* reply = static_cast<redisReply*>(
+            redisCommandArgv(ctx_, static_cast<int>(argv.size()), argv.data(), lengths.data()));
         std::optional<ScoreWrite> result;
         if (reply && reply->type == REDIS_REPLY_ARRAY && reply->elements == 3 &&
             reply->element[0]->type == REDIS_REPLY_INTEGER &&
@@ -403,8 +461,10 @@ std::int64_t RedisClient::llen(const std::string& key) {
 std::optional<RedisClient::ScoreWrite>
 RedisClient::write_score(const std::string& key, const std::string& member,
                          const std::string& display_name, std::int64_t score,
-                         const std::string& settlement_id, bool keep_highest) {
-    return impl_->write_score(key, member, display_name, score, settlement_id, keep_highest);
+                         const std::string& settlement_id, bool keep_highest,
+                         const std::string& event_prefix) {
+    return impl_->write_score(key, member, display_name, score, settlement_id, keep_highest,
+                              event_prefix);
 }
 
 bool RedisClient::zadd(const std::string& key, double score, const std::string& member) {
