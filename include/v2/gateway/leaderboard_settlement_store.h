@@ -27,6 +27,7 @@ class LeaderboardSettlementStore {
 
     [[nodiscard]] std::vector<LeaderboardSettlementBatch> load();
     std::uint64_t append(const LeaderboardSettlementBatch& batch);
+    void reject(const LeaderboardSettlement& score, const std::string& reason) const;
     void complete(std::uint64_t sequence) const;
 
   private:

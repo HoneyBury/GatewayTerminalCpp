@@ -1,6 +1,8 @@
 #include "v2/gateway/leaderboard_settlement_store.h"
 
 #include <boost/interprocess/sync/file_lock.hpp>
+#include <boost/uuid/name_generator_sha1.hpp>
+#include <boost/uuid/uuid_io.hpp>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
@@ -67,36 +69,44 @@ class LeaderboardSettlementStore::Impl {
 
         std::vector<LeaderboardSettlementBatch> records;
         for (const auto& path : paths) {
-            std::ifstream file(path);
-            const auto document = nlohmann::json::parse(file);
-            LeaderboardSettlementBatch record{
-                .sequence = document.at("sequence").get<std::uint64_t>(), .scores = {}};
-            if (const auto timestamp = document.find("enqueued_at_ms");
-                timestamp != document.end()) {
-                record.enqueued_at_ms = timestamp->get<std::uint64_t>();
-            } else {
-                // 旧版记录没有入队时间，使用文件的最后修改时间估算积压时长。
-                const auto modified = fs::file_time_type::clock::to_sys(fs::last_write_time(path));
-                const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                        modified.time_since_epoch())
-                                        .count();
-                record.enqueued_at_ms = millis > 0 ? static_cast<std::uint64_t>(millis) : 0;
+            try {
+                std::ifstream file(path);
+                if (!file)
+                    throw std::runtime_error("cannot open settlement file");
+                const auto document = nlohmann::json::parse(file);
+                LeaderboardSettlementBatch record{
+                    .sequence = document.at("sequence").get<std::uint64_t>(), .scores = {}};
+                if (const auto timestamp = document.find("enqueued_at_ms");
+                    timestamp != document.end()) {
+                    record.enqueued_at_ms = timestamp->get<std::uint64_t>();
+                } else {
+                    // 旧版记录没有入队时间，使用文件的最后修改时间估算积压时长。
+                    const auto modified =
+                        fs::file_time_type::clock::to_sys(fs::last_write_time(path));
+                    const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                            modified.time_since_epoch())
+                                            .count();
+                    record.enqueued_at_ms = millis > 0 ? static_cast<std::uint64_t>(millis) : 0;
+                }
+                const auto& scores = document.at("scores");
+                if (document.at("version") != 1 || record.sequence <= last_sequence_ ||
+                    !scores.is_array() || scores.empty() || path != record_path(record.sequence)) {
+                    throw std::runtime_error("invalid settlement batch schema or sequence");
+                }
+                for (const auto& entry : scores) {
+                    const auto& payload = entry;
+                    auto key = payload.at("idempotency_key").get<std::string>();
+                    auto user_id = payload.at("user_id").get<std::string>();
+                    if (key.empty() || user_id.empty() || !payload.at("score").is_number_integer())
+                        throw std::runtime_error("invalid settlement score entry");
+                    record.scores.push_back({std::move(key), std::move(user_id), payload.dump()});
+                }
+                last_sequence_ = record.sequence;
+                records.push_back(std::move(record));
+            } catch (const std::exception& error) {
+                throw std::runtime_error(fmt::format("Cannot load settlement record {}: {}",
+                                                     path.string(), error.what()));
             }
-            const auto& scores = document.at("scores");
-            if (document.at("version") != 1 || record.sequence <= last_sequence_ ||
-                !scores.is_array() || scores.empty() || path != record_path(record.sequence)) {
-                throw std::runtime_error("Invalid settlement record " + path.string());
-            }
-            for (const auto& entry : scores) {
-                const auto& payload = entry;
-                auto key = payload.at("idempotency_key").get<std::string>();
-                auto user_id = payload.at("user_id").get<std::string>();
-                if (key.empty() || user_id.empty() || !payload.at("score").is_number_integer())
-                    throw std::runtime_error("Invalid settlement entry " + path.string());
-                record.scores.push_back({std::move(key), std::move(user_id), payload.dump()});
-            }
-            last_sequence_ = record.sequence;
-            records.push_back(std::move(record));
         }
         return records;
     }
@@ -107,24 +117,24 @@ class LeaderboardSettlementStore::Impl {
 
         const auto sequence = ++last_sequence_;
         const auto target = record_path(sequence);
-        auto temporary = target;
-        temporary.replace_extension(".tmp");
         auto payloads = nlohmann::json::array();
         for (const auto& score : batch.scores)
             payloads.push_back(nlohmann::json::parse(score.payload));
 
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file << nlohmann::json{{"version", 1},
-                               {"sequence", sequence},
-                               {"enqueued_at_ms", batch.enqueued_at_ms},
-                               {"scores", std::move(payloads)}};
-        file.close();
-        if (!file)
-            throw std::runtime_error("Cannot write settlement record " + temporary.string());
-        sync_path(temporary);
-        fs::rename(temporary, target);
-        sync_path(directory_);
+        write_record(target, {{"version", 1},
+                              {"sequence", sequence},
+                              {"enqueued_at_ms", batch.enqueued_at_ms},
+                              {"scores", std::move(payloads)}});
         return sequence;
+    }
+
+    void reject(const LeaderboardSettlement& score, const std::string& reason) const {
+        // 幂等键决定拒绝文件名，重启重投时仍对应同一份拒绝记录。
+        const boost::uuids::name_generator_sha1 name(boost::uuids::ns::url());
+        const auto target = directory_ / (boost::uuids::to_string(name(score.key)) + ".rejected");
+        write_record(
+            target,
+            {{"version", 1}, {"reason", reason}, {"score", nlohmann::json::parse(score.payload)}});
     }
 
     void complete(std::uint64_t sequence) const {
@@ -133,6 +143,19 @@ class LeaderboardSettlementStore::Impl {
     }
 
   private:
+    void write_record(const fs::path& target, const nlohmann::json& document) const {
+        auto temporary = target;
+        temporary += ".tmp";
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file << document;
+        file.close();
+        if (!file)
+            throw std::runtime_error("Cannot write settlement record " + temporary.string());
+        sync_path(temporary);
+        fs::rename(temporary, target);
+        sync_path(directory_);
+    }
+
     fs::path record_path(std::uint64_t sequence) const {
         return directory_ / fmt::format("{:020}{}", sequence, kRecordExtension);
     }
@@ -153,6 +176,11 @@ std::vector<LeaderboardSettlementBatch> LeaderboardSettlementStore::load() {
 
 std::uint64_t LeaderboardSettlementStore::append(const LeaderboardSettlementBatch& batch) {
     return impl_->append(batch);
+}
+
+void LeaderboardSettlementStore::reject(const LeaderboardSettlement& score,
+                                        const std::string& reason) const {
+    impl_->reject(score, reason);
 }
 
 void LeaderboardSettlementStore::complete(std::uint64_t sequence) const {

@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -125,6 +126,7 @@ class Runtime final : public GatewayCommandSink,
         std::uint64_t pending_batches = 0;
         std::uint64_t oldest_age_ms = 0;
         std::uint64_t delivery_failures = 0;
+        std::uint64_t rejected_scores = 0;
     };
     [[nodiscard]] SettlementMetrics leaderboard_settlement_metrics() const;
     void retry_leaderboard_settlement();
@@ -242,9 +244,11 @@ class Runtime final : public GatewayCommandSink,
     struct SettlementDelivery {
         std::size_t next_score;
         std::uint64_t failures = 0;
+        std::uint64_t rejections = 0;
     };
     SettlementDelivery deliver_leaderboard_batch(const LeaderboardSettlementBatch& batch,
                                                  std::size_t next_score);
+    std::stop_source settlement_stop_;
     std::unique_ptr<boost::asio::thread_pool> settlement_worker_;
     std::future<SettlementDelivery> settlement_delivery_;
     mutable std::mutex settlement_metrics_mutex_;

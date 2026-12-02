@@ -39,13 +39,19 @@ Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下�
 
 单机 Leaderboard 对同一玩家自动结算时，仅在新分数更高时更新榜单和显示名。较低分和同分也会确认结算，因此重复投递时仍按幂等键处理。SDK 主动提交按提交值更新榜单。配置 Redis 后，成绩、幂等标记和成绩事件一起写入。事件索引类型错误时，Gateway 保留自动结算记录并重试。
 
-管理端口的 `/metrics` 提供三项指标。
+管理端口的 `/metrics` 提供以下指标。
 
 - `gateway_leaderboard_settlement_pending_batches` 是待投递对局批次，包括正在处理的队首。
 - `gateway_leaderboard_settlement_oldest_age_ms` 是队首从入队至今的毫秒数。队列为空时为零。旧记录没有入队时间时，使用文件最后修改时间估算。
 - `gateway_leaderboard_settlement_delivery_failures_total` 是本次 Gateway 启动后失败的投递尝试。同一记录重试失败会多次计数。
 
-回滚至 `v3.6.9` 时，保留候选版留下的全部 `.pending` 文件和原 Redis 数据。重新运行候选版后，观察待投递批次和队首时长归零，并用 SDK 验证补交成绩。
+- `gateway_leaderboard_settlement_rejected_scores_total` 统计本次 Gateway 启动后归档的永久拒绝条目。
+
+永久拒绝条目以 `.rejected` 文件留在结算目录，记录原始成绩、对局和幂等键、拒绝原因。处理时先备份原文件，再根据原因核对当前榜单和事件。关闭 Gateway 后才移动需要人工处理的文件。
+
+如果启动报告 `.pending` 损坏，按日志中的路径和解析原因检查备份。优先用同一条原始结算记录恢复。需要隔离文件时，保留损坏原件并记录缺失的对局与幂等键，重启后再核对榜单。
+
+回滚至 `v3.6.10` 时沿用结算目录和 Redis 数据。旧版能够消化已有积压，切回候选版后用 SDK 核对成绩和事件，确认重放不会重复写入。
 
 ## 本机演练
 
@@ -69,3 +75,23 @@ ctest --preset release -R SingleNodeInstallUpgradeRollbackAndRestore
 启用后，服务从 Raft 已提交日志恢复排行榜和自动结算幂等键。榜单读取以该日志重放结果为准，
 单机 Redis 的成绩和事件属于独立的存储模式。切换前核对已有榜单是否完整记录在 Raft 日志中。
 写入新结算日志后，回滚时使用能读取该日志的版本。
+
+## 发布包故障演练
+
+将上一版本和当前版本的安装包分别解压，保留两份安装目录。以下 C++ 用例验证三个
+Leaderboard 进程滚动升级、启用前回滚，以及启用结算日志后换主与节点重新加入。
+
+```bash
+GATEWAY_TEST_BASELINE_BINARY_DIR=/srv/gateway/releases/3.6.10/bin \
+GATEWAY_TEST_CANDIDATE_BINARY_DIR=/srv/gateway/releases/3.6.11/bin \
+ctest --preset release -R InstalledRaftRollsVersionsAndResumesSettlements
+```
+
+用以下命令记录单节点在三次排行榜停服和恢复期间的登录、建房、对局流程延迟、
+Gateway 队列等待、积压清空时间和进程 RSS。用例结束时核对 Redis 榜单和事件数。
+
+```bash
+GATEWAY_TEST_BINARY_DIR=/srv/gateway/releases/3.6.11/bin \
+GATEWAY_TEST_SOAK_SECONDS=300 \
+ctest --preset release -V -R SettlementSoakRecordsLatencyAndRecovery
+```

@@ -2442,6 +2442,7 @@ std::optional<std::chrono::steady_clock::time_point> Runtime::next_leaderboard_r
 }
 
 void Runtime::stop_leaderboard_settlement_worker() {
+    settlement_stop_.request_stop();
     if (settlement_worker_)
         settlement_worker_->join();
 }
@@ -2450,11 +2451,14 @@ Runtime::SettlementDelivery
 Runtime::deliver_leaderboard_batch(const LeaderboardSettlementBatch& batch,
                                    std::size_t next_score) {
     SettlementDelivery outcome{.next_score = next_score};
-    while (outcome.next_score < batch.scores.size()) {
+    const auto stop = settlement_stop_.get_token();
+    while (!stop.stop_requested() && outcome.next_score < batch.scores.size()) {
         const auto& settlement = batch.scores[outcome.next_score];
         const auto result =
             bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
-                           settlement.payload, settlement.user_id);
+                           settlement.payload, settlement.user_id, stop);
+        if (stop.stop_requested())
+            break;
         using v2::service::ServiceErrorCode;
         if (!result.success) {
             ++outcome.failures;
@@ -2468,6 +2472,10 @@ Runtime::deliver_leaderboard_batch(const LeaderboardSettlementBatch& batch,
                 SPDLOG_DEBUG("Leaderboard settlement {} pending: {}", settlement.key, reason);
                 break;
             }
+            // 只有拒绝记录落盘后才能越过该条目。写入失败会保留整个待补交批次。
+            if (batch.sequence != 0)
+                leaderboard_settlement_store_->reject(settlement, reason);
+            ++outcome.rejections;
             SPDLOG_ERROR("Leaderboard settlement {} rejected: {}", settlement.key, reason);
         }
         ++outcome.next_score;
@@ -2511,6 +2519,7 @@ void Runtime::retry_leaderboard_settlement() {
     if (delivered.failures > 0) {
         std::lock_guard lock(settlement_metrics_mutex_);
         settlement_metrics_.delivery_failures += delivered.failures;
+        settlement_metrics_.rejected_scores += delivered.rejections;
     }
     if (next_settlement_score_ < batch.scores.size())
         return;

@@ -565,7 +565,8 @@ void GatewayServiceBridge::record_transport_failure(
 
 GatewayServiceBridge::BackendRoutingResult
 GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& message_type,
-                            const std::string& payload, const std::string& shard_key) {
+                            const std::string& payload, const std::string& shard_key,
+                            std::stop_token stop) {
     BackendRoutingResult result;
 
     std::uint64_t trace_id = 0;
@@ -621,15 +622,15 @@ GatewayServiceBridge::route(v2::service::ServiceId target, const std::string& me
     };
 
     const auto send_start = std::chrono::steady_clock::now();
-    auto response = conn->send_request(request);
+    auto response = conn->send_request(request, stop);
     bool retry_attempted = false;
-    if (!response) {
+    if (!response && !stop.stop_requested()) {
         retry_attempted = true;
         record_transport_failure(target, conn->last_failure_stage());
         conn->close();
         conn = ensure_connection(target, shard_key);
         if (conn) {
-            response = conn->send_request(request);
+            response = conn->send_request(request, stop);
             if (!response) {
                 record_transport_failure(target, conn->last_failure_stage());
             }

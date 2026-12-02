@@ -14,6 +14,8 @@
 #include <stdexcept>
 #include <thread>
 
+#include <fstream>
+#include <limits>
 #include <signal.h>
 #include <spawn.h>
 #include <stdlib.h>
@@ -140,6 +142,23 @@ void ProcessGuard::kill() {
 
 bool ProcessGuard::send_signal(int signal) const {
     return is_running() && ::kill(child_->pid, signal) == 0;
+}
+
+std::optional<std::uint64_t> ProcessGuard::resident_kib() const {
+    if (!is_running())
+        return std::nullopt;
+    std::ifstream status("/proc/" + std::to_string(child_->pid) + "/status");
+    std::string field;
+    while (status >> field) {
+        if (field == "VmRSS:") {
+            std::uint64_t value = 0;
+            if (status >> value)
+                return value;
+            break;
+        }
+        status.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+    }
+    return std::nullopt;
 }
 
 bool ProcessGuard::is_running() const {

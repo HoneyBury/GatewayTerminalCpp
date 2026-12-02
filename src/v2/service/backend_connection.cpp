@@ -4,6 +4,7 @@
 #include "v2/service/backend_frame_codec.h"
 
 #include <random>
+#include <thread>
 
 namespace v2::service {
 
@@ -144,7 +145,9 @@ void BackendConnection::release_permit() {
     }
 }
 
-std::optional<BackendEnvelope> BackendConnection::do_send(BackendEnvelope request) {
+std::optional<BackendEnvelope> BackendConnection::do_send(BackendEnvelope request,
+                                                          std::stop_token stop) {
+    const auto cancelled = [&stop] { return stop.stop_requested(); };
     if (request.correlation_id == 0) {
         request.correlation_id = generate_correlation_id();
     }
@@ -155,41 +158,41 @@ std::optional<BackendEnvelope> BackendConnection::do_send(BackendEnvelope reques
     const auto original_target = request.target_service;
 
     if (ssl_stream_) {
-        if (!write_frame(*ssl_stream_, request)) {
+        if (!write_frame(*ssl_stream_, request, options_.timeout, cancelled)) {
             last_failure_stage_ = FailureStage::kWrite;
             LOG_WARN("BackendConnection write failed target={} msg={} corr_id={} tls=1",
                      to_string(original_target), original_message_type, original_correlation_id);
-            close();
+            close_transport(!cancelled());
             return std::nullopt;
         }
-        auto response = read_frame(*ssl_stream_, options_.timeout);
+        auto response = read_frame(*ssl_stream_, options_.timeout, cancelled);
         if (!response) {
             last_failure_stage_ = FailureStage::kRead;
             LOG_WARN(
                 "BackendConnection read timed out target={} msg={} corr_id={} tls=1 timeout_ms={}",
                 to_string(original_target), original_message_type, original_correlation_id,
                 options_.timeout.count());
-            close();
+            close_transport(!cancelled());
             return std::nullopt;
         }
         return *response;
     }
 
-    if (!write_frame(*socket_, request)) {
+    if (!write_frame(*socket_, request, options_.timeout, cancelled)) {
         last_failure_stage_ = FailureStage::kWrite;
         LOG_WARN("BackendConnection write failed target={} msg={} corr_id={} tls=0",
                  to_string(original_target), original_message_type, original_correlation_id);
-        close();
+        close_transport(!cancelled());
         return std::nullopt;
     }
 
-    auto response = read_frame(*socket_, options_.timeout);
+    auto response = read_frame(*socket_, options_.timeout, cancelled);
     if (!response) {
         last_failure_stage_ = FailureStage::kRead;
         LOG_WARN("BackendConnection read timed out target={} msg={} corr_id={} tls=0 timeout_ms={}",
                  to_string(original_target), original_message_type, original_correlation_id,
                  options_.timeout.count());
-        close();
+        close_transport(!cancelled());
         return std::nullopt;
     }
 
@@ -236,8 +239,18 @@ BackendConnection::attempt_send_with_retry(BackendEnvelope request, std::uint32_
     return attempt_send_with_retry(std::move(request), remaining_retries - 1, next_backoff);
 }
 
-std::optional<BackendEnvelope> BackendConnection::send_request(BackendEnvelope request) {
-    std::scoped_lock lock(mutex_);
+std::optional<BackendEnvelope> BackendConnection::send_request(BackendEnvelope request,
+                                                               std::stop_token stop) {
+    std::unique_lock lock(mutex_, std::defer_lock);
+    if (stop.stop_possible()) {
+        // 可取消的后台补交在等待共用连接时也检查关停状态。
+        while (!stop.stop_requested() && !lock.try_lock())
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if (stop.stop_requested())
+            return std::nullopt;
+    } else {
+        lock.lock();
+    }
     last_failure_stage_ = FailureStage::kNone;
 
     if (!try_acquire_permit()) {
@@ -253,7 +266,7 @@ std::optional<BackendEnvelope> BackendConnection::send_request(BackendEnvelope r
         return std::nullopt;
     }
 
-    auto result = do_send(std::move(request));
+    auto result = do_send(std::move(request), stop);
     release_permit();
     return result;
 }
@@ -283,10 +296,17 @@ std::optional<BackendEnvelope> BackendConnection::send_request_with_retry(Backen
 }
 
 void BackendConnection::close() {
+    close_transport(true);
+}
+
+void BackendConnection::close_transport(bool graceful) {
     std::scoped_lock lock(mutex_);
     if (ssl_stream_) {
-        boost::system::error_code ec;
-        ssl_stream_->shutdown(ec);
+        // 取消请求时直接释放底层连接，避免等待无响应的 TLS 对端结束会话。
+        if (graceful) {
+            boost::system::error_code ec;
+            ssl_stream_->shutdown(ec);
+        }
         ssl_stream_.reset();
     }
     if (socket_) {

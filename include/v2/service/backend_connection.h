@@ -3,6 +3,8 @@
 #include "v2/service/backend_envelope.h"
 #include "v3/cluster/tls_config.h"
 
+#include <stop_token>
+
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
 
@@ -70,7 +72,8 @@ class BackendConnection {
 
     bool connect();
 
-    [[nodiscard]] std::optional<BackendEnvelope> send_request(BackendEnvelope request);
+    [[nodiscard]] std::optional<BackendEnvelope> send_request(BackendEnvelope request,
+                                                              std::stop_token stop = {});
 
     /// Send a request with automatic retry on transient failures.
     /// Retries use exponential backoff with jitter.
@@ -102,8 +105,9 @@ class BackendConnection {
 
   private:
     bool tls_handshake();
+    void close_transport(bool graceful);
 
-    std::optional<BackendEnvelope> do_send(BackendEnvelope request);
+    std::optional<BackendEnvelope> do_send(BackendEnvelope request, std::stop_token stop = {});
 
     std::optional<BackendEnvelope> attempt_send_with_retry(BackendEnvelope request,
                                                            std::uint32_t remaining_retries,
