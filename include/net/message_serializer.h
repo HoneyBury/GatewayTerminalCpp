@@ -1,7 +1,7 @@
 // 显式规定整数与字符串在消息体中的表示，收发两端共用序列化规则。
 #pragma once
 
-#include "net/message_types.h"
+#include "net/client_protocol_messages.h"
 
 #include <cstdint>
 #include <cstring>

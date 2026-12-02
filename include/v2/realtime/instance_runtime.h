@@ -1,9 +1,9 @@
 // 运行时拥有实例状态，宿主通过事件接收快照和结算并决定如何发送或持久化。
 #pragma once
 
-#include "v2/perf/hot_path.h"
+#include "v2/perf/hot_path_instrumentation.h"
 #include "v2/realtime/instance_plugin.h"
-#include "v2/realtime/types.h"
+#include "v2/realtime/realtime_instance_types.h"
 
 #include <functional>
 #include <memory>

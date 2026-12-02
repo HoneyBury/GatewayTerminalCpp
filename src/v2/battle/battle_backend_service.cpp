@@ -1,10 +1,10 @@
 // 后端为同一对局串行化输入、推进和恢复查询，同时独立回收结束实例的资源。
 #include "v2/battle/battle_backend_service.h"
+#include "v2/battle/battle_actor_messages.h"
 #include "v2/battle/battle_instance_plugin.h"
-#include "v2/battle/message_types.h"
-#include "v2/battle/runtime_world.h"
+#include "v2/battle/battle_simulation_world.h"
 
-#include "v2/ecs/world.h"
+#include "v2/ecs/ecs_world.h"
 #include "v2/gateway/battle_data_store.h"
 #include "v2/persistence/replay_storage.h"
 #include "v2/realtime/instance_runtime.h"

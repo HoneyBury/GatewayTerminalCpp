@@ -7,8 +7,8 @@
 #include "v2/service/backend_connection.h"
 #include "v2/service/backend_server.h"
 #include "v2/service/envelope_adapter.h"
-#include "v3/cluster/raft.h"
 #include "v3/cluster/raft_command_codec.h"
+#include "v3/cluster/raft_node.h"
 
 #include <spdlog/spdlog.h>
 

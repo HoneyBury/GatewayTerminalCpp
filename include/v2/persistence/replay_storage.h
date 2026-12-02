@@ -10,7 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "v2/persistence/writebehind.h"
+#include "v2/persistence/write_behind_engine.h"
 
 namespace v2::persistence {
 

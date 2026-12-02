@@ -6,8 +6,8 @@
 // backward compatibility. The class is only available when building with
 // BOOST_BUILD_TANK_DEMO=ON.
 
-#include "v2/battle/runtime_components.h"
-#include "v2/ecs/world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/ecs/ecs_world.h"
 #include "v2/realtime/instance_plugin.h"
 
 #include <memory>

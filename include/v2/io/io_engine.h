@@ -1,8 +1,8 @@
 // 会话归属 I/O 核心。跨核心任务通过引擎投递，业务代码可按核心指定执行位置。
 #pragma once
 
-#include "net/session.h"
-#include "v2/actor/message.h"
+#include "net/tcp_session.h"
+#include "v2/actor/actor_message.h"
 #include "v2/io/mailbox.h"
 
 #include <boost/asio.hpp>

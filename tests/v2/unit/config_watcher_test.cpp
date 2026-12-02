@@ -9,7 +9,7 @@
 #include <string>
 #include <thread>
 
-#include "v2/config/config_watcher.h"
+#include "v2/config/polling_config_file_watcher.h"
 
 class V2ConfigWatcherTest : public ::testing::Test {
   protected:

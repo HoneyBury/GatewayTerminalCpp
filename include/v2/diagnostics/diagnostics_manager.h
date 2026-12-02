@@ -2,8 +2,8 @@
 #pragma once
 
 #include "v2/gateway/backend_metrics.h"
-#include "v2/gateway/demo_server.h"
 #include "v2/gateway/gateway_server_bridge.h"
+#include "v2/gateway/tcp_gateway_server.h"
 #include "v2/service/service_registry.h"
 
 #include <chrono>

@@ -1,5 +1,5 @@
 // 按名称登记性能计数器，便于测试和诊断读取同一组统计。
-#include "v2/perf/hot_path.h"
+#include "v2/perf/hot_path_instrumentation.h"
 
 #include <algorithm>
 #include <chrono>

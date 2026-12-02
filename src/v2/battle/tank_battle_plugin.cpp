@@ -1,8 +1,8 @@
 // 兼容路径保留的坦克插件实现将动作和实体状态接到实例运行时接口。
 #include "v2/battle/tank_battle_plugin.h"
 
-#include "v2/battle/game_systems.h"
-#include "v2/battle/runtime_components.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/battle/battle_ecs_systems.h"
 #include "v2/ecs/parallel_system_executor.h"
 
 #include <nlohmann/json.hpp>

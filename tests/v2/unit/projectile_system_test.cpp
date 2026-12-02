@@ -1,8 +1,8 @@
 // 通过实体与帧推进检查弹体生成、运动和命中所需的状态。
 // v3.4.0: Projectile/AoE system unit tests
-#include "v2/battle/game_systems.h"
-#include "v2/battle/runtime_components.h"
-#include "v2/ecs/world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/battle/battle_ecs_systems.h"
+#include "v2/ecs/ecs_world.h"
 #include <gtest/gtest.h>
 
 using namespace v2::ecs;

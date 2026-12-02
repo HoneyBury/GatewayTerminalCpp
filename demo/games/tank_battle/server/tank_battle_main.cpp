@@ -17,7 +17,7 @@
 // player's score to the leaderboard using the idempotency key
 // "tank_battle:<battle_id>:<user_id>".
 
-#include "tank_plugin/tank_plugin.h"
+#include "tank_plugin/tank_simulation_plugin.h"
 #include "v2/leaderboard/leaderboard_service.h"
 #include "v2/realtime/instance_runtime.h"
 #include "v2/room/room_backend_service.h"
@@ -27,7 +27,7 @@
 #include "v2/service/envelope_adapter.h"
 
 #ifdef BOOST_BUILD_GRPC
-#include "v2/grpc/grpc_adapter.h"
+#include "v2/grpc/grpc_gateway_adapter.h"
 #endif
 
 #include "app/audit_log.h"

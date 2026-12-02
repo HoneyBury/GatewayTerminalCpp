@@ -1,10 +1,10 @@
 // 核对压力程序只统计就绪阶段之后的有效业务，固定错误处理和最终指标口径。
-#include "../../../examples/v2_gateway_pressure/completion_policy.h"
-#include "../../../examples/v2_gateway_pressure/final_message_counts.h"
-#include "../../../examples/v2_gateway_pressure/load_evidence.h"
-#include "../../../examples/v2_gateway_pressure/load_model.h"
-#include "../../../examples/v2_gateway_pressure/stall_watchdog_policy.h"
-#include "../../../examples/v2_gateway_pressure/termination_policy.h"
+#include "../../../examples/v2_gateway_pressure/pressure_client_completion_policy.h"
+#include "../../../examples/v2_gateway_pressure/pressure_load_metrics.h"
+#include "../../../examples/v2_gateway_pressure/pressure_load_model.h"
+#include "../../../examples/v2_gateway_pressure/pressure_message_counts.h"
+#include "../../../examples/v2_gateway_pressure/pressure_run_termination_policy.h"
+#include "../../../examples/v2_gateway_pressure/pressure_stall_watchdog_policy.h"
 
 #include <gtest/gtest.h>
 

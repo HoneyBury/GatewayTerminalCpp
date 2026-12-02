@@ -22,7 +22,7 @@
 #include <grpcpp/server_context.h>
 
 #include "v2/auth/authorizer.h"
-#include "v2/grpc/grpc_server.h"
+#include "v2/grpc/grpc_server_base.h"
 
 // Generated protobuf/gRPC headers — resolved via project_proto include path
 #include <gateway.grpc.pb.h>

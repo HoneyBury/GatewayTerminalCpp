@@ -1,8 +1,4 @@
-// 模块标记为最小启动用例提供一个可链接的 v2 符号。
+// 兼容旧版安装路径。接口定义见 v2_bootstrap_marker.h。
 #pragma once
 
-namespace v2::common {
-
-const char* module_marker() noexcept;
-
-} // namespace v2::common
+#include "v2_bootstrap_marker.h"

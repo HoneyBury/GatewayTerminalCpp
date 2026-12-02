@@ -5,9 +5,9 @@
 #include <string>
 #include <unordered_map>
 
-#include "v2/data/cached_data_store.h"
+#include "v2/data/cached_battle_data_store.h"
 #include "v2/gateway/battle_data_store.h"
-#include "v2/gateway/runtime.h"
+#include "v2/gateway/gateway_runtime.h"
 
 namespace {
 

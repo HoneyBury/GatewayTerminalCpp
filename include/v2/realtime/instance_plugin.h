@@ -1,7 +1,7 @@
 // 插件实现业务行为，实例运行时驱动挂载、输入、快照及结算回调。
 #pragma once
 
-#include "v2/realtime/types.h"
+#include "v2/realtime/realtime_instance_types.h"
 
 #include <memory>
 #include <string>

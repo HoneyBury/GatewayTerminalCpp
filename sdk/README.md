@@ -20,8 +20,10 @@ cmake --build build
 
 ## API 和示例
 
-- [C++ API](include/boost_gateway/sdk/client.h) · [Echo 示例](examples/echo_client/main.cpp) · [完整业务示例](examples/full_flow_client/main.cpp)
+- [C++ API](include/boost_gateway/sdk/sdk_client.h) · [Echo 示例](examples/echo_client/sdk_echo_client_main.cpp) · [完整业务示例](examples/full_flow_client/sdk_full_flow_client_main.cpp)
 - Linux 安装包的 `lib/libboost_gateway_sdk.so` 提供 C ABI。C# 绑定以 .NET 8 为目标，运行时需能加载与托管绑定版本一致的原生库。 [C ABI](include/boost_gateway/sdk/c_api.h) · [C# P/Invoke 绑定](csharp/SdkClient.cs) · [.NET 项目](csharp/SdkClient.csproj)
+
+C++ 客户端使用 `#include <boost_gateway/sdk/sdk_client.h>`。已有代码仍可通过原头文件路径 `boost_gateway/sdk/client.h` 使用同一个接口。
 
 ## 验证
 

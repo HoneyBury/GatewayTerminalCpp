@@ -1,7 +1,7 @@
 // 验证实体和组件的生命周期以及世界调用系统时的顺序。
 #include <gtest/gtest.h>
 
-#include "v2/ecs/world.h"
+#include "v2/ecs/ecs_world.h"
 
 namespace {
 

@@ -1,7 +1,7 @@
 // 旁路桥接管理会话句柄和镜像策略，按配置决定哪些消息进入运行时或写回客户端。
 #include "v2/gateway/gateway_server_bridge.h"
 
-#include "net/protocol.h"
+#include "net/client_protocol_ids.h"
 
 #include <nlohmann/json.hpp>
 

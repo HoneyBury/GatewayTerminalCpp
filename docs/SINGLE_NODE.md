@@ -20,9 +20,9 @@ mv -Tf /srv/gateway/current.next /srv/gateway/current
 
 ## 启动与验收
 
-在目标机上先启动 Redis，启用 AOF，并使用独立数据目录。为 Leaderboard 设置 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_LEADERBOARD_KEY`。如配置了 Redis 认证，使用服务管理器提供 `REDIS_PASSWORD`。从 `current/bin` 先启动五个后端，再启动 Gateway。给每个后端传入 `--config /绝对路径/服务配置.json`。 [本地运行示例](../README.md#本地运行) · [后端配置加载](../src/app/config.cpp)
+在目标机上先启动 Redis，启用 AOF，并使用独立数据目录。为 Leaderboard 设置 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_LEADERBOARD_KEY`。如配置了 Redis 认证，使用服务管理器提供 `REDIS_PASSWORD`。从 `current/bin` 先启动五个后端，再启动 Gateway。给每个后端传入 `--config /绝对路径/服务配置.json`。 [本地运行示例](../README.md#本地运行) · [后端配置加载](../src/app/application_config.cpp)
 
-Gateway 的 TCP 和管理端口分别由 `--port` 和 `--http-port` 设置。通过命令行指定各后端的主机与端口，例如 Login 使用 `--login-host` 和 `--login-port`，匹配服务使用 `--matchmaking-host` 和 `--matchmaking-port`。设置 `GATEWAY_CONFIG_PATH` 指定 Gateway 配置文件。若同时设置 `CONFIG_PATH`，Gateway 优先读取它。配置文件的 `backends` 段会更新命令行初始化的路由，部署时保持两处地址一致。 [Gateway 启动参数](../examples/v2_gateway_demo/main.cpp) · [Gateway 配置加载](../src/v2/gateway/demo_server.cpp)
+Gateway 的 TCP 和管理端口分别由 `--port` 和 `--http-port` 设置。通过命令行指定各后端的主机与端口，例如 Login 使用 `--login-host` 和 `--login-port`，匹配服务使用 `--matchmaking-host` 和 `--matchmaking-port`。设置 `GATEWAY_CONFIG_PATH` 指定 Gateway 配置文件。若同时设置 `CONFIG_PATH`，Gateway 优先读取它。配置文件的 `backends` 段会更新命令行初始化的路由，部署时保持两处地址一致。 [Gateway 启动参数](../examples/v2_gateway_demo/gateway_server_main.cpp) · [Gateway 配置加载](../src/v2/gateway/tcp_gateway_server.cpp)
 
 版本切换时可从安装包的 `share/GatewayTerminalCpp/config/environments/local/` 获取配置示例。`v3.6.8` 的对应目录为 `share/boost_gateway/config/environments/local/`。将部署配置和 Gateway 的结算目录放在版本目录之外。
 

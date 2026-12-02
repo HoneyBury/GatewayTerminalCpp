@@ -7,7 +7,7 @@
 
 #include "v2/data/write_behind_store.h"
 #include "v2/gateway/battle_data_store.h"
-#include "v2/gateway/runtime.h"
+#include "v2/gateway/gateway_runtime.h"
 
 namespace {
 

@@ -7,17 +7,17 @@ add_library(project_v2 STATIC
     aoi/spatial_grid.cpp
     battle/battle_actor.cpp
     battle/battle_snapshot.cpp
-    battle/runtime_world.cpp
-    battle/game_systems.cpp
-    common/module_marker.cpp
+    battle/battle_simulation_world.cpp
+    battle/battle_ecs_systems.cpp
+    common/v2_bootstrap_marker.cpp
     diagnostics/diagnostics_manager.cpp
     diagnostics/health_check.cpp
     diagnostics/runtime_metrics_exporter.cpp
     data/replay_format.cpp
     data/write_behind_store.cpp
-    data/cached_data_store.cpp
+    data/cached_battle_data_store.cpp
     ecs/parallel_system_executor.cpp
-    ecs/world.cpp
+    ecs/ecs_world.cpp
     gateway/battle_data_store.cpp
     gateway/leaderboard_settlement_store.cpp
     service/backend_envelope.cpp
@@ -26,7 +26,7 @@ add_library(project_v2 STATIC
     service/circuit_breaker.cpp
     service/backend_frame_codec.cpp
     service/backend_server.cpp
-    service/error_codes.cpp
+    service/backend_service_error_codes.cpp
     service/service_manifest.cpp
     service/service_registry.cpp
     service/service_registrar.cpp
@@ -34,14 +34,14 @@ add_library(project_v2 STATIC
     gateway/battle_protocol_codec.cpp
     gateway/battle_wire_parser.cpp
     gateway/gateway_command_parser.cpp
-    config/config_watcher.cpp
-    gateway/demo_server.cpp
+    config/polling_config_file_watcher.cpp
+    gateway/tcp_gateway_server.cpp
     gateway/gateway_actor.cpp
     gateway/gateway_response_parser.cpp
     gateway/gateway_server_bridge.cpp
-    gateway/runtime.cpp
+    gateway/gateway_runtime.cpp
     gateway/session_adapter.cpp
-    io/io_engine.cpp
+    io/asio_io_engine.cpp
     memory/arena.cpp
     perf/perf_counter.cpp
     player/player_actor.cpp
@@ -58,7 +58,7 @@ add_library(project_v2 STATIC
     security/anti_cheat.cpp
     test/fault_injector.cpp
     runtime/actor_system.cpp
-    persistence/writebehind.cpp
+    persistence/write_behind_engine.cpp
     persistence/replay_storage.cpp
     persistence/storage_engine_sqlite.cpp
     persistence/player_data.cpp

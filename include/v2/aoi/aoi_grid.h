@@ -1,9 +1,9 @@
 // 读侧通过发布的 Actor 引用快照执行广播，更新侧负责替换快照和回收。
 #pragma once
 
+#include "v2/actor/actor_message.h"
 #include "v2/actor/actor_ref.h"
-#include "v2/actor/message.h"
-#include "v2/perf/hot_path.h"
+#include "v2/perf/hot_path_instrumentation.h"
 
 #include <atomic>
 #include <chrono>

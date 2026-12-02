@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 
 #include "v2/battle/battle_instance_plugin.h"
-#include "v2/battle/runtime_world.h"
+#include "v2/battle/battle_simulation_world.h"
 
 TEST(V2BattleAuthoritativeTest, ProcessInputRejectsWhenBattleNotRunning) {
     auto world = v2::battle::create_battle_world("auth_01", "r1", {"alice", "bob"}, 3);

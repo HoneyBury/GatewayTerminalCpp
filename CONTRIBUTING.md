@@ -23,7 +23,7 @@ ctest --preset release -L smoke
 
 | 想看什么 | 从这里开始 |
 | --- | --- |
-| Gateway 如何接收并处理请求 | [启动入口](examples/v2_gateway_demo/main.cpp) · [Gateway 实现](src/v2/gateway/) |
+| Gateway 如何接收并处理请求 | [启动入口](examples/v2_gateway_demo/gateway_server_main.cpp) · [Gateway 实现](src/v2/gateway/) |
 | 登录、房间、战斗、匹配和排行榜 | [后端实现](src/v2/) · [对应头文件](include/v2/) |
 | 客户端如何连接和调用业务 | [SDK 和示例](sdk/README.md) |
 | 如何添加和运行测试 | [单元测试](tests/v2/unit/) · [集成和多进程测试](tests/v2/integration/) |
@@ -62,6 +62,8 @@ ctest --preset release -R '^V2GatewayCommandParserTest[.]'
 发行相关改动在发布说明中写清验证过的版本组合。开发进度记录对应提交或工作流链接，方便读者区分已发布版本和仓库中的变化。
 
 ## 代码检查
+
+C++ 文件名使用 `snake_case`，写明模块和职责，例如 `tcp_gateway_server.cpp` 或 `leaderboard_settlement_recovery_test.cpp`。重命名时在同一个 PR 修改 include、CMake 源文件列表、测试引用和文档链接。已安装头文件改名时保留旧路径的转发入口。
 
 使用 clang-format 14。在 Ubuntu 上可安装 `clang-format-14`，然后从仓库根目录检查 C++ 文件。
 

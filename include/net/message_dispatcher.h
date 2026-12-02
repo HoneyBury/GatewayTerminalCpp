@@ -2,7 +2,7 @@
 #pragma once
 
 #include "app/logging.h"
-#include "net/session.h"
+#include "net/tcp_session.h"
 
 #include <boost/asio/post.hpp>
 #include <boost/asio/thread_pool.hpp>

@@ -1,8 +1,8 @@
 // PacketView 引用调用方缓冲区，处理器需要在缓冲区回收前消费数据。
 #pragma once
 
+#include "net/client_protocol_ids.h"
 #include "net/packet_compressor.h"
-#include "net/protocol.h"
 
 #include <algorithm>
 #include <array>

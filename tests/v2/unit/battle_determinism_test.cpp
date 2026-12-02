@@ -1,9 +1,9 @@
 // 用同一输入序列驱动多个世界，比较快照与回放记录是否一致。
 #include <gtest/gtest.h>
 
-#include "v2/battle/runtime_components.h"
-#include "v2/battle/runtime_world.h"
-#include "v2/ecs/world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/battle/battle_simulation_world.h"
+#include "v2/ecs/ecs_world.h"
 
 #include <vector>
 

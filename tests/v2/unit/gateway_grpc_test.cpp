@@ -20,7 +20,7 @@
 
 #include "gateway.grpc.pb.h"
 #include "gateway_grpc_server.h"
-#include "grpc_server.h"
+#include "grpc_server_base.h"
 
 namespace {
 
@@ -355,8 +355,8 @@ TEST_F(GatewayGrpcTest, LogoutDecrementsActiveSessions) {
 
 TEST_F(GatewayGrpcTest, HealthReturnsServingStatus) {
     grpc::ClientContext ctx;
-    boost::gateway::v3::HealthCheckRequest req;
-    boost::gateway::v3::HealthCheckResponse resp;
+    boost::gateway::v3::HealthRequest req;
+    boost::gateway::v3::HealthResponse resp;
     auto status = stub->Health(&ctx, req, &resp);
 
     ASSERT_TRUE(status.ok());

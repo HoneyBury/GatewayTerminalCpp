@@ -14,7 +14,7 @@
 #include <grpcpp/alarm.h>
 #include <spdlog/spdlog.h>
 
-#include "net/protocol.h"
+#include "net/client_protocol_ids.h"
 #include "v2/gateway/gateway_command_parser.h"
 
 namespace v2::grpc {

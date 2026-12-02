@@ -1,8 +1,8 @@
 // 插件将 InstanceRuntime 的玩家与输入映射到 ECS 实体，沿用同一套对局推进规则。
 #include "v2/battle/battle_instance_plugin.h"
 
-#include "v2/battle/game_systems.h"
-#include "v2/battle/runtime_world.h"
+#include "v2/battle/battle_ecs_systems.h"
+#include "v2/battle/battle_simulation_world.h"
 #include "v2/ecs/parallel_system_executor.h"
 
 #include <nlohmann/json.hpp>
