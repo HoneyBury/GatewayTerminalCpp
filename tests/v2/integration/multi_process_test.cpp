@@ -8,6 +8,8 @@
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
+#include <filesystem>
 #include <mutex>
 #include <set>
 #include <stdexcept>
@@ -351,6 +353,15 @@ std::string MultiProcessFixture::leaderboard_binary() {
 }
 #endif
 
+std::string MultiProcessFixture::runtime_binary(const std::string& build_binary) {
+    const auto* directory = std::getenv("GATEWAY_TEST_BINARY_DIR");
+    if (directory == nullptr || *directory == '\0') {
+        return build_binary;
+    }
+    return (std::filesystem::absolute(directory) / std::filesystem::path(build_binary).filename())
+        .string();
+}
+
 ServiceProcess* MultiProcessFixture::find_service(const std::string& service_id) {
     for (auto& svc : services_) {
         if (svc.service_id == service_id)
@@ -514,7 +525,7 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
         return false;
     }
 
-    ProcessGuard pg(binary, args);
+    ProcessGuard pg(runtime_binary(binary), args);
     if (!pg.started()) {
         startup_error_ = service_id + " failed to start: " + pg.startup_error();
         return false;

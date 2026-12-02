@@ -20,7 +20,7 @@ using v2_test::MultiProcessFixture;
 TEST_F(MultiProcessFixture, SdkFullFlowWithAllBackends) {
     ASSERT_TRUE(start_all(true)) << startup_error();
 
-    v2_test::ProcessGuard client(SDK_FULL_FLOW_CLIENT_BINARY,
+    v2_test::ProcessGuard client(runtime_binary(SDK_FULL_FLOW_CLIENT_BINARY),
                                  {"127.0.0.1", std::to_string(gateway_port_)});
     ASSERT_TRUE(client.started()) << client.startup_error();
 

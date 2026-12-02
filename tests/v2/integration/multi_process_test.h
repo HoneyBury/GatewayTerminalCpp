@@ -167,6 +167,7 @@ class MultiProcessFixture : public ::testing::Test {
     static std::string battle_binary();
     static std::string matchmaking_binary();
     static std::string leaderboard_binary();
+    static std::string runtime_binary(const std::string& build_binary);
     static std::uint16_t reserve_free_port();
 
     ServiceProcess* find_service(const std::string& service_id);
