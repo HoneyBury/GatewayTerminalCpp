@@ -41,12 +41,25 @@ ctest --preset release -R '^V2GatewayCommandParserTest[.]'
 
 ## 提交 PR
 
-1. 用 `git diff` 检查改动，用仓库的 `.clang-format` 格式化改动过的 C++ 文件。
-2. 如果 `origin` 指向自己的 Fork 或有写权限的主仓库，运行 `git push -u origin HEAD`。随后在 GitHub 上向 `HoneyBury/GatewayTerminalCpp` 的 `main` 提交 Pull Request。
-3. 在 PR 中写清变更目的、影响范围以及实际运行的测试命令和结果。改动涉及 Gateway 与后端交互时，运行相关集成测试。涉及完整业务流程时，再运行端到端测试。 [测试命令](README.md#构建和测试)
+1. 用 `git diff` 检查改动，用仓库的 `.clang-format` 格式化改动过的 C++ 文件。功能、工具和测试优先使用 C++，构建和测试入口使用 CMake 与 CTest。
+2. 从独立分支提交。提交标题使用英文类型前缀和中文摘要，例如 `[bugfix] 保留排行榜补交记录供重启后恢复`。正文用中文说明改了什么、为什么改、如何实现和验证。
+3. 如果 `origin` 指向自己的 Fork 或有写权限的主仓库，运行 `git push -u origin HEAD`。随后在 GitHub 上向 `HoneyBury/GatewayTerminalCpp` 的 `main` 提交 Pull Request。
+4. 在 PR 中写清变更目的、影响范围、关联议题（如有）和实际验证结果。改动涉及 Gateway 与后端交互时，运行相关集成测试。涉及完整业务流程时，再运行端到端测试。 [测试命令](README.md#构建和测试)
 
 仓库会在 PR 上运行 Ubuntu 22.04 和 24.04 的构建及 CTest。 [CI 配置](.github/workflows/ci.yml)
 
+## 同步文档
+
+每个改动都检查受影响的文档，并在同一分支的同一个 PR 更新。命令、参数、默认值和示例以实际入口为准。验证变更过的命令及链接，并在 PR 里列出更新的页面或说明无需更新的原因。
+
+| 改动涉及 | 同步核对 |
+| --- | --- |
+| 依赖、CMake preset、构建与测试入口 | [README](README.md#构建和测试) · [贡献指南](CONTRIBUTING.md) |
+| 服务拓扑、协议、关键请求路径 | [架构与设计](docs/ARCHITECTURE.md) · [SDK 接入](sdk/README.md) |
+| 配置、持久化、升级回滚和发布验收 | [单节点交付](docs/SINGLE_NODE.md) · [GitHub 发布](docs/RELEASE.md) |
+| 新发布、已验证的运行环境和开发里程碑 | [开发进度](docs/STATUS.md) |
+
+发行相关改动在发布说明中写清验证过的版本组合。开发进度记录对应提交或工作流链接，方便读者区分已发布版本和仓库中的变化。
 
 ## 代码检查
 
@@ -61,7 +74,7 @@ git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.cc' '*.cxx' '*.hh' '*.ipp' |
 
 ## Redis 恢复测试
 
-安装 `redis-server` 后，从仓库根目录运行以下命令。测试会在回环地址和临时数据目录上启动独立 Redis，验证 Leaderboard 和 Redis 重启后，SDK 能重新登录并读写榜单。
+安装 `redis-server` 后，从仓库根目录运行以下命令。测试会在回环地址和临时数据目录上启动独立 Redis，覆盖进程重启、结算积压和恢复。安装包切换、已安装 Raft 和长稳用例各有额外的启动条件，见单节点交付说明。 [本机演练](docs/SINGLE_NODE.md#本机演练) · [发布包故障演练](docs/SINGLE_NODE.md#发布包故障演练)
 
 ```bash
 cmake --preset release -DBOOST_TEST_REDIS=ON
