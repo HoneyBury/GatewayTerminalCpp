@@ -84,7 +84,7 @@ struct InputEnvelope {
 
 struct InputResult {
     bool accepted = false;
-    std::string reject_reason;
+    std::string reject_reason{};
     std::uint64_t ack_seq = 0;
 };
 
@@ -92,13 +92,13 @@ struct InputResult {
 
 struct PlayerContext {
     std::string user_id;
-    std::string display_name;
+    std::string display_name{};
     std::int64_t joined_at_ms = 0;
 };
 
 struct PlayerLifecycleResult {
     bool applied = false;
-    std::string reject_reason;
+    std::string reject_reason{};
 };
 
 // ─── Instance context ───────────────────────────────────────────────
@@ -137,10 +137,10 @@ struct FrameContext {
 
 struct Snapshot {
     std::uint32_t frame_number = 0;
-    std::string payload_type; // e.g. "tank.snapshot"
-    std::string payload;      // opaque business payload
-    bool is_full = true;      // false for delta snapshots
-    bool is_resume = false;   // true for resume-after-reconnect
+    std::string payload_type{}; // e.g. "tank.snapshot"
+    std::string payload;        // opaque business payload
+    bool is_full = true;        // false for delta snapshots
+    bool is_resume = false;     // true for resume-after-reconnect
 };
 
 // ─── Settlement ─────────────────────────────────────────────────────

@@ -26,16 +26,16 @@ enum class RaftMatchMode : std::uint8_t {
 
 struct RaftCommand {
     RaftCommandKind kind = RaftCommandKind::kMatchJoin;
-    std::string user_id;
-    std::string display_name;
-    std::string match_id;
+    std::string user_id{};
+    std::string display_name{};
+    std::string match_id{};
     RaftMatchMode mode = RaftMatchMode::kOneVsOne;
     std::int64_t mmr = 0;
     std::uint64_t queued_at_ms = 0;
     std::int64_t avg_mmr = 0;
     std::int64_t score = 0;
-    std::string settlement_id;
-    std::vector<std::string> user_ids;
+    std::string settlement_id{};
+    std::vector<std::string> user_ids{};
 };
 
 [[nodiscard]] std::string

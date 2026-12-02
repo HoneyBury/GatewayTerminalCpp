@@ -380,30 +380,31 @@ void Session::do_write() {
     // async_write 会持续发送直到整包落到内核发送缓冲区，再回调完成处理逻辑。
     asio::async_write(
         socket_, asio::buffer(write_queue_.front().packet),
-        asio::bind_executor(strand_, [self](const error_code& ec, std::size_t bytes_transferred) {
-            if (ec) {
-                self->handle_close(ec);
-                return;
-            }
+        asio::bind_executor(
+            strand_, [self](const error_code& ec, [[maybe_unused]] std::size_t bytes_transferred) {
+                if (ec) {
+                    self->handle_close(ec);
+                    return;
+                }
 
-            self->touch_activity();
+                self->touch_activity();
 
-            const auto sent_message = self->write_queue_.front().message;
-            self->queued_write_bytes_ -= self->write_queue_.front().packet.size();
+                const auto sent_message = self->write_queue_.front().message;
+                self->queued_write_bytes_ -= self->write_queue_.front().packet.size();
 
-            LOG_DEBUG("Session {} sent {} bytes", self->remote_endpoint(), bytes_transferred);
+                LOG_DEBUG("Session {} sent {} bytes", self->remote_endpoint(), bytes_transferred);
 
-            if (self->send_observer_) {
-                self->send_observer_(self, sent_message);
-            }
+                if (self->send_observer_) {
+                    self->send_observer_(self, sent_message);
+                }
 
-            self->write_queue_.pop_front();
-            self->resume_if_paused();
+                self->write_queue_.pop_front();
+                self->resume_if_paused();
 
-            if (!self->write_queue_.empty()) {
-                self->do_write();
-            }
-        }));
+                if (!self->write_queue_.empty()) {
+                    self->do_write();
+                }
+            }));
 }
 
 void Session::handle_close(const error_code& ec) {

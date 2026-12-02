@@ -77,14 +77,12 @@ target_link_libraries(project_v2
 )
 apply_project_warnings(project_v2)
 
-# SQLite-backed persistence (opt-in)
-# Enable with: cmake -B build -DBOOST_BUILD_SQLITE=ON
-# Batch C: SQLite auto-detect — when enabled, gracefully degrades if not found
+# Conan 与系统 CMake 模块都提供 SQLite::SQLite3。
 if(BOOST_BUILD_SQLITE)
-  find_package(sqlite3 QUIET)
-  if(sqlite3_FOUND)
+  find_package(SQLite3 QUIET)
+  if(TARGET SQLite::SQLite3)
     target_compile_definitions(project_v2 PRIVATE HAS_SQLITE)
-    target_link_libraries(project_v2 PUBLIC sqlite3)
+    target_link_libraries(project_v2 PUBLIC SQLite::SQLite3)
     message(STATUS "SQLite found — persistence with SQLite enabled")
   else()
     message(WARNING "BOOST_BUILD_SQLITE=ON but sqlite3 not found — "

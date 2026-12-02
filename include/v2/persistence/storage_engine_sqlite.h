@@ -58,7 +58,8 @@ class StorageEngineSQLite {
         StorageEngineSQLite* pool_ = nullptr;
     };
 
-    explicit StorageEngineSQLite(Options opts = {});
+    StorageEngineSQLite();
+    explicit StorageEngineSQLite(Options opts);
     ~StorageEngineSQLite();
 
     /// Acquire a connection from the pool (blocks until one is available).

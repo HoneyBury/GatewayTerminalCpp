@@ -43,6 +43,8 @@ StorageEngineSQLite::Handle& StorageEngineSQLite::Handle::operator=(Handle&& oth
 // StorageEngineSQLite
 // -----------------------------------------------------------------------
 
+StorageEngineSQLite::StorageEngineSQLite() : StorageEngineSQLite(Options{}) {}
+
 StorageEngineSQLite::StorageEngineSQLite(Options opts) : opts_(std::move(opts)) {
     for (int i = 0; i < opts_.min_connections; ++i) {
         auto* db = create_connection();

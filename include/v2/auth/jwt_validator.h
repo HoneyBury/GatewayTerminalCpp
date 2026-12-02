@@ -279,26 +279,26 @@ struct JwtHeader {
 
 struct JwtPayload {
     std::string sub;
-    std::string iss;
-    std::string aud;
-    std::string role;
-    std::string display_name;
+    std::string iss{};
+    std::string aud{};
+    std::string role{};
+    std::string display_name{};
     std::uint64_t iat = 0;
     std::uint64_t exp = 0;
-    nlohmann::json extra;
+    nlohmann::json extra = nullptr;
 };
 
 class JwtValidator {
   public:
     struct Config {
-        std::string secret;
-        std::string public_key_pem;
-        std::string private_key_pem;
-        std::shared_ptr<JwtKeyResolver> key_resolver;
+        std::string secret{};
+        std::string public_key_pem{};
+        std::string private_key_pem{};
+        std::shared_ptr<JwtKeyResolver> key_resolver{};
         std::string issuer = "boost-gateway";
-        std::string audience;
+        std::string audience{};
         bool require_expiration = false;
-        std::string signing_kid;
+        std::string signing_kid{};
     };
 
     struct Result {

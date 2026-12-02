@@ -508,7 +508,7 @@ TEST(BattleLifecycleExtendedTest, DisconnectDuringFinish) {
 
     // Tick — the runtime has already finished the instance, so this tick
     // should see the finished state and return early without error.
-    auto stats = runtime.tick_instance("battle_001", 2, now_ms());
+    runtime.tick_instance("battle_001", 2, now_ms());
 
     // Instance must be finished by one of the two finish paths
     EXPECT_EQ(runtime.get_instance_state("battle_001"), v2::realtime::InstanceState::kFinished);

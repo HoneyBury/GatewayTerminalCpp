@@ -15,7 +15,8 @@ TEST(SdkProtocolTest, CppEncodeDecodeRoundTrip) {
 
     net::packet::LengthHeader header{};
     std::memcpy(header.data(), encoded.data(), 4);
-    auto total = net::packet::decode_length(header);
+    const auto total = net::packet::decode_length(header);
+    EXPECT_EQ(total, encoded.size() - header.size());
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     auto decoded = net::packet::decode_payload(payload);
@@ -31,7 +32,8 @@ TEST(SdkProtocolTest, EmptyBodyRoundTrip) {
 
     net::packet::LengthHeader header{};
     std::memcpy(header.data(), encoded.data(), 4);
-    auto total = net::packet::decode_length(header);
+    const auto total = net::packet::decode_length(header);
+    EXPECT_EQ(total, encoded.size() - header.size());
 
     std::vector<char> payload(encoded.begin() + 4, encoded.end());
     auto decoded = net::packet::decode_payload(payload);

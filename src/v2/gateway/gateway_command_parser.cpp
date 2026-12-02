@@ -120,7 +120,7 @@ std::optional<ParsedBattleInputCommandBody> parse_battle_input_command_body(std:
         const auto colon_pos = body.find(':');
         if (colon_pos != std::string_view::npos) {
             const auto metadata = body.substr(0, colon_pos);
-            for (const auto field : split(metadata, ',')) {
+            for (const auto& field : split(metadata, ',')) {
                 if (field.starts_with("score=")) {
                     parsed.score = std::strtoll(field.substr(6).c_str(), nullptr, 10);
                 } else if (field.starts_with("frame=")) {

@@ -84,13 +84,10 @@ TEST(BattleReplayTest, SettlementContainsReplayPayload) {
     for (auto& e : sink.events) {
         auto* settlement = std::get_if<v2::battle::BattleSettlementPreparedMsg>(&e);
         if (settlement) {
-            EXPECT_GE(settlement->replay_inputs.size(), 1U);
-            if (settlement->replay_inputs.size() >= 1U)
-                EXPECT_EQ(settlement->replay_inputs[0].user_id, "a");
-            if (settlement->replay_inputs.size() >= 1U)
-                EXPECT_EQ(settlement->replay_inputs[0].input_data, "attack:nonexistent");
-            if (settlement->replay_inputs.size() >= 1U)
-                EXPECT_EQ(settlement->replay_inputs[0].score, 5);
+            ASSERT_FALSE(settlement->replay_inputs.empty());
+            EXPECT_EQ(settlement->replay_inputs.front().user_id, "a");
+            EXPECT_EQ(settlement->replay_inputs.front().input_data, "attack:nonexistent");
+            EXPECT_EQ(settlement->replay_inputs.front().score, 5);
             EXPECT_GT(settlement->total_frames, 0U);
         }
     }

@@ -42,8 +42,8 @@ struct ServiceInstance {
     NodeId node;
     std::string service_name; // "gateway", "login", "room", "battle", "match", "leaderboard"
     ServiceState state = ServiceState::kUnknown;
-    std::chrono::steady_clock::time_point last_heartbeat;
-    std::chrono::steady_clock::time_point registered_at;
+    std::chrono::steady_clock::time_point last_heartbeat{};
+    std::chrono::steady_clock::time_point registered_at{};
     std::uint32_t weight = 1; // for weighted round-robin
 };
 

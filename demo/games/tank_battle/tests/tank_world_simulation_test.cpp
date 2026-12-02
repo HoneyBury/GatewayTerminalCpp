@@ -20,10 +20,6 @@ tank::InputAction make_fire(int direction) {
     return {tank::ActionType::kFire, 0, 0, direction};
 }
 
-tank::InputAction make_stop() {
-    return {tank::ActionType::kStop, 0, 0, 0};
-}
-
 tank::PlayerInput player_input(const std::string& user_id, std::uint64_t seq,
                                std::vector<tank::InputAction> actions) {
     return {user_id, seq, std::move(actions)};
@@ -178,10 +174,8 @@ TEST(TankWorldTest, BulletHitsTank) {
 
     // Bob should have taken damage
     // We verify the snapshot has events
-    bool hit_found = false;
     for (const auto& e : world.snapshot().events) {
         if (e.type == "bullet_hit") {
-            hit_found = true;
             EXPECT_EQ(e.damage, tank::kBulletDamage);
             break;
         }
@@ -231,7 +225,7 @@ TEST(TankWorldTest, SettlementJsonStructure) {
 
 TEST(TankWorldTest, DeterministicWithSameInputs) {
     // Two worlds with same inputs should produce identical snapshots
-    auto run_world = [](const std::vector<int>& move_dirs) -> std::string {
+    auto run_world = []() -> std::string {
         tank::TankWorld world;
         world.init({"alice", "bob"});
 
@@ -242,8 +236,8 @@ TEST(TankWorldTest, DeterministicWithSameInputs) {
         return world.snapshot().to_json().dump();
     };
 
-    auto r1 = run_world({1, 0, 1, 0, 1});
-    auto r2 = run_world({1, 0, 1, 0, 1});
+    auto r1 = run_world();
+    auto r2 = run_world();
     EXPECT_EQ(r1, r2);
 }
 

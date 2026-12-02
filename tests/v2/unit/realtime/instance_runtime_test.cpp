@@ -33,14 +33,14 @@ class EchoPlugin : public v2::realtime::InstancePlugin {
     void on_player_leave(v2::realtime::InstanceContext& /*ctx*/,
                          const v2::realtime::PlayerContext& /*player*/) override {}
 
-    v2::realtime::InputResult on_input(v2::realtime::InstanceContext& ctx,
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
                                        const v2::realtime::InputEnvelope& input) override {
         last_input_ = input.payload;
         return v2::realtime::InputResult{.accepted = true,
                                          .ack_seq = static_cast<std::uint64_t>(++ack_counter_)};
     }
 
-    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& ctx,
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext&,
                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
         tick_count_++;
         v2::realtime::TickStats stats;
@@ -50,7 +50,7 @@ class EchoPlugin : public v2::realtime::InstancePlugin {
         return stats;
     }
 
-    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& ctx,
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext&,
                                           bool is_resume) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "echo.snapshot";
@@ -59,13 +59,13 @@ class EchoPlugin : public v2::realtime::InstancePlugin {
         return snap;
     }
 
-    std::string build_settlement(v2::realtime::InstanceContext& ctx,
+    std::string build_settlement(v2::realtime::InstanceContext&,
                                  const v2::realtime::SettlementContext& sctx) noexcept override {
         return R"({"status":"ok","total_frames":)" + std::to_string(sctx.total_frames) + "}";
     }
 
     v2::realtime::Snapshot
-    build_resume_snapshot(v2::realtime::InstanceContext& ctx,
+    build_resume_snapshot(v2::realtime::InstanceContext&,
                           const v2::realtime::PlayerContext& player) noexcept override {
         v2::realtime::Snapshot snap;
         snap.payload_type = "echo.resume";
@@ -728,7 +728,7 @@ TEST(InstanceRuntimeTest, InputQueueLimit) {
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
-    auto stats = runtime.tick_instance("inst_001", 1, now);
+    runtime.tick_instance("inst_001", 1, now);
 
     // After tick, queue is drained and new inputs should be accepted
     v2::realtime::InputEnvelope after_tick;

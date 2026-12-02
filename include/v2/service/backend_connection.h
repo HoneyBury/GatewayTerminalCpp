@@ -34,7 +34,7 @@ struct BackendConnectionOptions {
     // v3.3.2: Exponential backoff retry for transient failures.
     // When max_retries > 0, send_request will retry with exponential backoff
     // on write/read failures before giving up.
-    BackendConnectionRetryOptions retry_options;
+    BackendConnectionRetryOptions retry_options{};
 
     // v3.3.2: Max concurrent in-flight requests (bulkhead isolation).
     // 0 = unlimited (default). When set, send_request waits on a semaphore.
@@ -45,7 +45,7 @@ struct BackendConnectionOptions {
 
     // Optional TLS config for encrypted inter-service communication.
     // When set, BackendConnection performs a TLS handshake after TCP connect.
-    std::optional<v3::cluster::TlsSessionConfig> tls_config;
+    std::optional<v3::cluster::TlsSessionConfig> tls_config{};
 };
 
 class BackendConnection {

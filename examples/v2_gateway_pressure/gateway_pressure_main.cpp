@@ -1396,7 +1396,7 @@ nlohmann::json to_json(const BenchResult& r) {
 // ---------------------------------------------------------------------------
 
 int main(int argc, char* argv[]) {
-    const v2::platform::HighResTimer hi_res_timer;
+    [[maybe_unused]] const v2::platform::HighResTimer hi_res_timer;
     app::logging::init("v2_gateway_pressure");
 
     const auto config = parse_args(argc, argv);

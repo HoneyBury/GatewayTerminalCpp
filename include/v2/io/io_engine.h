@@ -30,7 +30,7 @@ enum class AcceptPolicy : std::uint8_t {
 };
 
 struct IoListenOptions {
-    std::optional<std::uint32_t> fixed_core_id;
+    std::optional<std::uint32_t> fixed_core_id{};
     AcceptPolicy accept_policy = AcceptPolicy::kRoundRobin;
     bool reuse_port = false;
 };
