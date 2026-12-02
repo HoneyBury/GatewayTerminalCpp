@@ -112,7 +112,7 @@ class RedisRecoveryTest : public v2_test::MultiProcessFixture {
     }
 
     void check_battle_settlement_recovery(bool restart_gateway);
-    void finish_battle(const std::string& name) const;
+    void finish_battle(const std::string& name, std::string_view player_prefix = {}) const;
     std::string login_token(const std::string& user_id) const;
     std::map<std::string, std::uint64_t> settlement_metrics() const;
 
@@ -139,13 +139,17 @@ std::string RedisRecoveryTest::login_token(const std::string& user_id) const {
                               .extra = {}});
 }
 
-void RedisRecoveryTest::finish_battle(const std::string& name) const {
+void RedisRecoveryTest::finish_battle(const std::string& name,
+                                      std::string_view player_prefix) const {
+    const auto prefix = player_prefix.empty() ? name : std::string(player_prefix);
+    const auto first_id = prefix + "_first";
+    const auto second_id = prefix + "_second";
     SdkClient first;
     SdkClient second;
     ASSERT_TRUE(first.connect(kRedisHost, gateway_port_));
     ASSERT_TRUE(second.connect(kRedisHost, gateway_port_));
-    ASSERT_TRUE(first.login(name + "_first", login_token(name + "_first")).ok);
-    ASSERT_TRUE(second.login(name + "_second", login_token(name + "_second")).ok);
+    ASSERT_TRUE(first.login(first_id, login_token(first_id)).ok);
+    ASSERT_TRUE(second.login(second_id, login_token(second_id)).ok);
     ASSERT_TRUE(first.create_room(name).ok);
     ASSERT_TRUE(second.join_room(name).ok);
     ASSERT_TRUE(first.set_ready(true).ok);
@@ -1278,6 +1282,12 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
         GTEST_SKIP() << "Set GATEWAY_TEST_SOAK_SECONDS to run the settlement workload";
     const auto run_for = std::chrono::seconds(std::stoi(duration));
     ASSERT_GE(run_for, 15s);
+    const auto* workload_env = std::getenv("GATEWAY_TEST_SOAK_WORKLOAD");
+    const std::string_view workload = workload_env ? workload_env : "unique";
+    const bool reconnect = workload == "reconnect";
+    const bool reuse = workload == "reuse";
+    const bool verify_reclamation = std::getenv("GATEWAY_TEST_SOAK_VERIFY_RECLAMATION") != nullptr;
+    ASSERT_TRUE(reconnect || reuse || workload == "unique") << workload;
     const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
     const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
     const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
@@ -1306,6 +1316,7 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
     };
     int battles = 0;
     int sample_minutes = 0;
+    int probes = 0;
     const auto sample = [&](std::string_view phase, const auto& metrics) {
         const auto rss = gateway.resident_kib();
         ASSERT_TRUE(rss) << phase;
@@ -1319,28 +1330,40 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
         }
         std::cout << "settlement soak sample phase=" << phase
                   << " elapsed_s=" << micros(Clock::now() - start) / 1000000
-                  << " battles=" << battles << " gateway_rss_kib=" << *rss
+                  << " battles=" << battles << " probes=" << probes << " gateway_rss_kib=" << *rss
                   << " pending_batches=" << batches << " pending_bytes=" << bytes
-                  << " oldest_age_ms=" << metrics.at(kAgeMetric) << std::endl;
+                  << " oldest_age_ms=" << metrics.at(kAgeMetric)
+                  << " connection_buckets=" << metrics.at("gateway_rate_limit_connection_buckets")
+                  << " user_buckets=" << metrics.at("gateway_rate_limit_user_buckets")
+                  << " battle_completion_records="
+                  << metrics.at("gateway_battle_completion_records")
+                  << " settlement_keys=" << metrics.at("gateway_leaderboard_settlement_keys")
+                  << std::endl;
     };
     ASSERT_NO_FATAL_FAILURE(sample("start", settlement_metrics()));
-    const auto probe = [&](const std::string& user) {
+    const auto probe = [&](const std::string& user, const std::string& room) {
         SdkClient client;
         ASSERT_TRUE(client.connect(kRedisHost, gateway_port_));
         auto measured_at = Clock::now();
         ASSERT_TRUE(client.login(user, "token:" + user).ok);
         login_us.push_back(micros(Clock::now() - measured_at));
         measured_at = Clock::now();
-        ASSERT_TRUE(client.create_room(user).ok);
+        ASSERT_TRUE(client.create_room(room).ok);
         room_us.push_back(micros(Clock::now() - measured_at));
-        ASSERT_TRUE(client.leave_room(user).ok);
+        ASSERT_TRUE(client.leave_room(room).ok);
+        ++probes;
     };
     const auto play = [&] {
-        const auto name = "soak_" + std::to_string(battles++);
-        const auto measured_at = Clock::now();
-        ASSERT_NO_FATAL_FAILURE(finish_battle(name));
-        battle_us.push_back(micros(Clock::now() - measured_at));
-        ASSERT_NO_FATAL_FAILURE(probe("probe_" + name));
+        const auto name = "soak_" + std::to_string(probes);
+        if (!reconnect) {
+            const auto measured_at = Clock::now();
+            ASSERT_NO_FATAL_FAILURE(finish_battle(name, reuse ? "soak_reused" : ""));
+            ++battles;
+            battle_us.push_back(micros(Clock::now() - measured_at));
+        }
+        const auto probe_room = "probe_" + name;
+        ASSERT_NO_FATAL_FAILURE(
+            probe(reconnect || reuse ? "probe_reused" : probe_room, probe_room));
         const auto metrics = settlement_metrics();
         peak_batches = std::max(peak_batches, metrics.at(kPendingMetric));
         peak_bytes = std::max(peak_bytes, metrics.at(pending_bytes_metric));
@@ -1354,7 +1377,13 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
         }
     };
     // 每轮先积压五场对局，再记录恢复时间，剩余时段继续运行健康负载。
-    for (int cycle = 0; cycle < 3; ++cycle) {
+    if (reconnect) {
+        while (Clock::now() < start + run_for) {
+            ASSERT_NO_FATAL_FAILURE(play());
+            std::this_thread::sleep_for(350ms);
+        }
+    }
+    for (int cycle = 0; !reconnect && cycle < 3; ++cycle) {
         stop_service("leaderboard");
         for (int i = 0; i < 5; ++i)
             ASSERT_NO_FATAL_FAILURE(play());
@@ -1387,27 +1416,58 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
     EXPECT_TRUE(pending_records(directory).empty());
     const auto leaderboard_members = redis.zcard(kLeaderboardKey);
     const auto leaderboard_events = redis.llen(kLeaderboardEvents);
-    EXPECT_EQ(leaderboard_members, battles * 2);
-    EXPECT_EQ(leaderboard_events, battles * 2);
+    const auto expected_members = reuse ? 2 : battles * 2;
+    EXPECT_EQ(leaderboard_members, expected_members);
+    const auto applied_settlements = redis.hlen(std::string(kLeaderboardKey) + ":settlements");
+    EXPECT_EQ(applied_settlements, battles * 2);
+    // 固定用户反复结算时，只有榜单实际变更才产生事件。
+    if (reuse) {
+        EXPECT_GE(leaderboard_events, expected_members);
+        EXPECT_LE(leaderboard_events, applied_settlements);
+    } else {
+        EXPECT_EQ(leaderboard_events, applied_settlements);
+    }
     const auto p99 = [](std::vector<std::int64_t>& values) {
+        if (values.empty()) {
+            return std::int64_t{0};
+        }
         std::sort(values.begin(), values.end());
         return values[(values.size() * 99 + 99) / 100 - 1];
     };
-    const auto metrics = settlement_metrics();
+    auto metrics = settlement_metrics();
+    if (verify_reclamation) {
+        // 最后一个连接的关闭事件由网关线程处理，等它消费后再断言。
+        const auto closed_by = Clock::now() + 2s;
+        while (metrics.at("gateway_rate_limit_connection_buckets") && Clock::now() < closed_by) {
+            std::this_thread::sleep_for(20ms);
+            metrics = settlement_metrics();
+        }
+        EXPECT_EQ(metrics.at("gateway_rate_limit_connection_buckets"), 0U);
+        EXPECT_EQ(metrics.at("gateway_battle_completion_records"), 0U);
+        EXPECT_EQ(metrics.at("gateway_leaderboard_settlement_keys"), 0U);
+        if (reconnect || reuse) {
+            EXPECT_LE(metrics.at("gateway_rate_limit_user_buckets"), reuse ? 3U : 1U);
+        }
+    }
     EXPECT_EQ(metrics.at(kPendingMetric), 0U);
     EXPECT_EQ(metrics.at(pending_bytes_metric), 0U);
     ASSERT_NO_FATAL_FAILURE(sample("end", metrics));
     const auto final_rss = gateway.resident_kib();
     ASSERT_TRUE(final_rss);
     std::cout << "settlement soak seconds=" << micros(Clock::now() - start) / 1000000
-              << " battles=" << battles << " leaderboard_members=" << leaderboard_members
-              << " leaderboard_events=" << leaderboard_events << " samples=" << sample_minutes
+              << " workload=" << workload << " battles=" << battles << " probes=" << probes
+              << " leaderboard_members=" << leaderboard_members
+              << " leaderboard_events=" << leaderboard_events
+              << " applied_settlements=" << applied_settlements << " samples=" << sample_minutes
               << " peak_batches=" << peak_batches << " peak_bytes=" << peak_bytes
               << " gateway_rss_kib=" << *initial_rss << '/' << std::max(peak_rss, *final_rss) << '/'
               << *final_rss << " login_p99_us=" << p99(login_us) << " room_p99_us=" << p99(room_us)
               << " battle_flow_p99_us=" << p99(battle_us)
-              << " gateway_queue_wait_max_us=" << metrics.at("gateway_runtime_queue_max_wait_us")
-              << " drain_ms=" << drain_ms[0] << '/' << drain_ms[1] << '/' << drain_ms[2] << '\n';
+              << " gateway_queue_wait_max_us=" << metrics.at("gateway_runtime_queue_max_wait_us");
+    if (!reconnect) {
+        std::cout << " drain_ms=" << drain_ms[0] << '/' << drain_ms[1] << '/' << drain_ms[2];
+    }
+    std::cout << '\n';
 }
 
 } // namespace

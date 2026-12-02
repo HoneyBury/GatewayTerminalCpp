@@ -185,6 +185,15 @@ class RedisClient::Impl {
         return result;
     }
 
+    std::int64_t hlen(const std::string& key) {
+        if (!ensure_connected())
+            return -1;
+        auto* reply = cmd("HLEN %s", key.c_str());
+        const auto count = reply && reply->type == REDIS_REPLY_INTEGER ? reply->integer : -1;
+        free_if(reply);
+        return count;
+    }
+
     std::optional<ScoreWrite> write_score(const std::string& key, const std::string& member,
                                           const std::string& display_name, std::int64_t score,
                                           const std::string& settlement_id, bool keep_highest,
@@ -489,6 +498,10 @@ bool RedisClient::hset(const std::string& key, const std::string& field, const s
 
 std::optional<std::string> RedisClient::hget(const std::string& key, const std::string& field) {
     return impl_->hget(key, field);
+}
+
+std::int64_t RedisClient::hlen(const std::string& key) {
+    return impl_->hlen(key);
 }
 
 std::vector<std::pair<std::string, double>>

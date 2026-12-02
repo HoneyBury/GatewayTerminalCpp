@@ -45,6 +45,7 @@ class HealthCheck;
 namespace v2::gateway {
 
 class BattleArchiveSink;
+class RateLimiter;
 
 class Runtime final : public GatewayCommandSink,
                       public v2::battle::BattleEventSink,
@@ -85,6 +86,7 @@ class Runtime final : public GatewayCommandSink,
     [[nodiscard]] v2::actor::ActorRef create_gateway_actor();
     [[nodiscard]] bool is_authenticated(const GatewayCommand& command) const;
     void on_session_closed(SessionId session_id);
+    void prune_rate_limit_buckets();
 
     bool handle(const GatewayCommand& command) override;
     void push(v2::battle::BattleEvent event) override;
@@ -118,6 +120,13 @@ class Runtime final : public GatewayCommandSink,
     void set_backend_metrics_for_diagnostics(std::shared_ptr<BackendMetrics> m);
     void set_service_registry_for_diagnostics(std::shared_ptr<v2::service::ServiceRegistry> r);
     [[nodiscard]] BattleRouteDiagnostics battle_route_diagnostics() const noexcept;
+    struct RetainedStateMetrics {
+        std::size_t connection_buckets = 0;
+        std::size_t user_buckets = 0;
+        std::size_t battle_completion_records = 0;
+        std::size_t settlement_keys = 0;
+    };
+    [[nodiscard]] RetainedStateMetrics retained_state_metrics() const;
     using BattleRouteCompletionDispatcher = std::function<bool(std::function<void()>)>;
     void set_battle_route_completion_dispatcher(BattleRouteCompletionDispatcher dispatcher);
     void shutdown_battle_route_workers();
@@ -188,8 +197,8 @@ class Runtime final : public GatewayCommandSink,
                                                     const std::string& room_id);
     bool persist_bridge_battle_finished_push(nlohmann::json& push, const std::string& room_id,
                                              const std::string& fallback_battle_id);
-    void process_bridge_battle_finished_push(const nlohmann::json& push,
-                                             const std::string& room_id);
+    void process_bridge_battle_finished_push(const nlohmann::json& push, const std::string& room_id,
+                                             const std::string& expected_battle_id);
     void complete_bridge_battle_input(SessionId session_id, std::uint32_t request_id,
                                       const std::string& room_id, const std::string& battle_id,
                                       GatewayServiceBridge::BackendRoutingResult result);
@@ -227,6 +236,7 @@ class Runtime final : public GatewayCommandSink,
     v2::runtime::ActorSystem& actor_system_;
     SessionWriteSink& write_sink_;
     SessionLookup lookup_;
+    std::unique_ptr<RateLimiter> rate_limiter_;
     std::unordered_map<std::string, v2::actor::ActorRef> battles_by_room_id_;
     std::unordered_map<std::string, std::string> room_to_battle_id_;
     std::unordered_map<SessionId, PendingResponse> pending_login_;
@@ -241,7 +251,7 @@ class Runtime final : public GatewayCommandSink,
     std::unordered_map<std::string, v2::battle::BattleFinishedMsg> deferred_finished_events_;
     std::unordered_map<std::string, v2::runtime::ScheduleHandle> pending_battle_timeout_;
     std::string settlement_namespace_;
-    std::unordered_set<std::string> leaderboard_settlement_keys_;
+    std::unordered_set<std::string> pending_leaderboard_settlement_keys_;
     std::unique_ptr<LeaderboardSettlementStore> leaderboard_settlement_store_;
     std::deque<LeaderboardSettlementBatch> pending_leaderboard_settlements_;
     void update_leaderboard_settlement_backlog();
@@ -289,7 +299,8 @@ class Runtime final : public GatewayCommandSink,
         std::string battle_id;
     };
     std::unordered_map<std::string, DisconnectedBattlePlayer> disconnected_battle_players_;
-    std::unordered_set<std::string> completed_bridge_battle_ids_;
+    std::atomic<std::size_t> battle_completion_records_{0};
+    std::atomic<std::size_t> settlement_key_count_{0};
     std::unordered_map<std::string, nlohmann::json> unpersisted_battle_settlements_;
     BattleArchiveSink* archive_sink_ = nullptr;
     std::unique_ptr<GatewayServiceBridge> bridge_;

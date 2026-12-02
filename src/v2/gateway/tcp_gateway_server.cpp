@@ -679,6 +679,15 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     add_gauge("gateway_runtime_queue_max_wait_us",
               "Maximum Gateway runtime queue wait in microseconds",
               diag.gateway_queue.max_queue_wait_ns / 1000);
+    const auto retained = runtime_.retained_state_metrics();
+    add_gauge("gateway_rate_limit_connection_buckets", "Retained per-connection token buckets",
+              retained.connection_buckets);
+    add_gauge("gateway_rate_limit_user_buckets", "Retained per-user token buckets",
+              retained.user_buckets);
+    add_gauge("gateway_battle_completion_records", "Retained bridge battle completion records",
+              retained.battle_completion_records);
+    add_gauge("gateway_leaderboard_settlement_keys",
+              "Retained gateway settlement deduplication keys", retained.settlement_keys);
     const auto settlements = runtime_.leaderboard_settlement_metrics();
     add_gauge("gateway_leaderboard_settlement_pending_bytes", "Bytes of pending settlement records",
               settlements.pending_bytes);
@@ -1038,6 +1047,9 @@ void DemoServer::start_gateway_worker() {
         constexpr std::size_t kMaxBatchSize = 64;
         std::vector<GatewayQueueItem> batch;
         batch.reserve(kMaxBatchSize);
+        constexpr auto bucket_maintenance_interval = std::chrono::seconds(30);
+        auto next_bucket_maintenance =
+            std::chrono::steady_clock::now() + bucket_maintenance_interval;
         for (;;) {
             batch.clear();
             bool stopping = false;
@@ -1046,12 +1058,11 @@ void DemoServer::start_gateway_worker() {
                 const auto ready = [this]() {
                     return gateway_worker_stopping_ || !gateway_queue_.empty();
                 };
-                // 即使没有客户端流量，也按时推进补交和领取后台结果。
-                if (const auto retry_at = runtime_.next_leaderboard_retry()) {
-                    gateway_queue_cv_.wait_until(lock, *retry_at, ready);
-                } else {
-                    gateway_queue_cv_.wait(lock, ready);
-                }
+                // 空闲时也要回收令牌桶并推进待补交的成绩。
+                const auto retry_at = runtime_.next_leaderboard_retry();
+                const auto wake_at = retry_at ? std::min(*retry_at, next_bucket_maintenance)
+                                              : next_bucket_maintenance;
+                gateway_queue_cv_.wait_until(lock, wake_at, ready);
                 stopping = gateway_worker_stopping_;
                 if (gateway_queue_.empty() && stopping)
                     return;
@@ -1067,6 +1078,11 @@ void DemoServer::start_gateway_worker() {
                 gateway_queue_depth_.store(gateway_queue_.size(), std::memory_order_relaxed);
             }
             if (!stopping) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= next_bucket_maintenance) {
+                    runtime_.prune_rate_limit_buckets();
+                    next_bucket_maintenance = now + bucket_maintenance_interval;
+                }
                 try {
                     runtime_.retry_leaderboard_settlement();
                 } catch (const std::exception& ex) {

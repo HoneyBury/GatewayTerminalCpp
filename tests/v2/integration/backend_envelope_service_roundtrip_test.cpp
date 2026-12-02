@@ -32,6 +32,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -1392,6 +1393,112 @@ TEST(ServiceBusIntegrity, GatewayActorMatchJoinRoundTripsThroughMatchBackend) {
     EXPECT_NE(response.body.find("\"queued\":true"), std::string::npos);
 
     service.stop();
+}
+
+TEST(ServiceBusIntegrity, LateBattleCompletionCannotSettleOrEndTheNextBattle) {
+    using namespace std::chrono_literals;
+    namespace protocol = net::protocol;
+    ScopedTempDirectory settlement_directory("gateway-stale-battle-");
+    v2::room::RoomBackendService room(0, 100);
+    room.start();
+    const auto stop_room = [](v2::room::RoomBackendService* service) { service->stop(); };
+    const std::unique_ptr<v2::room::RoomBackendService, decltype(stop_room)> room_lifetime(
+        &room, stop_room);
+
+    using v2::service::BackendEnvelope;
+    using v2::service::MessageKind;
+    const auto battle_id = [](const BackendEnvelope& request) {
+        return nlohmann::json::parse(request.payload).at("battle_id").get<std::string>();
+    };
+    v2::service::BackendServer battle(
+        0,
+        {{"battle_create",
+          [&](const BackendEnvelope& request) {
+              return BackendEnvelope{
+                  .kind = MessageKind::kResponse,
+                  .payload =
+                      nlohmann::json{{"status", "ok"}, {"battle_id", battle_id(request)}}.dump(),
+              };
+          }},
+         {"battle_finish",
+          [](const BackendEnvelope&) {
+              return BackendEnvelope{.kind = MessageKind::kResponse,
+                                     .payload = R"({"status":"ok"})"};
+          }},
+         {"battle_input", [&](const BackendEnvelope& request) {
+              const nlohmann::json finished{
+                  {"kind", "battle_finished"},
+                  {"battle_id", battle_id(request)},
+                  {"scores", nlohmann::json::array({{{"user_id", "alice"}, {"score", 900}}})}};
+              return BackendEnvelope{
+                  .kind = MessageKind::kResponse,
+                  .payload = nlohmann::json{{"status", "ok"},
+                                            {"push_to_sessions", nlohmann::json::array({finished})}}
+                                 .dump(),
+              };
+          }}});
+    battle.start();
+
+    std::promise<std::function<void()>> posted;
+    auto completion = posted.get_future();
+    v2::runtime::ActorSystem actor_system;
+    v2::gateway::SessionAdapter adapter(actor_system);
+    v2::gateway::Runtime runtime(actor_system, adapter);
+    const auto backend = [](std::uint16_t port) {
+        return v2::gateway::GatewayServiceBridge::BackendConfig{.host = "127.0.0.1", .port = port};
+    };
+    runtime.set_service_bridge(std::make_unique<v2::gateway::GatewayServiceBridge>(
+        std::nullopt, backend(room.local_port()), backend(battle.local_port())));
+    runtime.open_leaderboard_settlements(settlement_directory.path());
+    runtime.set_battle_route_completion_dispatcher([&posted](std::function<void()> task) {
+        posted.set_value(std::move(task));
+        return true;
+    });
+    const auto gateway = runtime.create_gateway_actor();
+    adapter.bind_gateway(gateway);
+    runtime.push(
+        v2::player::LoginAcceptedMsg{.session_id = 1, .user_id = "alice", .display_name = "Alice"});
+    runtime.push(
+        v2::player::LoginAcceptedMsg{.session_id = 2, .user_id = "bob", .display_name = "Bob"});
+    std::uint32_t request_id = 1;
+    const auto exchange = [&](v2::gateway::SessionId session, std::uint16_t message_id,
+                              std::string body, std::uint16_t expected) {
+        const auto id = request_id++;
+        const auto writes = adapter.handle_incoming({.session_id = session,
+                                                     .protocol_message_id = message_id,
+                                                     .request_id = id,
+                                                     .body = std::move(body)});
+        return std::ranges::any_of(writes, [=](const auto& write) {
+            return write.envelope.request_id == id &&
+                   write.envelope.protocol_message_id == expected;
+        });
+    };
+    ASSERT_TRUE(
+        exchange(1, protocol::kRoomCreateRequest, "same_room", protocol::kRoomCreateResponse));
+    ASSERT_TRUE(exchange(2, protocol::kRoomJoinRequest, "same_room", protocol::kRoomJoinResponse));
+    const auto start_round = [&]() {
+        ASSERT_TRUE(exchange(1, protocol::kRoomReadyRequest, "true", protocol::kRoomReadyResponse));
+        ASSERT_TRUE(exchange(2, protocol::kRoomReadyRequest, "true", protocol::kRoomReadyResponse));
+        ASSERT_TRUE(exchange(1, protocol::kBattleStartRequest, "same_room",
+                             protocol::kBattleStartResponse));
+    };
+    ASSERT_NO_FATAL_FAILURE(start_round());
+
+    // 暂存第一局已经返回的异步完成任务，先在同一房间中结束旧局并开始下一局。
+    (void)adapter.handle_incoming({.session_id = 1,
+                                   .protocol_message_id = protocol::kBattleInputRequest,
+                                   .request_id = request_id++,
+                                   .body = "move:10,20"});
+    ASSERT_EQ(completion.wait_for(2s), std::future_status::ready);
+    ASSERT_TRUE(exchange(1, protocol::kBattleInputRequest, "finish:user_requested",
+                         protocol::kBattleInputResponse));
+    ASSERT_NO_FATAL_FAILURE(start_round());
+    completion.get()();
+
+    EXPECT_EQ(runtime.leaderboard_settlement_metrics().pending_batches, 0U);
+    EXPECT_EQ(runtime.retained_state_metrics().settlement_keys, 0U);
+    EXPECT_TRUE(exchange(1, protocol::kBattleInputRequest, "finish:user_requested",
+                         protocol::kBattleInputResponse));
 }
 
 TEST(ServiceBusIntegrity, ProtoEnvelopeRoundTripsThroughLeaderboardBackend) {

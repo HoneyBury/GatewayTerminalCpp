@@ -92,6 +92,29 @@ class RateLimiter {
     explicit RateLimiter(Config config)
         : config_(std::move(config)), login_bucket_(config_.login_limit, config_.login_limit) {}
 
+    using Clock = std::chrono::steady_clock;
+    static constexpr auto kIdleRetention = std::chrono::seconds(30);
+
+    void close_session(SessionId session_id) {
+        std::scoped_lock lock(mutex_);
+        connection_buckets_.erase(session_id);
+    }
+
+    void prune_idle(Clock::time_point now = Clock::now()) {
+        std::scoped_lock lock(mutex_);
+        prune_idle_locked(now);
+    }
+
+    struct Counts {
+        std::size_t connections;
+        std::size_t users;
+    };
+
+    [[nodiscard]] Counts counts() const {
+        std::scoped_lock lock(mutex_);
+        return {connection_buckets_.size(), user_buckets_.size()};
+    }
+
     // Check whether the request described by `envelope` is allowed.
     // `session_id` identifies the TCP/WS connection.
     // `ip_hint` is the remote address (may be empty).
@@ -99,6 +122,7 @@ class RateLimiter {
     RateLimitResult check(const ClientEnvelope& envelope, SessionId session_id,
                           const std::string& ip_hint = {}, const std::string& user_id = {}) {
         std::scoped_lock lock(mutex_);
+        prune_idle_locked(Clock::now());
 
         // 1. Per-connection
         auto& conn_bucket =
@@ -141,6 +165,23 @@ class RateLimiter {
     }
 
   private:
+    void prune_idle_locked(Clock::time_point now) {
+        if (now < next_prune_at_)
+            return;
+        next_prune_at_ = now + kIdleRetention;
+        // 只回收已可完全补满的桶，短时间断开重连仍沿用同一用户的令牌余额。
+        const auto idle_and_full = [now](const auto& item) {
+            const auto& bucket = item.second;
+            const auto idle = now - bucket.last_refill;
+            return idle >= kIdleRetention &&
+                   bucket.current +
+                           std::chrono::duration<double>(idle).count() * bucket.refill_rate >=
+                       bucket.capacity;
+        };
+        std::erase_if(user_buckets_, idle_and_full);
+        std::erase_if(ip_buckets_, idle_and_full);
+    }
+
     // Get-or-create helper: returns reference to the bucket for `key`,
     // initialising it with `limit` tokens if it does not exist yet.
     template <typename Key>
@@ -152,7 +193,8 @@ class RateLimiter {
 
     Config config_;
     TokenBucket login_bucket_;
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
+    Clock::time_point next_prune_at_{};
     std::unordered_map<SessionId, TokenBucket> connection_buckets_;
     std::unordered_map<std::string, TokenBucket> ip_buckets_;
     std::unordered_map<std::string, TokenBucket> user_buckets_;
