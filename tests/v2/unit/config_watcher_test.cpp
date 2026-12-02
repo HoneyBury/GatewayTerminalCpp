@@ -1,3 +1,4 @@
+// 用临时配置文件验证变更通知、无变化和停止后的回调行为。
 #include <gtest/gtest.h>
 
 #include <atomic>

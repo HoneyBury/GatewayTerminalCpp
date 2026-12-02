@@ -1,3 +1,4 @@
+// 将热点字段放到独立缓存行，以降低不同线程访问相邻字段造成的伪共享。
 #pragma once
 
 #include <cstddef>

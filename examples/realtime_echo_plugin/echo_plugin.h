@@ -1,3 +1,4 @@
+// 最小插件将最近的输入写入快照，用于展示实例回调顺序。
 // EchoRealtimePlugin — a minimal InstancePlugin demo
 //
 // This plugin echoes every received input payload back in the next

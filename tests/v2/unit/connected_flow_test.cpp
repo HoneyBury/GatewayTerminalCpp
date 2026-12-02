@@ -1,3 +1,4 @@
+// 在 Actor 层驱动登录、房间和对局流程，核对消息解析和状态结果。
 #include <gtest/gtest.h>
 
 #include "net/protocol.h"

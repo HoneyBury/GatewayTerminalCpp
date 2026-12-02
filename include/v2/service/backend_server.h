@@ -1,3 +1,4 @@
+// 后端监听器按照消息类型查找处理器，连接的空闲时间由配置控制。
 #pragma once
 
 #include "v2/service/backend_envelope.h"

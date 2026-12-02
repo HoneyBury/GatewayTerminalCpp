@@ -1,3 +1,4 @@
+// 用实体到单元格的映射更新位置，避免移动时扫描整张空间网格。
 #include "v2/aoi/spatial_grid.h"
 
 #include <algorithm>

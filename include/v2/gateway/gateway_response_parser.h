@@ -1,3 +1,4 @@
+// 将登录、房间与会话推送的协议正文转成结构体，供调用方共用。
 #pragma once
 
 #include <cstdint>

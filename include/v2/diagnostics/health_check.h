@@ -1,3 +1,4 @@
+// 多项检查合成整体健康状态，调用者可根据独立检查项目定位异常后端。
 #pragma once
 
 #include "v2/gateway/backend_metrics.h"

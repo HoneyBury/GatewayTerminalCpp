@@ -1,4 +1,4 @@
-# FindGRPC.cmake — Find gRPC and protoc for gRPC C++ code generation.
+# 查找 C++ 代码生成所需的 protoc 与 grpc_cpp_plugin，同时核对链接库目标。
 #
 # This module provides:
 #   find_grpc_cpp_plugin(<var>)   — Locates grpc_cpp_plugin executable

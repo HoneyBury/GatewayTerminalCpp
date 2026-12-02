@@ -1,3 +1,4 @@
+// 从提供者收集数据形成统一快照，再将该快照渲染为不同管理接口所需格式。
 #include "v2/diagnostics/diagnostics_manager.h"
 
 #include <cctype>

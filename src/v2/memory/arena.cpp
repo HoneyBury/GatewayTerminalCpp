@@ -1,3 +1,4 @@
+// 分配时检查对齐和剩余空间。复用整个区域仅需移动分配游标。
 #include "v2/memory/arena.h"
 
 #include <cstdint>

@@ -1,3 +1,4 @@
+// 事件序号和聚合、类型索引对齐，读取接口返回可供重放的事件记录。
 #pragma once
 // v3.1.0: Redis-backed event store implementing IEventStore.
 // Events are stored as JSON strings in Redis lists, keyed by aggregate_id.

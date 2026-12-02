@@ -1,3 +1,4 @@
+// 输入确认、重复帧检测及结算均从权威世界读取数据，保证两种对局入口行为一致。
 #include "v2/battle/runtime_world.h"
 
 #include "v2/aoi/aoi_system.h"

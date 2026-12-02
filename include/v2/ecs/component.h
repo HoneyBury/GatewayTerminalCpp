@@ -1,3 +1,4 @@
+// 组件作为实体数据保存在世界中，系统通过组件访问所需状态。
 #pragma once
 
 #include <atomic>

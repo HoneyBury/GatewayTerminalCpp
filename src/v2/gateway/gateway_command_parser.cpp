@@ -1,3 +1,4 @@
+// 协议文本的字段分隔和默认值在解析时处理，后续逻辑直接使用结构化结果。
 #include "v2/gateway/gateway_command_parser.h"
 
 #include "v2/gateway/battle_protocol_codec.h"

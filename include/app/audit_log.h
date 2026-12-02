@@ -1,3 +1,4 @@
+// 审计日志按行写入，所有调用方共享同一把锁，避免并发事件的内容交错。
 #pragma once
 
 #include <chrono>

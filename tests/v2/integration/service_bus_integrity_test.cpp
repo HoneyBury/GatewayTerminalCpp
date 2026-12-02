@@ -1,3 +1,4 @@
+// 跨路由边界检查服务信封、关联 ID、错误、超时和重试的传递。
 // v2.2.0: Service split data flow connectivity + internal bus integrity tests.
 // Verifies the full data flow chain through the 4-service bridge:
 //   gateway → login/room/battle backends, BackendEnvelope consistency,

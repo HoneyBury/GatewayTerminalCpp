@@ -1,3 +1,4 @@
+// 实体句柄标识世界中的实体，调用方通过世界查询其组件和存活状态。
 #pragma once
 
 #include <cstdint>

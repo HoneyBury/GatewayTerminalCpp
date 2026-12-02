@@ -1,3 +1,4 @@
+// 借用句柄析构时归还连接，使用者可以将整个操作限制在一次借用内。
 #pragma once
 // v3.2.0: Redis connection pool for multi-threaded access.
 // Provides RAII connection borrowing with automatic return.

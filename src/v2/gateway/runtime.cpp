@@ -1,3 +1,4 @@
+// 运行时衔接客户端命令、业务 Actor 与后端桥接，负责会话和对局状态迁移。
 #include "v2/gateway/runtime.h"
 
 #include <boost/asio/post.hpp>
@@ -376,6 +377,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                         auto old_session = lookup_.session_for_user(login_body->user_id);
                         if (old_session.has_value() && *old_session != command.session_id) {
                             const auto old_room = lookup_.room_id_for(*old_session);
+                            // 先解绑旧连接的房间，迟到的断开事件便不会清理已交接的房间。
                             if (!battle_id_for_room(old_room).empty()) {
                                 resumed_room = old_room;
                                 lookup_.erase_session_room(*old_session);
@@ -400,6 +402,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                     lookup_.set_session_user(command.session_id, login_body->user_id);
                     if (auto saved = disconnected_battle_players_.find(login_body->user_id);
                         saved != disconnected_battle_players_.end()) {
+                        // 房间可以开启下一局，恢复前必须重新核对对局 ID。
                         if (battle_id_for_room(saved->second.room_id) == saved->second.battle_id)
                             resumed_room = saved->second.room_id;
                         disconnected_battle_players_.erase(saved);
@@ -1131,6 +1134,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                                                  {"reason", v2::battle::to_string(
                                                                 battle_input->finish_reason)}}
                                 : std::move(*finish);
+                        // 配置结算目录时，待补交成绩落盘后才向客户端确认对局结束。
                         if (!persist_bridge_battle_finished_push(finished_push, session_room_id,
                                                                  bridge_battle_id)) {
                             emit(net::protocol::kErrorResponse, command.session_id,
@@ -2229,6 +2233,7 @@ void Runtime::complete_bridge_battle_input(SessionId session_id, std::uint32_t r
     auto pushes = resp.value("push_to_sessions", nlohmann::json::array());
     if (!pushes.is_array())
         pushes = nlohmann::json::array();
+    // 普通输入也可能触发结算。先登记待补交成绩，再回复该次输入和广播结果。
     for (auto& push : pushes) {
         if (push.value("kind", "") == "battle_finished" &&
             !persist_bridge_battle_finished_push(push, room_id, battle_id)) {
@@ -2263,6 +2268,7 @@ bool Runtime::persist_bridge_battle_finished_push(nlohmann::json& push, const st
     if (battle_id.empty() || completed_bridge_battle_ids_.contains(battle_id))
         return true;
 
+    // 上次写盘失败时保留了原始成绩。后端重试只返回结束状态时，仍使用原始结果。
     if (auto previous = unpersisted_battle_settlements_.find(battle_id);
         previous != unpersisted_battle_settlements_.end()) {
         push = previous->second;
@@ -2367,6 +2373,7 @@ void Runtime::submit_battle_settlement_to_leaderboard(
         if (score.user_id.empty()) {
             continue;
         }
+        // 对局编号可能在进程间复用。新批次使用本进程的随机命名空间，磁盘重放沿用原键。
         if (settlement_namespace_.empty())
             settlement_namespace_ = boost::uuids::to_string(boost::uuids::random_generator()());
         const auto idempotency_key = settlement_namespace_ + ":" + battle_id + ":" + score.user_id;
@@ -2397,6 +2404,7 @@ void Runtime::submit_battle_settlement_to_leaderboard(
 
     const bool send_now =
         pending_leaderboard_settlements_.empty() && !leaderboard_settlement_store_;
+    // 启用持久化时，只有落盘成功才登记幂等键，写盘失败后可以用原键重试。
     leaderboard_settlement_keys_.merge(batch_keys);
     pending_leaderboard_settlements_.push_back(std::move(batch));
     update_leaderboard_settlement_backlog();
@@ -2406,6 +2414,7 @@ void Runtime::submit_battle_settlement_to_leaderboard(
 
 void Runtime::open_leaderboard_settlements(const std::filesystem::path& directory) {
     auto store = std::make_unique<LeaderboardSettlementStore>(directory);
+    // 从旧到新恢复批次，同时以磁盘中的幂等键重建去重状态。
     for (auto& batch : store->load()) {
         for (const auto& score : batch.scores)
             leaderboard_settlement_keys_.insert(score.key);
@@ -2430,6 +2439,7 @@ Runtime::SettlementMetrics Runtime::leaderboard_settlement_metrics() const {
     std::lock_guard lock(settlement_metrics_mutex_);
     auto metrics = settlement_metrics_;
     const auto now = settlement_time_ms();
+    // 入队时间跨重启保存，系统时钟回拨时避免计算出负的等待时间。
     if (oldest_settlement_enqueued_at_ms_ > 0 && now > oldest_settlement_enqueued_at_ms_)
         metrics.oldest_age_ms = now - oldest_settlement_enqueued_at_ms_;
     return metrics;
@@ -2457,6 +2467,7 @@ Runtime::deliver_leaderboard_batch(const LeaderboardSettlementBatch& batch,
         const auto result =
             bridge_->route(v2::service::ServiceId::kLeaderboard, "leaderboard_submit",
                            settlement.payload, settlement.user_id, stop);
+        // 取消时 Redis 可能已提交。保留待补交记录，重启后由原幂等键处理不确定结果。
         if (stop.stop_requested())
             break;
         using v2::service::ServiceErrorCode;
@@ -2491,6 +2502,7 @@ void Runtime::retry_leaderboard_settlement() {
         return;
 
     const auto& batch = pending_leaderboard_settlements_.front();
+    // 默认按秒退避。仅在后台请求进行中缩短等待，以便及时领取结果。
     leaderboard_retry_at_ = now + 1s;
     SettlementDelivery delivered{.next_score = next_settlement_score_};
     if (settlement_delivery_.valid()) {
@@ -2501,7 +2513,7 @@ void Runtime::retry_leaderboard_settlement() {
         delivered = settlement_delivery_.get();
     } else if (next_settlement_score_ < batch.scores.size()) {
         if (settlement_worker_) {
-            // 每次只投递一个批次，队列和落盘记录由网关线程在收到结果后更新。
+            // 每次只投递一个批次。工作线程使用副本并持久化永久拒绝，网关线程推进游标。
             std::packaged_task<SettlementDelivery()> task(
                 [this, batch, next_score = next_settlement_score_] {
                     return deliver_leaderboard_batch(batch, next_score);
@@ -2523,6 +2535,7 @@ void Runtime::retry_leaderboard_settlement() {
     }
     if (next_settlement_score_ < batch.scores.size())
         return;
+    // 游标只保存在内存。全部条目处理后才删文件，途中重启会依靠幂等键重放整批。
     if (batch.sequence != 0)
         leaderboard_settlement_store_->complete(batch.sequence);
     pending_leaderboard_settlements_.pop_front();

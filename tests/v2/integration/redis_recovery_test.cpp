@@ -1,3 +1,4 @@
+// 用实际 Redis 和已装配的子进程核对结算落盘、恢复、升级及回滚结果。
 #include "multi_process_test.h"
 
 #include "boost_gateway/sdk/client.h"
@@ -674,6 +675,7 @@ TEST_F(RedisRecoveryTest, GatewayShutdownCancelsStalledSettlement) {
            std::chrono::steady_clock::now() < delivery_deadline)
         std::this_thread::sleep_for(20ms);
     ASSERT_GT(settlement_metrics().at(requests), 0U);
+    // 已开始投递再发关停信号，验证在途请求取消后原记录仍能重放。
     const auto before = pending_records(directory);
     ASSERT_EQ(before.size(), 1U);
 
@@ -909,6 +911,7 @@ TEST_F(RedisRecoveryTest, InstalledRaftRollsVersionsAndResumesSettlements) {
         ASSERT_NO_FATAL_FAILURE(expect_score(i, 100));
     }
 
+    // 先让旧主提交高分，再由新主处理迟到的低分和已提交键的重投。
     const auto leader = submit(settlement(200, "raft:new"));
     ASSERT_TRUE(leader);
     processes[*leader].kill();
@@ -976,6 +979,7 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
             peak_rss = std::max(peak_rss, *rss);
         ASSERT_NO_FATAL_FAILURE(probe("probe_" + name));
     };
+    // 每轮先积压五场对局，再记录恢复时间，剩余时段继续运行健康负载。
     for (int cycle = 0; cycle < 3; ++cycle) {
         stop_service("leaderboard");
         for (int i = 0; i < 5; ++i)

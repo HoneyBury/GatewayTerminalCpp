@@ -1,3 +1,4 @@
+// 地图边界、玩家位置和动作由仿真世界维护，插件只提交输入和读取结果。
 #pragma once
 
 #include <cstdint>

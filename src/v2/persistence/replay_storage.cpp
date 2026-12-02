@@ -1,3 +1,4 @@
+// 文件路径按回放 ID 确定，写任务交给独立引擎后与同步读取解耦。
 #include "v2/persistence/replay_storage.h"
 
 #include <fstream>

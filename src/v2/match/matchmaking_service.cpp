@@ -1,4 +1,5 @@
-﻿// v2.3.0 G1: MMR-based matchmaking backend service.
+﻿// 匹配结果由主节点决定。复制的队列状态便于换主后继续处理玩家。
+// v2.3.0 G1: MMR-based matchmaking backend service.
 // v3.0.0 B4: Integrated Raft consensus for leader election.
 // Only the Raft leader performs matchmaking to prevent duplicate matches.
 

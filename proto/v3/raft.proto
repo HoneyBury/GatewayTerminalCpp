@@ -1,3 +1,4 @@
+// 共识 RPC 信封与状态机命令信封分开版本化。命令内容随提交日志复制。
 syntax = "proto3";
 
 package boost.gateway.v3.raft;
@@ -97,6 +98,7 @@ message LeaderboardSubmitCommand {
   int64 score = 3;
 }
 
+// 自动结算把幂等键写入日志，便于换主和重放时恢复去重状态。
 message LeaderboardSettleCommand {
   string user_id = 1;
   string display_name = 2;

@@ -1,3 +1,4 @@
+// 启动时设置监听地址及可选 Redis 和 Raft，具体分数规则由服务实现。
 // v2.3.0 G2: Leaderboard backend example — thin wrapper.
 // v3.3.0 P0b: Optional Redis-backed persistence via REDIS_HOST env var.
 #include "app/config.h"
@@ -31,6 +32,7 @@ std::optional<v3::cluster::RaftConfig> to_raft_config(const app::config::RaftSer
     config.election_timeout_max = source.election_timeout_max;
     config.heartbeat_interval = source.heartbeat_interval;
     config.protobuf_writer_enabled = source.protobuf_writer_enabled;
+    // 集群各节点都能读取结算命令后再启用。此开关独立于 Raft 的 protobuf 写入配置。
     config.leaderboard_settlement_enabled = source.leaderboard_settlement_enabled;
 
     for (const auto& peer : source.peers) {

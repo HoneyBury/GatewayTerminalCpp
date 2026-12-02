@@ -1,3 +1,4 @@
+// ConfigStore 负责读取和转换配置值，按服务整理的类型供各启动入口使用。
 #pragma once
 
 #include "net/tls_config.h"

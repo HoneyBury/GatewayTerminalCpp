@@ -1,3 +1,4 @@
+# 集群路由、Raft 共识与编解码及远程 Actor 在此登记到 v3 库。
 target_sources(project_v3
     PRIVATE
         cluster_router.cpp

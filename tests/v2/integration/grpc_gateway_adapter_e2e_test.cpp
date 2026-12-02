@@ -1,3 +1,4 @@
+// 按 gRPC 输入驱动已装配的网关，验证真实后端路由、调用身份和追踪。
 #ifdef BOOST_BUILD_GRPC
 
 #include <gtest/gtest.h>

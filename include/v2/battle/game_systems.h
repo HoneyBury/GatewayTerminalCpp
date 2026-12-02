@@ -1,3 +1,4 @@
+// 移动、战斗和弹体系统在世界中更新权威状态，客户端只提交操作意图。
 #pragma once
 
 #include "v2/ecs/entity.h"

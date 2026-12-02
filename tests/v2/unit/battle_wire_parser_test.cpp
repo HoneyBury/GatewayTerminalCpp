@@ -1,3 +1,4 @@
+// 用合法和非法正文验证线协议识别和字段校验。
 #include "v2/gateway/battle_wire_parser.h"
 
 #include <gtest/gtest.h>

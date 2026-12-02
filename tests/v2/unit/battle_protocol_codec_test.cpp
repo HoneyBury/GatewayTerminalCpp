@@ -1,3 +1,4 @@
+// 验证对局协议格式化和解析的一致性，固定结束原因与字段约定。
 #include "v2/gateway/battle_protocol_codec.h"
 
 #include <gtest/gtest.h>

@@ -1,3 +1,4 @@
+// 服务枚举供信封和注册表共享，新增服务时需要同步处理枚举与字符串转换。
 #pragma once
 
 #include <cstdint>

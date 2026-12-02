@@ -1,3 +1,4 @@
+// 监听器将连接生命周期与消息分派分开，服务可以注入自己的处理器。
 #include "v2/service/backend_server.h"
 
 #include "app/logging.h"

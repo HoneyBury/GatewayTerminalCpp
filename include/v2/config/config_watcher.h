@@ -1,3 +1,4 @@
+// 配置变更检测通过回调提交结果，运行组件可在自己的执行线程上应用新设置。
 #pragma once
 
 #include <boost/asio/io_context.hpp>

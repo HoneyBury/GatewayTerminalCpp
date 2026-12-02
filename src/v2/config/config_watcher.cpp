@@ -1,3 +1,4 @@
+// 线程负责轮询文件变更，析构时停止检测并回收工作线程。
 #include "v2/config/config_watcher.h"
 
 #include <utility>

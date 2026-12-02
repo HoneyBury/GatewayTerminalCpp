@@ -1,3 +1,4 @@
+// 匹配请求携带模式与评分，匹配结果推送提供后续建房所需的玩家集合。
 // v3.0.0: Matchmaking service protocol definition.
 syntax = "proto3";
 package boost.gateway.v3;

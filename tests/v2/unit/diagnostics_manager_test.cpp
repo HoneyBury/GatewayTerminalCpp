@@ -1,3 +1,4 @@
+// 分别注入注册表、后端指标和 I/O 快照，检查管理视图的汇总。
 #include "v2/diagnostics/diagnostics_manager.h"
 #include "v2/gateway/backend_metrics.h"
 #include "v2/gateway/gateway_server_bridge.h"

@@ -1,3 +1,4 @@
+// 消息 ID 是 SDK 与网关共享的线协议值，新增操作时要同步编解码和测试。
 #pragma once
 
 #include <cstdint>

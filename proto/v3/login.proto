@@ -1,3 +1,4 @@
+// 登录服务协议区分身份认证、会话绑定和令牌更新，便于网关分别处理生命周期事件。
 // v3.0.0: Login service protocol definition.
 syntax = "proto3";
 package boost.gateway.v3;

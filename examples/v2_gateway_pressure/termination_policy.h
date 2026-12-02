@@ -1,3 +1,4 @@
+// 将对局清理时限和压测关停等待分开，使退出阶段有明确的等待范围。
 #pragma once
 
 #include <chrono>

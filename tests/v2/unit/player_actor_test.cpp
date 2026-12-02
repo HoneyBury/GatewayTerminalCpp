@@ -1,3 +1,4 @@
+// 验证玩家 Actor 的重复登录重新绑定以及房间和对局间的状态迁移。
 #include <gtest/gtest.h>
 
 #include <memory>

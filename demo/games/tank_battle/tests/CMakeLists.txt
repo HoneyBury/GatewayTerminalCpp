@@ -1,3 +1,4 @@
+# 仿真、性能和端到端用例共用示例库，各自验证不同层面的行为。
 if(ENABLE_TESTING AND BOOST_BUILD_TANK_DEMO)
     add_executable(tank_battle_simulation_test
         simulation_test.cpp

@@ -1,3 +1,4 @@
+// 将收件箱中的创建、输入和结束消息转换为世界操作，再通过事件回传状态。
 #include "v2/battle/battle_actor.h"
 
 #include <chrono>

@@ -1,3 +1,4 @@
+// 将坦克实体与输入映射到 ECS，快照和结算从同一权威世界导出。
 // TankBattlePlugin — ECS-based tank battle plugin (moved from src/v2/battle/).
 // This plugin implements InstancePlugin SPI for tank battle simulation.
 // It is part of the tank demo, not the default framework build.

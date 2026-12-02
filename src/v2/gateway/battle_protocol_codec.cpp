@@ -1,3 +1,4 @@
+// 格式化、解析和校验集中在协议边界，运行时接收已解析的对局操作。
 #include "v2/gateway/battle_protocol_codec.h"
 
 #include <fmt/format.h>

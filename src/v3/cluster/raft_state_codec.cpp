@@ -1,3 +1,4 @@
+// 磁盘编解码负责验证状态、保留迁移痕迹并发布可重启读取的快照。
 #include "v3/cluster/raft_state_codec.h"
 
 #include <nlohmann/json.hpp>

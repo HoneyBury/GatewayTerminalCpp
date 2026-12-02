@@ -1,3 +1,4 @@
+// 注册和心跳使用相同节点信息，停止时先结束心跳循环再撤销注册。
 #include "v2/service/service_registrar.h"
 #include "app/logging.h"
 

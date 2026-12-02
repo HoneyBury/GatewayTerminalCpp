@@ -1,3 +1,4 @@
+// 依赖允许并行的系统交给共享线程池，阶段完成数用于等待整组任务收敛。
 #include "v2/ecs/parallel_system_executor.h"
 
 #include <atomic>
@@ -172,12 +173,13 @@ std::size_t ParallelSystemExecutor::execute_all(World& world, const FrameContext
 
     for (const auto& stage : stages_) {
         if (stage.size() == 1) {
-            // Single system — run inline, no overhead.
+            // 单系统阶段直接在当前线程执行，省去任务提交和等待。
             const auto idx = stage.front();
             entries_[idx].system->run(world, ctx);
             ++executed;
         } else {
             auto& pool = shared_worker_pool();
+            // 池内任务遇到嵌套执行时就地运行，避免所有工作线程等同一个池。
             if (pool.is_worker_thread()) {
                 for (const auto idx : stage) {
                     try {
@@ -285,7 +287,7 @@ void ParallelSystemExecutor::build_stages() {
                 dependents[it->second].push_back(i);
                 ++in_degree[i];
             }
-            // Unknown dependency IDs are silently ignored.
+            // 当前计划未登记的系统名不会生成依赖边。
         }
     }
 

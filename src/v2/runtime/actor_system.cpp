@@ -1,3 +1,4 @@
+// 运行时管理注册、延时任务和消息派发，句柄析构时可撤销未执行任务。
 #include "v2/runtime/actor_system.h"
 #include "v2/io/io_engine.h"
 
@@ -105,8 +106,7 @@ void ActorSystem::send(v2::actor::Message message) {
     }
 
 #ifndef NDEBUG
-    // If we reach local delivery with an io_engine, target has core affinity,
-    // and we're in a dispatch context, verify we haven't bypassed cross-core routing.
+    // 绑定 I/O 核心的 Actor 只能在归属核心直接入队。跨核心投递走对应邮箱。
     if (io_engine_ && cell->core_id.has_value() && dispatch_owner_core_.has_value()) {
         assert(*dispatch_owner_core_ == *cell->core_id);
     }
@@ -275,6 +275,7 @@ std::size_t ActorSystem::dispatch_ready(std::optional<std::uint32_t> owner_core)
             continue;
         }
 
+        // 每次取出一条消息。仍有待处理消息的 Actor 重新排到就绪队列末尾。
         auto message = std::move(cell->mailbox.front());
         cell->mailbox.pop_front();
         try {
@@ -362,6 +363,7 @@ void ActorSystem::enqueue_ready_actor(v2::actor::ActorId actor_id, ActorCell& ce
 }
 
 void ActorSystem::promote_scheduled_messages() {
+    // 尚未到期的任务保留到下一轮，重复任务按计划时间推进下一次触发点。
     std::vector<ScheduledMessage> pending;
     pending.reserve(scheduled_messages_.size());
 

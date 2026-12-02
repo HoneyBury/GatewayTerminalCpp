@@ -1,3 +1,4 @@
+// TCP 与 TLS 共用长度校验和取消逻辑，业务负载只有收齐后才解码。
 #include "v2/service/backend_frame_codec.h"
 
 #include <boost/asio/read.hpp>

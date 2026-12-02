@@ -1,3 +1,4 @@
+// 用独占目录和原子重命名保存结算，重启按序恢复待补交批次。
 #include "v2/gateway/leaderboard_settlement_store.h"
 
 #include <boost/interprocess/sync/file_lock.hpp>
@@ -48,6 +49,7 @@ class LeaderboardSettlementStore::Impl {
   public:
     explicit Impl(fs::path directory) : directory_(std::move(directory)) {
         fs::create_directories(directory_);
+        // 独占目录，防止两个网关使用相同批次序号或清理对方的待补交文件。
         const auto lock_path = (directory_ / ".lock").string();
         {
             std::ofstream lock_file(lock_path, std::ios::app);
@@ -65,6 +67,7 @@ class LeaderboardSettlementStore::Impl {
             if (entry.path().extension() == kRecordExtension)
                 paths.push_back(entry.path());
         }
+        // 待补交文件名以定长序号排序。临时文件和永久拒绝记录留在原处供检查。
         std::sort(paths.begin(), paths.end());
 
         std::vector<LeaderboardSettlementBatch> records;
@@ -104,6 +107,7 @@ class LeaderboardSettlementStore::Impl {
                 last_sequence_ = record.sequence;
                 records.push_back(std::move(record));
             } catch (const std::exception& error) {
+                // 报出原路径并中止启动，保留记录供人工恢复。
                 throw std::runtime_error(fmt::format("Cannot load settlement record {}: {}",
                                                      path.string(), error.what()));
             }
@@ -151,6 +155,7 @@ class LeaderboardSettlementStore::Impl {
         file.close();
         if (!file)
             throw std::runtime_error("Cannot write settlement record " + temporary.string());
+        // 先同步内容再发布文件名。同步目录后，文件名的变更才可在断电后恢复。
         sync_path(temporary);
         fs::rename(temporary, target);
         sync_path(directory_);

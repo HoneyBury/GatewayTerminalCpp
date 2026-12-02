@@ -1,3 +1,4 @@
+// 远程引用根据节点归属选择本地投递或序列化后转发，消息接口保持一致。
 #pragma once
 // v3.0.0 D2: Remote Actor Transport — cross-node transparent actor messaging.
 // Extends v2 ActorRef with node location awareness for distributed routing.

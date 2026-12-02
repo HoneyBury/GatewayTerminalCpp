@@ -160,15 +160,14 @@ target_link_libraries(project_v2_integration_tests
 )
 apply_project_warnings(project_v2_integration_tests)
 
+# 运行测试前再发现集成用例，与构建后的单元测试发现时机分开。
 gtest_discover_tests(project_v2_integration_tests
     PROPERTIES LABELS "integration"
     DISCOVERY_TIMEOUT ${PROJECT_GTEST_DISCOVERY_TIMEOUT}
     DISCOVERY_MODE PRE_TEST
 )
 
-# ─── Multi-process E2E tests (real OS processes) ────────────────────
-# Uses native OS process APIs (no boost::filesystem dependency).
-# Tests skip gracefully at runtime if service binaries are unavailable.
+# 多进程测试通过进程管理器启动服务。构建目标提供默认二进制路径，发布验收可切换到解包目录。
 
 add_executable(project_v2_multi_process_tests
     integration/multi_process_test.cpp
@@ -199,6 +198,7 @@ target_link_libraries(project_v2_multi_process_tests
         project_v2
         GTest::gtest_main
 )
+# Redis 恢复用例启动自己的 Redis，启用时在配置阶段解析 redis-server 路径。
 option(BOOST_TEST_REDIS "Run the multi-process Redis persistence and recovery test" OFF)
 if(BOOST_TEST_REDIS)
     find_program(BOOST_TEST_REDIS_SERVER NAMES redis-server REQUIRED)

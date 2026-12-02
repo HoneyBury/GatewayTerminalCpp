@@ -1,3 +1,4 @@
+// 出站路由为每个服务维护连接资源和熔断状态，分片键可影响目标节点选择。
 #pragma once
 
 #include "v2/gateway/backend_metrics.h"

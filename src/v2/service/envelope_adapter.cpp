@@ -1,3 +1,4 @@
+// 消息映射集中在这一层，处理器可以共享业务逻辑并返回与请求匹配的编码。
 #include "v2/service/envelope_adapter.h"
 
 #include <array>

@@ -1,3 +1,4 @@
+// 以多生产者和单消费者运行邮箱基准，统计投递和处理延迟。
 #include "v2/io/mailbox.h"
 
 #include <algorithm>

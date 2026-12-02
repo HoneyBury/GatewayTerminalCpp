@@ -1,3 +1,4 @@
+// 验证签名匹配、时效、声明和无效令牌的分类结果。
 #include <gtest/gtest.h>
 
 #include "v2/auth/authorizer.h"

@@ -1,3 +1,4 @@
+// 房间后端入口装配监听参数和房间生命周期配置，网关经服务信封访问。
 #include "app/config.h"
 #include "app/graceful_shutdown.h"
 #include "app/logging.h"

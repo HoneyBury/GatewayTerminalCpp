@@ -1,3 +1,4 @@
+// 运行指标快照与输出格式分开，同一采样值可用于 Prometheus 和 JSON。
 #pragma once
 
 #include <cstdint>

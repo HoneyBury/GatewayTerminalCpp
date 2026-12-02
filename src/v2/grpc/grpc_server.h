@@ -1,3 +1,4 @@
+// 服务端基础类型声明 TLS 选项和错误转换，使各 RPC 复用后端失败映射。
 #pragma once
 
 // grpc_server.h — Generic gRPC server base class with lifecycle management,

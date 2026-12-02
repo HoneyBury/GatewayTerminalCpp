@@ -1,3 +1,4 @@
+// 检查服务标识、消息信封和职责清单在跨服务边界的一致性。
 #include <gtest/gtest.h>
 
 #include <nlohmann/json.hpp>

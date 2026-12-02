@@ -1,3 +1,4 @@
+// 按动作类型校验格式和数值范围，避免业务插件接收到无效输入。
 #pragma once
 // v2.3.0 Anti-cheat: server-authoritative input validation.
 // Validates battle input format, value ranges, and business rules

@@ -1,3 +1,4 @@
+// 编码与解码共享固定头部布局，读取长度、版本及标识后才能解释后续内容。
 #include "v2/data/replay_format.h"
 
 #include <algorithm>

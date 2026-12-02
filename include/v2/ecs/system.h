@@ -1,3 +1,4 @@
+// 系统元数据描述读取、写入及顺序要求，供世界选择合适的执行计划。
 #pragma once
 
 #include "v2/ecs/frame_context.h"

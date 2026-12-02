@@ -1,3 +1,4 @@
+// 校验部署 CRD 中状态资源以及副本数、组件和故障信息字段。
 #include <fstream>
 #include <gtest/gtest.h>
 #include <string>

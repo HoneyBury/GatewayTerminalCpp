@@ -1,3 +1,4 @@
+// 普通 Redis 命令共用连接生命周期，榜单写入在 Lua 中处理需要原子更新的键。
 // v3.1.0: RedisClient implementation backed by hiredis.
 
 #include "v3/persistence/redis_client.h"
@@ -257,12 +258,14 @@ class RedisClient::Impl {
                 {"leaderboard_id", "global"},
                 {"score",
                  score}}.dump();
-            // C++ 先处理 JSON 转义，Lua 在原子写入时补上旧分数和事件序号。
+            // 事件的 payload 是内层 JSON 字符串。C++ 先完成转义，
+            // Lua 再用同一次执行中读出的旧分数和生成的序号补齐事件 JSON。
             event_json.pop_back();
             payload.pop_back();
             event_json += ",\"payload\":" + nlohmann::json(payload).dump();
             event_json.pop_back();
         }
+        // 事件索引与榜单和幂等键使用同一个 Redis 实例，由脚本一次处理。
         std::vector<std::string_view> args{"EVAL", script, write_event ? "6" : "3",
                                            key,    names,  settlements};
         if (write_event) {

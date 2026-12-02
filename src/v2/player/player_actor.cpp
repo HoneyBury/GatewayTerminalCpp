@@ -1,3 +1,4 @@
+// 登录重绑、主动退出和断线事件更新同一份玩家状态，旧会话清理须匹配原会话标识。
 #include "v2/player/player_actor.h"
 
 #include <chrono>

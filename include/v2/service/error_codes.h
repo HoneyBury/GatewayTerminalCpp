@@ -1,3 +1,4 @@
+// 服务间错误与客户端协议错误在边界转换，保持各业务域错误码可区分。
 #pragma once
 
 #include <cstdint>

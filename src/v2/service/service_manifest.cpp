@@ -1,3 +1,4 @@
+// 各域清单描述拥有的状态和处理的消息，边界测试以此核对服务职责。
 #include "v2/service/service_manifest.h"
 
 #include <vector>

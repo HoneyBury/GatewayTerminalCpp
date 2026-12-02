@@ -1,3 +1,4 @@
+// 覆盖对局的启动、空闲超时、玩家离线及结束后的资源行为。
 // v2.5.0: BattleLifecycleSystem unit tests
 //
 // Tests for lifecycle state transitions, idle/offline timeouts, and

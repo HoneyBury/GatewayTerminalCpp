@@ -1,3 +1,4 @@
+# 业务服务与网关共用 v2 静态库，SQLite 和 gRPC 通过各自功能开关加入依赖。
 add_library(project_v2 STATIC
     actor/actor.cpp
     actor/actor_ref.cpp

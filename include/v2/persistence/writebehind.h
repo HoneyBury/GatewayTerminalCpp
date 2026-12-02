@@ -1,3 +1,4 @@
+// 写入队列用退避处理暂时失败。调用方可通过指标和 flush 观察待完成工作。
 #pragma once
 
 #include <atomic>

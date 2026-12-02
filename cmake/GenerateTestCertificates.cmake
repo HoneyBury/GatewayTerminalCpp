@@ -1,4 +1,4 @@
-# Generate local gRPC fixtures with a private, build-specific CA.
+# 在当前构建目录生成 gRPC 测试证书，客户端与服务端信任同一个临时 CA。
 file(MAKE_DIRECTORY "${CERT_DIR}")
 file(WRITE "${CERT_DIR}/server.ext"
     "basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n")

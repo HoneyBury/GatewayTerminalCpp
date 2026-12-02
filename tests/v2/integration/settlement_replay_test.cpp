@@ -1,3 +1,4 @@
+// 从客户端触发不同的对局结束原因，核对两名玩家收到的结算及可查询数据。
 #include "multi_process_test.h"
 
 #include "app/logging.h"

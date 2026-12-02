@@ -1,3 +1,4 @@
+// 覆盖连接失败、关闭、异步回调与析构时的收尾行为。
 // SDK v4.2.1 C3: Transport abstraction + ConnectionPool tests.
 #include "boost_gateway/sdk/transport/transport.h"
 #include <gtest/gtest.h>

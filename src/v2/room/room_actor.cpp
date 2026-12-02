@@ -1,3 +1,4 @@
+// 在房间状态变化后向事件接收者发布结果，开局条件由当前房主与准备状态决定。
 #include "v2/room/room_actor.h"
 
 #include <algorithm>

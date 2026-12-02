@@ -1,3 +1,4 @@
+// 压缩体的前四字节记录原始长度，供解压路径确定输出缓冲区大小。
 #pragma once
 
 #include "net/packet_codec.h"

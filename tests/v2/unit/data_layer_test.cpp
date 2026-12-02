@@ -1,3 +1,4 @@
+// 用往返和非法数据验证回放、战果和快照的二进制存储格式。
 #include <gtest/gtest.h>
 
 #include <filesystem>

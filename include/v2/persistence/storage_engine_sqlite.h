@@ -1,3 +1,4 @@
+// 连接池协调并发访问 SQLite，连接参数控制 WAL、诊断和慢查询记录。
 #pragma once
 
 #include <chrono>

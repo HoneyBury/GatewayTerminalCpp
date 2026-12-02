@@ -1,3 +1,4 @@
+// 检查注册请求的身份字段、凭据约束及错误码映射。
 #include <gtest/gtest.h>
 
 #include "app/audit_log.h"

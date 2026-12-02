@@ -1,3 +1,4 @@
+// 覆盖客户端消息的分派、授权、业务响应和会话恢复。
 #include <gtest/gtest.h>
 
 #include <memory>

@@ -1,3 +1,4 @@
+// 验证停止注册器会唤醒等待线程，退出时间不依赖完整心跳周期。
 #include "app/logging.h"
 #include "v2/service/service_registrar.h"
 

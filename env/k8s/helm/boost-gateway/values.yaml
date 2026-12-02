@@ -1,3 +1,4 @@
+# 部署参数由 Helm 渲染到 Pod 和 Service，环境差异可以通过 values 覆盖。
 # GatewayTerminalCpp Helm Chart - Default Values
 
 global:

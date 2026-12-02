@@ -1,3 +1,4 @@
+// 不同邮箱规定允许的生产者和消费者数量，选择时须与实际投递拓扑一致。
 #pragma once
 
 #include <atomic>

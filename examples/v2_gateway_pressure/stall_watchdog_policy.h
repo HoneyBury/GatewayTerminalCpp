@@ -1,3 +1,4 @@
+// 依据启动阶段和正常负载窗口判定停滞，便于识别长时间没有业务进展的运行。
 #pragma once
 
 namespace v2::gateway_pressure {

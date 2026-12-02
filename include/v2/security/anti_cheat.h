@@ -1,3 +1,4 @@
+// 服务端规则用于检查输入与权威状态的差异，产生可由宿主记录的拒绝或报告。
 #pragma once
 
 #include "v2/battle/runtime_components.h"

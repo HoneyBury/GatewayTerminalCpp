@@ -1,3 +1,4 @@
+// 注册表在写锁下刷新实例状态，并为路由提供健康实例快照。
 #include "v2/service/service_registry.h"
 
 #include <algorithm>

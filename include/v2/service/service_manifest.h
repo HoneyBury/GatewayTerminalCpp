@@ -1,3 +1,4 @@
+// 清单同时记录服务拥有和只读访问的状态，用于审查跨服务职责边界。
 #pragma once
 
 #include "v2/service/service_id.h"

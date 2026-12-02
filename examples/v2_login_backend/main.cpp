@@ -1,3 +1,4 @@
+// 读取认证、监听和运行配置后启动登录服务，并接入统一关停流程。
 #include "app/config.h"
 #include "app/graceful_shutdown.h"
 #include "app/logging.h"

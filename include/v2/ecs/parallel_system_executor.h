@@ -1,3 +1,4 @@
+// 执行器按系统依赖分阶段调度，阶段完成后才开始依赖该阶段的后续任务。
 #pragma once
 
 #include "v2/ecs/frame_context.h"

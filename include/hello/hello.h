@@ -1,3 +1,4 @@
+// 最小库接口用于展示基本链接方式，可由示例程序直接调用。
 #pragma once
 
 #include <string>

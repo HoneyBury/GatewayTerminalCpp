@@ -1,3 +1,4 @@
+// 验证 C++ 客户端初始状态、连接失败和断开后业务接口的表现。
 // SDK v4.2.1: Client tests
 #include "boost_gateway/sdk/client.h"
 #include "boost_gateway/sdk/protocol/codec.h"

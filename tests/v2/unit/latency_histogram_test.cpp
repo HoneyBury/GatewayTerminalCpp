@@ -1,3 +1,4 @@
+// 用固定时延记录核对直方图分桶、百分位和空统计值。
 #include "v2/benchmark/latency_histogram.h"
 
 #include <gtest/gtest.h>

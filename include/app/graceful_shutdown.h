@@ -1,3 +1,4 @@
+// 将进程信号转为 Asio 回调，具体停止顺序由各入口的关闭函数决定。
 #pragma once
 
 #include "app/logging.h"

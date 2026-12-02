@@ -1,3 +1,4 @@
+// 通过大小和对齐断言核对热点字段隔离使用的类型布局。
 #include <gtest/gtest.h>
 
 #include <cstddef>

@@ -1,3 +1,4 @@
+// 先将业务负载解码为统一的 JSON 视图，保留请求的强类型元数据以封装响应。
 #pragma once
 
 #include "v2/service/backend_envelope.h"

@@ -1,3 +1,4 @@
+// 各处投递的会话操作通过 strand 串行运行，避免异步读写同时修改队列。
 #include "net/session.h"
 
 #include "app/logging.h"
@@ -311,7 +312,7 @@ void Session::enqueue_write(PacketMessage message, bool high_priority) {
             return;
         }
 
-        // Slow connection detection: log warning when backlog exceeds half the limit
+        // 队列达到字节上限的一半时报告慢连接，便于在溢出关闭前定位积压。
         if (new_total > self->options_.max_pending_write_bytes / 2) {
             LOG_WARN("Session {} slow connection: write backlog {} bytes (limit={})",
                      self->remote_endpoint(), new_total, self->options_.max_pending_write_bytes);
@@ -327,6 +328,7 @@ void Session::enqueue_write(PacketMessage message, bool high_priority) {
             .packet = std::move(packet_bytes),
             .high_priority = high_priority,
         };
+        // 队首可能正在被套接字写入。优先消息只能调整后续待发送项的顺序。
         if (high_priority && write_in_progress) {
             auto search_begin = self->write_queue_.begin();
             if (search_begin != self->write_queue_.end()) {

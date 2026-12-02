@@ -1,3 +1,4 @@
+// 根据客户端生命周期与目标请求数判断本轮压测是否完整结束。
 #pragma once
 
 #include <cstddef>

@@ -1,3 +1,4 @@
+// 房间 Actor 串行处理房主和成员变更，符合开局条件时通知负责创建对局的运行时。
 #pragma once
 
 #include "v2/actor/actor.h"

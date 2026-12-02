@@ -1,3 +1,4 @@
+// 记录时延时累积桶计数，读取快照时才计算分位数供指标和基准输出。
 #pragma once
 
 #include <algorithm>

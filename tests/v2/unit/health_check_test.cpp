@@ -1,3 +1,4 @@
+// 控制注册心跳及实例健康状态，检查就绪判定在故障恢复时更新。
 #include <gtest/gtest.h>
 
 #include "net/http_manager.h"

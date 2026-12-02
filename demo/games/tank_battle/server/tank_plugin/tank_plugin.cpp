@@ -1,3 +1,4 @@
+// 实例插件负责调用确定性仿真，并将世界快照与对局结果反馈给宿主。
 #include "tank_plugin.h"
 #include "app/audit_log.h"
 

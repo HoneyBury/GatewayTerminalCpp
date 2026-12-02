@@ -1,3 +1,4 @@
+// 时钟、参与者状态与对局元数据分开保存，便于各系统声明访问依赖。
 #pragma once
 
 #include "v2/battle/message_types.h"

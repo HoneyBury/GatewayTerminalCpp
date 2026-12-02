@@ -1,3 +1,4 @@
+# 用 Echo 实例验证插件接口，便于观察挂载和输入回调的顺序。
 # EchoRealtimePlugin Demo
 #
 # A minimal demo that verifies the InstancePlugin SPI contract.

@@ -1,3 +1,4 @@
+// 根据约定的消息种类解析线协议文本，将非法输入留在协议边界处理。
 #pragma once
 
 #include "v2/battle/message_types.h"

@@ -1,3 +1,4 @@
+// 特性开关支持按标识稳定分组，便于同一个用户在灰度期间得到一致选择。
 #pragma once
 
 #include "v2/config/env_util.h"

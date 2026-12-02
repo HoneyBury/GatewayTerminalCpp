@@ -1,3 +1,4 @@
+// 夹具封装子进程和端口分配，使业务用例能共用相同的服务启动方式。
 #pragma once
 
 #include "net/packet_codec.h"

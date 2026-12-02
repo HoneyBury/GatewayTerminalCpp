@@ -1,3 +1,4 @@
+// 独立工具通过共享编解码读取和处理磁盘 Raft 状态。
 #include "v3/cluster/raft_state_codec.h"
 
 #include <nlohmann/json.hpp>

@@ -1,3 +1,4 @@
+// 读写有界帧时支持检查取消状态，套接字由当前执行操作的线程访问。
 #pragma once
 
 #include "v2/service/backend_envelope.h"

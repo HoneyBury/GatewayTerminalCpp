@@ -1,3 +1,4 @@
+// 独立房间后端维护成员和开局信息，向调用者返回创建对局所需的转发负载。
 #include "v2/room/room_backend_service.h"
 #include "v2/diagnostics/diagnostics_manager.h"
 #include "v2/service/backend_server.h"

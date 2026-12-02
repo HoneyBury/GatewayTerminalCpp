@@ -1,3 +1,4 @@
+// 排行榜协议分离成绩提交、榜单与单人排名查询，响应字段由调用方按操作解析。
 // v3.0.0: Leaderboard service protocol definition.
 syntax = "proto3";
 package boost.gateway.v3;

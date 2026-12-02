@@ -1,3 +1,4 @@
+// 启动独立服务进程运行 SDK 全链路，并核对多进程退出与业务响应。
 #include "multi_process_test.h"
 
 #include "app/logging.h"

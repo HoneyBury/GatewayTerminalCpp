@@ -1,3 +1,4 @@
+// 直接驱动仿真世界，验证边界、移动、碰撞与战斗行为。
 #include <gtest/gtest.h>
 
 #include "demo/games/tank_battle/server/tank_simulation/tank_world.h"

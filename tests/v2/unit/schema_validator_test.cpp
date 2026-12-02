@@ -1,3 +1,4 @@
+// 覆盖字段缺失、类型、取值约束与有效消息的校验结果。
 // v2.3.0: Schema validator tests
 
 #include <gtest/gtest.h>

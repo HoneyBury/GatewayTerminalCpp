@@ -1,3 +1,4 @@
+// 用持续推进样例仿真记录不同规模下的帧耗时。
 // Tank Battle Performance Smoke Test
 //
 // Measures tick throughput for 2/20/100 concurrent instances,

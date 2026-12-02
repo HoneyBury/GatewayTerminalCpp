@@ -1,3 +1,4 @@
+// 节点维护任期、复制进度和已提交日志，状态机通过应用回调接收命令。
 #pragma once
 // v3.0.0 D4: Simplified Raft consensus for leader election.
 // v3.2.0: Real inter-node RPC with a versioned compatibility codec.

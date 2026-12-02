@@ -1,3 +1,4 @@
+// 异步 RPC 处理共享完成队列，服务实现在回调中调用网关业务边界。
 #pragma once
 
 // gateway_grpc_server.h — Gateway gRPC service implementation.

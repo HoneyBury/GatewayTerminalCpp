@@ -1,3 +1,4 @@
+# 邮箱基准运行多个生产者线程，显式链接系统线程库。
 find_package(Threads REQUIRED)
 
 add_executable(v2_mailbox_benchmark

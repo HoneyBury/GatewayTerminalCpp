@@ -1,3 +1,4 @@
+// 演示入口装配 Gateway 与坦克对局服务，仿真由独立插件实现。
 // Tank Battle Demo Server
 //
 // Production-grade standalone demo server that starts the realtime

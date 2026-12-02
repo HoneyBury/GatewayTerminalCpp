@@ -1,3 +1,4 @@
+// 空间索引按单元格组织实体，范围查询用候选单元格缩小遍历范围。
 #pragma once
 
 #include <cstdint>

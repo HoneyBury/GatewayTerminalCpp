@@ -1,3 +1,4 @@
+// Echo 请求用于验证会话建立和基本收发，操作通过异步回调串行衔接。
 #include "app/logging.h"
 #include "net/packet_codec.h"
 #include "net/protocol.h"

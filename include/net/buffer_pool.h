@@ -1,3 +1,4 @@
+// 缓冲区通过池复用，调用方归还后不得继续引用其中的内容。
 #pragma once
 
 #include <array>

@@ -1,3 +1,4 @@
+// 对局服务交换实例配置、输入确认及快照。帧编号用于对齐输入与状态推进。
 // v3.0.0: Battle service protocol definition.
 syntax = "proto3";
 package boost.gateway.v3;

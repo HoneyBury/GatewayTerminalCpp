@@ -1,3 +1,4 @@
+// 通过真实运行时验证 Actor 生命周期、邮箱分派与延时任务取消。
 #include <gtest/gtest.h>
 
 #include <chrono>

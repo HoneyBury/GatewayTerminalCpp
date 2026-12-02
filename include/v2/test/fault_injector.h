@@ -1,3 +1,4 @@
+// 故障注入器由测试夹具控制，用来观察延迟或不可用时上层如何恢复。
 #pragma once
 
 #include <atomic>

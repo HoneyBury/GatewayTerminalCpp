@@ -1,3 +1,4 @@
+// Actor 从上下文读取自己的注册信息，具体业务状态由派生类实现。
 #include "v2/actor/actor.h"
 
 #include "v2/runtime/actor_system.h"

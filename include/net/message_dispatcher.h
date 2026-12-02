@@ -1,3 +1,4 @@
+// 分派上下文同时携带会话和请求元数据，便于处理器按原请求返回响应。
 #pragma once
 
 #include "app/logging.h"

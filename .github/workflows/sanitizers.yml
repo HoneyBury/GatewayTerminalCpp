@@ -1,3 +1,4 @@
+# 单独构建插桩版本，聚焦验证 Battle 资源在对局终止和恢复后的生命周期。
 name: Battle sanitizers
 
 on:

@@ -1,3 +1,4 @@
+// 世界维护实体与组件的关联，销毁实体时同时清理挂在其下的数据。
 #include "v2/ecs/world.h"
 #include "v2/ecs/parallel_system_executor.h"
 

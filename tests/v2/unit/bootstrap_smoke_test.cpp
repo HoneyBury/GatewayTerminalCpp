@@ -1,3 +1,4 @@
+// 从测试二进制调用模块标记，验证基础 v2 库已正确接入。
 #include <gtest/gtest.h>
 
 #include <string_view>

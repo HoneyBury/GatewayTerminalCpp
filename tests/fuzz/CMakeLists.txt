@@ -1,3 +1,4 @@
+# 模糊测试目标各自附加 libFuzzer 与 sanitizer 选项，可独立运行和定位失败输入。
 # GatewayTerminalCpp — Fuzz Testing Targets
 #
 # 构建方式：

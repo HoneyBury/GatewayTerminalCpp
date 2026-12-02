@@ -1,3 +1,4 @@
+// 缓存的 JWKS 用于签名密钥解析。刷新过程按解析器策略处理轮换和服务暂不可用。
 #include "v2/auth/jwks_key_resolver.h"
 
 #include <boost/asio/connect.hpp>
@@ -377,6 +378,7 @@ void JwksKeyResolver::refresh_now() {
         last_attempt_ = options_.now();
     }
     try {
+        // 只有完整获取并解析新密钥集后才发布快照，失败时保留上次成功结果。
         auto next = fetch_snapshot();
         std::lock_guard lock(mutex_);
         snapshot_ = std::move(next);

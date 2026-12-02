@@ -1,3 +1,4 @@
+// 驱动 ECS 系统更新视野组件，核对范围边界和离线实体的可见性。
 // v3.6.0: ECS-integrated AOI system tests
 #include <gtest/gtest.h>
 

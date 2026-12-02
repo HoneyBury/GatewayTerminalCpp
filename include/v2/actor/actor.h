@@ -1,3 +1,4 @@
+// Actor 生命周期和消息回调由运行时驱动，可选快照接口供具备恢复能力的 Actor 实现。
 #pragma once
 
 #include <chrono>

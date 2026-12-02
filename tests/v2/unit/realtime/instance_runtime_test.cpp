@@ -1,3 +1,4 @@
+// 使用最小业务插件验证实例生命周期、资源回收与输入处理。
 #include <gtest/gtest.h>
 
 #include "v2/realtime/instance_runtime.h"

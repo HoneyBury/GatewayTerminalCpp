@@ -1,3 +1,4 @@
+// 核对吞吐快照的计数、速率计算以及重置后的初始状态。
 #include "v2/benchmark/throughput_tracker.h"
 
 #include <gtest/gtest.h>

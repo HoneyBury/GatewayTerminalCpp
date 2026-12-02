@@ -1,3 +1,4 @@
+// 读操作先看 LRU，持久化路径由 SQLite 后端处理玩家数据记录。
 #include "v2/persistence/player_data.h"
 
 #include "v2/data/lru_cache.h"

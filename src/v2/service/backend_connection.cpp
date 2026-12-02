@@ -1,3 +1,4 @@
+// 请求的读写和连接关闭由同一连接锁协调，转发层按失败阶段决定是否重连。
 #include "v2/service/backend_connection.h"
 
 #include "app/logging.h"
@@ -147,6 +148,7 @@ void BackendConnection::release_permit() {
 
 std::optional<BackendEnvelope> BackendConnection::do_send(BackendEnvelope request,
                                                           std::stop_token stop) {
+    // 读写循环在连接所属线程检查取消，避免关停线程跨线程关闭套接字。
     const auto cancelled = [&stop] { return stop.stop_requested(); };
     if (request.correlation_id == 0) {
         request.correlation_id = generate_correlation_id();

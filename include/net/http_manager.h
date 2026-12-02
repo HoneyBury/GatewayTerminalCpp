@@ -1,3 +1,4 @@
+// 管理 HTTP 从注入的提供者取得健康状态和指标快照，业务状态的所有权仍在服务端。
 #pragma once
 
 #include <boost/asio/ip/tcp.hpp>

@@ -1,3 +1,4 @@
+// 演示托管客户端调用原生 SDK 完成登录与业务请求。
 using System;
 using BoostGateway.Sdk;
 

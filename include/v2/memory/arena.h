@@ -1,3 +1,4 @@
+// 连续区域用于小对象批量分配，重置后原地址视为失效并可被重用。
 #pragma once
 
 #include <cstddef>

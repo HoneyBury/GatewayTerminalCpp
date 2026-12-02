@@ -1,3 +1,4 @@
+// 后端为同一对局串行化输入、推进和恢复查询，同时独立回收结束实例的资源。
 #include "v2/battle/battle_backend_service.h"
 #include "v2/battle/battle_instance_plugin.h"
 #include "v2/battle/message_types.h"
@@ -796,6 +797,7 @@ class BattleBackendService::Impl {
             cached = CachedBattleSnapshot{.frame_number = frame_number,
                                           .payload = std::move(snapshot.payload)};
         } else if (instance_found) {
+            // 带对局 ID 的常规状态查询沿用按时钟推进帧的行为。
             const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count();

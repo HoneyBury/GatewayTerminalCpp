@@ -1,3 +1,4 @@
+// 回放、结果和快照共用归档接口，调用方可以替换存储实现。
 #pragma once
 
 #include "v2/gateway/runtime.h"

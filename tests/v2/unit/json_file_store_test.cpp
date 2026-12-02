@@ -1,3 +1,4 @@
+// 使用临时目录验证回放、结果与快照的文件往返和缺失结果。
 #include <gtest/gtest.h>
 
 #include <filesystem>

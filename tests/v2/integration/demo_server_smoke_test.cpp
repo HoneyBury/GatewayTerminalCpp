@@ -1,3 +1,4 @@
+// 通过真实套接字驱动 Gateway，观察请求排队、断线清理和管理接口。
 #include "app/logging.h"
 #include "net/http_manager.h"
 #include "net/packet_codec.h"

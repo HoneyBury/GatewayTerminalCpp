@@ -1,3 +1,4 @@
+// 需要调整系统计时精度的平台在对象生命周期内应用配置，调用方无需分别处理清理。
 #pragma once
 
 // HighResTimer — RAII helper for high-resolution timing.

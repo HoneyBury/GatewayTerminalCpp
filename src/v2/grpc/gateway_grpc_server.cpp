@@ -1,3 +1,4 @@
+// 完成队列推动 gRPC 调用状态机，业务操作经适配器进入 Gateway 或各后端。
 // gateway_grpc_server.cpp — Gateway gRPC service implementation.
 //
 // Uses the async gRPC API with a single completion queue. Each incoming RPC

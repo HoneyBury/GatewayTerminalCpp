@@ -1,3 +1,4 @@
+// 有序集合维护分数和排名，显示名及幂等标记由对应哈希表保存。
 #pragma once
 // v3.2.0: Redis-backed leaderboard using ZSET operations.
 // Drop-in replacement for the in-memory SortedSet in LeaderboardService.

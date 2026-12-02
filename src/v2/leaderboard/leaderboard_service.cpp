@@ -1,3 +1,4 @@
+// 提交与查询在这里选择单机 Redis、内存或 Raft 路径，保留各模式的成功与重放语义。
 // v2.3.0 G2: In-memory sorted-set leaderboard backend service.
 // v3.2.0: Optional Redis backend via RedisLeaderboard.
 // Supports score submission, Top-K queries, and rank lookup.
@@ -169,6 +170,7 @@ auto make_raft_rpc_sender() {
 std::string make_submit_command(const std::string& user_id, const std::string& display_name,
                                 std::int64_t score, const std::string& settlement_id,
                                 v3::cluster::RaftWireFormat format) {
+    // 自动结算使用独立命令携带幂等键，历史提交日志仍按直接更新分数的规则重放。
     return v3::cluster::serialize_raft_command(
         v3::cluster::RaftCommand{
             .kind = settlement_id.empty() ? v3::cluster::RaftCommandKind::kLeaderboardSubmit
@@ -362,6 +364,7 @@ class LeaderboardService::Impl {
     std::mutex raft_settlement_mutex_;
     std::set<std::string> raft_settlements_;
 
+    // 启用后，读请求使用已提交日志重建的榜单，Redis 仅参与原有存储模式。
     bool raft_owns_leaderboard() const {
         return raft_node_ && raft_config_.leaderboard_settlement_enabled;
     }
@@ -404,6 +407,7 @@ class LeaderboardService::Impl {
         };
 
         if (redis_lb_ && !raft_node_) {
+            // 单机模式在同一次 Redis 执行中写分数、幂等键和事件，响应以该次执行结果为准。
             const auto written =
                 redis_lb_->submit_once(user_id, display_name, score, idempotency_key, keep_highest,
                                        event_store_ ? event_store_->key_prefix() : std::string{});
@@ -454,6 +458,7 @@ class LeaderboardService::Impl {
                     return reply(std::move(body));
                 }
             }
+            // 追加命令会回调状态机，进入此处前须释放状态机使用的结算锁。
             if (!raft_node_->append_command(
                     make_submit_command(user_id, display_name, score,
                                         replicated_settlement ? idempotency_key : std::string{},
@@ -693,7 +698,7 @@ class LeaderboardService::Impl {
     bool apply_raft_entry(const std::string& encoded) {
         const auto command = v3::cluster::parse_raft_command(encoded);
         if (command.kind == v3::cluster::RaftCommandKind::kLeaderboardSettle) {
-            // 幂等键随已提交日志重放。新主节点按同样的顺序应用高分规则。
+            // 以已提交日志的顺序判定高分，并记下每个已处理键，包括分数未提高的结算。
             std::lock_guard lock(raft_settlement_mutex_);
             if (!raft_settlements_.contains(command.settlement_id)) {
                 leaderboard_.submit(command.user_id, command.display_name, command.score, true);

@@ -1,3 +1,4 @@
+// 插件把 TankWorld 接到实例接口，宿主负责实例创建、Tick 和清理。
 #pragma once
 
 #include "../tank_simulation/tank_world.h"

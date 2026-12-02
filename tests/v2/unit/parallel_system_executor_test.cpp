@@ -1,3 +1,4 @@
+// 用有依赖和无依赖的系统组合验证并行阶段与执行顺序。
 #include <gtest/gtest.h>
 
 #include <atomic>

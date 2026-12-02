@@ -1,3 +1,4 @@
+// 用同一输入序列驱动多个世界，比较快照与回放记录是否一致。
 #include <gtest/gtest.h>
 
 #include "v2/battle/runtime_components.h"

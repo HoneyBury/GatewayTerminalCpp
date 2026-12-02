@@ -1,3 +1,4 @@
+// 广播侧读取已发布成员列表。修改侧集中更新，减少频繁发布带来的回收开销。
 #include "v2/aoi/aoi_grid.h"
 
 #include <mutex>

@@ -1,3 +1,4 @@
+// 连接池独占传输对象，按空闲和借出状态复用连接。
 // SDK v4.2.1: Connection pool implementation.
 #include "boost_gateway/sdk/transport/transport.h"
 
@@ -78,6 +79,7 @@ class ConnectionPool::Impl {
         return true;
     }
 
+    // 清理会释放池内对象。借用方必须在池关闭前结束对指针的访问。
     void disconnect_all() {
         std::lock_guard lock(mutex_);
         for (auto* t : in_use_) {

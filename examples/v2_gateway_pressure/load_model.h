@@ -1,3 +1,4 @@
+// 根据负载模型选择客户端请求节奏，并以传入时钟计算调度时间。
 #pragma once
 
 #include <chrono>

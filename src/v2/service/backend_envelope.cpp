@@ -1,3 +1,4 @@
+// 集中维护后端信封字段及服务名转换，相关 ID 在进程内生成。
 #include "v2/service/backend_envelope.h"
 
 #include <nlohmann/json.hpp>

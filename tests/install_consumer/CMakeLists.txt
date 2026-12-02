@@ -1,3 +1,4 @@
+# 仅从指定前缀解析已安装的 SDK，用于验证导出目标与安装布局。
 cmake_minimum_required(VERSION 3.22)
 project(gateway_sdk_install_consumer LANGUAGES CXX)
 

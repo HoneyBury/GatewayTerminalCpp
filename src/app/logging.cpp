@@ -1,3 +1,4 @@
+// 日志初始化按进程执行一次，确保共享 logger 对应同一应用配置。
 #include "app/logging.h"
 
 #include <spdlog/async.h>

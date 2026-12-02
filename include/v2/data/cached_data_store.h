@@ -1,3 +1,4 @@
+// 对局归档缓存统一处理回放、结果和快照，未命中时从委托存储读取。
 #pragma once
 
 #include <cstddef>

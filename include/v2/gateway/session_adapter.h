@@ -1,3 +1,4 @@
+// 将网络会话和 Actor 命令相连，并收集运行时生成的出站消息。
 #pragma once
 
 #include <mutex>

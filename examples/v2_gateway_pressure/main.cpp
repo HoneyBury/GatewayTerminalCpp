@@ -1,3 +1,4 @@
+// 压力程序先建立并认证客户端，再采样业务流量、延迟与失败统计。
 // windows.h NOMINMAX guard — must precede any include that pulls in windows.h
 #include "v2/platform/highres_timer.h"
 

@@ -1,3 +1,4 @@
+// 通过 Actor 消息验证开局、输入确认、重复帧处理与成员断线。
 #include <gtest/gtest.h>
 
 #include <memory>

@@ -1,3 +1,4 @@
+// 从队列操作验证匹配通知内容、评分规则和离队行为。
 // v2.3.0 G1: Matchmaking end-to-end integration tests.
 // Tests match_found callback, leave, timeout, and MMR-range failure
 // scenarios against the real MatchmakingService in-process.

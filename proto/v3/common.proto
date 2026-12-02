@@ -1,3 +1,4 @@
+// 服务信封统一携带路由、关联 ID 和业务负载类型，便于转发时识别请求和响应。
 // v3.0.0: Common message types shared across all services.
 syntax = "proto3";
 package boost.gateway.v3;

@@ -1,3 +1,4 @@
+// 传输抽象允许替换连接实现，连接池通过工厂获取对应实例。
 #pragma once
 // SDK v4.2.1: Transport abstraction layer.
 // Allows pluggable transports (TCP, WebSocket, mock for testing).

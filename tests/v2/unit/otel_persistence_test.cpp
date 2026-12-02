@@ -1,3 +1,4 @@
+// 验证 Span 导出的批处理、失败后重入队以及事件存储的读取约定。
 // v3.0.0 Phase 16: OpenTelemetry exporter + Event store tests
 
 #include "v3/persistence/event_store.h"

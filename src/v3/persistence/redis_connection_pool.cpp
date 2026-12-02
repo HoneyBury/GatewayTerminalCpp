@@ -1,3 +1,4 @@
+// 池管理借出、归还与可用性，调用方用持有期限制连接的独占范围。
 // v3.2.0: Redis connection pool implementation.
 
 #include "v3/persistence/redis_connection_pool.h"

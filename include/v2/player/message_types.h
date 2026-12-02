@@ -1,3 +1,4 @@
+// 玩家消息区分账号、房间及对局归属，便于在重新绑定会话时恢复当前状态。
 #pragma once
 
 #include <cstdint>

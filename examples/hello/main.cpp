@@ -1,3 +1,4 @@
+// 最小示例验证外部入口可以链接并调用问候库。
 #include "app/logging.h"
 #include "hello/hello.h"
 

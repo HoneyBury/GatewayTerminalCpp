@@ -1,3 +1,4 @@
+// 通过令牌消耗和补充验证限流边界，容量不会随时间超出配置。
 #include <gtest/gtest.h>
 
 #include <thread>

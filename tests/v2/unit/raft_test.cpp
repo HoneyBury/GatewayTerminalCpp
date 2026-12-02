@@ -1,3 +1,4 @@
+// 直接控制共识节点输入，验证任期、选票、角色及提交行为。
 // v3.0.0 Phase 15: Raft leader election tests
 // v3.2.0: Multi-node cluster verification with in-memory RPC.
 

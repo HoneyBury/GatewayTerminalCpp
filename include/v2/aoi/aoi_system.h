@@ -1,3 +1,4 @@
+// 每个实体的视野以组件形式保存，系统据此比较上一帧和当前可见集合。
 #pragma once
 
 #include "v2/aoi/spatial_grid.h"

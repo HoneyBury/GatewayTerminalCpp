@@ -1,3 +1,4 @@
+// 事件类型和聚合 ID 用于查询，可按序号重新读取已写入的记录。
 #pragma once
 // v3.0.0 D10: Event-sourced persistence layer.
 // Immutable append-only event log with file-based storage.

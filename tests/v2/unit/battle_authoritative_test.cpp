@@ -1,3 +1,4 @@
+// 校验服务端对非运行对局、重复帧和有效输入的判断，比较插件路径保留的字段。
 #include <gtest/gtest.h>
 
 #include "v2/battle/battle_instance_plugin.h"

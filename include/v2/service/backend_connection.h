@@ -1,3 +1,4 @@
+// BackendConnection 串行使用同一个套接字，取消令牌可使补交提前离开等待。
 #pragma once
 
 #include "v2/service/backend_envelope.h"

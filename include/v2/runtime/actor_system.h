@@ -1,3 +1,4 @@
+// 运行时负责 Actor 注册、调度与延时投递，调度句柄用于取消尚未完成的任务。
 #pragma once
 
 #include <chrono>

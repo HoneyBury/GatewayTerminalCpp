@@ -1,3 +1,4 @@
+// 提供应用级日志初始化和访问接口，服务模块共用统一的日志实例。
 #pragma once
 
 #include <atomic>

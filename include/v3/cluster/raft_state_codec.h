@@ -1,3 +1,4 @@
+// 持久状态包含任期、投票和日志进度，读取时校验格式及兼容迁移信息。
 #pragma once
 
 #include <cstddef>

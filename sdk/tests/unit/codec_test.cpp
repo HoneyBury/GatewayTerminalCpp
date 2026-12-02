@@ -1,3 +1,4 @@
+// 用不同正文和响应错误码验证 SDK 编解码字段能往返。
 // SDK v4.2.1: Protocol codec tests (standalone, no server deps)
 #include "boost_gateway/sdk/protocol/codec.h"
 #include "boost_gateway/sdk/protocol/message.h"
