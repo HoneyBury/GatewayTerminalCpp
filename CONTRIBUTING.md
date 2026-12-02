@@ -58,3 +58,13 @@ git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.cc' '*.cxx' '*.hh' '*.ipp' |
 ```
 
 默认构建包含协议测试，可用 `ctest --preset release -L security` 单独运行。CI 在 Ubuntu 22.04 上检查格式，在 Ubuntu 24.04 上用 Cppcheck 2.13.0 分析 Release 编译数据库并输出诊断，诊断用于人工核对。
+
+## Redis 恢复测试
+
+安装 `redis-server` 后，从仓库根目录运行以下命令。测试会在回环地址和临时数据目录上启动独立 Redis，验证 Leaderboard 和 Redis 重启后，SDK 能重新登录并读写榜单。
+
+```bash
+cmake --preset release -DBOOST_TEST_REDIS=ON
+cmake --build --preset release --target project_v2_multi_process_tests
+ctest --preset release -R '^RedisRecoveryTest[.]'
+```

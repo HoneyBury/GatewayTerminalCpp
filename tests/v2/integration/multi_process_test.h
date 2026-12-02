@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,7 +26,7 @@ namespace v2_test {
 // destruction, waits up to 5 s, then force-kills.
 class ProcessGuard {
   public:
-    ProcessGuard() = default;
+    ProcessGuard();
 
     /// Spawn @p binary with @p args.  Throws nothing — errors are captured
     /// in `startup_error()` so callers can inspect without exceptions.
@@ -167,7 +168,8 @@ class MultiProcessFixture : public ::testing::Test {
     static std::string battle_binary();
     static std::string matchmaking_binary();
     static std::string leaderboard_binary();
-    static std::uint16_t reserve_free_port();
+    static std::string runtime_binary(const std::string& build_binary);
+    std::uint16_t reserve_fixture_port();
 
     ServiceProcess* find_service(const std::string& service_id);
     const ServiceProcess* find_service(const std::string& service_id) const;
@@ -181,6 +183,9 @@ class MultiProcessFixture : public ::testing::Test {
     std::uint16_t battle_port_ = 0;
     std::uint16_t matchmaking_port_ = 0;
     std::uint16_t leaderboard_port_ = 0;
+
+  private:
+    std::set<std::uint16_t> fixture_ports_;
 };
 
 } // namespace v2_test

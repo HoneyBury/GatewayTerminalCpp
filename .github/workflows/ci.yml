@@ -28,7 +28,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build gcc-${{ matrix.compiler }} g++-${{ matrix.compiler }} python3-venv
+          sudo apt-get install -y cmake ninja-build gcc-${{ matrix.compiler }} g++-${{ matrix.compiler }} python3-venv redis-server
           python3 -m venv .venv
           .venv/bin/pip install conan==2.8.1
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
@@ -47,7 +47,7 @@ jobs:
             -c:a tools.build:jobs=2
       - name: Build
         run: |
-          cmake --preset release
+          cmake --preset release -DBOOST_TEST_REDIS=ON
           cmake --build --preset release --parallel 2
       - name: Report Cppcheck diagnostics
         if: matrix.os == 'ubuntu-24.04'
@@ -58,8 +58,17 @@ jobs:
           cppcheck --project=build/release/compile_commands.json --std=c++20 \
             --library=googletest --enable=warning,style,performance,portability \
             --template=gcc --quiet -ibuild/ -j2
-      - name: Test and install
+      - name: Test
+        run: ctest --preset release
+      - name: Verify installed SDK and services
         run: |
-          ctest --preset release
-          cmake --install build/release --prefix "$RUNNER_TEMP/gateway-install"
-          "$RUNNER_TEMP/gateway-install/bin/v2_gateway_demo" --script
+          prefix="$RUNNER_TEMP/gateway-install"
+          consumer_build="$RUNNER_TEMP/gateway-sdk-consumer"
+          cmake --install build/release --prefix "$prefix"
+          cmake -S tests/install_consumer -B "$consumer_build" -G Ninja \
+            -DCMAKE_CXX_COMPILER=g++-${{ matrix.compiler }} -DCMAKE_PREFIX_PATH="$prefix"
+          cmake --build "$consumer_build"
+          ctest --test-dir "$consumer_build" --output-on-failure
+          "$prefix/bin/v2_gateway_demo" --script
+          GATEWAY_TEST_BINARY_DIR="$prefix/bin" ctest --preset release \
+            -R '^MultiProcessFixture[.]SdkFullFlowWithAllBackends$'
