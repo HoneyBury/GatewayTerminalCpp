@@ -93,6 +93,10 @@ jobs:
           version=$(sed -n 's/^version=//p' "$metadata")
           test "${archive[0]}" = "GatewayTerminalCpp-${version}-linux-x86_64.tar.gz"
           grep -Fx "revision=$GITHUB_SHA" "$metadata"
+          test -f "$prefix/share/GatewayTerminalCpp/config/environments/local/gateway.json"
+          test -f "$prefix/share/GatewayTerminalCpp/config/environments/local/leaderboard.json"
+          test -f "$prefix/share/GatewayTerminalCpp/README.md"
+          test ! -e "$prefix/share/boost_gateway"
 
           cmake -S "$GITHUB_WORKSPACE/tests/install_consumer" -B "$RUNNER_TEMP/sdk-consumer" \
             -DCMAKE_PREFIX_PATH="$prefix"
