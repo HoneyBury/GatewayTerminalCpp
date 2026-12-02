@@ -22,6 +22,8 @@ mv -Tf /srv/gateway/current.next /srv/gateway/current
 
 在目标机上先启动 Redis，启用 AOF，并使用独立数据目录。为 Leaderboard 设置 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_LEADERBOARD_KEY`。如配置了 Redis 认证，使用服务管理器提供 `REDIS_PASSWORD`。按 README 的顺序从 `current/bin` 启动五个后端和 Gateway，使用 `--config` 为后端指定目标机配置。Gateway 可通过 `GATEWAY_CONFIG_PATH` 指定配置。 [本地运行方法](../README.md#本地运行)
 
+版本切换时可从安装包的 `share/GatewayTerminalCpp/config/environments/local/` 获取配置示例。`v3.6.8` 的对应目录为 `share/boost_gateway/config/environments/local/`。将部署配置和 Gateway 的结算目录放在版本目录之外。
+
 启用 Gateway 管理端口后，检查 `/health`，再通过 `current/bin/sdk_full_flow_client` 验证业务链路。升级前记录一个已知榜单分数，升级与回滚后通过 SDK 核对。
 
 ## 升级、回滚与恢复
@@ -30,6 +32,10 @@ mv -Tf /srv/gateway/current.next /srv/gateway/current
 2. 将 `current` 切到候选版本，按启动顺序重启并执行验收。保留原 Redis 数据目录。
 3. 若验收失败，停止服务，将 `current` 指回上一版本，再启动并检查候选版本期间成功保存的成绩。
 4. 独立演练数据恢复。停止 Redis 后复制完整数据目录作为一致性备份。恢复时使用独立目录和端口启动同版本 Redis，先通过 SDK 验证榜单，再决定目标环境切换。Redis 7 启用 AOF 时，备份应包含整个 AOF 子目录和 manifest。
+
+## 结算目录
+
+Gateway 配置 Leaderboard 后，默认将待投递结算写入工作目录下的 `runtime/gateway/<端口>/settlements`。部署时可用 `GATEWAY_SETTLEMENT_DIR` 指定独立的持久目录，每个 Gateway 进程使用一个目录。版本切换和进程重启时沿用该目录。Gateway 确认记录落盘后返回结算成功，并在后端恢复可用时继续投递。
 
 ## 本机演练
 

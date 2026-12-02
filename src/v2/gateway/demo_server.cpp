@@ -176,6 +176,8 @@ DemoServer::DemoServer(std::uint16_t port, net::SessionOptions session_options,
     archive_store_ =
         std::make_unique<v2::data::CachedBattleDataStore>(std::move(archive_delegate), 1000);
     runtime_.set_archive_sink(archive_store_.get());
+    if (!options_.leaderboard_settlement_directory.empty())
+        runtime_.open_leaderboard_settlements(options_.leaderboard_settlement_directory);
 }
 
 DemoServer::~DemoServer() {

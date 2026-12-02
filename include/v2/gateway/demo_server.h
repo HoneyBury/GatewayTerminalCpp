@@ -22,6 +22,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -41,6 +42,7 @@ struct DemoServerOptions {
     std::optional<GatewayServiceBridge::BackendConfig> battle_backend_config;
     std::optional<GatewayServiceBridge::BackendConfig> matchmaking_backend_config;
     std::optional<GatewayServiceBridge::BackendConfig> leaderboard_backend_config;
+    std::filesystem::path leaderboard_settlement_directory;
 };
 
 struct DemoServerIoCoreSnapshot {

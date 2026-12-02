@@ -128,6 +128,12 @@ void ProcessGuard::terminate() {
     }
 
     // 3. Force kill
+    kill();
+}
+
+void ProcessGuard::kill() {
+    if (!is_running())
+        return;
     ::kill(child_->pid, SIGKILL);
     child_->reap(0);
 }
