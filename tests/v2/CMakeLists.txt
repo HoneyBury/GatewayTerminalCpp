@@ -199,6 +199,15 @@ target_link_libraries(project_v2_multi_process_tests
         project_v2
         GTest::gtest_main
 )
+option(BOOST_TEST_REDIS "Run the multi-process Redis persistence and recovery test" OFF)
+if(BOOST_TEST_REDIS)
+    find_program(BOOST_TEST_REDIS_SERVER NAMES redis-server REQUIRED)
+    target_sources(project_v2_multi_process_tests PRIVATE integration/redis_recovery_test.cpp)
+    target_compile_definitions(project_v2_multi_process_tests
+        PRIVATE REDIS_SERVER_BINARY="${BOOST_TEST_REDIS_SERVER}"
+    )
+    target_link_libraries(project_v2_multi_process_tests PRIVATE boost_gateway_sdk)
+endif()
 apply_project_warnings(project_v2_multi_process_tests)
 gtest_discover_tests(project_v2_multi_process_tests
     PROPERTIES LABELS "e2e"

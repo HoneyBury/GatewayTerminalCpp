@@ -11,7 +11,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <mutex>
-#include <set>
 #include <stdexcept>
 #include <thread>
 
@@ -55,6 +54,8 @@ struct ProcessGuard::ChildHandle {
         }
     }
 };
+
+ProcessGuard::ProcessGuard() = default;
 
 ProcessGuard::ProcessGuard(const std::string& binary, const std::vector<std::string>& args) {
     child_ = std::make_unique<ChildHandle>();
@@ -383,29 +384,13 @@ void MultiProcessFixture::SetUp() {
     startup_error_.clear();
     all_started_ = false;
 
-    // A bind-to-zero probe releases its socket before the child process starts.
-    // Linux may immediately return the same ephemeral port to a later probe. If
-    // that happens, the second backend fails to bind while wait_for_port()
-    // mistakenly observes the first backend on the shared port. Keep every
-    // fixture port distinct so readiness always refers to the intended process.
-    std::set<std::uint16_t> fixture_ports;
-    const auto reserve_distinct_port = [&fixture_ports]() {
-        constexpr int kMaxAttempts = 100;
-        for (int attempt = 0; attempt < kMaxAttempts; ++attempt) {
-            const auto port = reserve_free_port();
-            if (fixture_ports.insert(port).second) {
-                return port;
-            }
-        }
-        throw std::runtime_error("unable to reserve distinct fixture ports");
-    };
-
-    gateway_port_ = reserve_distinct_port();
-    login_port_ = reserve_distinct_port();
-    room_port_ = reserve_distinct_port();
-    battle_port_ = reserve_distinct_port();
-    matchmaking_port_ = reserve_distinct_port();
-    leaderboard_port_ = reserve_distinct_port();
+    fixture_ports_.clear();
+    gateway_port_ = reserve_fixture_port();
+    login_port_ = reserve_fixture_port();
+    room_port_ = reserve_fixture_port();
+    battle_port_ = reserve_fixture_port();
+    matchmaking_port_ = reserve_fixture_port();
+    leaderboard_port_ = reserve_fixture_port();
     setenv("CONFIG_PATH", "/tmp/boost_gateway_multi_process_no_config.json", 1);
     setenv("BOOST_DISABLE_REDIS_AUTO_CONNECT", "1", 1);
 }
@@ -541,11 +526,15 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
         return false;
     }
 
-    services_.push_back(ServiceProcess{
-        .service_id = service_id,
-        .port = port,
-        .process = std::move(pg),
-    });
+    if (existing != nullptr) {
+        existing->process = std::move(pg);
+    } else {
+        services_.push_back(ServiceProcess{
+            .service_id = service_id,
+            .port = port,
+            .process = std::move(pg),
+        });
+    }
     return true;
 }
 
@@ -555,10 +544,19 @@ std::unique_ptr<TestClient> MultiProcessFixture::make_client() {
     return client;
 }
 
-std::uint16_t MultiProcessFixture::reserve_free_port() {
+std::uint16_t MultiProcessFixture::reserve_fixture_port() {
+    // A bind-to-zero probe releases its socket before the child process starts.
+    // Reject duplicate assignments so readiness targets the intended child.
     boost::asio::io_context io;
-    tcp::acceptor acceptor(io, tcp::endpoint(tcp::v4(), 0));
-    return acceptor.local_endpoint().port();
+    constexpr int kMaxAttempts = 100;
+    for (int attempt = 0; attempt < kMaxAttempts; ++attempt) {
+        tcp::acceptor acceptor(io, tcp::endpoint(tcp::v4(), 0));
+        const auto port = acceptor.local_endpoint().port();
+        if (fixture_ports_.insert(port).second) {
+            return port;
+        }
+    }
+    throw std::runtime_error("unable to reserve distinct fixture ports");
 }
 
 bool MultiProcessFixture::wait_for_port(std::uint16_t port, std::chrono::milliseconds timeout) {
