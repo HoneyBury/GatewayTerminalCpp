@@ -864,6 +864,12 @@ TEST_F(RedisRecoveryTest, GatewayShutdownCancelsStalledSettlement) {
 
 TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    const auto report_duration = [](std::string_view phase, Clock::time_point began) {
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - began).count();
+        std::cout << "single_node " << phase << "_ms=" << elapsed << '\n';
+    };
     const auto* baseline_binary_dir = std::getenv("GATEWAY_TEST_BASELINE_BINARY_DIR");
     const auto* candidate_binary_dir = std::getenv("GATEWAY_TEST_CANDIDATE_BINARY_DIR");
     if (!baseline_binary_dir && !candidate_binary_dir)
@@ -914,6 +920,7 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     const auto next = test_dir_ / "current.next";
     const auto gateway_config = test_dir_ / "gateway.json";
     const auto settlements = test_dir_ / "settlements";
+    const auto settlement_backup = test_dir_ / "settlement-backup";
     const ScopedEnvironmentOverride settlement_directory("GATEWAY_SETTLEMENT_DIR",
                                                          settlements.string());
     const auto activate = [&](const fs::path& binaries) {
@@ -961,27 +968,38 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
         ASSERT_TRUE(login.ok) << login.error_message;
     };
 
+    auto phase_start = Clock::now();
     ASSERT_NO_FATAL_FAILURE(activate(baseline));
     ASSERT_NO_FATAL_FAILURE(connect());
     ASSERT_TRUE(client.leaderboard_submit(kPlayer, "Installed Player", kInitialScore).ok);
     ASSERT_NO_FATAL_FAILURE(expect_redis_score(kInitialScore));
+    report_duration("baseline_verified", phase_start);
 
+    phase_start = Clock::now();
     client.disconnect();
     ASSERT_NO_FATAL_FAILURE(activate(candidate));
     ASSERT_NO_FATAL_FAILURE(connect());
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kInitialScore));
     ASSERT_TRUE(client.leaderboard_submit(kPlayer, "Installed Player", kRecoveredScore).ok);
     ASSERT_NO_FATAL_FAILURE(expect_redis_score(kRecoveredScore));
+    report_duration("upgrade_verified", phase_start);
     stop_service("leaderboard");
     ASSERT_NO_FATAL_FAILURE(finish_battle("rollback_pending"));
     const auto pending = pending_records(settlements);
     ASSERT_EQ(pending.size(), 1);
 
     client.disconnect();
+    stop_all();
+    // 网关停止后备份整个结算目录。后续恢复到另一目录并重放备份中的待补交批次。
+    fs::copy(settlements, settlement_backup, fs::copy_options::recursive);
+    const auto backup_records = pending_records(settlement_backup);
+    ASSERT_EQ(backup_records.size(), pending.size());
+    EXPECT_EQ(backup_records.begin()->second, pending.begin()->second);
+    phase_start = Clock::now();
     ASSERT_NO_FATAL_FAILURE(activate(baseline));
     ASSERT_NO_FATAL_FAILURE(connect());
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
-    // 公开的 3.6.10 可读取候选包的待补交文件，应能在旧版运行期间完成投递。
+    // 验证旧版能读取并补交候选包留下的记录。
     const auto rollback_deadline = std::chrono::steady_clock::now() + 10s;
     while (!pending_records(settlements).empty() &&
            std::chrono::steady_clock::now() < rollback_deadline)
@@ -991,7 +1009,9 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
         RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
         ASSERT_EQ(redis.llen(kLeaderboardEvents), 4);
     }
+    report_duration("rollback_and_drain", phase_start);
 
+    phase_start = Clock::now();
     client.disconnect();
     stop_all();
     redis_.terminate();
@@ -1003,20 +1023,29 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     redis_port_ = reserve_fixture_port();
     const ScopedEnvironmentOverride restored_port("REDIS_PORT", std::to_string(redis_port_));
     ASSERT_NO_FATAL_FAILURE(start_redis());
-    // 模拟 Redis 已保存成绩而网关尚未来得及删除文件的时序。
-    std::ofstream(pending.begin()->first) << pending.begin()->second;
+    const auto restored_settlements = test_dir_ / "settlements-restored";
+    fs::copy(settlement_backup, restored_settlements, fs::copy_options::recursive);
+    const ScopedEnvironmentOverride restored_settlement_directory("GATEWAY_SETTLEMENT_DIR",
+                                                                  restored_settlements.string());
     ASSERT_NO_FATAL_FAILURE(activate(candidate));
     ASSERT_NO_FATAL_FAILURE(connect());
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
     RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
     ASSERT_TRUE(redis.reconnect());
     const auto deadline = std::chrono::steady_clock::now() + 10s;
-    while (!pending_records(settlements).empty() && std::chrono::steady_clock::now() < deadline)
+    while (!pending_records(restored_settlements).empty() &&
+           std::chrono::steady_clock::now() < deadline)
         std::this_thread::sleep_for(50ms);
-    ASSERT_TRUE(pending_records(settlements).empty());
+    ASSERT_TRUE(pending_records(restored_settlements).empty());
     EXPECT_TRUE(redis.zscore(kLeaderboardKey, "rollback_pending_first"));
     EXPECT_TRUE(redis.zscore(kLeaderboardKey, "rollback_pending_second"));
     EXPECT_EQ(redis.llen(kLeaderboardEvents), 4);
+    for (const char* player : {"rollback_pending_first", "rollback_pending_second"}) {
+        const auto rank = client.leaderboard_rank(player);
+        ASSERT_TRUE(rank.ok) << rank.error_message;
+        EXPECT_EQ(nlohmann::json::parse(rank.response_body).value("user_id", ""), player);
+    }
+    report_duration("restore_and_replay", phase_start);
 }
 
 TEST_F(RedisRecoveryTest, InstalledRaftRollsVersionsAndResumesSettlements) {

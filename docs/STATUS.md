@@ -17,6 +17,7 @@
 - 默认构建走 TCP，包含 Raft protobuf codec。gRPC、SQLite、性能专项和 fuzz 有独立构建选项。新增功能的验证应使用对应选项和环境。 [构建选项](../CMakeLists.txt) · [测试目标](../tests/CMakeLists.txt) · [fuzz 目标](../tests/fuzz/CMakeLists.txt)
 - 默认六进程用例使用内存排行榜。Redis 单测依赖回环地址的 Redis，启用 `BOOST_TEST_REDIS` 后的恢复用例会启动临时实例。后端 TLS 集成用例需要测试证书。 [进程测试配置](../tests/v2/integration/gateway_process_test_fixture.cpp) · [Redis 单测](../tests/v2/unit/redis_persistence_test.cpp) · [后端路由测试](../tests/v2/integration/backend_routing_test.cpp)
 - 候选包增加 Room 独立重启、TCP 和结算队列容量、RS256 登录和 Gateway 经 Raft 换主补交验证。混合版本 Raft 滚动演练和结算长稳测试可按需运行。生产部署与回滚需要在目标环境验收。 [发布包故障演练](SINGLE_NODE.md#发布包故障演练)
+- 单节点本地隔离演练已覆盖进程托管、RS256 鉴权、带积压回滚和双目录恢复。实际预生产目标及身份服务待接入。 [预生产验收记录](PREPRODUCTION.md)
 
 ## 后续工作
 
