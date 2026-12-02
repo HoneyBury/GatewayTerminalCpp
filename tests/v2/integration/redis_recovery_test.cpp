@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <thread>
 
 namespace {
 
@@ -179,6 +180,50 @@ TEST_F(RedisRecoveryTest, LeaderboardRecoversPersistedScoresAfterRestarts) {
     ASSERT_EQ(duplicate->kind, v2::service::MessageKind::kResponse);
     EXPECT_TRUE(nlohmann::json::parse(duplicate->payload).value("idempotent", false));
     ASSERT_NO_FATAL_FAILURE(expect_rank(client, kRecoveredScore));
+}
+
+TEST_F(RedisRecoveryTest, BattleSettlementRetriesWhileLeaderboardIsOffline) {
+    using namespace std::chrono_literals;
+    const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
+    const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
+    const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
+    const ScopedEnvironmentOverride key("REDIS_LEADERBOARD_KEY", kLeaderboardKey);
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    ASSERT_TRUE(start_all(true)) << startup_error();
+
+    SdkClient alice;
+    SdkClient bob;
+    ASSERT_TRUE(alice.connect(kRedisHost, gateway_port_));
+    ASSERT_TRUE(bob.connect(kRedisHost, gateway_port_));
+    ASSERT_TRUE(alice.login("settlement_alice", "token:alice").ok);
+    ASSERT_TRUE(bob.login("settlement_bob", "token:bob").ok);
+    ASSERT_TRUE(alice.create_room("settlement_retry_room").ok);
+    ASSERT_TRUE(bob.join_room("settlement_retry_room").ok);
+    ASSERT_TRUE(alice.set_ready(true).ok);
+    ASSERT_TRUE(bob.set_ready(true).ok);
+    ASSERT_TRUE(alice.start_battle("settlement_retry_room").ok);
+
+    stop_service("leaderboard");
+    ASSERT_EQ(find_service("leaderboard")->process.exit_code(), 0);
+    const auto finished = alice.send_battle_input("finish:surrender");
+    ASSERT_TRUE(finished.ok) << finished.error_message;
+    ASSERT_NE(finished.error_message.find("battle_end_accepted:surrender"), std::string::npos);
+
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    ASSERT_TRUE(redis.reconnect());
+    ASSERT_EQ(redis.zcard(kLeaderboardKey), 0);
+    ASSERT_TRUE(start_service("leaderboard")) << startup_error();
+
+    const auto deadline = std::chrono::steady_clock::now() + 12s;
+    while (redis.zcard(kLeaderboardKey) < 2 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(100ms);
+    ASSERT_EQ(redis.zcard(kLeaderboardKey), 2);
+    EXPECT_TRUE(redis.zscore(kLeaderboardKey, "settlement_alice").has_value());
+    EXPECT_TRUE(redis.zscore(kLeaderboardKey, "settlement_bob").has_value());
+    EXPECT_TRUE(alice.leaderboard_rank("settlement_alice").ok);
+    ASSERT_TRUE(alice.leaderboard_submit("settlement_alice", "Alice", 99).ok);
+    EXPECT_FALSE(alice.send_battle_input("finish:surrender").ok);
+    EXPECT_EQ(redis.zscore(kLeaderboardKey, "settlement_alice"), 99);
 }
 
 } // namespace
