@@ -82,3 +82,7 @@ ctest --preset sanitizers
 ## 单节点安装验收
 
 按单节点交付说明安装基线和候选版本，使用 CTest 演练版本切换与 Redis 数据恢复。 [单节点交付说明](docs/SINGLE_NODE.md)
+
+## GitHub 发布
+
+Linux x86-64 包的候选验证、标签发布和下载校验见发布说明。 [GitHub 发布说明](docs/RELEASE.md)
