@@ -12,7 +12,8 @@ namespace v3::persistence {
 
 class RedisEventStore::Impl {
   public:
-    explicit Impl(Config cfg) : config_(std::move(cfg)), client_(config_.redis) {}
+    explicit Impl(Config cfg)
+        : key_prefix_(std::move(cfg.key_prefix)), client_(std::move(cfg.redis)) {}
 
     bool append(EventRecord event) {
         if (!ensure_redis())
@@ -39,9 +40,9 @@ class RedisEventStore::Impl {
         };
         std::string json = doc.dump();
 
-        client_.lpush(agg_key(event.aggregate_id), json);
-        client_.lpush(type_key(event.event_type), json);
-        return true;
+        const bool aggregate_written = client_.lpush(agg_key(event.aggregate_id), json);
+        const bool type_written = client_.lpush(type_key(event.event_type), json);
+        return aggregate_written && type_written;
     }
 
     std::vector<EventRecord> read(const std::string& aggregate_id, std::uint64_t from_sequence,
@@ -119,13 +120,13 @@ class RedisEventStore::Impl {
     }
 
     std::string seq_key() const {
-        return config_.key_prefix + ":" + "next_seq";
+        return key_prefix_ + ":" + "next_seq";
     }
     std::string agg_key(const std::string& id) const {
-        return config_.key_prefix + ":" + id;
+        return key_prefix_ + ":" + id;
     }
     std::string type_key(const std::string& type) const {
-        return config_.key_prefix + ":by_type:" + type;
+        return key_prefix_ + ":by_type:" + type;
     }
 
     static std::optional<EventRecord> parse(const std::string& json) {
@@ -142,7 +143,7 @@ class RedisEventStore::Impl {
         return rec;
     }
 
-    Config config_;
+    std::string key_prefix_;
     RedisClient client_;
 };
 

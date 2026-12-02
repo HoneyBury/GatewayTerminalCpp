@@ -90,7 +90,9 @@ int main(int argc, char* argv[]) {
             std::make_shared<v3::persistence::RedisLeaderboard>(std::move(lb_config), pool));
 
         v3::persistence::RedisEventStore::Config es_config;
-        es_config.redis = pool_config.redis;
+        es_config.redis.host = config.redis.host;
+        es_config.redis.port = config.redis.port;
+        es_config.redis.password = config.redis.password;
         service.set_redis_event_store(
             std::make_shared<v3::persistence::RedisEventStore>(std::move(es_config)));
         std::cout << "Redis leaderboard configured (" << config.redis.host << ":"

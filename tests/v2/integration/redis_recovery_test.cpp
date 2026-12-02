@@ -218,15 +218,17 @@ TEST_F(RedisRecoveryTest, BattleSettlementRetriesWhileLeaderboardIsOffline) {
     ASSERT_TRUE(start_service("leaderboard")) << startup_error();
 
     const auto deadline = std::chrono::steady_clock::now() + 12s;
-    while (redis.zcard(kLeaderboardKey) < 2 && std::chrono::steady_clock::now() < deadline)
+    while (redis.llen("es:leaderboard:global") < 2 && std::chrono::steady_clock::now() < deadline)
         std::this_thread::sleep_for(100ms);
     ASSERT_EQ(redis.zcard(kLeaderboardKey), 2);
+    EXPECT_EQ(redis.llen("es:leaderboard:global"), 2);
     EXPECT_TRUE(redis.zscore(kLeaderboardKey, "settlement_alice").has_value());
     EXPECT_TRUE(redis.zscore(kLeaderboardKey, "settlement_bob").has_value());
     EXPECT_TRUE(alice.leaderboard_rank("settlement_alice").ok);
     ASSERT_TRUE(alice.leaderboard_submit("settlement_alice", "Alice", 99).ok);
     EXPECT_FALSE(alice.send_battle_input("finish:surrender").ok);
     EXPECT_EQ(redis.zscore(kLeaderboardKey, "settlement_alice"), 99);
+    EXPECT_EQ(redis.llen("es:leaderboard:global"), 3);
 }
 
 TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
