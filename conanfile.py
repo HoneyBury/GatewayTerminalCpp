@@ -2,8 +2,8 @@ from conan import ConanFile
 from conan.tools.cmake import CMakeDeps, CMakeToolchain, cmake_layout
 
 
-class BoostGatewayConan(ConanFile):
-    name = "boost_gateway_workspace"
+class GatewayTerminalCppConan(ConanFile):
+    name = "gateway_terminal_cpp_workspace"
     version = "0.1"
     package_type = "application"
 

@@ -61,7 +61,7 @@ namespace BoostGateway.Sdk
         {
             AssertCompatibleNativeVersion();
             _h = gsdk_create();
-            if (_h == IntPtr.Zero) throw new InvalidOperationException("BoostGateway SDK native client allocation failed");
+            if (_h == IntPtr.Zero) throw new InvalidOperationException("GatewayTerminalCpp SDK native client allocation failed");
         }
         public void Dispose() { if (_h != IntPtr.Zero) { gsdk_destroy(_h); _h = IntPtr.Zero; } }
         public static string Version => Marshal.PtrToStringAnsi(gsdk_version()) ?? "";
@@ -69,7 +69,7 @@ namespace BoostGateway.Sdk
         {
             var version = Version;
             if (!String.Equals(version, ExpectedVersion, StringComparison.Ordinal))
-                throw new InvalidOperationException($"BoostGateway SDK native version mismatch: expected {ExpectedVersion}, got {version}");
+                throw new InvalidOperationException($"GatewayTerminalCpp SDK native version mismatch: expected {ExpectedVersion}, got {version}");
         }
         public bool Connect(string h="127.0.0.1", ushort p=9201, int ms=5000) => gsdk_connect(_h, h, p, ms) != 0;
         public void Disconnect() => gsdk_disconnect(_h);

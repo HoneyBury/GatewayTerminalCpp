@@ -1,4 +1,4 @@
-# BoostGateway Client SDK v4.2.1 — standalone or subdirectory
+# GatewayTerminalCpp Client SDK v4.2.1 — standalone or subdirectory
 option(BOOST_GATEWAY_SDK_STANDALONE "Build as standalone project" OFF)
 
 # SDK version — set explicitly so version.h.in populates correctly even in

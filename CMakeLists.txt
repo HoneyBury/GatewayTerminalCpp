@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(boost_gateway
+project(GatewayTerminalCpp
     VERSION 3.6.8
     DESCRIPTION "GatewayTerminalCpp realtime service framework"
     LANGUAGES CXX

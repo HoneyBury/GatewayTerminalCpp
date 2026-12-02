@@ -294,7 +294,7 @@ inline bool OtlpExporter::post_json(const std::string& json_payload) const {
         http::request<http::string_body> request{http::verb::post, target, 11};
         request.set(http::field::host, host);
         request.set(http::field::content_type, "application/json");
-        request.set(http::field::user_agent, "boost-gateway-otlp");
+        request.set(http::field::user_agent, "GatewayTerminalCpp-OTLP");
         request.body() = json_payload;
         request.prepare_payload();
 

@@ -1,4 +1,4 @@
-# Boost Gateway — Fuzz Testing Targets
+# GatewayTerminalCpp — Fuzz Testing Targets
 #
 # 构建方式：
 #   cmake -B build_fuzz -DBOOST_BUILD_FUZZ=ON

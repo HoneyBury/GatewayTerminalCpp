@@ -21,7 +21,7 @@ namespace {
 http::response<http::string_body> build_response(http::status status, std::string_view content_type,
                                                  std::string body) {
     http::response<http::string_body> res{status, 11};
-    res.set(http::field::server, "boost-gateway");
+    res.set(http::field::server, "GatewayTerminalCpp");
     res.set(http::field::content_type, content_type);
     res.keep_alive(false);
     res.body() = std::move(body);

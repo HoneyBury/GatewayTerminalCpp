@@ -4,14 +4,14 @@
     <RootNamespace>BoostGateway.Sdk</RootNamespace>
     <AssemblyName>BoostGateway.Sdk</AssemblyName>
     <Version>4.2.1</Version>
-    <Description>Boost Gateway Game Server SDK - C# Bindings</Description>
-    <Authors>BoostGateway Team</Authors>
+    <Description>GatewayTerminalCpp Game Server SDK - C# Bindings</Description>
+    <Authors>GatewayTerminalCpp</Authors>
     <PackageTags>game-server;gateway;boost</PackageTags>
-    <PackageProjectUrl>https://github.com/HoneyBury/boost_gateway</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/HoneyBury/GatewayTerminalCpp</PackageProjectUrl>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageId>BoostGateway.Sdk</PackageId>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/HoneyBury/boost_gateway</RepositoryUrl>
+    <RepositoryUrl>https://github.com/HoneyBury/GatewayTerminalCpp</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <IncludeSymbols>false</IncludeSymbols>
     <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.dylib;.so</AllowedOutputExtensionsInPackageBuildOutputFolder>
