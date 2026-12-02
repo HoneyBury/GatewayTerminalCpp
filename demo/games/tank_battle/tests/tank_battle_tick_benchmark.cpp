@@ -46,8 +46,8 @@ class PerfTankPlugin : public v2::realtime::InstancePlugin {
     void on_player_leave(v2::realtime::InstanceContext& /*ctx*/,
                          const v2::realtime::PlayerContext& /*player*/) override {}
 
-    v2::realtime::InputResult on_input(v2::realtime::InstanceContext& ctx,
-                                       const v2::realtime::InputEnvelope& input) override {
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
+                                       const v2::realtime::InputEnvelope&) override {
         return {.accepted = true, .ack_seq = 1};
     }
 
@@ -132,8 +132,6 @@ PerfResult run_benchmark(std::uint32_t num_instances, std::uint32_t ticks_per_in
     // Pre-generate inputs to avoid RNG overhead skewing timing
     std::mt19937 rng{42};
     std::uniform_int_distribution<int> move_dist(-1, 1);
-    std::uniform_int_distribution<int> dir_dist(0, 3);
-    const std::array<int, 4> directions{0, 90, 180, 270};
 
     std::vector<std::vector<v2::realtime::InputEnvelope>> tick_inputs(ticks_per_instance);
     for (std::uint32_t t = 0; t < ticks_per_instance; ++t) {

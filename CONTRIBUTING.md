@@ -63,6 +63,8 @@ ctest --preset release -R '^V2GatewayCommandParserTest[.]'
 
 ## 代码检查
 
+修改 C++ 代码后，检查 Debug 和 Release 构建日志中的编译警告。按需验证 SQLite 时，使用启用了 `with_sqlite=True` 的 Conan 工具链，或提供系统的 SQLite3 开发包。
+
 C++ 文件名使用 `snake_case`，写明模块和职责，例如 `tcp_gateway_server.cpp` 或 `leaderboard_settlement_recovery_test.cpp`。重命名时在同一个 PR 修改 include、CMake 源文件列表、测试引用和文档链接。已安装头文件改名时保留旧路径的转发入口。
 
 使用 clang-format 14。在 Ubuntu 上可安装 `clang-format-14`，然后从仓库根目录检查 C++ 文件。

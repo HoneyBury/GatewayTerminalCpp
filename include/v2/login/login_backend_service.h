@@ -31,18 +31,18 @@ struct LoginBackendOptions {
     // - production mode requires jwt_public_key_pem and rejects symmetric keys
     // - if neither is set, falls back to dev-mode "token:user_id" format
     //   only when production_auth_required is false
-    std::string jwt_secret;
-    std::string jwt_public_key_pem;
-    std::string jwt_private_key_pem;
-    std::unordered_map<std::string, std::string> jwt_key_ring;
-    std::optional<v2::auth::JwksHttpOptions> jwks_http;
+    std::string jwt_secret{};
+    std::string jwt_public_key_pem{};
+    std::string jwt_private_key_pem{};
+    std::unordered_map<std::string, std::string> jwt_key_ring{};
+    std::optional<v2::auth::JwksHttpOptions> jwks_http{};
     std::chrono::seconds jwks_ttl{300};
     std::chrono::seconds jwks_stale_grace{900};
     std::chrono::seconds jwks_minimum_refresh_interval{30};
     std::size_t jwks_max_keys = 32;
     std::string jwt_issuer = "boost-gateway";
-    std::string jwt_audience;
-    std::optional<v3::cluster::TlsSessionConfig> tls_config;
+    std::string jwt_audience{};
+    std::optional<v3::cluster::TlsSessionConfig> tls_config{};
 };
 
 class LoginBackendService {

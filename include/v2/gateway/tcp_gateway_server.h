@@ -35,18 +35,18 @@
 namespace v2::gateway {
 
 struct DemoServerOptions {
-    std::optional<std::uint32_t> acceptor_core_id;
-    std::optional<std::uint16_t> http_management_port;
-    std::optional<std::uint32_t> max_connections;
-    std::optional<GatewayServiceBridge::BackendConfig> login_backend_config;
-    std::optional<GatewayServiceBridge::BackendConfig> room_backend_config;
-    std::optional<GatewayServiceBridge::BackendConfig> battle_backend_config;
-    std::optional<GatewayServiceBridge::BackendConfig> matchmaking_backend_config;
-    std::optional<GatewayServiceBridge::BackendConfig> leaderboard_backend_config;
-    std::filesystem::path leaderboard_settlement_directory;
+    std::optional<std::uint32_t> acceptor_core_id{};
+    std::optional<std::uint16_t> http_management_port{};
+    std::optional<std::uint32_t> max_connections{};
+    std::optional<GatewayServiceBridge::BackendConfig> login_backend_config{};
+    std::optional<GatewayServiceBridge::BackendConfig> room_backend_config{};
+    std::optional<GatewayServiceBridge::BackendConfig> battle_backend_config{};
+    std::optional<GatewayServiceBridge::BackendConfig> matchmaking_backend_config{};
+    std::optional<GatewayServiceBridge::BackendConfig> leaderboard_backend_config{};
+    std::filesystem::path leaderboard_settlement_directory{};
     std::size_t gateway_queue_packet_limit = 4096;
     std::size_t gateway_queue_body_limit = 32 * 1024 * 1024;
-    LeaderboardSettlementLimits settlement_limits;
+    LeaderboardSettlementLimits settlement_limits{};
 };
 
 struct DemoServerIoCoreSnapshot {
@@ -117,8 +117,8 @@ class DemoServer final : public DownstreamSessionWriteSink {
   private:
     struct GatewayQueueItem {
         SessionId session_id = 0;
-        std::optional<v2::io::IoSession::PacketMessage> message;
-        std::function<void()> runtime_task;
+        std::optional<v2::io::IoSession::PacketMessage> message{};
+        std::function<void()> runtime_task{};
         std::chrono::steady_clock::time_point enqueued_at = std::chrono::steady_clock::now();
     };
 

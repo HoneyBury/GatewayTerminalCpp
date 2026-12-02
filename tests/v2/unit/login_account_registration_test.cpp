@@ -1,45 +1,8 @@
 // 检查注册请求的身份字段、凭据约束及错误码映射。
 #include <gtest/gtest.h>
 
-#include "app/audit_log.h"
 #include "v2/login/login_backend_service.h"
-#include "v2/service/backend_envelope.h"
 #include "v2/service/backend_service_error_codes.h"
-
-#include <nlohmann/json.hpp>
-
-#include <atomic>
-#include <chrono>
-#include <thread>
-
-namespace {
-
-// Helper to create a BackendEnvelope for register_account requests
-v2::service::BackendEnvelope make_register_request(const std::string& user_id,
-                                                   const std::string& credential,
-                                                   const std::string& display_name = "") {
-    v2::service::BackendEnvelope env;
-    env.kind = v2::service::MessageKind::kRequest;
-    nlohmann::json body{
-        {"user_id", user_id},
-        {"credential", credential},
-    };
-    if (!display_name.empty()) {
-        body["display_name"] = display_name;
-    }
-    env.payload = body.dump();
-    return env;
-}
-
-bool is_success(const v2::service::BackendEnvelope& resp) {
-    return resp.kind == v2::service::MessageKind::kResponse;
-}
-
-bool is_error(const v2::service::BackendEnvelope& resp, std::int32_t expected_code = -1004) {
-    return resp.kind == v2::service::MessageKind::kError && resp.error_code == expected_code;
-}
-
-} // namespace
 
 // ─── Unit tests for identity register_account ───────────────────────
 

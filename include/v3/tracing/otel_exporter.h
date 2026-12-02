@@ -42,7 +42,7 @@ class OtlpExporter {
   public:
     struct Config {
         std::string service_name = "boost-gateway";
-        std::string export_endpoint; // e.g. "http://jaeger:4318/v1/traces"
+        std::string export_endpoint{}; // e.g. "http://jaeger:4318/v1/traces"
         std::size_t max_batch_size = 256;
         std::chrono::milliseconds export_interval{5000};
     };

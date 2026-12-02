@@ -60,7 +60,7 @@ struct AppendEntriesArgs {
     std::string leader_id;
     std::uint64_t prev_log_index = 0;
     std::uint64_t prev_log_term = 0;
-    std::vector<LogEntry> entries;
+    std::vector<LogEntry> entries{};
     std::uint64_t leader_commit = 0;
 };
 
@@ -72,13 +72,13 @@ struct AppendEntriesReply {
 
 struct RaftConfig {
     std::string node_id;
-    std::string storage_dir;
+    std::string storage_dir{};
     std::chrono::milliseconds election_timeout_min{150};
     std::chrono::milliseconds election_timeout_max{300};
     std::chrono::milliseconds heartbeat_interval{50};
     bool protobuf_writer_enabled = false;
     bool leaderboard_settlement_enabled = false;
-    std::vector<RaftNodeId> peers;
+    std::vector<RaftNodeId> peers{};
 };
 
 enum class RaftWireFormat : std::uint8_t {

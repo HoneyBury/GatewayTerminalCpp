@@ -107,6 +107,7 @@ std::uint16_t parse_gateway_port(int argc, char* argv[]) {
     return 9201;
 }
 
+#ifdef BOOST_BUILD_GRPC
 std::optional<std::uint16_t> parse_grpc_port(int argc, char* argv[]) {
     for (int i = 1; i + 1 < argc; ++i) {
         if (std::string(argv[i]) == "--grpc-port") {
@@ -118,6 +119,8 @@ std::optional<std::uint16_t> parse_grpc_port(int argc, char* argv[]) {
     }
     return std::nullopt;
 }
+
+#endif
 
 bool has_flag(int argc, char* argv[], const char* flag) {
     for (int i = 1; i < argc; ++i) {
@@ -161,7 +164,7 @@ parse_backend_config(int argc, char* argv[], const char* host_flag, const char* 
 } // namespace
 
 int main(int argc, char* argv[]) {
-    const v2::platform::HighResTimer hi_res_timer;
+    [[maybe_unused]] const v2::platform::HighResTimer hi_res_timer;
     app::logging::init("v2_gateway_demo");
     app::crash::install_crash_handler();
 
@@ -270,8 +273,10 @@ int main(int argc, char* argv[]) {
 
         const auto io_cores = parse_io_cores(argc, argv);
         const auto gateway_port = parse_gateway_port(argc, argv);
+#ifdef BOOST_BUILD_GRPC
         const auto grpc_port = parse_grpc_port(argc, argv);
         const auto enable_grpc = has_flag(argc, argv, "--enable-grpc") || grpc_port.has_value();
+#endif
         const auto acceptor_core = parse_acceptor_core(argc, argv);
         const auto http_port = parse_http_port(argc, argv);
         const auto login_backend_config =

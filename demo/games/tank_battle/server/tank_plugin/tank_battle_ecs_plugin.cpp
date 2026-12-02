@@ -496,7 +496,7 @@ TankBattlePlugin::build_settlement(v2::realtime::InstanceContext& instance_ctx,
 
 v2::realtime::Snapshot
 TankBattlePlugin::build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
-                                        const v2::realtime::PlayerContext& player) noexcept {
+                                        const v2::realtime::PlayerContext&) noexcept {
     const auto& state = get_state(instance_ctx);
 
     try {

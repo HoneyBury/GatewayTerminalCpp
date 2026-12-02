@@ -30,9 +30,9 @@ struct ParsedSessionResumedBody {
 
 struct ParsedRoomStatePushBody {
     std::string room_id;
-    std::string owner_user_id;
-    std::vector<std::string> member_ids;
-    std::vector<std::string> ready_ids;
+    std::string owner_user_id{};
+    std::vector<std::string> member_ids{};
+    std::vector<std::string> ready_ids{};
     bool in_battle = false;
 };
 

@@ -44,7 +44,7 @@ struct TokenMeta {
     std::string issuer;
     std::uint64_t issued_at = 0;
     std::uint64_t expires_at = 0;
-    std::map<std::string, std::string> claims;
+    std::map<std::string, std::string> claims{};
 };
 
 struct ResumeMeta {
@@ -94,7 +94,7 @@ struct LoginAcceptedMsg {
     SessionId session_id = 0;
     std::string user_id;
     std::string display_name;
-    std::optional<std::string> room_id;
+    std::optional<std::string> room_id{};
 };
 
 struct SessionKickPushMsg {
