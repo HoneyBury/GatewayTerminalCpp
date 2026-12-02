@@ -153,6 +153,8 @@ struct BenchResult {
     std::uint64_t business_send_attempts = 0;
     std::uint64_t business_send_successes = 0;
     std::uint64_t business_response_errors = 0;
+    std::uint64_t expected_overload_responses = 0;
+    std::uint64_t unexpected_error_responses = 0;
     std::uint64_t open_loop_scheduled_offers = 0;
     double open_loop_average_schedule_lag_us = 0.0;
     std::uint64_t open_loop_max_schedule_lag_us = 0;
@@ -174,6 +176,7 @@ struct BenchResult {
     double steady_state_elapsed_seconds = 0.0;
     bool steady_state_completed = false;
     std::string termination_reason;
+    std::string_view run_outcome;
     std::string load_model = "closed_loop_one_in_flight_per_client";
     double configured_request_rate_ceiling_ops_per_sec = 0.0;
     bool configured_request_rate_is_bounded = false;
@@ -210,11 +213,14 @@ class LoadController : public std::enable_shared_from_this<LoadController> {
         (void)evidence_.on_authenticated();
     }
 
-    void on_client_done(std::size_t msgs, bool was_authenticated) {
+    void on_client_done(bool was_authenticated) {
         evidence_.on_terminal(was_authenticated, false, false);
         completed_clients_.fetch_add(1, std::memory_order_relaxed);
-        completed_packets_.fetch_add(msgs, std::memory_order_relaxed);
         try_stop();
+    }
+
+    void record_business_response_success() {
+        completed_packets_.fetch_add(1, std::memory_order_relaxed);
     }
 
     void record_push_message() {
@@ -231,6 +237,14 @@ class LoadController : public std::enable_shared_from_this<LoadController> {
 
     void record_business_response_error() {
         business_response_errors_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void record_expected_overload() {
+        expected_overload_responses_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void record_unexpected_error() {
+        unexpected_error_responses_.fetch_add(1, std::memory_order_relaxed);
     }
 
     void record_open_loop_offer(std::chrono::microseconds schedule_lag) {
@@ -313,6 +327,12 @@ class LoadController : public std::enable_shared_from_this<LoadController> {
     [[nodiscard]] std::uint64_t business_response_errors() const {
         return business_response_errors_.load(std::memory_order_relaxed);
     }
+    [[nodiscard]] std::uint64_t expected_overload_responses() const {
+        return expected_overload_responses_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] std::uint64_t unexpected_error_responses() const {
+        return unexpected_error_responses_.load(std::memory_order_relaxed);
+    }
     [[nodiscard]] std::uint64_t open_loop_scheduled_offers() const {
         return open_loop_scheduled_offers_.load(std::memory_order_relaxed);
     }
@@ -374,6 +394,8 @@ class LoadController : public std::enable_shared_from_this<LoadController> {
     std::atomic<std::uint64_t> business_send_attempts_{0};
     std::atomic<std::uint64_t> business_send_successes_{0};
     std::atomic<std::uint64_t> business_response_errors_{0};
+    std::atomic<std::uint64_t> expected_overload_responses_{0};
+    std::atomic<std::uint64_t> unexpected_error_responses_{0};
     std::atomic<std::uint64_t> open_loop_scheduled_offers_{0};
     std::atomic<std::uint64_t> open_loop_total_schedule_lag_us_{0};
     std::atomic<std::uint64_t> open_loop_max_schedule_lag_us_{0};
@@ -435,10 +457,16 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
                 self->graceful_stop_requested_ = true;
                 (void)self->send_timer_.cancel();
                 self->request_battle_cleanup();
+            } else if (self->config_.scenario == BenchScenario::kBattle && !self->in_battle_) {
+                self->fail("battle_setup_at_duration_limit");
             } else {
                 self->finish();
             }
         });
+    }
+
+    [[nodiscard]] bool reached_message_target() const {
+        return completed_messages_ >= config_.messages_per_client;
     }
 
     [[nodiscard]] const v2::benchmark::LatencyHistogram& histogram() const {
@@ -450,6 +478,26 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         std::string payload;
         bool business_message = false;
     };
+
+    struct ControlRequest {
+        std::uint16_t message_id;
+        std::uint32_t request_id;
+        std::string body;
+        std::size_t retries = 0;
+    };
+
+    static bool is_setup_request(std::uint16_t message_id) {
+        switch (message_id) {
+        case net::protocol::kLoginRequest:
+        case net::protocol::kRoomCreateRequest:
+        case net::protocol::kRoomJoinRequest:
+        case net::protocol::kRoomReadyRequest:
+        case net::protocol::kBattleStartRequest:
+            return true;
+        default:
+            return false;
+        }
+    }
 
     void do_connect(const tcp::resolver::results_type& eps) {
         auto self = shared_from_this();
@@ -496,11 +544,15 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     }
 
     void send_packet(std::uint16_t msg_id, const std::string& body, std::int32_t ec = 0,
-                     bool business_message = false) {
+                     bool business_message = false, std::size_t control_retries = 0) {
         touch_progress();
         const auto request_id = next_request_id_++;
         if (business_message) {
             business_request_started_at_[request_id] = std::chrono::steady_clock::now();
+        }
+        if (!business_message &&
+            (is_setup_request(msg_id) || msg_id == net::protocol::kBattleInputRequest)) {
+            control_request_ = ControlRequest{msg_id, request_id, body, control_retries};
         }
         outbound_packets_.push_back(PendingWrite{
             .payload = net::packet::encode(msg_id, request_id, ec, body),
@@ -555,7 +607,6 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         auto self = shared_from_this();
         asio::async_read(
             socket_, asio::buffer(read_header_), [self](const error_code& ec, std::size_t) {
-                self->read_pending_ = false;
                 if (ec) {
                     self->fail("read_header", ec);
                     return;
@@ -570,6 +621,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         auto self = shared_from_this();
         asio::async_read(socket_, asio::buffer(read_body_),
                          [self](const error_code& ec, std::size_t) {
+                             self->read_pending_ = false;
                              if (ec) {
                                  self->fail("read_body", ec);
                                  return;
@@ -607,46 +659,82 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         schedule_delayed(std::chrono::milliseconds(5), [this]() { wait_for_measurement_start(); });
     }
 
+    void handle_overload(bool business_response, std::optional<ControlRequest> control) {
+        controller_->record_expected_overload();
+        if (business_response) {
+            if (graceful_stop_requested_) {
+                // 最后一个在途请求也可能以过载结束，仍要启动结算。
+                request_battle_cleanup();
+                wait_for_next_message();
+            } else if (config_.load_model == v2::gateway_pressure::LoadModel::kOpenLoop) {
+                wait_for_next_message();
+            } else {
+                schedule_next();
+            }
+            return;
+        }
+        const bool cleanup = control && control->message_id == net::protocol::kBattleInputRequest;
+        if (!control || control->retries >= kMaxControlOverloadRetries ||
+            (controller_->global_completion() && !cleanup)) {
+            finish_rejected();
+            return;
+        }
+
+        // 只有网关明确拒绝执行的控制请求才可重发。错开各会话的重试，避免同时冲击队列。
+        const auto attempt = control->retries + 1;
+        const auto jitter = std::chrono::milliseconds(client_index_ % 31);
+        const auto delay = bounded_retry_delay(attempt, std::chrono::milliseconds(25)) + jitter;
+        if (cleanup && std::chrono::steady_clock::now() + delay >= battle_cleanup_deadline_) {
+            finish_rejected();
+            return;
+        }
+        schedule_delayed(delay, [this, request = std::move(*control), attempt, cleanup]() {
+            if (cleanup) {
+                send_battle_cleanup(attempt);
+            } else if (!controller_->global_completion()) {
+                send_packet(request.message_id, request.body, 0, false, attempt);
+            }
+        });
+        wait_for_next_message();
+    }
+
     void dispatch(const net::packet::DecodedPacket& pkt) {
         if (finished_.load(std::memory_order_relaxed)) {
             return;
         }
         touch_progress();
+        std::optional<ControlRequest> control;
+        if (control_request_ && pkt.request_id == control_request_->request_id) {
+            control = std::move(control_request_);
+            control_request_.reset();
+        }
         if (pkt.message_id == net::protocol::kErrorResponse) {
-            (void)complete_business_request(pkt);
-            LOG_WARN("pressure client {} received error: code={} body={}", user_id_, pkt.error_code,
-                     pkt.body);
-            if (config_.scenario == BenchScenario::kBattle && in_battle_ &&
-                pkt.body == "battle_not_found") {
-                battle_finished_ = true;
-                finish();
-                return;
-            }
-            if (v2::gateway_pressure::is_open_loop_overload_response(
-                    config_.load_model, config_.scenario == BenchScenario::kBattle, in_battle_,
-                    pkt.body)) {
+            const bool business_response = complete_business_request(pkt);
+            if (business_response) {
                 controller_->record_business_response_error();
-                wait_for_next_message();
+            }
+            if (v2::gateway_pressure::is_expected_overload_response(pkt.error_code, pkt.body)) {
+                LOG_DEBUG("pressure client {} received overload: code={} body={}", user_id_,
+                          pkt.error_code, pkt.body);
+                handle_overload(business_response, std::move(control));
                 return;
             }
             if (v2::gateway_pressure::is_expected_shutdown_error(
-                    config_.scenario == BenchScenario::kBattle, controller_->global_completion())) {
+                    config_.scenario == BenchScenario::kBattle, controller_->global_completion(),
+                    pkt.body)) {
                 finish();
                 return;
             }
+
+            LOG_WARN("pressure client {} received error: code={} body={}", user_id_, pkt.error_code,
+                     pkt.body);
             if (config_.scenario == BenchScenario::kBattle &&
                 handle_recoverable_battle_error(pkt)) {
                 wait_for_next_message();
                 return;
             }
-            if (config_.scenario == BenchScenario::kBattle &&
-                pkt.error_code ==
-                    static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleNotStarted)) {
-                battle_finished_ = true;
-                finish();
-                return;
-            }
-            finish_rejected();
+            controller_->record_unexpected_error();
+            fail("error_response");
             return;
         }
 
@@ -675,6 +763,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
             ++completed_messages_;
             throughput_->record();
             (void)complete_business_request(pkt);
+            controller_->record_business_response_success();
 
             if (config_.messages_per_client > 0 &&
                 completed_messages_ >= config_.messages_per_client) {
@@ -779,9 +868,11 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
             ++completed_messages_;
             throughput_->record();
             (void)complete_business_request(pkt);
+            controller_->record_business_response_success();
 
             if (graceful_stop_requested_) {
                 request_battle_cleanup();
+                wait_for_next_message();
                 return;
             }
 
@@ -1133,7 +1224,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         if (battle_start_retry_attempts_ >= kMaxBattleStartWaitRetries) {
             LOG_WARN("pressure client {} timed out waiting for grouped battle start in room {}",
                      user_id_, room_name_for_client());
-            finish_rejected();
+            fail("battle_start_wait");
             return;
         }
 
@@ -1161,7 +1252,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         if (join_wait_attempts_ >= kMaxRoomCreateWaitRetries) {
             LOG_WARN("pressure client {} timed out waiting for room creation in room {}", user_id_,
                      room_name_for_client());
-            finish_rejected();
+            fail("room_creation_wait");
             return;
         }
 
@@ -1203,13 +1294,20 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
             return;
         }
         battle_finish_requested_ = true;
-        send_packet(net::protocol::kBattleInputRequest, "finish:user_requested");
+        battle_cleanup_deadline_ =
+            std::chrono::steady_clock::now() + v2::gateway_pressure::kBattleCleanupTimeout;
+        send_battle_cleanup(0);
+    }
 
+    void send_battle_cleanup(std::size_t attempt) {
+        send_packet(net::protocol::kBattleInputRequest, "finish:user_requested", 0, false, attempt);
+
+        // 重试沿用第一次发起结算的时限。
         auto self = shared_from_this();
-        send_timer_.expires_after(v2::gateway_pressure::kBattleCleanupTimeout);
+        send_timer_.expires_at(battle_cleanup_deadline_);
         send_timer_.async_wait([self](const error_code& ec) {
             if (!ec) {
-                self->finish_rejected();
+                self->fail("battle_cleanup_timeout");
             }
         });
     }
@@ -1222,7 +1320,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         (void)send_timer_.cancel();
         socket_.cancel(ignored);
         socket_.close(ignored);
-        controller_->on_client_done(completed_messages_, authenticated_);
+        controller_->on_client_done(authenticated_);
     }
 
     void finish_rejected() {
@@ -1257,15 +1355,6 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
         } else {
             LOG_WARN("pressure client {} failed at {}", user_id_, stage);
         }
-        if (config_.scenario == BenchScenario::kBattle &&
-            (battle_finished_ || controller_->global_completion())) {
-            error_code ignored;
-            (void)send_timer_.cancel();
-            socket_.cancel(ignored);
-            socket_.close(ignored);
-            controller_->on_client_done(completed_messages_, authenticated_);
-            return;
-        }
         error_code ignored;
         (void)send_timer_.cancel();
         socket_.cancel(ignored);
@@ -1288,6 +1377,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     std::size_t completed_messages_ = 0;
     std::uint32_t next_request_id_ = 1;
     std::deque<PendingWrite> outbound_packets_;
+    std::optional<ControlRequest> control_request_;
     std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point>
         business_request_started_at_;
     net::packet::LengthHeader read_header_{};
@@ -1307,6 +1397,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     std::chrono::steady_clock::time_point next_open_loop_offer_{};
     bool graceful_stop_requested_ = false;
     bool battle_finish_requested_ = false;
+    std::chrono::steady_clock::time_point battle_cleanup_deadline_{};
     std::size_t battle_start_retry_attempts_ = 0;
     std::size_t battle_start_error_retries_ = 0;
     std::size_t connect_retry_attempts_ = 0;
@@ -1327,6 +1418,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     static constexpr std::size_t kMaxBattleStartErrorRetries = 12;
     static constexpr std::size_t kMaxPassiveBattleWaitRetries = 20;
     static constexpr std::size_t kMaxConnectRetries = 8;
+    static constexpr std::size_t kMaxControlOverloadRetries = 12;
 };
 
 // ---------------------------------------------------------------------------
@@ -1347,6 +1439,8 @@ nlohmann::json to_json(const BenchResult& r) {
         {"business_send_attempts", r.business_send_attempts},
         {"business_send_successes", r.business_send_successes},
         {"business_response_errors", r.business_response_errors},
+        {"expected_overload_responses", r.expected_overload_responses},
+        {"unexpected_error_responses", r.unexpected_error_responses},
         {"open_loop_scheduled_offers", r.open_loop_scheduled_offers},
         {"open_loop_average_schedule_lag_us", r.open_loop_average_schedule_lag_us},
         {"open_loop_max_schedule_lag_us", r.open_loop_max_schedule_lag_us},
@@ -1368,6 +1462,7 @@ nlohmann::json to_json(const BenchResult& r) {
         {"steady_state_elapsed_seconds", r.steady_state_elapsed_seconds},
         {"steady_state_completed", r.steady_state_completed},
         {"termination_reason", r.termination_reason},
+        {"run_outcome", r.run_outcome},
         {"load_model", r.load_model},
         {"configured_request_rate_ceiling_ops_per_sec",
          r.configured_request_rate_ceiling_ops_per_sec},
@@ -1384,8 +1479,9 @@ nlohmann::json to_json(const BenchResult& r) {
         {"latency_max_ms", r.latency_max_ms},
         {"latency_buckets_ms", v2::benchmark::kLatencyBucketBoundariesMs},
         {"latency_bucket_counts", r.latency_bucket_counts},
-        {"forced_timeout", false},
-        {"timeout_reason", ""},
+        {"forced_timeout", v2::gateway_pressure::is_timeout(r.termination_reason)},
+        {"timeout_reason",
+         v2::gateway_pressure::is_timeout(r.termination_reason) ? r.termination_reason : ""},
     };
 }
 
@@ -1460,8 +1556,12 @@ int main(int argc, char* argv[]) {
                                         ? v2::gateway_pressure::kBattleStopGrace
                                         : std::chrono::seconds(5);
             stop_grace_timer->expires_after(stop_grace);
-            stop_grace_timer->async_wait([&](const error_code& ec) {
-                if (!ec && !run_finished.load(std::memory_order_relaxed)) {
+            stop_grace_timer->async_wait([&, cancelled](const error_code& ec) {
+                if (!ec && controller->done_clients() < config.client_count) {
+                    if (!cancelled) {
+                        std::lock_guard lock(termination_mutex);
+                        termination_reason = "shutdown_timeout";
+                    }
                     io.stop();
                 }
             });
@@ -1506,6 +1606,8 @@ int main(int argc, char* argv[]) {
             {"business_send_attempts", controller->business_send_attempts()},
             {"business_send_successes", controller->business_send_successes()},
             {"business_response_errors", controller->business_response_errors()},
+            {"expected_overload_responses", controller->expected_overload_responses()},
+            {"unexpected_error_responses", controller->unexpected_error_responses()},
             {"open_loop_scheduled_offers", controller->open_loop_scheduled_offers()},
             {"open_loop_average_schedule_lag_us",
              controller->open_loop_scheduled_offers() > 0
@@ -1528,6 +1630,7 @@ int main(int argc, char* argv[]) {
             {"steady_state_elapsed_seconds", evidence.steady_state_elapsed_seconds},
             {"steady_state_completed", false},
             {"termination_reason", std::string(reason)},
+            {"run_outcome", "timeout"},
             {"load_model", v2::gateway_pressure::load_model_name(config.load_model)},
             {"configured_request_rate_ceiling_ops_per_sec",
              config.send_interval.count() > 0
@@ -1664,7 +1767,9 @@ int main(int argc, char* argv[]) {
         }
         std::cerr << "v2_gateway_pressure hard timeout; terminating process\n";
         write_emergency_result("hard_timeout");
-        std::quick_exit(2);
+        std::quick_exit(
+            v2::gateway_pressure::pressure_run_outcome("hard_timeout", false, false, false)
+                .exit_code);
     });
 
     const auto thread_count = config.io_threads > 0
@@ -1702,6 +1807,8 @@ int main(int argc, char* argv[]) {
     result.business_send_attempts = controller->business_send_attempts();
     result.business_send_successes = controller->business_send_successes();
     result.business_response_errors = controller->business_response_errors();
+    result.expected_overload_responses = controller->expected_overload_responses();
+    result.unexpected_error_responses = controller->unexpected_error_responses();
     result.open_loop_scheduled_offers = controller->open_loop_scheduled_offers();
     result.open_loop_average_schedule_lag_us =
         result.open_loop_scheduled_offers > 0
@@ -1721,9 +1828,12 @@ int main(int argc, char* argv[]) {
     result.measurement_started = evidence.measurement_started;
     result.steady_state_target_seconds = static_cast<double>(config.duration.count());
     result.steady_state_elapsed_seconds = evidence.steady_state_elapsed_seconds;
-    result.steady_state_completed =
-        controller->time_expired() ||
-        (config.scenario == BenchScenario::kBattle && controller->global_completion());
+    result.steady_state_completed = duration_timer_expected
+                                        ? controller->time_expired()
+                                        : controller->completed_clients() == config.client_count &&
+                                              std::ranges::all_of(clients, [](const auto& client) {
+                                                  return client->reached_message_target();
+                                              });
     {
         std::lock_guard lock(termination_mutex);
         result.termination_reason =
@@ -1789,6 +1899,22 @@ int main(int argc, char* argv[]) {
                   result.steady_state_elapsed_seconds
             : 0.0;
 
+    const bool valid_evidence =
+        result.ramp_completed && result.measurement_started &&
+        result.started_clients == result.target_clients &&
+        result.tcp_connected_clients == result.target_clients &&
+        result.authenticated_clients == result.target_clients &&
+        result.peak_active_clients == result.target_clients && result.cancelled_clients == 0 &&
+        controller->done_clients() == result.target_clients && result.rejected_clients == 0;
+    const auto outcome = v2::gateway_pressure::pressure_run_outcome(
+        result.termination_reason, valid_evidence,
+        result.failed_clients > 0 || result.unexpected_error_responses > 0,
+        result.expected_overload_responses > 0);
+    result.run_outcome = outcome.name;
+    if (v2::gateway_pressure::is_timeout(result.termination_reason)) {
+        result.steady_state_completed = false;
+    }
+
     const auto result_json = to_json(result).dump();
 
     if (!config.output_path.empty()) {
@@ -1809,11 +1935,5 @@ int main(int argc, char* argv[]) {
 
     fmt::print("{}\n", result_json);
 
-    const bool valid_evidence = result.ramp_completed && result.measurement_started &&
-                                result.started_clients == result.target_clients &&
-                                result.tcp_connected_clients == result.target_clients &&
-                                result.authenticated_clients == result.target_clients &&
-                                result.peak_active_clients == result.target_clients &&
-                                result.cancelled_clients == 0;
-    return (!valid_evidence || (result.failed_clients > 0 && !controller->time_expired())) ? 1 : 0;
+    return outcome.exit_code;
 }
