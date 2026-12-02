@@ -1,6 +1,6 @@
 // 连接池独占传输对象，按空闲和借出状态复用连接。
 // SDK v4.2.1: Connection pool implementation.
-#include "boost_gateway/sdk/transport/transport.h"
+#include "boost_gateway/sdk/transport/client_transport.h"
 
 #include <algorithm>
 #include <condition_variable>

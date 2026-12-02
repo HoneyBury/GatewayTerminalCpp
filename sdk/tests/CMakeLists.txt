@@ -1,9 +1,9 @@
 # 分别构建 SDK 单元测试和业务链路测试，单元测试同时覆盖 C++ 和 C ABI。
 add_executable(sdk_tests
-    unit/codec_test.cpp
-    unit/client_test.cpp
+    unit/sdk_packet_codec_test.cpp
+    unit/sdk_client_test.cpp
     unit/c_api_test.cpp
-    unit/transport_test.cpp
+    unit/sdk_transport_test.cpp
     ../src/transport/tcp_transport.cpp
     ../src/transport/connection_pool.cpp
 )
@@ -24,8 +24,8 @@ gtest_discover_tests(sdk_tests
 )
 
 add_executable(sdk_business_flow_tests
-    sdk_integration_test.cpp
-    ../src/client.cpp
+    sdk_gateway_business_flow_test.cpp
+    ../src/sdk_client.cpp
     ../src/transport/tcp_transport.cpp
     ../src/transport/connection_pool.cpp
 )

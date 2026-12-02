@@ -4,7 +4,7 @@
 #include "app/logging.h"
 #include "net/packet_codec.h"
 #include "v2/actor/actor.h"
-#include "v2/actor/message.h"
+#include "v2/actor/actor_message.h"
 #include "v2/io/io_engine.h"
 #include "v2/io/mailbox.h"
 #include "v2/runtime/actor_system.h"

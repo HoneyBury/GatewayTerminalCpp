@@ -2,7 +2,7 @@
 #pragma once
 
 #include "v2/actor/actor.h"
-#include "v2/room/message_types.h"
+#include "v2/room/room_actor_messages.h"
 
 namespace v2::room {
 

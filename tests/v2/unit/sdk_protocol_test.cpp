@@ -2,8 +2,8 @@
 // v3.0.0 V2: SDK protocol encoding validation
 // Verifies protocol encoding/decoding consistency across SDK languages.
 
+#include "net/client_protocol_ids.h"
 #include "net/packet_codec.h"
-#include "net/protocol.h"
 #include <cstring>
 #include <gtest/gtest.h>
 

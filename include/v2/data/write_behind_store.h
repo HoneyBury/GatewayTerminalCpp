@@ -2,7 +2,7 @@
 #pragma once
 
 #include "v2/gateway/battle_data_store.h"
-#include "v2/gateway/runtime.h"
+#include "v2/gateway/gateway_runtime.h"
 
 #include <atomic>
 #include <condition_variable>

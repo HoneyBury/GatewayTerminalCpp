@@ -2,10 +2,10 @@
 #pragma once
 
 #include "v2/actor/actor.h"
+#include "v2/battle/battle_actor_messages.h"
+#include "v2/battle/battle_simulation_world.h"
 #include "v2/battle/input_validator.h"
-#include "v2/battle/message_types.h"
-#include "v2/battle/runtime_world.h"
-#include "v2/ecs/world.h"
+#include "v2/ecs/ecs_world.h"
 #include <cstdint>
 #include <map>
 #include <memory>

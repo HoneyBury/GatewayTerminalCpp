@@ -1,7 +1,7 @@
 // 协议消息经策略与字段检查后再转换成业务命令，响应通过回写入口投递。
 #include "v2/gateway/gateway_actor.h"
 
-#include "net/protocol.h"
+#include "net/client_protocol_ids.h"
 #include "v2/gateway/gateway_command_parser.h"
 
 #include <utility>

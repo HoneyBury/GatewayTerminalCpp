@@ -2,7 +2,7 @@
 #pragma once
 
 #include "v2/ecs/frame_context.h"
-#include "v2/perf/hot_path.h"
+#include "v2/perf/hot_path_instrumentation.h"
 
 #include <string>
 #include <vector>

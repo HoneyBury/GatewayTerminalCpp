@@ -1,5 +1,5 @@
 // 用固定旧版和 protobuf 样例验证线协议字段及转换兼容。
-#include "v3/cluster/raft.h"
+#include "v3/cluster/raft_node.h"
 
 #include <gtest/gtest.h>
 

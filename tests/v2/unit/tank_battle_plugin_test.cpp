@@ -3,7 +3,7 @@
 
 #include "v2/battle/tank_battle_plugin.h"
 #include "v2/realtime/instance_runtime.h"
-#include "v2/realtime/types.h"
+#include "v2/realtime/realtime_instance_types.h"
 
 #include <nlohmann/json.hpp>
 

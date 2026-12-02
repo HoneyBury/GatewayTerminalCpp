@@ -4,7 +4,7 @@
 
 #include <gtest/gtest.h>
 
-#include "v3/cluster/raft.h"
+#include "v3/cluster/raft_node.h"
 
 #include <atomic>
 #include <chrono>

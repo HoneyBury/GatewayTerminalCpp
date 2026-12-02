@@ -1,7 +1,7 @@
 // 根据约定的消息种类解析线协议文本，将非法输入留在协议边界处理。
 #pragma once
 
-#include "v2/battle/message_types.h"
+#include "v2/battle/battle_actor_messages.h"
 #include "v2/gateway/battle_protocol_codec.h"
 
 #include <cstdint>

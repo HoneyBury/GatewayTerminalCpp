@@ -1,6 +1,6 @@
 // TCP 传输管理异步任务、取消与回调生命周期，调用方可以通过接口发送和接收数据。
 // SDK v4.2.1: TCP transport implementing ITransport.
-#include "boost_gateway/sdk/transport/transport.h"
+#include "boost_gateway/sdk/transport/client_transport.h"
 
 #include <boost/asio.hpp>
 

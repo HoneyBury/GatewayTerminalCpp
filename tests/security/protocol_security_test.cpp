@@ -10,9 +10,9 @@
 //
 // 运行测试：ctest --preset release -L security
 
+#include "net/client_protocol_ids.h"
 #include "net/packet_codec.h"
 #include "net/packet_fragment.h"
-#include "net/protocol.h"
 
 #include <algorithm>
 #include <array>

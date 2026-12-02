@@ -2,7 +2,7 @@
 find_package(Threads REQUIRED)
 
 add_executable(v2_mailbox_benchmark
-    main.cpp
+    actor_mailbox_benchmark_main.cpp
 )
 target_include_directories(v2_mailbox_benchmark
     PRIVATE

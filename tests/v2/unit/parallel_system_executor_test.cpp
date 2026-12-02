@@ -10,8 +10,8 @@
 #include <thread>
 #include <vector>
 
+#include "v2/ecs/ecs_world.h"
 #include "v2/ecs/parallel_system_executor.h"
-#include "v2/ecs/world.h"
 
 namespace v2::ecs {
 namespace {

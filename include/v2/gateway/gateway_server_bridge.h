@@ -1,10 +1,10 @@
 // 旁路桥接可以按消息域选择观察或回写，便于比较不同运行路径。
 #pragma once
 
-#include "app/config.h"
+#include "app/application_config.h"
 #include "v2/gateway/battle_wire_parser.h"
+#include "v2/gateway/gateway_runtime.h"
 #include "v2/gateway/packet_bridge.h"
-#include "v2/gateway/runtime.h"
 #include "v2/gateway/session_adapter.h"
 
 #include <atomic>

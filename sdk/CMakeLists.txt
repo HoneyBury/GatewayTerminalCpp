@@ -89,16 +89,16 @@ configure_file(
 
 # ── Core library (static, linked by C++ clients) ─────────────────────
 add_library(boost_gateway_sdk STATIC
-    src/client.cpp
+    src/sdk_client.cpp
     src/transport/tcp_transport.cpp
     src/transport/connection_pool.cpp
 )
 
 # ── C API shared library (for native ABI consumers) ────────
-# Compile client.cpp directly here (not linked from static lib) so
+# Compile sdk_client.cpp directly here (not linked from static lib) so
 # -fPIC is applied correctly on Linux for shared library compatibility.
 add_library(boost_gateway_sdk_dll SHARED
-    src/client.cpp
+    src/sdk_client.cpp
     src/c_api.cpp
 )
 if(COMMAND apply_project_warnings)

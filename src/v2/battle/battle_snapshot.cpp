@@ -1,8 +1,8 @@
 // 先读取可持久化的世界信息，再按快照字段恢复时钟、参与者和回放记录。
 #include "v2/battle/battle_snapshot.h"
 
-#include "v2/battle/runtime_components.h"
-#include "v2/ecs/world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/ecs/ecs_world.h"
 
 #include <nlohmann/json.hpp>
 

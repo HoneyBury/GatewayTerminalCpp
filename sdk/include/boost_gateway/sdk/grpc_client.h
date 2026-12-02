@@ -4,7 +4,7 @@
 // Experimental generated gRPC SDK transport. This does not replace the
 // default TCP SdkClient transport.
 
-#include "boost_gateway/sdk/types.h"
+#include "boost_gateway/sdk/sdk_client_types.h"
 
 #include <chrono>
 #include <cstdint>

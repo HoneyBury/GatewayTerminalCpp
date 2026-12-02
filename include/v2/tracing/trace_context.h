@@ -1,7 +1,7 @@
 // 同一调用链共享 Trace ID，各步骤使用自己的 Span ID 和父子关系。
 #pragma once
 
-#include "v2/actor/message.h" // for TraceId
+#include "v2/actor/actor_message.h" // for TraceId
 
 #include <atomic>
 #include <chrono>

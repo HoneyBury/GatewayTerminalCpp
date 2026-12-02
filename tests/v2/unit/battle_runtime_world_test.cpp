@@ -1,8 +1,8 @@
 // 直接验证权威世界的帧推进、成员状态和输入接受边界。
 #include <gtest/gtest.h>
 
-#include "v2/battle/runtime_components.h"
-#include "v2/battle/runtime_world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/battle/battle_simulation_world.h"
 
 #include <unordered_map>
 #include <vector>

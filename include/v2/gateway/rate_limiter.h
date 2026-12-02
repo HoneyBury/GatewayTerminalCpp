@@ -9,7 +9,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "v2/gateway/message_types.h"
+#include "v2/gateway/gateway_actor_messages.h"
 
 namespace v2::gateway {
 

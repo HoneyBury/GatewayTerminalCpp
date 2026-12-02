@@ -2,7 +2,7 @@
 #pragma once
 
 #include "v2/actor/actor.h"
-#include "v2/player/message_types.h"
+#include "v2/player/player_actor_messages.h"
 #include <chrono>
 
 namespace v2::player {

@@ -1,7 +1,7 @@
 // 通过实例级同步保护插件与世界状态，宿主回调接收已经成形的快照和结算事件。
 #include "v2/realtime/instance_runtime.h"
 #include "app/audit_log.h"
-#include "v2/perf/hot_path.h"
+#include "v2/perf/hot_path_instrumentation.h"
 
 #include <algorithm>
 #include <atomic>

@@ -1,7 +1,7 @@
 // 从网关配置构造旁路策略，分别验证镜像和回写选择。
-#include "app/config.h"
+#include "app/application_config.h"
 #include "app/logging.h"
-#include "net/protocol.h"
+#include "net/client_protocol_ids.h"
 #include "v2/gateway/gateway_server_bridge.h"
 
 #include <nlohmann/json.hpp>

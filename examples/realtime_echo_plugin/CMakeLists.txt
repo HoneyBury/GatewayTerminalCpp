@@ -9,7 +9,7 @@
 
 add_executable(realtime_echo_plugin
     echo_plugin.cpp
-    main.cpp
+    realtime_echo_demo_main.cpp
 )
 target_include_directories(realtime_echo_plugin
     PRIVATE

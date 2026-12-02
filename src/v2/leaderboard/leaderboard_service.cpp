@@ -6,10 +6,10 @@
 #include "v2/leaderboard/leaderboard_service.h"
 #include "v2/service/backend_connection.h"
 #include "v2/service/backend_server.h"
+#include "v2/service/backend_service_error_codes.h"
 #include "v2/service/envelope_adapter.h"
-#include "v2/service/error_codes.h"
-#include "v3/cluster/raft.h"
 #include "v3/cluster/raft_command_codec.h"
+#include "v3/cluster/raft_node.h"
 #include "v3/persistence/redis_event_store.h"
 #include "v3/persistence/redis_leaderboard.h"
 

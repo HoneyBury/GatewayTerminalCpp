@@ -20,7 +20,7 @@
 
 #include "gateway.grpc.pb.h"
 #include "gateway_grpc_server.h"
-#include "grpc_server.h"
+#include "grpc_server_base.h"
 
 namespace {
 

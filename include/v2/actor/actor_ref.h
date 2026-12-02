@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "v2/actor/message.h"
+#include "v2/actor/actor_message.h"
 
 namespace v2::actor {} // namespace v2::actor
 

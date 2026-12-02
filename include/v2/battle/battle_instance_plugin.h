@@ -1,8 +1,8 @@
 // 将实时实例的挂载、输入、推进和结算回调接到服务端对局世界。
 #pragma once
 
-#include "v2/battle/runtime_components.h"
-#include "v2/ecs/world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/ecs/ecs_world.h"
 #include "v2/realtime/instance_plugin.h"
 
 #include <memory>

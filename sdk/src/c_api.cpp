@@ -1,7 +1,7 @@
 // 在 ABI 边界转换参数和返回结果，C++ 异常由本层转成错误码。
 // SDK v4.2.1: C API wrapper around SdkClient for cross-language binding.
 #include "boost_gateway/sdk/c_api.h"
-#include "boost_gateway/sdk/client.h"
+#include "boost_gateway/sdk/sdk_client.h"
 #include "boost_gateway/sdk/version.h"
 #include <chrono>
 #include <cstring>

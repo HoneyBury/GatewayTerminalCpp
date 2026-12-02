@@ -6,8 +6,8 @@
 
 #include <gtest/gtest.h>
 
-#include "v2/battle/runtime_components.h"
-#include "v2/battle/runtime_world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/battle/battle_simulation_world.h"
 
 #include <memory>
 
@@ -204,7 +204,7 @@ TEST(V2BattleLifecycleTest, IdleCounterResetsOnInput) {
 
 #include "v2/battle/tank_battle_plugin.h"
 #include "v2/realtime/instance_runtime.h"
-#include "v2/realtime/types.h"
+#include "v2/realtime/realtime_instance_types.h"
 
 #include <chrono>
 #include <cstdint>

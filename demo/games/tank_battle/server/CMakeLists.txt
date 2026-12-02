@@ -2,8 +2,8 @@
 # Tank battle demo server library
 add_library(tank_battle_server STATIC
     tank_simulation/tank_world.cpp
-    tank_plugin/tank_plugin.cpp
-    tank_plugin/tank_battle_plugin.cpp
+    tank_plugin/tank_simulation_plugin.cpp
+    tank_plugin/tank_battle_ecs_plugin.cpp
 )
 target_include_directories(tank_battle_server
     PUBLIC

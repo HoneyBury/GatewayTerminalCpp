@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-#include "v2/data/cached_data_store.h"
+#include "v2/data/cached_battle_data_store.h"
 #include "v3/cluster/tls_config.h"
 
 namespace v2::battle {

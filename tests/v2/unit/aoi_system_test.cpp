@@ -6,8 +6,8 @@
 #include <memory>
 
 #include "v2/aoi/aoi_system.h"
-#include "v2/battle/runtime_components.h"
-#include "v2/ecs/world.h"
+#include "v2/battle/battle_ecs_components.h"
+#include "v2/ecs/ecs_world.h"
 
 using v2::aoi::AoiSystem;
 using v2::aoi::AoiViewComponent;

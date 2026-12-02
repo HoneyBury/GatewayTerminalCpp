@@ -14,7 +14,7 @@
 #include "boost_gateway/sdk/grpc_client.h"
 #include "gateway.grpc.pb.h"
 #include "v2/battle/battle_backend_service.h"
-#include "v2/grpc/grpc_adapter.h"
+#include "v2/grpc/grpc_gateway_adapter.h"
 #include "v2/leaderboard/leaderboard_service.h"
 #include "v2/login/login_backend_service.h"
 #include "v2/match/matchmaking_service.h"

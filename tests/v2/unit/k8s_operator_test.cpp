@@ -1,5 +1,5 @@
 // 读取仓库中的 Helm 和 CRD 文件，验证交付模板保留约定的字段。
-#include "boost_gateway/sdk/client.h"
+#include "boost_gateway/sdk/sdk_client.h"
 
 #include <chrono>
 #include <fstream>
@@ -101,7 +101,7 @@ TEST(SdkMultiLanguageTest, CppSdkV3Compatible) {
 }
 
 TEST(SdkMultiLanguageTest, AllSdksHaveConsistentApi) {
-    auto cpp = read_file(path("sdk/include/boost_gateway/sdk/client.h"));
+    auto cpp = read_file(path("sdk/include/boost_gateway/sdk/sdk_client.h"));
     auto cs = read_file(path("sdk/csharp/SdkClient.cs"));
 
     for (auto* sdk : {&cpp, &cs}) {

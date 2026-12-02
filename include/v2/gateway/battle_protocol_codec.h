@@ -1,7 +1,7 @@
 // 集中处理对局消息的字段与文本格式，让运行时和客户端保持同一协议约定。
 #pragma once
 
-#include "v2/battle/message_types.h"
+#include "v2/battle/battle_actor_messages.h"
 
 #include <cstdint>
 #include <map>

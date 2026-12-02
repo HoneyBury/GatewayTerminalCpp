@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 
 #include "v2/realtime/instance_runtime.h"
-#include "v2/realtime/types.h"
+#include "v2/realtime/realtime_instance_types.h"
 
 #include <atomic>
 #include <barrier>
