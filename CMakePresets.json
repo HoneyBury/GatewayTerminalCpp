@@ -10,6 +10,15 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "sanitizers",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/sanitizers",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BOOST_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
       "name": "debug",
       "inherits": "release",
       "binaryDir": "${sourceDir}/build/debug",
@@ -19,6 +28,11 @@
   ],
   "buildPresets": [
     { "name": "release", "configurePreset": "release" },
+    {
+      "name": "sanitizers",
+      "configurePreset": "sanitizers",
+      "targets": ["project_v2_integration_tests"]
+    },
     { "name": "debug", "configurePreset": "debug" }
   ],
   "testPresets": [
@@ -27,6 +41,20 @@
       "configurePreset": "release",
       "output": { "outputOnFailure": true },
       "execution": { "timeout": 300, "noTestsAction": "error" }
+    },
+    {
+      "name": "sanitizers",
+      "inherits": "release",
+      "configurePreset": "sanitizers",
+      "filter": {
+        "include": {
+          "name": "^ServiceBusIntegrity[.](BattleBackendReaps.*Resources.*|BattleBackendPersistsReplayBeforeReapingMemory|ProtoEnvelopeRoundTripsThrough(BattleCreateAndFinish|ReplayLoad))$"
+        }
+      },
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+      }
     },
     {
       "name": "debug",
