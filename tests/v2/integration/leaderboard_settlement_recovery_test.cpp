@@ -12,12 +12,14 @@
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
+#include <hiredis/hiredis.h>
 #include <nlohmann/json.hpp>
 #include <openssl/pem.h>
 
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -197,6 +199,49 @@ std::map<fs::path, std::string> pending_records(const fs::path& directory) {
         records.emplace(entry.path(), std::string(std::istreambuf_iterator<char>(file), {}));
     }
     return records;
+}
+
+struct RedisStorageSample {
+    std::uint64_t used_memory_bytes;
+    std::uint64_t aof_bytes;
+};
+
+std::optional<RedisStorageSample> sample_redis_storage(std::uint16_t port) {
+    const timeval timeout{1, 0};
+    const std::unique_ptr<redisContext, decltype(&redisFree)> connection(
+        redisConnectWithTimeout(kRedisHost, port, timeout), redisFree);
+    if (!connection || connection->err || redisSetTimeout(connection.get(), timeout) != REDIS_OK) {
+        return std::nullopt;
+    }
+    const std::unique_ptr<redisReply, decltype(&freeReplyObject)> reply(
+        static_cast<redisReply*>(redisCommand(connection.get(), "INFO")), freeReplyObject);
+    if (!reply || reply->type != REDIS_REPLY_STRING) {
+        return std::nullopt;
+    }
+
+    // INFO 的 AOF 字节数同时适用于单文件和多文件 AOF。
+    const std::string_view info(reply->str, reply->len);
+    const auto read_bytes = [info](std::string_view field) -> std::optional<std::uint64_t> {
+        const auto start = info.find(field);
+        if (start == std::string_view::npos) {
+            return std::nullopt;
+        }
+        auto value = info.substr(start + field.size());
+        value = value.substr(0, value.find('\r'));
+        std::uint64_t bytes = 0;
+        const auto end = value.data() + value.size();
+        const auto parsed = std::from_chars(value.data(), end, bytes);
+        if (parsed.ec != std::errc{} || parsed.ptr != end) {
+            return std::nullopt;
+        }
+        return bytes;
+    };
+    const auto used_memory = read_bytes("\nused_memory:");
+    const auto aof_size = read_bytes("\naof_current_size:");
+    if (!used_memory || !aof_size) {
+        return std::nullopt;
+    }
+    return RedisStorageSample{*used_memory, *aof_size};
 }
 
 void expect_rank(SdkClient& client, int score) {
@@ -1320,6 +1365,8 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
     const auto sample = [&](std::string_view phase, const auto& metrics) {
         const auto rss = gateway.resident_kib();
         ASSERT_TRUE(rss) << phase;
+        const auto storage = sample_redis_storage(redis_port_);
+        ASSERT_TRUE(storage) << "Redis INFO unavailable at " << phase;
         peak_rss = std::max(peak_rss, *rss);
         const auto batches = metrics.at(kPendingMetric);
         const auto bytes = metrics.at(pending_bytes_metric);
@@ -1331,8 +1378,9 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
         std::cout << "settlement soak sample phase=" << phase
                   << " elapsed_s=" << micros(Clock::now() - start) / 1000000
                   << " battles=" << battles << " probes=" << probes << " gateway_rss_kib=" << *rss
-                  << " pending_batches=" << batches << " pending_bytes=" << bytes
-                  << " oldest_age_ms=" << metrics.at(kAgeMetric)
+                  << " redis_used_memory_bytes=" << storage->used_memory_bytes
+                  << " redis_aof_bytes=" << storage->aof_bytes << " pending_batches=" << batches
+                  << " pending_bytes=" << bytes << " oldest_age_ms=" << metrics.at(kAgeMetric)
                   << " connection_buckets=" << metrics.at("gateway_rate_limit_connection_buckets")
                   << " user_buckets=" << metrics.at("gateway_rate_limit_user_buckets")
                   << " battle_completion_records="
@@ -1454,8 +1502,28 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
     ASSERT_NO_FATAL_FAILURE(sample("end", metrics));
     const auto final_rss = gateway.resident_kib();
     ASSERT_TRUE(final_rss);
-    std::cout << "settlement soak seconds=" << micros(Clock::now() - start) / 1000000
-              << " workload=" << workload << " battles=" << battles << " probes=" << probes
+    const auto elapsed_seconds = micros(Clock::now() - start) / 1000000;
+
+    // 只计重新启动到首个榜单查询成功的时间，排除优雅停止耗时。
+    redis_.terminate();
+    ASSERT_EQ(redis_.exit_code(), 0);
+    const auto restart_at = Clock::now();
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    RedisClient recovered_redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    auto recovered_members = recovered_redis.zcard(kLeaderboardKey);
+    while (recovered_members < 0 && Clock::now() - restart_at < 10s) {
+        std::this_thread::sleep_for(20ms);
+        recovered_members = recovered_redis.zcard(kLeaderboardKey);
+    }
+    const auto redis_restart_ms = micros(Clock::now() - restart_at) / 1000;
+    ASSERT_EQ(recovered_members, leaderboard_members);
+    EXPECT_EQ(recovered_redis.llen(kLeaderboardEvents), leaderboard_events);
+    EXPECT_EQ(recovered_redis.hlen(std::string(kLeaderboardKey) + ":settlements"),
+              applied_settlements);
+    ASSERT_NO_FATAL_FAILURE(sample("redis_restarted", settlement_metrics()));
+
+    std::cout << "settlement soak seconds=" << elapsed_seconds << " workload=" << workload
+              << " battles=" << battles << " probes=" << probes
               << " leaderboard_members=" << leaderboard_members
               << " leaderboard_events=" << leaderboard_events
               << " applied_settlements=" << applied_settlements << " samples=" << sample_minutes
@@ -1463,7 +1531,8 @@ TEST_F(RedisRecoveryTest, SettlementSoakRecordsLatencyAndRecovery) {
               << " gateway_rss_kib=" << *initial_rss << '/' << std::max(peak_rss, *final_rss) << '/'
               << *final_rss << " login_p99_us=" << p99(login_us) << " room_p99_us=" << p99(room_us)
               << " battle_flow_p99_us=" << p99(battle_us)
-              << " gateway_queue_wait_max_us=" << metrics.at("gateway_runtime_queue_max_wait_us");
+              << " gateway_queue_wait_max_us=" << metrics.at("gateway_runtime_queue_max_wait_us")
+              << " redis_restart_ms=" << redis_restart_ms;
     if (!reconnect) {
         std::cout << " drain_ms=" << drain_ms[0] << '/' << drain_ms[1] << '/' << drain_ms[2];
     }

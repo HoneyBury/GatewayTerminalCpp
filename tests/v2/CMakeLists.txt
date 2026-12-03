@@ -206,7 +206,10 @@ if(BOOST_TEST_REDIS)
     target_compile_definitions(project_v2_multi_process_tests
         PRIVATE REDIS_SERVER_BINARY="${BOOST_TEST_REDIS_SERVER}"
     )
-    target_link_libraries(project_v2_multi_process_tests PRIVATE boost_gateway_sdk)
+    target_link_libraries(project_v2_multi_process_tests PRIVATE
+        boost_gateway_sdk
+        $<IF:$<TARGET_EXISTS:hiredis::hiredis>,hiredis::hiredis,hiredis>
+    )
 endif()
 apply_project_warnings(project_v2_multi_process_tests)
 gtest_discover_tests(project_v2_multi_process_tests
