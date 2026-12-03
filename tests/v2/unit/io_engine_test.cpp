@@ -672,7 +672,10 @@ TEST(V2MpscQueueTest, FullQueueDoesNotConsumeRejectedMoveOnlyItem) {
 
     auto rejected = std::make_unique<int>(3);
     EXPECT_EQ(queue.try_enqueue_result(std::move(rejected)), v2::io::EnqueueResult::kFull);
+    // 队列满时只绑定右值引用，所有权仍由调用方持有。
+    // cppcheck-suppress accessMoved
     ASSERT_NE(rejected, nullptr);
+    // cppcheck-suppress accessMoved
     EXPECT_EQ(*rejected, 3);
     EXPECT_EQ(queue.size(), 2U);
 }
