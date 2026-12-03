@@ -115,6 +115,7 @@ class RedisRecoveryTest : public v2_test::MultiProcessFixture {
 
     void check_battle_settlement_recovery(bool restart_gateway);
     void finish_battle(const std::string& name, std::string_view player_prefix = {}) const;
+    void make_test_signer(std::string& public_key);
     std::string login_token(const std::string& user_id) const;
     std::map<std::string, std::uint64_t> settlement_metrics() const;
 
@@ -124,6 +125,40 @@ class RedisRecoveryTest : public v2_test::MultiProcessFixture {
     std::uint16_t redis_port_ = 0;
     std::optional<v2::auth::JwtValidator> signer_;
 };
+
+void RedisRecoveryTest::make_test_signer(std::string& public_key) {
+    // 使用本次验收生成的 RS256 密钥，Login 只持有公钥，签名由测试客户端持有。
+    const std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)> key_context(
+        EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr), EVP_PKEY_CTX_free);
+    ASSERT_TRUE(key_context);
+    ASSERT_EQ(EVP_PKEY_keygen_init(key_context.get()), 1);
+    ASSERT_EQ(EVP_PKEY_CTX_set_rsa_keygen_bits(key_context.get(), 2048), 1);
+    EVP_PKEY* generated = nullptr;
+    ASSERT_EQ(EVP_PKEY_keygen(key_context.get(), &generated), 1);
+    const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key_pair(generated, EVP_PKEY_free);
+    const std::unique_ptr<BIO, decltype(&BIO_free)> private_pem(BIO_new(BIO_s_mem()), BIO_free);
+    const std::unique_ptr<BIO, decltype(&BIO_free)> public_pem(BIO_new(BIO_s_mem()), BIO_free);
+    ASSERT_TRUE(private_pem);
+    ASSERT_TRUE(public_pem);
+    ASSERT_EQ(PEM_write_bio_PrivateKey(private_pem.get(), key_pair.get(), nullptr, nullptr, 0,
+                                       nullptr, nullptr),
+              1);
+    ASSERT_EQ(PEM_write_bio_PUBKEY(public_pem.get(), key_pair.get()), 1);
+    const auto pem_string = [](BIO* pem) {
+        char* data = nullptr;
+        const auto size = BIO_get_mem_data(pem, &data);
+        return std::string(data, static_cast<std::size_t>(size));
+    };
+    public_key = pem_string(public_pem.get());
+    signer_.emplace(v2::auth::JwtValidator::Config{.secret = {},
+                                                   .public_key_pem = public_key,
+                                                   .private_key_pem = pem_string(private_pem.get()),
+                                                   .key_resolver = {},
+                                                   .issuer = "gateway-rehearsal",
+                                                   .audience = "gateway-sdk",
+                                                   .require_expiration = true,
+                                                   .signing_kid = {}});
+}
 
 std::string RedisRecoveryTest::login_token(const std::string& user_id) const {
     using namespace std::chrono;
@@ -911,6 +946,61 @@ TEST_F(RedisRecoveryTest, GatewayShutdownCancelsStalledSettlement) {
     EXPECT_EQ(redis.llen(kLeaderboardEvents), 2);
 }
 
+TEST_F(RedisRecoveryTest, SdkFullFlowWithExternalTokens) {
+    using namespace std::chrono_literals;
+    std::string public_key;
+    ASSERT_NO_FATAL_FAILURE(make_test_signer(public_key));
+    const ScopedEnvironmentOverride auth_mode("V2_LOGIN_AUTH_MODE", "external-jwt");
+    const ScopedEnvironmentOverride auth_key("V2_LOGIN_JWT_PUBLIC_KEY", public_key);
+    const ScopedEnvironmentOverride auth_issuer("V2_LOGIN_JWT_ISSUER", "gateway-rehearsal");
+    const ScopedEnvironmentOverride auth_audience("V2_LOGIN_JWT_AUDIENCE", "gateway-sdk");
+    const ScopedEnvironmentOverride settlement_directory("GATEWAY_SETTLEMENT_DIR",
+                                                         (test_dir_ / "settlements").string());
+    const ScopedEnvironmentOverride host("REDIS_HOST", kRedisHost);
+    const ScopedEnvironmentOverride port("REDIS_PORT", std::to_string(redis_port_));
+    const ScopedEnvironmentOverride password("REDIS_PASSWORD", "");
+    const ScopedEnvironmentOverride key("REDIS_LEADERBOARD_KEY", kLeaderboardKey);
+    ASSERT_NO_FATAL_FAILURE(start_redis());
+    ASSERT_TRUE(start_all(true)) << startup_error();
+
+    SdkClient untrusted;
+    ASSERT_TRUE(untrusted.connect(kRedisHost, gateway_port_));
+    EXPECT_FALSE(untrusted.login("external_alice", "token:external_alice").ok);
+    untrusted.disconnect();
+
+    const auto alice_file = (test_dir_ / "alice.jwt").string();
+    const auto bob_file = (test_dir_ / "bob.jwt").string();
+    std::ofstream alice_stream(alice_file);
+    std::ofstream bob_stream(bob_file);
+    alice_stream << login_token("external_alice") << '\n';
+    bob_stream << login_token("external_bob") << '\n';
+    alice_stream.close();
+    bob_stream.close();
+    ASSERT_TRUE(alice_stream.good());
+    ASSERT_TRUE(bob_stream.good());
+
+    const auto run_client = [&](const std::string& alice_token_file, int expected_status) {
+        v2_test::ProcessGuard client(runtime_binary(SDK_FULL_FLOW_CLIENT_BINARY),
+                                     {kRedisHost, std::to_string(gateway_port_), "--external-auth",
+                                      "external_alice", alice_token_file, "external_bob",
+                                      bob_file});
+        ASSERT_TRUE(client.started()) << client.startup_error();
+        const auto deadline = std::chrono::steady_clock::now() + 90s;
+        while (client.is_running() && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(100ms);
+        }
+        ASSERT_TRUE(client.exit_code().has_value()) << "SDK full-flow client did not exit";
+        EXPECT_EQ(client.exit_code(), expected_status);
+    };
+
+    // 文件缺失属于用法错误，另一用户的签名令牌必须被目标 Login 拒绝。
+    ASSERT_NO_FATAL_FAILURE(run_client((test_dir_ / "missing.jwt").string(), 2));
+    ASSERT_NO_FATAL_FAILURE(run_client(bob_file, 1));
+    ASSERT_NO_FATAL_FAILURE(run_client(alice_file, 0));
+    RedisClient redis({.host = kRedisHost, .port = redis_port_, .password = {}});
+    EXPECT_EQ(redis.zcard(kLeaderboardKey), 2);
+}
+
 TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     using namespace std::chrono_literals;
     using Clock = std::chrono::steady_clock;
@@ -929,39 +1019,10 @@ TEST_F(RedisRecoveryTest, SingleNodeInstallUpgradeRollbackAndRestore) {
     const auto candidate = fs::canonical(candidate_binary_dir);
     ASSERT_NE(baseline, candidate);
 
-    // 使用本次验收生成的 RS256 密钥，Login 只持有公钥，签名由测试客户端持有。
-    const std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)> key_context(
-        EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr), EVP_PKEY_CTX_free);
-    ASSERT_TRUE(key_context);
-    ASSERT_EQ(EVP_PKEY_keygen_init(key_context.get()), 1);
-    ASSERT_EQ(EVP_PKEY_CTX_set_rsa_keygen_bits(key_context.get(), 2048), 1);
-    EVP_PKEY* generated = nullptr;
-    ASSERT_EQ(EVP_PKEY_keygen(key_context.get(), &generated), 1);
-    const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key_pair(generated, EVP_PKEY_free);
-    const std::unique_ptr<BIO, decltype(&BIO_free)> private_pem(BIO_new(BIO_s_mem()), BIO_free);
-    const std::unique_ptr<BIO, decltype(&BIO_free)> public_pem(BIO_new(BIO_s_mem()), BIO_free);
-    ASSERT_TRUE(private_pem);
-    ASSERT_TRUE(public_pem);
-    ASSERT_EQ(PEM_write_bio_PrivateKey(private_pem.get(), key_pair.get(), nullptr, nullptr, 0,
-                                       nullptr, nullptr),
-              1);
-    ASSERT_EQ(PEM_write_bio_PUBKEY(public_pem.get(), key_pair.get()), 1);
-    const auto pem_string = [](BIO* pem) {
-        char* data = nullptr;
-        const auto size = BIO_get_mem_data(pem, &data);
-        return std::string(data, static_cast<std::size_t>(size));
-    };
-    signer_.emplace(v2::auth::JwtValidator::Config{.secret = {},
-                                                   .public_key_pem = pem_string(public_pem.get()),
-                                                   .private_key_pem = pem_string(private_pem.get()),
-                                                   .key_resolver = {},
-                                                   .issuer = "gateway-rehearsal",
-                                                   .audience = "gateway-sdk",
-                                                   .require_expiration = true,
-                                                   .signing_kid = {}});
+    std::string public_key;
+    ASSERT_NO_FATAL_FAILURE(make_test_signer(public_key));
     const ScopedEnvironmentOverride auth_mode("V2_LOGIN_AUTH_MODE", "external-jwt");
-    const ScopedEnvironmentOverride auth_key("V2_LOGIN_JWT_PUBLIC_KEY",
-                                             pem_string(public_pem.get()));
+    const ScopedEnvironmentOverride auth_key("V2_LOGIN_JWT_PUBLIC_KEY", public_key);
     const ScopedEnvironmentOverride auth_issuer("V2_LOGIN_JWT_ISSUER", "gateway-rehearsal");
     const ScopedEnvironmentOverride auth_audience("V2_LOGIN_JWT_AUDIENCE", "gateway-sdk");
 

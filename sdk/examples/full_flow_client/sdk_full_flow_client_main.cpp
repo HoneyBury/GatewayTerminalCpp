@@ -2,19 +2,22 @@
 // SDK Full Business Flow Client
 // Runs complete lifecycle against a running gateway server.
 //
-// Usage: full_flow_client [host] [port]
-//   Default: 127.0.0.1:9201
-//
 // Flow: connect → login → match → room → battle → leaderboard → reconnect
 //       + auto match → room → battle flow
 
 #include "boost_gateway/sdk/sdk_client.h"
 
+#include <nlohmann/json.hpp>
+
+#include <charconv>
 #include <chrono>
-#include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -59,17 +62,77 @@ static std::string wait_for_match_found(sdk::SdkClient& client, const std::strin
     return {}; // timeout
 }
 
+static std::optional<std::string> read_token(const char* path) {
+    std::ifstream file(path);
+    std::string token;
+    std::string extra;
+    if (!(file >> token) || (file >> extra) || !file.eof() || file.bad() ||
+        token.find('|') != std::string::npos) {
+        return std::nullopt;
+    }
+    return token;
+}
+
+static bool login_as(sdk::SdkClient& client, const std::string& user_id, const std::string& token) {
+    const auto login = client.login(user_id, token, kRequestTimeout);
+    // SDK 的 user_id 来自请求参数，验收以 Gateway 的登录响应正文核对身份。
+    return login.ok && login.error_code == 0 && login.error_message == "login_ok:" + user_id;
+}
+
+static bool rank_matches(const sdk::LeaderboardQueryResult& rank, const std::string& user_id) {
+    if (!rank.ok)
+        return false;
+    const auto body = nlohmann::json::parse(rank.response_body, nullptr, false);
+    const auto found = body.find("user_id");
+    return found != body.end() && *found == user_id;
+}
+
 int main(int argc, char* argv[]) {
-    std::string host = argc > 1 ? argv[1] : "127.0.0.1";
-    std::uint16_t port = argc > 2 ? static_cast<std::uint16_t>(std::atoi(argv[2])) : 9201;
+    const auto usage = [] {
+        std::cerr << "Usage: sdk_full_flow_client [host] [port]\n"
+                  << "       sdk_full_flow_client host port --external-auth"
+                     " alice_id alice_token_file bob_id bob_token_file\n";
+    };
+    if (argc == 2 && std::string_view(argv[1]) == "--help") {
+        usage();
+        return 0;
+    }
+    const bool external_auth = argc == 8 && std::string_view(argv[3]) == "--external-auth";
+    if (argc > 3 && !external_auth) {
+        usage();
+        return 2;
+    }
+    const std::string host = argc > 1 ? argv[1] : "127.0.0.1";
+    std::uint16_t port = 9201;
+    if (argc > 2) {
+        const std::string_view value(argv[2]);
+        const auto end = value.data() + value.size();
+        const auto parsed = std::from_chars(value.data(), end, port);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || port == 0) {
+            std::cerr << "Port must be an integer from 1 to 65535.\n";
+            return 2;
+        }
+    }
 
     std::cout << "=== GatewayTerminalCpp SDK Full Flow Test ===" << std::endl;
     std::cout << "Target: " << host << ":" << port << std::endl;
 
     const auto run_id = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto run_suffix = std::to_string(run_id);
-    const auto alice_id = "alice_" + run_suffix;
-    const auto bob_id = "bob_" + run_suffix;
+    const std::string alice_id = external_auth ? argv[4] : "alice_" + run_suffix;
+    const std::string bob_id = external_auth ? argv[6] : "bob_" + run_suffix;
+    if (alice_id.empty() || bob_id.empty() || alice_id == bob_id ||
+        alice_id.find('|') != std::string::npos || bob_id.find('|') != std::string::npos) {
+        std::cerr << "Provide two distinct, non-empty user IDs without the login delimiter.\n";
+        return 2;
+    }
+    const auto alice_token =
+        external_auth ? read_token(argv[5]) : std::optional{"token:" + alice_id};
+    const auto bob_token = external_auth ? read_token(argv[7]) : std::optional{"token:" + bob_id};
+    if (!alice_token || !bob_token) {
+        std::cerr << "Each token file must contain exactly one readable token.\n";
+        return 2;
+    }
     const auto room_id = "sdk_test_room_" + std::to_string(run_id);
     const auto reconnect_room_id = "reconnect_room_" + std::to_string(run_id);
     const auto base_score = 9'000'000'000'000LL + static_cast<long long>(run_id % 1'000'000);
@@ -94,13 +157,10 @@ int main(int argc, char* argv[]) {
     std::cout << "  Both connected." << std::endl;
 
     // 2. LOGIN
-    auto alice_login = alice.login(alice_id, "token:" + alice_id, kRequestTimeout);
-    CHECK(alice_login.ok, "Alice login: " + alice_login.error_message);
-    std::cout << "  Alice logged in as: " << alice_login.user_id << std::endl;
-
-    auto bob_login = bob.login(bob_id, "token:" + bob_id, kRequestTimeout);
-    CHECK(bob_login.ok, "Bob login: " + bob_login.error_message);
-    std::cout << "  Bob logged in as: " << bob_login.user_id << std::endl;
+    CHECK(login_as(alice, alice_id, *alice_token), "Alice login failed or returned another user");
+    std::cout << "  Alice logged in as: " << alice_id << std::endl;
+    CHECK(login_as(bob, bob_id, *bob_token), "Bob login failed or returned another user");
+    std::cout << "  Bob logged in as: " << bob_id << std::endl;
 
     // 3. ECHO TEST
     auto echo = alice.echo("Hello from SDK!", kRequestTimeout);
@@ -213,8 +273,7 @@ int main(int argc, char* argv[]) {
     // 首帧前断开，重登后用空对局 ID 让网关从恢复的房间定位对局，再验证输入。
     bob.disconnect();
     CHECK(bob.connect(host, port, kRequestTimeout), "Battle reconnect failed");
-    const auto battle_login = bob.login(bob_id, "token:" + bob_id, kRequestTimeout);
-    CHECK(battle_login.ok && battle_login.user_id == bob_id, "Battle relogin failed");
+    CHECK(login_as(bob, bob_id, *bob_token), "Battle relogin failed or returned another user");
     const auto resumed = bob.battle_state("", kRequestTimeout);
     CHECK(resumed.ok, "Battle snapshot after reconnect failed: " + resumed.error_message);
     CHECK(!battle_manual.battle_id.empty() &&
@@ -282,8 +341,7 @@ int main(int argc, char* argv[]) {
         const auto deadline = std::chrono::steady_clock::now() + kRequestTimeout;
         while (std::chrono::steady_clock::now() < deadline) {
             latest = alice.leaderboard_rank(user_id, kRequestTimeout);
-            if (latest.ok &&
-                latest.response_body.find("\"user_id\":\"" + user_id + "\"") != std::string::npos) {
+            if (rank_matches(latest, user_id)) {
                 return latest;
             }
             std::this_thread::sleep_for(100ms);
@@ -299,11 +357,10 @@ int main(int argc, char* argv[]) {
 
     auto rank = wait_for_rank(alice_id);
     CHECK(rank.ok, "Leaderboard rank Alice: " + rank.error_message);
-    CHECK(rank.response_body.find("\"user_id\":\"" + alice_id + "\"") != std::string::npos,
-          "Leaderboard rank missing Alice: " + rank.response_body);
+    CHECK(rank_matches(rank, alice_id), "Leaderboard rank missing Alice: " + rank.response_body);
     auto bob_rank = wait_for_rank(bob_id);
     CHECK(bob_rank.ok, "Leaderboard rank Bob: " + bob_rank.error_message);
-    CHECK(bob_rank.response_body.find("\"user_id\":\"" + bob_id + "\"") != std::string::npos,
+    CHECK(rank_matches(bob_rank, bob_id),
           "Leaderboard rank missing Bob: " + bob_rank.response_body);
     std::cout << "  Leaderboard rank query path OK." << std::endl;
 
@@ -317,9 +374,7 @@ int main(int argc, char* argv[]) {
     alice.disconnect();
     std::cout << "  Disconnected. Reconnecting..." << std::endl;
     CHECK(alice.connect(host, port, kRequestTimeout), "Reconnect failed");
-    auto relogin = alice.login(alice_id, "token:" + alice_id, kRequestTimeout);
-    CHECK(relogin.ok, "Relogin failed: " + relogin.error_message);
-    CHECK(relogin.user_id == alice_id, "Relogin returned unexpected user: " + relogin.user_id);
+    CHECK(login_as(alice, alice_id, *alice_token), "Relogin failed or returned another user");
     std::cout << "  Relogin: OK" << std::endl;
 
     // CLEANUP
