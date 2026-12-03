@@ -82,9 +82,10 @@ TEST_F(MalformedLengthHeaderTest, DecodeZeroSizedPayload) {
 }
 
 TEST_F(MalformedLengthHeaderTest, DecodePartialMetadata) {
-    // payload 大小介于 1 到 kFixedMetadataSize-1
-    for (std::size_t i = 1; i < net::packet::kFixedMetadataSize; ++i) {
-        std::vector<char> partial(i, '\x00');
+    // 从完整头部逐字节截断，验证解码器按接收长度拒绝缺失的元数据。
+    std::vector<char> partial(net::packet::kFixedMetadataSize, '\x00');
+    while (partial.size() > 1) {
+        partial.pop_back();
         EXPECT_THROW(net::packet::decode_payload(partial), std::invalid_argument);
     }
 }
