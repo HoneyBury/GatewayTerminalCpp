@@ -25,6 +25,17 @@ cmake --build build
 
 C++ 客户端使用 `#include <boost_gateway/sdk/sdk_client.h>`。已有代码仍可通过原头文件路径 `boost_gateway/sdk/client.h` 使用同一个接口。
 
+### 使用外部令牌运行全流程
+
+准备两个独立测试身份和各自的令牌文件，每份文件存放一个令牌。用户 ID 与签发的 `sub` 一致，令牌有效期覆盖运行和重连。客户端通过 TCP 连接 Gateway，在独立验收环境运行并使用独立榜单。
+
+```bash
+current/bin/sdk_full_flow_client 127.0.0.1 9201 --external-auth \
+  "$alice_id" "$alice_token_file" "$bob_id" "$bob_token_file"
+```
+
+将主机和端口替换为验收环境的 Gateway 地址。省略 `--external-auth` 和其后参数时，客户端继续使用本地开发口令。外部令牌模式在登录及重连时核对 Gateway 返回的身份，文件和参数错误退出码为 2，业务验证错误退出码为 1。
+
 ## 验证
 
-在仓库根目录完成 Release 构建后，运行 `ctest --preset release -L sdk` 执行 SDK 单元和集成测试。运行 `ctest --preset release -R SdkFullFlowWithAllBackends` 验证六进程业务流。要验证安装后的 CMake 导出，可用指定安装前缀的独立消费者工程。 [消费者工程](../tests/install_consumer/CMakeLists.txt)
+在仓库根目录完成 Release 构建后，运行 `ctest --preset release -L sdk` 执行 SDK 单元和集成测试。运行 `ctest --preset release -R SdkFullFlowWithAllBackends` 验证六进程业务流。启用 `BOOST_TEST_REDIS` 后运行 `ctest --preset release -R SdkFullFlowWithExternalTokens`，用临时 RS256 签发方和独立 Redis 验证外部令牌全流程。要验证安装后的 CMake 导出，可用指定安装前缀的独立消费者工程。 [消费者工程](../tests/install_consumer/CMakeLists.txt)
