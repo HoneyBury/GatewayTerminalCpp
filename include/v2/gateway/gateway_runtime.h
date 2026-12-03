@@ -193,6 +193,9 @@ class Runtime final : public GatewayCommandSink,
     void clear_session_room(SessionId session_id);
     void mark_room_battle(const std::string& room_id, const std::string& battle_id);
     void archive_battle(const v2::battle::BattleSettlementPreparedMsg& settlement);
+    static std::string
+    backend_error_reason(const GatewayServiceBridge::BackendRoutingResult& result,
+                         std::string fallback);
     void submit_battle_finished_push_to_leaderboard(const nlohmann::json& push,
                                                     const std::string& room_id);
     bool persist_bridge_battle_finished_push(nlohmann::json& push, const std::string& room_id,

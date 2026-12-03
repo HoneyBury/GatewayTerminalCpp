@@ -40,6 +40,7 @@ add_library(project_v2 STATIC
     gateway/gateway_response_parser.cpp
     gateway/gateway_server_bridge.cpp
     gateway/gateway_runtime.cpp
+    gateway/gateway_runtime_settlement.cpp
     gateway/session_adapter.cpp
     io/asio_io_engine.cpp
     memory/arena.cpp
