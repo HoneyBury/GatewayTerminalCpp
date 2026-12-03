@@ -8,7 +8,7 @@ Linux x86-64 安装包包含 Gateway、五个后端、C++ SDK 和本地配置示
 
 工作流安装 CMake 构建产物，生成压缩包、`SHA256SUMS` 和包内的 `RELEASE-METADATA.txt`。独立作业下载并校验包，核对元数据和安装布局，用独立 CMake 工程链接 SDK，并用解包后的程序运行六进程业务流。
 
-独立作业还下载工作流指定的已发布回滚基线。验收使用临时 RS256 密钥，覆盖单节点切换与 Redis 恢复、Room 重启、TCP 和结算队列限额，以及经 Gateway 的 Raft 换主与补交。Battle sanitizer 专项在同一工作流运行。分支工作流成功后，运行记录中的 `verified-linux-x86_64-release` artifact 即为该提交的候选包。混合版本 Raft 滚动与长稳演练可按单节点指南运行。 [发布包故障演练](SINGLE_NODE.md#发布包故障演练)
+独立作业还下载工作流指定的已发布回滚基线。验收使用临时 RS256 密钥，覆盖单节点切换与 Redis 恢复、Room 重启、TCP 和结算队列限额，以及经 Gateway 的 Raft 换主与补交。验收还用解包后的服务运行 15 秒固定用户对局，核对 Redis 已应用结算数，并检查关闭的连接、已完成对局和已交付结算的网关状态已回收。Battle sanitizer 专项在同一工作流运行。分支工作流成功后，运行记录中的 `verified-linux-x86_64-release` artifact 即为该提交的候选包。混合版本 Raft 滚动与长稳演练可按单节点指南运行。 [发布包故障演练](SINGLE_NODE.md#发布包故障演练)
 
 ## 发布
 

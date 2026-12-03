@@ -133,6 +133,16 @@ jobs:
             --gtest_filter='RedisRecoveryTest.SingleNodeInstallUpgradeRollbackAndRestore:RedisRecoveryTest.SettlementBacklogMetricsDuringLeaderboardOutage:RedisRecoveryTest.LeaderboardRecoversPersistedScoresAfterRestarts:RedisRecoveryTest.SlowLeaderboardDoesNotBlockLoginRoomOrBattle:RedisRecoveryTest.SettlementRetriesWhenEventStorageRejectsWrite:RedisRecoveryTest.PermanentSettlementRejectSurvivesGatewayRestart:RedisRecoveryTest.GatewayShutdownCancelsStalledSettlement:RedisRecoveryTest.CorruptSettlementNamesFileAndParseError:RedisRecoveryTest.RoomRestartKeepsBothBattleSettlements:RedisRecoveryTest.TcpQueueRejectsOversizedBusinessBodyAndKeepsSessionUsable:RedisRecoveryTest.FullSettlementBacklogPreservesAcceptedScoresAndAllowsRetry:RedisRecoveryTest.InstalledGatewayDrainsSettlementsAfterRaftLeadershipChanges' \
             | tee "$RUNNER_TEMP/settlement-rehearsal.log"
           grep -Fx '[  PASSED  ] 12 tests.' "$RUNNER_TEMP/settlement-rehearsal.log"
+
+          # 固定用户重复对局，核对已交付结算和关闭连接的状态已回收。
+          GATEWAY_TEST_BINARY_DIR="$prefix/bin" \
+          GATEWAY_TEST_SOAK_SECONDS=15 \
+          GATEWAY_TEST_SOAK_WORKLOAD=reuse \
+          GATEWAY_TEST_SOAK_VERIFY_RECLAMATION=1 \
+            "$RUNNER_TEMP/driver/project_v2_multi_process_tests" \
+            --gtest_filter=RedisRecoveryTest.SettlementSoakRecordsLatencyAndRecovery \
+            | tee "$RUNNER_TEMP/state-reclamation.log"
+          grep -Fx '[  PASSED  ] 1 test.' "$RUNNER_TEMP/state-reclamation.log"
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: verified-linux-x86_64-release
