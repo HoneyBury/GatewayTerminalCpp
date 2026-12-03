@@ -247,6 +247,8 @@ void BackendServer::do_accept() {
     acceptor_->async_accept(*socket, [this, socket](boost::system::error_code ec) {
         if (!ec && running_) {
             std::scoped_lock lock(session_mutex_);
+            // 等锁期间 stop() 可能已清除运行标志，避免向停止中的后端登记新线程。
+            // cppcheck-suppress oppositeInnerCondition
             if (!running_) {
                 return;
             }

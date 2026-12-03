@@ -49,7 +49,7 @@ Gateway 的 TCP 监听端口由 `--port` 设置，默认为 `9201`。传入 `--h
 ## 数据与配置边界
 
 - 本地六进程流程可使用内存排行榜。提供 Redis 配置后，Leaderboard 可接入 Redis 排行榜与事件存储。 [Leaderboard 启动入口](../examples/v2_leaderboard_backend/leaderboard_backend_main.cpp) · [Redis 持久化层](../src/v3/persistence/)
-- 配置 Leaderboard 后，Gateway 先持久化自动结算，再由独立线程向后端补交。排行榜恢复可用后继续处理待投递批次，永久拒绝的成绩留档供人工核对。 [Gateway 结算实现](../src/v2/gateway/gateway_runtime.cpp) · [结算目录与恢复](SINGLE_NODE.md#结算目录)
+- 配置 Leaderboard 后，Gateway 先持久化自动结算。网关工作线程维护批次和游标，独立投递线程处理当前批次并归档永久拒绝。排行榜恢复可用后，投递沿用落盘时的幂等键。 [Gateway 结算实现](../src/v2/gateway/gateway_runtime_settlement.cpp) · [结算目录与恢复](SINGLE_NODE.md#结算目录)
 - 独立 Room 为新对局生成带 `battle_` 前缀的 UUID，跨 Room 重启和实例保持唯一。Gateway 用对局编号区分结束通知，重放历史文件时沿用原幂等键。 [Room 对局分配](../src/v2/room/room_backend_service.cpp) · [Gateway 结算实现](../src/v2/gateway/gateway_runtime.cpp)
 - Gateway 在 I/O 线程上限制业务包数量和正文累计字节，在业务线程上限制磁盘待补交记录。心跳与 Echo 保留 I/O 快路径，关闭通知和异步完成继续交给 Gateway 工作线程。 [Gateway 入队](../src/v2/gateway/tcp_gateway_server.cpp) · [部署限额](SINGLE_NODE.md#结算目录)
 - Matchmaking 和 Leaderboard 可以配置 Raft。构建默认包含 Raft protobuf codec，发出 protobuf 消息还需要显式开启 writer，且节点健康、所有对端均已报告兼容版本。 [Raft 配置](../include/v3/cluster/raft_node.h) · [Writer 选择](../src/v3/cluster/raft_node.cpp)

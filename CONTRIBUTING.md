@@ -39,18 +39,15 @@ cmake --build --preset release --target project_v2_unit_tests --parallel 4
 ctest --preset release -R '^V2GatewayCommandParserTest[.]'
 ```
 
-## 提交 PR
+## 分支、提交与合并
 
-1. 用 `git diff` 检查改动，用仓库的 `.clang-format` 格式化改动过的 C++ 文件。功能、工具和测试优先使用 C++，构建和测试入口使用 CMake 与 CTest。
-2. 从独立分支提交。提交标题使用英文类型前缀和中文摘要，例如 `[bugfix] 保留排行榜补交记录供重启后恢复`。正文用中文说明改了什么、为什么改、如何实现和验证。
-3. 如果 `origin` 指向自己的 Fork 或有写权限的主仓库，运行 `git push -u origin HEAD`。随后在 GitHub 上向 `HoneyBury/GatewayTerminalCpp` 的 `main` 提交 Pull Request。
-4. 在 PR 中写清变更目的、影响范围、关联议题（如有）和实际验证结果。改动涉及 Gateway 与后端交互时，运行相关集成测试。涉及完整业务流程时，再运行端到端测试。 [测试命令](README.md#构建和测试)
-
-仓库会在 PR 上运行 Ubuntu 22.04 和 24.04 的构建及 CTest。 [CI 配置](.github/workflows/ci.yml)
+1. 从最新的 `main` 建立独立开发分支。提交前审阅完整 diff，并在本机完成适用的代码检查和回归测试。
+2. 提交标题使用英文类型前缀和中文摘要，例如 `[bugfix] 保留排行榜补交记录供重启后恢复`。正文分为「改了什么（What）」「为什么改（Why）」「如何实现和验证（How）」，写明影响范围以及实际运行的命令和结果。
+3. 验证通过后将开发分支合入 `main`，再推送 `main` 并查验 CI。通过 Fork 贡献时，推送开发分支并向 `main` 提交 PR，由维护者合并。CI 在 Ubuntu 22.04/GCC 11 和 Ubuntu 24.04/GCC 13 上验证 Release。 [CI 配置](.github/workflows/ci.yml)
 
 ## 同步文档
 
-每个改动都检查受影响的文档，并在同一分支的同一个 PR 更新。命令、参数、默认值和示例以实际入口为准。验证变更过的命令及链接，并在 PR 里列出更新的页面或说明无需更新的原因。
+每个改动都检查受影响的文档，在同一分支更新已有页面。同一规则集中维护，其他页面通过链接引用。只有现有页面无法承载独立主题时才新建文档。命令、参数、默认值和示例以实际入口为准，提交前验证变更过的命令和链接。
 
 | 改动涉及 | 同步核对 |
 | --- | --- |
@@ -61,9 +58,11 @@ ctest --preset release -R '^V2GatewayCommandParserTest[.]'
 
 发行相关改动在发布说明中写清验证过的版本组合。开发进度记录对应提交或工作流链接，方便读者区分已发布版本和仓库中的变化。
 
-## 代码检查
+## 代码质量标准
 
-修改 C++ 代码后，检查 Debug 和 Release 构建日志中的编译警告。按需验证 SQLite 时，使用启用了 `with_sqlite=True` 的 Conan 工具链，或提供系统的 SQLite3 开发包。
+框架、工具和回归测试优先使用 C++，在现有 CMake 和 CTest 入口扩展。新增 Python 或其他维护脚本前，先确认现有构建、测试或工作流无法承载该职责。
+
+提交前审阅接口职责、状态所有权、关闭顺序和错误处理。沿用现有设计边界，抽象应解决具体职责或重复逻辑。在锁与线程归属、协议兼容、资源释放、落盘和重试等关键位置用中文说明约束及原因。
 
 C++ 文件名使用 `snake_case`，写明模块和职责，例如 `tcp_gateway_server.cpp` 或 `leaderboard_settlement_recovery_test.cpp`。重命名时在同一个 PR 修改 include、CMake 源文件列表、测试引用和文档链接。已安装头文件改名时保留旧路径的转发入口。
 
@@ -74,7 +73,27 @@ git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.cc' '*.cxx' '*.hh' '*.ipp' |
   xargs -0 -r clang-format-14 --style=file --dry-run --Werror
 ```
 
-默认构建包含协议测试，可用 `ctest --preset release -L security` 单独运行。CI 在 Ubuntu 22.04 上检查格式，在 Ubuntu 24.04 上用 Cppcheck 2.13.0 分析 Release 编译数据库并输出诊断，诊断用于人工核对。
+修改 C++ 代码后，用项目告警选项分别构建 Debug 和 Release，要求零编译警告。准备对应模式的 Conan 依赖后运行以下命令。
+
+```bash
+cmake --preset debug -DENABLE_WARNINGS_AS_ERRORS=ON
+cmake --build --preset debug --parallel 4
+cmake --preset release -DENABLE_WARNINGS_AS_ERRORS=ON
+cmake --build --preset release --parallel 4
+```
+
+在仓库根目录使用 Cppcheck 2.13.0 检查 Release 编译数据库。错误和警告必须通过检查。误报仅在对应位置抑制，并说明依据。生成的 Raft 头文件有 protobuf 版本检查，由实际编译验证。
+
+```bash
+cppcheck --project=build/release/compile_commands.json --std=c++20 \
+  --library=googletest --enable=warning --error-exitcode=1 --inline-suppr \
+  --suppress=preprocessorErrorDirective:build/release/generated/proto/raft.pb.h \
+  --template=gcc --quiet -ibuild/ -j2
+```
+
+CI 另行报告风格、性能和可移植性诊断。审阅改动相关的诊断，确认问题后修复。
+
+运行对应的单元测试，跨服务改动加跑集成和六进程 SDK 全流程。安装、协议、持久化或并发行为变动时复跑对应的安装消费者、兼容、恢复或 sanitizer 用例。可选功能使用相应构建选项验证。按需验证 SQLite 时，使用启用了 `with_sqlite=True` 的 Conan 工具链或系统 SQLite3 开发包。可用 `ctest --preset release -L security` 运行协议专项。 [测试入口](README.md#构建和测试)
 
 ## Redis 恢复测试
 

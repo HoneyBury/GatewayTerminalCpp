@@ -10,6 +10,7 @@ include(CTest)
 include(GNUInstallDirs)
 
 option(ENABLE_WARNINGS "Enable compiler warnings" ON)
+option(ENABLE_WARNINGS_AS_ERRORS "Treat project compiler warnings as errors" OFF)
 option(BOOST_ENABLE_SANITIZERS "Instrument C++ targets with ASan and UBSan" OFF)
 # Sanitizer 插桩和链接参数在声明子目标前设置，保证专项测试能加载相应运行库。
 if(BOOST_ENABLE_SANITIZERS)

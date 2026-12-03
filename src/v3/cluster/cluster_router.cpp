@@ -247,6 +247,8 @@ bool ClusterRouter::send_to(const std::string& node_id, const std::string& actor
                                        .count());
     msg.payload = payload;
 
+    // 缓存未命中时，上面的 emplace 返回可解引用的迭代器。
+    // cppcheck-suppress derefInvalidIteratorRedundantCheck
     ref_it->second.tell(std::move(msg));
 
     AUDIT_LOG("cluster_send_to", "node=" + node_id + " actor_id=" + actor_id +
