@@ -8,7 +8,7 @@ namespace v2::data {
 
 namespace {
 
-constexpr std::size_t kHeaderSize = 10; // 4 magic + 2 version + 4 payload_length
+constexpr std::size_t kHeaderSize = 10; // 4 魔术+2 版本+4 payload_length
 
 std::string encode(std::string_view json_payload, const std::array<char, 4>& magic) {
     std::string result;

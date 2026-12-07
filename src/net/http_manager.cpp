@@ -51,7 +51,7 @@ void HttpManager::set_ready_provider(ReadyProvider provider) {
     ready_provider_ = std::move(provider);
 }
 
-// v3.4.0: Custom route registration
+// 3.4.0:定制路线登记
 void HttpManager::register_route(const std::string& path, RouteHandler handler) {
     custom_routes_[path] = std::move(handler);
 }
@@ -113,7 +113,7 @@ void HttpManager::do_accept() {
                             metrics_provider_ ? metrics_provider_().diagnostics_json_text : "";
                         res = build_response(http::status::ok, "application/json", std::move(body));
                     } else {
-                        // v3.4.0: Check custom routes
+                        // 3.4.0:检查定制路线
                         auto it = custom_routes_.find(std::string(req->target()));
                         if (it != custom_routes_.end()) {
                             HttpRequest http_req{std::string(req->target()), "GET"};

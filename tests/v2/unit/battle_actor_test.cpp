@@ -154,9 +154,9 @@ TEST(V2BattleActorTest, PlayerDisconnectMarksOfflineButBattleContinues) {
     actor_ref.tell(std::move(disconnected));
 
     EXPECT_EQ(actor_system.dispatch_all(), 2U);
-    // Battle should still be running during grace period
+    // 在宽恕期间，战斗仍在进行。
     EXPECT_EQ(actor_ptr->state().lifecycle, v2::battle::BattleLifecycleState::kRunning);
-    // Only Created event emitted (no finish events during grace period)
+    // 只有创建事件发射 (在宽限期内没有完成事件)
     ASSERT_EQ(sink.events.size(), 1U);
     EXPECT_TRUE(std::holds_alternative<v2::battle::BattleCreatedMsg>(sink.events[0]));
 }
@@ -177,13 +177,13 @@ TEST(V2BattleActorTest, PlayerReconnectWithinGracePeriodRestoresOnline) {
     };
     actor_ref.tell(std::move(create));
 
-    // Disconnect
+    // 断开连接
     v2::actor::Message disconnected;
     disconnected.header.kind = v2::actor::MessageKind::kUser;
     disconnected.payload = v2::battle::PlayerDisconnectedMsg{.user_id = "owner"};
     actor_ref.tell(std::move(disconnected));
 
-    // Reconnect within grace period
+    // 在宽限期内重新连接
     v2::actor::Message reconnected;
     reconnected.header.kind = v2::actor::MessageKind::kUser;
     reconnected.payload = v2::battle::PlayerReconnectedMsg{.user_id = "owner"};
@@ -211,13 +211,13 @@ TEST(V2BattleActorTest, MultipleDisconnectsDoNotStackGraceTimers) {
     };
     actor_ref.tell(std::move(create));
 
-    // First disconnect
+    // 首次断开
     v2::actor::Message d1;
     d1.header.kind = v2::actor::MessageKind::kUser;
     d1.payload = v2::battle::PlayerDisconnectedMsg{.user_id = "owner"};
     actor_ref.tell(std::move(d1));
 
-    // Second disconnect for same user (should not start another timer)
+    // 同用户的第二次断开 (不应启动另一个定时器)
     v2::actor::Message d2;
     d2.header.kind = v2::actor::MessageKind::kUser;
     d2.payload = v2::battle::PlayerDisconnectedMsg{.user_id = "owner"};

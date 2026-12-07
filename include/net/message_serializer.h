@@ -14,7 +14,7 @@
 namespace net::msg {
 
 // ---------------------------------------------------------------------------
-// Low-level binary I/O helpers
+// 低级二进制 I/O 辅助器
 // ---------------------------------------------------------------------------
 namespace detail {
 
@@ -122,7 +122,7 @@ std::optional<std::vector<T>> read_vec(std::string_view& data,
 } // namespace detail
 
 // ---------------------------------------------------------------------------
-// Serialize (message → binary string)
+// 序列化 (消息 → 二进制字符串)
 // ---------------------------------------------------------------------------
 
 inline std::string serialize(const EchoRequest& msg) {
@@ -251,7 +251,7 @@ inline std::string serialize(const BattleStatePush& msg) {
 }
 
 // ---------------------------------------------------------------------------
-// Deserialize (binary string → message)
+// 消化 (二进制字符串 →消息)
 // ---------------------------------------------------------------------------
 
 inline std::optional<EchoRequest> deserialize_echo_request(std::string_view data) {

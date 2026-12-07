@@ -236,7 +236,7 @@ struct FakeOtlpCollector {
     }
 };
 
-// ─── Backend helpers ──────────────────────────────────────────────
+// ─── 后端辅助器 ──────────────────────────────────────────────
 
 v2::service::BackendServer::HandlerMap make_login_handlers() {
     v2::service::BackendServer::HandlerMap handlers;
@@ -272,8 +272,8 @@ v2::service::BackendServer::HandlerMap make_login_handlers() {
         return response;
     };
 
-    // Reject empty tokens for error testing
-    handlers["reject_empty"] = [](const v2::service::BackendEnvelope& /*request*/) {
+    // 拒绝对错误测试的空 token
+    handlers["reject_empty"] = [](const v2::service::BackendEnvelope& /*请求*/) {
         v2::service::BackendEnvelope response;
         response.kind = v2::service::MessageKind::kError;
         response.error_code = -1004;
@@ -284,7 +284,7 @@ v2::service::BackendServer::HandlerMap make_login_handlers() {
     return handlers;
 }
 
-// ─── Backend server wrapper ───────────────────────────────────────
+// ─── 后端服务器包装 ───────────────────────────────────────
 
 struct BackendProcess {
     std::unique_ptr<v2::service::BackendServer> server;
@@ -303,7 +303,7 @@ struct BackendProcess {
     }
 };
 
-// ─── Minimal gateway that bridges client packets to backend ───────
+// ─── 最小的网关，将客户端包连接到后端 ───────
 
 struct BridgeGateway {
     asio::io_context io_context;
@@ -370,7 +370,7 @@ struct BridgeGateway {
 
     void handle_client(std::shared_ptr<tcp::socket> socket) {
         while (running && socket->is_open()) {
-            // Read client length-prefixed packet
+            // 读取客户端长度预定包
             net::packet::LengthHeader header{};
             boost::system::error_code ec;
             asio::read(*socket, asio::buffer(header), asio::transfer_exactly(sizeof(header)), ec);
@@ -388,13 +388,13 @@ struct BridgeGateway {
 
             auto packet = net::packet::decode_payload(payload);
 
-            // Map message_id to message_type string
+            // 图 message_id到 message_type字符串
             std::string message_type;
             switch (packet.message_id) {
             case net::protocol::kLoginRequest:
                 message_type = "login_request";
                 break;
-            case 0: // test: use reject_empty handler
+            case 0: // 测试：使用reject_empty处理器
                 message_type = "reject_empty";
                 break;
             default:
@@ -402,7 +402,7 @@ struct BridgeGateway {
                 break;
             }
 
-            // Forward to backend via BackendEnvelope
+            // 通过 BackendEnvelope向前后端
             v2::service::BackendEnvelope request{
                 .target_service = v2::service::ServiceId::kLogin,
                 .kind = v2::service::MessageKind::kRequest,
@@ -412,7 +412,7 @@ struct BridgeGateway {
 
             auto response = backend_conn->send_request(request);
 
-            // Build client response packet
+            // 构建客户端响应包
             if (response) {
                 std::uint16_t response_msg_id;
                 std::int32_t response_error = 0;
@@ -433,7 +433,7 @@ struct BridgeGateway {
                 if (ec)
                     break;
             } else {
-                // Backend timeout/unavailable
+                // 后端截止时间/不可使用
                 auto outbound = net::packet::encode(
                     net::protocol::kErrorResponse, packet.request_id, -2002, "backend_unavailable");
                 asio::write(*socket, asio::buffer(outbound), ec);
@@ -444,7 +444,7 @@ struct BridgeGateway {
     }
 };
 
-// ─── TestClient (reuse pattern from demo_server_smoke_test) ───────
+// ─── TestClient (从demo_server_smoke_test中重复使用模式) ───────
 
 class TestClient {
   public:
@@ -495,7 +495,7 @@ class TestClient {
     tcp::socket socket_;
 };
 
-// ─── JSON login backend (matches v2_login_backend contract) ────────
+// ─── JSON登录后端 (匹配v2_login_backend合同) ────────
 
 struct LoginBackendProcess {
     std::unique_ptr<v2::service::BackendServer> server;
@@ -569,7 +569,7 @@ struct LoginBackendProcess {
 
 } // namespace
 
-// ─── Tests ────────────────────────────────────────────────────────
+// ─── 测试 ────────────────────────────────────────────────────────
 
 TEST(V2BackendRoutingTest, BasicRoundTrip) {
     app::logging::init("project_tests");
@@ -596,21 +596,21 @@ TEST(V2BackendRoutingTest, BasicRoundTrip) {
 TEST(V2BackendRoutingTest, BackendUnreachable) {
     app::logging::init("project_tests");
 
-    // Start backend first so gateway can connect, then stop it
+    // 首先启动后端，以便网关可以连接，然后停止它
     BackendProcess backend;
     ASSERT_TRUE(backend.start());
 
     BridgeGateway gateway;
     ASSERT_TRUE(gateway.start(0, backend.port));
 
-    // Stop the backend to simulate crash/disconnect
+    // 停止后端模拟崩溃 /断开
     backend.stop();
 
     TestClient client;
     client.connect(gateway.local_port());
 
     auto response = client.exchange(net::protocol::kLoginRequest, 2, "bob|token:bob_secret|Bob");
-    // Should get an error since backend is no longer running
+    // 应该出现错误，因为后端不再运行
     EXPECT_EQ(response.message_id, net::protocol::kErrorResponse);
 
     client.close();
@@ -629,7 +629,7 @@ TEST(V2BackendRoutingTest, BackendReturnsError) {
     TestClient client;
     client.connect(gateway.local_port());
 
-    // Send message with message_id=0 which maps to "reject_empty" handler
+    // 通过 message_id =0 发送消息，将其映射到"reject_empty"处理器
     auto response = client.exchange(0, 3, "");
     EXPECT_EQ(response.message_id, net::protocol::kErrorResponse);
     EXPECT_EQ(response.body, "rejected");
@@ -662,7 +662,7 @@ TEST(V2BackendRoutingTest, GatewayServiceBridgePreservesErrorPayload) {
     backend.stop();
 }
 
-// ─── S2: DemoServer + GatewayServiceBridge tests ──────────────────
+// ─── S2:DemoServer+GatewayServiceBridge测试 ──────────────────
 
 #define SKIP_IF_V2_RUNTIME_UNAVAILABLE(server_ptr, startup_error)                                  \
     do {                                                                                           \
@@ -735,7 +735,7 @@ TEST(V2BackendRoutingTest, LoginViaBridgeInvalidToken) {
     TestClient client;
     client.connect(server->local_port());
 
-    // Empty token (body: "bob||Bob" → token="")
+    // 虚空代币 (体型："bob||Bob" →代币= "")
     auto response = client.exchange(net::protocol::kLoginRequest, 2, "bob||Bob");
     EXPECT_EQ(response.message_id, net::protocol::kErrorResponse);
 
@@ -747,7 +747,7 @@ TEST(V2BackendRoutingTest, LoginViaBridgeInvalidToken) {
 TEST(V2BackendRoutingTest, LoginViaBridgeBackendUnreachable) {
     app::logging::init("project_tests");
 
-    // Point to a port where nothing listens
+    // 指向一个没有什么能听到的端口
     std::unique_ptr<v2::gateway::DemoServer> server;
     std::string startup_error;
     try {
@@ -806,19 +806,19 @@ TEST(V2BackendRoutingTest, LoginViaBridgeDuplicateLogin) {
     session1.connect(server->local_port());
     session2.connect(server->local_port());
 
-    // First login succeeds
+    // 首次登录成功
     auto login1 =
         session1.exchange(net::protocol::kLoginRequest, 10, "alice|token:alice_secret|Alice");
     EXPECT_EQ(login1.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(login1.body, "login_ok:alice");
 
-    // Second login with same user_id triggers duplicate detection
+    // 第二次登录与相同的 user_id触发重复检测
     auto login2 =
         session2.exchange(net::protocol::kLoginRequest, 11, "alice|token:alice_secret|Alice");
     EXPECT_EQ(login2.message_id, net::protocol::kLoginResponse);
     EXPECT_EQ(login2.body, "login_ok:alice");
 
-    // Session 1 should receive a kick push
+    // 第1 课应该得到踢球推力
     auto kick = session1.expect_message(net::protocol::kSessionKickedPush);
     EXPECT_EQ(kick.message_id, net::protocol::kSessionKickedPush);
 
@@ -828,7 +828,7 @@ TEST(V2BackendRoutingTest, LoginViaBridgeDuplicateLogin) {
     backend.stop();
 }
 
-// ─── S3: Room/Battle backend processes ────────────────────────────
+// ─── S3:房间/战斗后端过程 ────────────────────────────
 
 struct RoomBackendProcess {
     std::unique_ptr<v2::service::BackendServer> server;
@@ -1134,7 +1134,7 @@ struct BattleBackendProcess {
             std::string input_data = doc.value("input_data", "");
             std::int64_t score = doc.value("score", 0);
             std::uint32_t submitted_frame = doc.value("submitted_frame", 0);
-            // Resolve battle_id — use first battle if not specified
+            // 解决 battle_id — 使用第一场战斗，如果未指定
             std::string battle_id = doc.value("battle_id", "");
             if (battle_id.empty()) {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -1272,7 +1272,7 @@ struct BattleBackendProcess {
     }
 };
 
-// ─── S3 Integration Tests ────────────────────────────────────────
+// ─── S3 集成测试 ────────────────────────────────────────
 
 TEST(V2BackendRoutingTest, RoomCreateViaBridgeSuccess) {
     app::logging::init("project_tests");
@@ -1308,12 +1308,12 @@ TEST(V2BackendRoutingTest, RoomCreateViaBridgeSuccess) {
     TestClient client;
     client.connect(server->local_port());
 
-    // Login first
+    // 首先登录
     auto login =
         client.exchange(net::protocol::kLoginRequest, 100, "alice|token:alice_secret|Alice");
     EXPECT_EQ(login.message_id, net::protocol::kLoginResponse);
 
-    // Create room
+    // 创造空间
     auto create = client.exchange(net::protocol::kRoomCreateRequest, 101, "test_room");
     EXPECT_EQ(create.message_id, net::protocol::kRoomCreateResponse);
     EXPECT_EQ(create.body, "test_room");
@@ -1360,15 +1360,15 @@ TEST(V2BackendRoutingTest, RoomJoinViaBridgeSuccess) {
     alice.connect(server->local_port());
     bob.connect(server->local_port());
 
-    // Login both
+    // 两个客户端分别登录
     alice.exchange(net::protocol::kLoginRequest, 100, "alice|token:a_secret|Alice");
     bob.exchange(net::protocol::kLoginRequest, 200, "bob|token:b_secret|Bob");
 
-    // Alice creates room
+    // Alice创造了空间
     auto create = alice.exchange(net::protocol::kRoomCreateRequest, 101, "room_join_test");
     EXPECT_EQ(create.message_id, net::protocol::kRoomCreateResponse);
 
-    // Bob joins room
+    // Bob加入了房间
     auto join = bob.exchange(net::protocol::kRoomJoinRequest, 201, "room_join_test");
     EXPECT_EQ(join.message_id, net::protocol::kRoomJoinResponse);
     EXPECT_EQ(join.body, "room_join_test");
@@ -1415,7 +1415,7 @@ TEST(V2BackendRoutingTest, RoomReadyViaBridgeSuccess) {
     alice.connect(server->local_port());
     alice.exchange(net::protocol::kLoginRequest, 100, "alice|token:a_secret|Alice");
 
-    // Create and ready up
+    // 创建和准备
     alice.exchange(net::protocol::kRoomCreateRequest, 101, "room_ready_test");
     auto ready = alice.exchange(net::protocol::kRoomReadyRequest, 102, "true");
     EXPECT_EQ(ready.message_id, net::protocol::kRoomReadyResponse);
@@ -1470,25 +1470,25 @@ TEST(V2BackendRoutingTest, BattleStartCascadeViaBridge) {
     alice.connect(server->local_port());
     bob.connect(server->local_port());
 
-    // Login both
+    // 两个客户端分别登录
     alice.exchange(net::protocol::kLoginRequest, 100, "alice|token:a_secret|Alice");
     bob.exchange(net::protocol::kLoginRequest, 200, "bob|token:b_secret|Bob");
 
-    // Alice creates room
+    // Alice创造了空间
     alice.exchange(net::protocol::kRoomCreateRequest, 101, "cascade_room");
 
-    // Bob joins room
+    // Bob加入了房间
     bob.exchange(net::protocol::kRoomJoinRequest, 201, "cascade_room");
 
-    // Both ready up
+    // 他们都准备好了。
     alice.exchange(net::protocol::kRoomReadyRequest, 102, "true");
     bob.exchange(net::protocol::kRoomReadyRequest, 202, "true");
 
-    // Alice starts battle → room_start_battle → forward → battle_create cascade
+    // Alice开始战斗 → room_start_battle → 前进 → battle_create 分布
     auto start = alice.exchange(net::protocol::kBattleStartRequest, 103, "cascade_room");
     EXPECT_EQ(start.message_id, net::protocol::kBattleStartResponse);
 
-    // Both clients should receive kBattleStatePush (broadcast from push_to_sessions)
+    // 两个客户都应该收到kBattleStatePush (从 push_to_sessions播放)
     auto push_a = alice.expect_message(net::protocol::kBattleStatePush);
     EXPECT_EQ(push_a.message_id, net::protocol::kBattleStatePush);
 
@@ -1548,7 +1548,7 @@ TEST(V2BackendRoutingTest, BattleInputFrameAdvanceViaBridge) {
     alice.connect(server->local_port());
     bob.connect(server->local_port());
 
-    // Login, create room, join, ready, start battle
+    // 登录，创造空间，加入，准备，开始战斗
     alice.exchange(net::protocol::kLoginRequest, 100, "alice|token:a_secret|Alice");
     bob.exchange(net::protocol::kLoginRequest, 200, "bob|token:b_secret|Bob");
     alice.exchange(net::protocol::kRoomCreateRequest, 101, "input_room");
@@ -1559,15 +1559,15 @@ TEST(V2BackendRoutingTest, BattleInputFrameAdvanceViaBridge) {
     auto start = alice.exchange(net::protocol::kBattleStartRequest, 103, "input_room");
     EXPECT_EQ(start.message_id, net::protocol::kBattleStartResponse);
 
-    // Drain initial battle state pushes
+    // 排空最初的战斗状态推
     alice.expect_message(net::protocol::kBattleStatePush);
     bob.expect_message(net::protocol::kBattleStatePush);
 
-    // Alice sends battle input → backend processes → frame_advanced push broadcast
+    // Alice发送战斗输入 →后端流程 → frame_advanced推广
     auto input_resp = alice.exchange(net::protocol::kBattleInputRequest, 104, "move:10,20");
     EXPECT_EQ(input_resp.message_id, net::protocol::kBattleInputResponse);
 
-    // Both should receive frame_advanced push
+    // 两者都应该得到frame_advanced推力
     auto frame_a = alice.expect_message(net::protocol::kBattleStatePush);
     EXPECT_EQ(frame_a.message_id, net::protocol::kBattleStatePush);
 
@@ -1666,7 +1666,7 @@ TEST(V2BackendRoutingTest, BattleFinishViaBridge) {
     alice.connect(server->local_port());
     bob.connect(server->local_port());
 
-    // Login, create room, join, ready, start battle
+    // 登录，创造空间，加入，准备，开始战斗
     alice.exchange(net::protocol::kLoginRequest, 100, "alice|token:a_secret|Alice");
     bob.exchange(net::protocol::kLoginRequest, 200, "bob|token:b_secret|Bob");
     alice.exchange(net::protocol::kRoomCreateRequest, 101, "finish_room");
@@ -1677,15 +1677,15 @@ TEST(V2BackendRoutingTest, BattleFinishViaBridge) {
     auto start = alice.exchange(net::protocol::kBattleStartRequest, 103, "finish_room");
     EXPECT_EQ(start.message_id, net::protocol::kBattleStartResponse);
 
-    // Drain battle state pushes
+    // 排空战斗状态推动
     alice.expect_message(net::protocol::kBattleStatePush);
     bob.expect_message(net::protocol::kBattleStatePush);
 
-    // Alice sends finish request → backend processes → battle_finished push broadcast
+    // Alice发送终点请求 →后端流程 → battle_finished推广
     auto finish_resp = alice.exchange(net::protocol::kBattleInputRequest, 104, "surrender");
     EXPECT_EQ(finish_resp.message_id, net::protocol::kBattleInputResponse);
 
-    // Both should receive battle_finished push
+    // 两者都应该得到battle_finished推力
     auto done_a = alice.expect_message(net::protocol::kBattleStatePush);
     EXPECT_EQ(done_a.message_id, net::protocol::kBattleStatePush);
 
@@ -1700,7 +1700,7 @@ TEST(V2BackendRoutingTest, BattleFinishViaBridge) {
     battle_backend.stop();
 }
 
-// ─── v3.0.0: ClusterRouter + GatewayServiceBridge integration ───────
+// ─── ClusterRouter + GatewayServiceBridge集成 ───────
 
 TEST(V2BackendRoutingTest, ClusterRouterDiscoveryRoutesToBackend) {
     app::logging::init("project_tests");
@@ -1717,11 +1717,11 @@ TEST(V2BackendRoutingTest, ClusterRouterDiscoveryRoutesToBackend) {
 
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
     v2::gateway::GatewayServiceBridge bridge(
-        /*login_config=*/std::nullopt,
-        /*room_config=*/std::nullopt,
-        /*battle_config=*/std::nullopt,
-        /*matchmaking_config=*/std::nullopt,
-        /*leaderboard_config=*/std::nullopt, metrics);
+        /*登录配置=*/std::nullopt,
+        /*房间配置=*/std::nullopt,
+        /*战斗配置=*/std::nullopt,
+        /*匹配配置=*/std::nullopt,
+        /*排行榜配置=*/std::nullopt, metrics);
     bridge.set_cluster_router(router);
 
     auto result =
@@ -1785,7 +1785,7 @@ TEST(V2BackendRoutingTest, ClusterRouterFallbackToStaticConfig) {
     backend.stop();
 }
 
-// ─── v3.0.0: ShardRouter + consistent hashing integration ────────
+// ─── 3.0.0: ShardRouter +一致的哈希集成 ────────
 
 TEST(V2BackendRoutingTest, ShardRouterRoutesWithShardKey) {
     app::logging::init("project_tests");
@@ -1809,14 +1809,14 @@ TEST(V2BackendRoutingTest, ShardRouterRoutesWithShardKey) {
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
-    // Route with a shard_key (simulating room_id-based affinity)
+    // 具有shard_key的路线 (模拟room_id基上的亲密性)
     auto result =
         bridge.route(v2::service::ServiceId::kLogin, "login_request",
                      R"({"user_id":"carol","token":"t3","display_name":"Carol"})", "room_alpha");
     EXPECT_TRUE(result.success) << "error=" << static_cast<int>(result.error);
     EXPECT_FALSE(result.response_payload.empty());
 
-    // Same shard_key should route to same backend (connection reused)
+    // 同一个 shard_key 应该向相同的后端路由 (连接重新使用)
     auto result2 =
         bridge.route(v2::service::ServiceId::kLogin, "login_request",
                      R"({"user_id":"dave","token":"t4","display_name":"Dave"})", "room_alpha");
@@ -1858,7 +1858,7 @@ TEST(V2BackendRoutingTest, ShardRouterConsistentAffinityAcrossBackends) {
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
-    // Route multiple times with same shard_key — all should succeed
+    // 路由多次相同的 shard_key — 所有应该成功
     for (int i = 0; i < 5; ++i) {
         auto result =
             bridge.route(v2::service::ServiceId::kLogin, "login_request",
@@ -1867,7 +1867,7 @@ TEST(V2BackendRoutingTest, ShardRouterConsistentAffinityAcrossBackends) {
             << "iteration=" << i << " error=" << static_cast<int>(result.error);
     }
 
-    // Different shard keys should also work
+    // 不同的碎片钥匙也应该工作
     auto r1 = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                            R"({"user_id":"frank","token":"t6","display_name":"Frank"})", "room_x");
     EXPECT_TRUE(r1.success) << "error=" << static_cast<int>(r1.error);
@@ -1876,7 +1876,7 @@ TEST(V2BackendRoutingTest, ShardRouterConsistentAffinityAcrossBackends) {
                            R"({"user_id":"grace","token":"t7","display_name":"Grace"})", "room_y");
     EXPECT_TRUE(r2.success) << "error=" << static_cast<int>(r2.error);
 
-    // Both backends still healthy
+    // 两位后背仍然健康。
     EXPECT_EQ(router->healthy_count("login"), 2U);
 
     bridge.shutdown();
@@ -1906,7 +1906,7 @@ TEST(V2BackendRoutingTest, ShardRouterWithoutShardKeyFallsBackToRoundRobin) {
     bridge.set_cluster_router(router);
     bridge.set_shard_router(shard_router);
 
-    // Route WITHOUT shard_key — falls back to round-robin discovery
+    // 路线 WITHOUT shard_key — 回到圆形探测
     auto result = bridge.route(v2::service::ServiceId::kLogin, "login_request",
                                R"({"user_id":"hank","token":"t8","display_name":"Hank"})");
     EXPECT_TRUE(result.success) << "error=" << static_cast<int>(result.error);
@@ -1915,7 +1915,7 @@ TEST(V2BackendRoutingTest, ShardRouterWithoutShardKeyFallsBackToRoundRobin) {
     backend.stop();
 }
 
-// ─── v3.0.0: TLS config integration tests ───────────────────────────
+// ─── TLS配置集成测试 ───────────────────────────
 
 TEST(V2BackendRoutingTest, ClusterRouterKeepsShardAffinityPerBackendNode) {
     app::logging::init("project_tests");
@@ -2042,11 +2042,11 @@ TEST(V2BackendRoutingTest, TlsConfigStoredAndAccessible) {
     v2::service::BackendConnection conn(opts);
     EXPECT_TRUE(conn.is_tls_enabled());
 
-    // Connection without valid certs should fail gracefully (no crash)
+    // 没有有效证书的连接应优雅地失败 (无故障)
     bool connected = conn.connect();
     EXPECT_FALSE(connected);
 
-    // Verify close after failed TLS connect doesn't crash
+    // 检查关闭后失败 TLS连接不会崩溃
     conn.close();
     SUCCEED();
 }
@@ -2057,7 +2057,7 @@ TEST(V2BackendRoutingTest, TlsConfigDisabledRoutesNormally) {
     LoginBackendProcess backend;
     ASSERT_TRUE(backend.start());
 
-    // Explicitly no TLS config — the default BackendConnectionOptions path.
+    // 显然没有TLS配置 — 默认 BackendConnectionOptions路径。
     v2::service::BackendConnectionOptions opts{
         .host = "127.0.0.1",
         .port = backend.port,
@@ -2088,8 +2088,8 @@ TEST(V2BackendRoutingTest, TlsConfigDisabledRoutesNormally) {
 TEST(V2BackendRoutingTest, BackendTlsListenerCompletesLoginRequest) {
     app::logging::init("project_tests");
 
-    // Check that TLS certificate files exist before proceeding.
-    // On Windows CI environments, certificates may not be provisioned.
+    // 在继续之前，请检查TLS证书文件是否存在。
+    // 在 Windows CI环境中，可能不会提供证书。
     {
         const auto& cert_path = "certs/server.crt";
         const auto& key_path = "certs/server.key";
@@ -2110,8 +2110,8 @@ TEST(V2BackendRoutingTest, BackendTlsListenerCompletesLoginRequest) {
     tls_cfg.verify_mode = v3::cluster::TlsVerifyMode::kNone;
     tls_cfg.min_version = v3::cluster::TlsSessionConfig::TlsVersion::k12;
 
-    // Windows CI environment may not have TLS certificates available.
-    // Catch initialization failures and skip gracefully.
+    // 在 Windows CI环境中，可能没有TLS证书。
+    // 抓住初始化失败，然后优雅跳过。
     std::unique_ptr<v2::service::BackendServer> server;
     std::string tls_error;
     try {
@@ -2155,23 +2155,23 @@ TEST(V2BackendRoutingTest, BackendTlsListenerCompletesLoginRequest) {
 }
 
 TEST(V2BackendRoutingTest, SecurityPolicyPerServiceDefaults) {
-    // Verify SecurityPolicy per-service TLS policies are correctly configured.
+    // 检查SecurityPolicy每服务 TLS政策是正确配置的。
     v3::cluster::SecurityPolicy policy;
     EXPECT_TRUE(policy.require_tls);
 
-    // Login: mTLS not required (handles high-volume public auth)
+    // 登录：不需要 mTLS (处理大量公开版权)
     const auto* login_pol = policy.policy_for("login");
     ASSERT_NE(login_pol, nullptr);
     EXPECT_TRUE(login_pol->tls_required);
     EXPECT_FALSE(login_pol->mtls_required);
 
-    // Leaderboard: mTLS required (PII data)
+    // 排行榜：需要 mTLS (PII 数据)
     const auto* lb_pol = policy.policy_for("leaderboard");
     ASSERT_NE(lb_pol, nullptr);
     EXPECT_TRUE(lb_pol->tls_required);
     EXPECT_TRUE(lb_pol->mtls_required);
 
-    // Unknown service
+    // 不知名服务
     EXPECT_EQ(policy.policy_for("nonexistent"), nullptr);
 }
 
@@ -2202,7 +2202,7 @@ TEST(V2BackendRoutingTest, SecurityPolicyAllowsPlaintextWhenGlobalTlsDisabled) {
     backend.stop();
 }
 
-// ─── v3.0.0 B4: Raft consensus integration tests ─────────────────────
+// ─── B4:Raft共识集成测试 ─────────────────────
 
 TEST(V2BackendRoutingTest, RaftSingleNodeBecomesLeader) {
     app::logging::init("project_tests");
@@ -2219,7 +2219,7 @@ TEST(V2BackendRoutingTest, RaftSingleNodeBecomesLeader) {
     matchmaking.set_raft_config(std::move(raft_cfg));
     matchmaking.start();
 
-    // Single-node cluster: quorum = 1, becomes leader after election timeout.
+    // 单节点集群：数量 = 1,在选举休息后成为领导者。
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
     EXPECT_TRUE(matchmaking.is_raft_leader());
@@ -2251,7 +2251,7 @@ TEST(V2BackendRoutingTest, RaftRequestVoteHandlerRespondsToRpc) {
     v2::service::BackendConnection conn(opts);
     ASSERT_TRUE(conn.connect());
 
-    // Send RequestVote RPC — dispatch is by message_type, target_service is arbitrary.
+    // 发送 RequestVote RPC — 发送是通过 message_type, target_service 是任意的。
     v2::service::BackendEnvelope request;
     request.target_service = v2::service::ServiceId::kGateway;
     request.kind = v2::service::MessageKind::kRequest;
@@ -2298,7 +2298,7 @@ TEST(V2BackendRoutingTest, RaftAppendEntriesHandlerRespondsToRpc) {
     v2::service::BackendConnection conn(opts);
     ASSERT_TRUE(conn.connect());
 
-    // Send AppendEntries (heartbeat) RPC.
+    // 发送AppendEntries (心跳) RPC.
     v2::service::BackendEnvelope request;
     request.target_service = v2::service::ServiceId::kGateway;
     request.kind = v2::service::MessageKind::kRequest;
@@ -3290,7 +3290,7 @@ TEST(V2BackendRoutingTest, LeaderboardReelectsAndLogicalRestartCatchesUpOverBack
     restored.stop();
 }
 
-// ─── v3.0.0 B5: OpenTelemetry export integration tests ───────────────
+// ─── B5:OpenTelemetry出口集成测试 ───────────────
 
 TEST(V2BackendRoutingTest, OtelExporterReceivesSpanOnSuccessfulRoute) {
     app::logging::init("project_tests");
@@ -3325,7 +3325,7 @@ TEST(V2BackendRoutingTest, OtelExporterReceivesSpanOnFailedRoute) {
     auto exporter = std::make_shared<v3::tracing::OtlpExporter>(
         v3::tracing::OtlpExporter::Config{.service_name = "gateway-test"});
 
-    // Point at a port that nothing listens on — route will fail.
+    // 在 — 路线上没有什么能听到的端口将失败。
     v2::gateway::GatewayServiceBridge bridge(
         v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", 19998}, std::nullopt,
         std::nullopt);
@@ -3428,7 +3428,7 @@ TEST(V2BackendRoutingTest, OtelExporterNoCrashWhenNotConfigured) {
     LoginBackendProcess backend;
     ASSERT_TRUE(backend.start());
 
-    // No exporter configured — route must still succeed without crash.
+    // 没有出口商配置的 — 路线必须在未发生事故的情况下取得成功。
     v2::gateway::GatewayServiceBridge bridge(
         v2::gateway::GatewayServiceBridge::BackendConfig{"127.0.0.1", backend.port}, std::nullopt,
         std::nullopt);

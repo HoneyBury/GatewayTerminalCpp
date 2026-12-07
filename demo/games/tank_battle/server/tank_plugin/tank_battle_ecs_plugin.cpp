@@ -1,8 +1,8 @@
 // 将坦克实体与输入映射到 ECS，快照和结算从同一权威世界导出。
-// TankBattlePlugin — ECS-based tank battle plugin (moved from src/v2/battle/).
-// This plugin implements InstancePlugin SPI for tank battle simulation.
-// It is part of the tank demo, not the default framework build.
-// Build with: cmake -B build -DBOOST_BUILD_TANK_DEMO=ON
+// TankBattlePlugin — 基于ECS的坦克战斗插件 (从 src/v2/battle/移动).
+// 这个插件实现InstancePlugin SPI用于坦克战斗模拟。
+// 它是坦克演示的一部分，而不是默认的框架构建。
+// 使用：cmake -B构建 -DBOOST_BUILD_TANK_DEMO=ON
 
 #include "v2/battle/tank_battle_plugin.h"
 
@@ -34,9 +34,9 @@ std::string generate_uuid_v4() {
         }
         int v = dist(gen);
         if (i == 14)
-            v = 4; // version 4
+            v = 4; // 版本 4
         if (i == 19)
-            v = 8 | (v & 3); // variant
+            v = 8 | (v & 3); // 变体
         uuid[i] = hex[v];
     }
     return std::string(uuid.data(), 36);
@@ -46,7 +46,7 @@ std::string generate_uuid_v4() {
 
 namespace v2::battle {
 
-// ─── Internal helpers ─────────────────────────────────────────────────
+// ─── 内部助理 ─────────────────────────────────────────────────
 
 using nlohmann::json;
 
@@ -77,7 +77,7 @@ void TankBattlePlugin::create_player_entity(State& state, const std::string& use
 
     {
         AttackCooldownComponent c;
-        c.cooldown_frames = 0; // No cooldown between attacks
+        c.cooldown_frames = 0; // 攻击之间没有冷却
         state.world->add_component<AttackCooldownComponent>(entity, std::move(c));
     }
 
@@ -86,34 +86,34 @@ void TankBattlePlugin::create_player_entity(State& state, const std::string& use
     state.player_entities[user_id] = entity;
 }
 
-// ─── Lifecycle hooks ─────────────────────────────────────────────────
+// ─── 生命周期回调 ─────────────────────────────────────────────────
 
 void TankBattlePlugin::on_instance_created(v2::realtime::InstanceContext& instance_ctx) {
     auto state = std::make_unique<State>();
     state->world = std::make_unique<v2::ecs::SimpleWorld>();
 
-    // Create executor and register ECS systems with stage dependencies
+    // 创建执行器和注册阶段依赖系统 ECS
     auto executor = std::make_unique<v2::ecs::ParallelSystemExecutor>();
 
-    // Stage 0: no dependencies
+    // 阶段0:没有依赖性
     executor->add_system(std::make_unique<MovementSystem>(),
                          v2::ecs::SystemMetadata{.name = "MovementSystem"});
     executor->add_system(std::make_unique<BattleClockSystem>(),
                          v2::ecs::SystemMetadata{.name = "BattleClockSystem"});
 
-    // Stage 1: depends on MovementSystem
+    // 阶段1:取决于MovementSystem
     executor->add_system(
         std::make_unique<CombatSystem>(),
         v2::ecs::SystemMetadata{.name = "CombatSystem", .dependencies = {"MovementSystem"}});
 
-    // Stage 2: depends on CombatSystem
+    // 第二阶段：取决于CombatSystem
     executor->add_system(
         std::make_unique<ProjectileSystem>(),
         v2::ecs::SystemMetadata{.name = "ProjectileSystem", .dependencies = {"CombatSystem"}});
 
     state->world->set_executor(std::move(executor));
 
-    // Create entities for each player
+    // 为每个玩家创建实体
     for (const auto& player : instance_ctx.players) {
         create_player_entity(*state, player.user_id);
     }
@@ -130,7 +130,7 @@ void TankBattlePlugin::on_player_join(v2::realtime::InstanceContext& instance_ct
                                       const v2::realtime::PlayerContext& player) {
     auto& state = get_state(instance_ctx);
 
-    // Do nothing if player already exists
+    // 如果玩家已经存在
     if (state.player_entities.find(player.user_id) != state.player_entities.end()) {
         return;
     }
@@ -152,23 +152,23 @@ void TankBattlePlugin::on_player_leave(v2::realtime::InstanceContext& instance_c
     }
 }
 
-// ─── Input processing ────────────────────────────────────────────────
+// ─── 输入处理 ────────────────────────────────────────────────
 
 v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceContext& instance_ctx,
                                                      const v2::realtime::InputEnvelope& input) {
     auto& state = get_state(instance_ctx);
 
-    // Parse JSON payload
+    // 解析 JSON负载
     json payload;
     try {
         payload = json::parse(input.payload);
     } catch (const json::parse_error&) {
         return v2::realtime::InputResult{
-            .accepted = true, // Accept structurally but ECS will ignore
+            .accepted = true, // 结构上接受，但ECS会忽视
         };
     }
 
-    // Validate action field
+    // 验证行动场
     auto action_it = payload.find("action");
     if (action_it == payload.end() || !action_it->is_string()) {
         return v2::realtime::InputResult{
@@ -178,10 +178,10 @@ v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceConte
 
     std::string action = action_it->get<std::string>();
 
-    // Look up the player's entity
+    // 查看玩家的实体
     auto entity_it = state.player_entities.find(input.user_id);
     if (entity_it == state.player_entities.end()) {
-        // Player not in this instance
+        // 在这个例子中，没有玩家
         return v2::realtime::InputResult{
             .accepted = false,
             .reject_reason = "player_not_found",
@@ -203,7 +203,7 @@ v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceConte
         if (x_it == payload.end() || y_it == payload.end() || !x_it->is_number_integer() ||
             !y_it->is_number_integer()) {
             return v2::realtime::InputResult{
-                .accepted = true, // Accept; ECS MovementSystem will validate bounds
+                .accepted = true, // 接受; ECS MovementSystem将验证限制
             };
         }
 
@@ -238,13 +238,13 @@ v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceConte
         }
         std::string target_user_id = target_it->get<std::string>();
 
-        // Get shooter's position for spawn coordinates
+        // 获取射击者的位置。
         auto* shooter_pos = state.world->get_component<PositionComponent>(entity_it->second);
         if (shooter_pos == nullptr) {
             return v2::realtime::InputResult{.accepted = true};
         }
 
-        // Find target entity and get its position
+        // 找到目标实体并获取其位置
         auto target_entity_it = state.player_entities.find(target_user_id);
         if (target_entity_it == state.player_entities.end()) {
             return v2::realtime::InputResult{.accepted = true};
@@ -254,11 +254,11 @@ v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceConte
             return v2::realtime::InputResult{.accepted = true};
         }
 
-        // Get damage from shooter's attack state
+        // 射手的攻击状态造成了伤害。
         auto* attack_state = state.world->get_component<AttackStateComponent>(entity_it->second);
         std::int32_t damage = (attack_state != nullptr) ? attack_state->damage : 10;
 
-        // Parse optional fields
+        // 解析可选的字段
         std::int32_t aoe_radius = 0;
         auto aoe_it = payload.find("aoe_radius");
         if (aoe_it != payload.end() && aoe_it->is_number_integer()) {
@@ -277,10 +277,10 @@ v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceConte
             speed = speed_it->get<std::int32_t>();
         }
 
-        // Generate unique projectile ID
+        // 产生独特的射击器 ID
         auto proj_id = generate_uuid_v4();
 
-        // Spawn the projectile
+        // 喷出弹丸
         ProjectileSystem::spawn_projectile(*state.world, entity_it->second, proj_id, input.user_id,
                                            target_user_id, shooter_pos->x, shooter_pos->y,
                                            target_pos->x, target_pos->y, damage, speed, aoe_radius,
@@ -295,11 +295,11 @@ v2::realtime::InputResult TankBattlePlugin::on_input(v2::realtime::InstanceConte
         return v2::realtime::InputResult{.accepted = true};
     }
 
-    // Unknown action — accept but no-op
+    // 不知名行动 — 接受，但没有操作
     return v2::realtime::InputResult{.accepted = true};
 }
 
-// ─── Tick / simulation ───────────────────────────────────────────────
+// ─── 帧推进与仿真 ───────────────────────────────────────────────
 
 v2::realtime::TickStats
 TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
@@ -307,11 +307,11 @@ TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
     auto& state = get_state(instance_ctx);
 
     try {
-        // Reset per-frame attack counts so each frame allows one attack per entity
+        // 每个框架的攻击数量重新设置，所以每个框允许每一个实体进行一次袭击
         state.world->for_each<AttackCooldownComponent>(
             [](v2::ecs::EntityHandle, AttackCooldownComponent& cd) { cd.attacks_this_frame = 0; });
 
-        // Build ECS FrameContext from the realtime FrameContext
+        // 建设 ECS FrameContext 从现实时间 FrameContext
         v2::ecs::FrameContext ecs_ctx;
         ecs_ctx.battle_id = instance_ctx.instance_id;
         ecs_ctx.room_id = instance_ctx.room_id;
@@ -319,19 +319,19 @@ TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
         ecs_ctx.trigger = "tick";
         ecs_ctx.tick_interval = std::chrono::milliseconds(instance_ctx.tick_interval_ms);
 
-        // Advance the ECS world through all registered systems
+        // 通过所有注册系统推进ECS世界
         state.world->tick(ecs_ctx);
 
-        // Build tick result
+        // 构建 帧推进结果
         v2::realtime::TickStats stats;
         stats.frame_number = frame_ctx.frame_number;
         stats.inputs_processed = static_cast<std::uint32_t>(frame_ctx.inputs_this_tick.size());
         stats.pushes_sent = 0;
         stats.tick_duration_ms = 0.5;
 
-        // ── Finish conditions ────────────────────────────────────
+        // ── 完成条件 ────────────────────────────────────
 
-        // Check if all players are dead (HP <= 0)
+        // 检查所有玩家是否死了 (HP <= 0)
         bool all_dead = true;
         bool has_players = false;
 
@@ -352,7 +352,7 @@ TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
             return stats;
         }
 
-        // Check if a player requested finish
+        // 检查一个玩家是否要求完成
         if (state.finish_requested) {
             stats.should_finish = true;
             stats.finish_reason = v2::realtime::FinishReason::kUserRequested;
@@ -360,7 +360,7 @@ TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
             return stats;
         }
 
-        // Check frame limit (as a safety net; the runtime also checks)
+        // 检查框架限制 (作为安全网;运行时也检查)
         if (instance_ctx.max_frames > 0 && frame_ctx.frame_number >= instance_ctx.max_frames) {
             stats.should_finish = true;
             stats.finish_reason = v2::realtime::FinishReason::kFrameLimit;
@@ -370,7 +370,7 @@ TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
         return stats;
 
     } catch (...) {
-        // All errors caught — noexcept contract must not throw
+        // 所有被发现的错误 — noexcept合同不得抛出异常
         v2::realtime::TickStats stats;
         stats.frame_number = frame_ctx.frame_number;
         stats.should_finish = true;
@@ -379,7 +379,7 @@ TankBattlePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
     }
 }
 
-// ─── Snapshot / settlement ───────────────────────────────────────────
+// ─── 快照与结算 ───────────────────────────────────────────
 
 v2::realtime::Snapshot TankBattlePlugin::build_snapshot(v2::realtime::InstanceContext& instance_ctx,
                                                         bool is_resume) noexcept {
@@ -420,7 +420,7 @@ v2::realtime::Snapshot TankBattlePlugin::build_snapshot(v2::realtime::InstanceCo
         snapshot["type"] = "tank.snapshot";
         snapshot["players"] = std::move(players);
 
-        // Determine frame from the clock component
+        // 从时钟组件中确定框架
         std::uint32_t frame = 0;
         state.world->for_each<BattleClockComponent>(
             [&](v2::ecs::EntityHandle, const BattleClockComponent& clock) {
@@ -453,8 +453,8 @@ TankBattlePlugin::build_settlement(v2::realtime::InstanceContext& instance_ctx,
     try {
         json players = json::array();
 
-        // Collect all players with their final scores
-        // Determine the winner: highest score wins; if tied, first found
+        // 收集所有玩家的最终得分
+        // 确定获胜者：最高分数赢得;如果平局，首先找到
         std::int64_t highest_score = -1;
         std::string winner_id;
 
@@ -464,7 +464,7 @@ TankBattlePlugin::build_settlement(v2::realtime::InstanceContext& instance_ctx,
                 player["user_id"] = p.user_id;
                 player["score"] = p.score;
 
-                // Winner is the player with the highest score
+                // 获胜者是最高分数的玩家
                 if (p.score > highest_score) {
                     highest_score = p.score;
                     winner_id = p.user_id;
@@ -473,7 +473,7 @@ TankBattlePlugin::build_settlement(v2::realtime::InstanceContext& instance_ctx,
                 players.push_back(std::move(player));
             });
 
-        // Mark the winner
+        // 标记获胜者
         for (auto& player : players) {
             if (player["user_id"].get<std::string>() == winner_id && highest_score > 0) {
                 player["winner"] = true;
@@ -500,12 +500,12 @@ TankBattlePlugin::build_resume_snapshot(v2::realtime::InstanceContext& instance_
     const auto& state = get_state(instance_ctx);
 
     try {
-        // Build a minimal snapshot for the reconnecting player
+        // 为了重新连接玩家创建一个最小的快照
         json players = json::array();
 
         state.world->for_each<BattleParticipantComponent>(
             [&](v2::ecs::EntityHandle handle, const BattleParticipantComponent& p) {
-                // Include all players so the reconnecting player sees the full state
+                // 包含所有玩家，以便重新连接的玩家看到完整状态
                 json player_entry;
                 player_entry["user_id"] = p.user_id;
                 player_entry["online"] = p.online;
@@ -532,7 +532,7 @@ TankBattlePlugin::build_resume_snapshot(v2::realtime::InstanceContext& instance_
                 players.push_back(std::move(player_entry));
             });
 
-        // Get frame number from the clock component
+        // 从时钟组件中获取框架号码
         std::uint32_t frame = 0;
         state.world->for_each<BattleClockComponent>(
             [&](v2::ecs::EntityHandle, const BattleClockComponent& clock) {

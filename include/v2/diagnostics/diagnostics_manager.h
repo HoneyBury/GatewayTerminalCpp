@@ -15,7 +15,7 @@
 
 namespace v2::diagnostics {
 
-// ── Unified snapshot types ─────────────────────────────
+// ── 统一快照类型 ─────────────────────────────
 
 struct SystemSummary {
     bool overall_healthy = true;
@@ -31,7 +31,7 @@ struct SystemSummary {
 
 struct BackendEntry {
     std::string service_name; // "login"/"room"/"battle"
-    bool healthy = false;     // at least one healthy instance
+    bool healthy = false;     // 至少有一个健康的例子
     std::size_t healthy_instances = 0;
     std::size_t unhealthy_instances = 0;
     v2::gateway::BackendMetricsSnapshot metrics;
@@ -59,30 +59,30 @@ struct DiagnosticsSnapshot {
     ShadowBridgeEntry shadow_bridge;
 };
 
-// ── Manager ────────────────────────────────────────────
+// ── 经理 ────────────────────────────────────────────
 
 class DiagnosticsManager {
   public:
     DiagnosticsManager() = default;
 
-    // Collect a full snapshot from all registered data sources.
-    // All sources are optional — missing sources produce empty/default entries.
+    // 从所有注册数据来源收集完整的快照。
+    // 所有来源都是可选的 — 缺失源产生空格/默认输入。
     [[nodiscard]] DiagnosticsSnapshot collect() const;
 
-    // Serialize snapshot to human-readable text (for /metrics/diagnostics)
+    // 将快照串行到可读的文本 (为 /metrics/diagnostics)
     [[nodiscard]] std::string to_text(const DiagnosticsSnapshot& snap) const;
 
-    // Serialize snapshot to JSON (for /metrics/diagnostics/json)
+    // 连载快照到 JSON (为 /metrics/diagnostics/json)
     [[nodiscard]] std::string to_json(const DiagnosticsSnapshot& snap) const;
 
-    // ── Data source registration ────────────────────────
+    // ── 数据来源登记 ────────────────────────
 
     void set_backend_metrics(std::shared_ptr<v2::gateway::BackendMetrics> m);
     void set_service_registry(std::shared_ptr<v2::service::ServiceRegistry> r);
     void set_io_core_provider(std::function<std::vector<IoCoreEntry>()> provider);
     void set_shadow_bridge_provider(std::function<ShadowBridgeEntry()> provider);
 
-    // Convenience: wire up from DemoServer + shadow bridge
+    // 方便：从 DemoServer +阴影桥上线
     void wire_from_demo_server(const v2::gateway::DemoServerDiagnostics& diag);
     void wire_from_shadow_bridge(const v2::gateway::GatewayServerShadowBridge::Diagnostics& diag);
 

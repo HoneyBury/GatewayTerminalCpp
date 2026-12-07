@@ -14,8 +14,8 @@
 
 namespace v2::io {
 
-// SPSC lock-free ring buffer.
-// Single producer thread, single consumer thread — no mutex needed.
+// SPSC无锁环缓冲。
+// 单个生产者线，单消费者线
 template <typename T> class SpscQueue {
     static constexpr std::size_t kDefaultCapacity = 1024;
 
@@ -85,7 +85,7 @@ template <typename T> class SpscQueue {
     const std::size_t mask_;
     std::vector<T> buffer_;
 
-    // Separate cache lines to avoid false sharing between producer and consumer.
+    // 分开缓存行，以避免生产者和消费者之间的伪共享。
     alignas(64) std::atomic<std::size_t> write_idx_{0};
     alignas(64) std::atomic<std::size_t> read_idx_{0};
 };
@@ -96,9 +96,9 @@ enum class EnqueueResult : std::uint8_t {
     kClosed,
 };
 
-// Bounded lock-free multi-producer/single-consumer queue. Each producer
-// reserves a distinct sequence slot before moving the payload, so a failed
-// enqueue leaves the caller's item intact and per-producer FIFO is preserved.
+// 无锁多制造商/单消费者排队.每个生产商在运输
+// 负载之前保留一个不同的序列插槽，
+// 因此失败的排队留下调用者的项目完整，每位制造商FIFO保存。
 template <typename T> class MpscQueue {
     static_assert(std::is_nothrow_move_constructible_v<T>,
                   "MpscQueue payloads must be nothrow move constructible");
@@ -208,9 +208,9 @@ template <typename T> class MpscQueue {
         const auto previous = enqueue_state_.fetch_or(kClosedBit, std::memory_order_acq_rel);
         const auto reserved_end = previous & kPositionMask;
 
-        // Reservations linearized before the closed bit may still be moving
-        // their payload. Wait until each such slot is published (or consumed)
-        // so a drain immediately after close cannot miss an accepted item.
+        // 在关闭位之前线性化预订可能仍在移动他们的负
+        // 载.等到每一个这样的插槽被发布
+        // (或消耗),因此关闭后立即排空不能错过接受的项目。
         auto position = dequeue_pos_.load(std::memory_order_acquire);
         while (position != reserved_end) {
             auto& cell = buffer_[position & mask_];

@@ -1,6 +1,6 @@
 // 直接控制共识节点输入，验证任期、选票、角色及提交行为。
-// v3.0.0 Phase 15: Raft leader election tests
-// v3.2.0: Multi-node cluster verification with in-memory RPC.
+// 3.0.0 阶段15: Raft领导选举测试
+// v3.2.0:多节点集群验证与内存 RPC.
 
 #include "v3/cluster/raft_node.h"
 #include "v3/cluster/raft_state_codec.h"
@@ -90,7 +90,7 @@ TEST(RaftTest, SingleNodeBecomesLeaderImmediately) {
     node.on_become_leader([&]() { became_leader.store(true); });
     node.start();
 
-    // Wait for election
+    // 等待选举
     for (int i = 0; i < 30 && !became_leader.load(); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
@@ -105,13 +105,13 @@ TEST(RaftTest, RequestVoteRejectsLowerTerm) {
     node.start();
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-    // Pretend we're at term 5
+    // 假装我们在五学期。
     RequestVoteArgs args{.term = 5, .candidate_id = "candidate-1"};
     auto reply = node.handle_request_vote(args);
     EXPECT_TRUE(reply.vote_granted);
     EXPECT_GE(reply.term, 5U);
 
-    // Lower term should be rejected
+    // 最低期限应被拒绝
     RequestVoteArgs old_args{.term = 3, .candidate_id = "candidate-2"};
     auto old_reply = node.handle_request_vote(old_args);
     EXPECT_FALSE(old_reply.vote_granted);
@@ -130,12 +130,12 @@ TEST(RaftTest, AppendEntriesFromLeaderResetsElectionTimeout) {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     EXPECT_EQ(node.state(), RaftState::kFollower);
 
-    // Receive heartbeat from leader (prevents election)
+    // 接收领导人的心跳 (防止选举)
     AppendEntriesArgs hb{.term = 1, .leader_id = "leader-1"};
     auto reply = node.handle_append_entries(hb);
     EXPECT_TRUE(reply.success);
 
-    // Should still be follower (election timer reset)
+    // 应该仍然是追随者 (选举定时器重新设置)
     EXPECT_EQ(node.state(), RaftState::kFollower);
     EXPECT_EQ(node.leader_id(), "leader-1");
 
@@ -156,12 +156,12 @@ TEST(RaftTest, HigherTermForcesStepDown) {
     node.on_step_down([&]() { stepped_down.store(true); });
     node.start();
 
-    // Wait to become leader
+    // 等待成为领导者
     for (int i = 0; i < 30 && !leader.load(); ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     EXPECT_TRUE(leader.load());
 
-    // Receive heartbeat from higher term → step down
+    // 从高学期开始心跳。
     AppendEntriesArgs hb{.term = 10, .leader_id = "new-leader"};
     node.handle_append_entries(hb);
     EXPECT_TRUE(stepped_down.load());
@@ -194,8 +194,8 @@ TEST(RaftTest, AppendEntriesSerializationRoundTripCarriesLogFields) {
 }
 
 TEST(RaftTest, TwoNodesWithThreePeersElectLeader) {
-    // 3-node cluster: quorum is 2. With internal simulated votes from all
-    // peers, the candidate should receive enough votes to become leader.
+    // 3 节点集群：共数为 2. 在所有同行内部模拟的投票中，
+    // 候选人应获得足够的投票才能成为领导者。
     RaftConfig config{
         .node_id = "node-a",
         .election_timeout_min = std::chrono::milliseconds(50),
@@ -208,13 +208,13 @@ TEST(RaftTest, TwoNodesWithThreePeersElectLeader) {
     node_a.on_become_leader([&]() { a_leader.store(true); });
     node_a.start();
 
-    // Wait up to ~3s for election to complete
+    // 等到3 秒，选举结束。
     for (int i = 0; i < 60 && !a_leader.load(); ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     node_a.stop();
-    // Single node with 3 peers: quorum is 2, self-vote is 1,
-    // internal simulated votes from 2 peers = enough to win
+    // 单节点有3 个同行：共数为2,自选是1,
+    // 内部模拟的2 个同行投票 =足以赢得胜利
     EXPECT_TRUE(a_leader.load()) << "Should win election with internal peer votes";
 }
 
@@ -230,16 +230,16 @@ TEST(RaftTest, LeaderIdIsTracked) {
     node.stop();
 }
 
-// ── v3.2.0: Multi-node Raft cluster with in-memory RPC ────────────────
+// ── 3.2.0:多节点 Raft集群，内存 RPC ────────────────
 
 namespace {
 
-// In-memory RPC sender that dispatches to the target node via registry.
+// 在内存 RPC发送器，通过注册表向目标节点发送。
 auto make_rpc_sender(std::unordered_map<std::string, RaftNode*>& registry,
                      std::mutex& registry_mutex) {
     return [&registry, &registry_mutex](const RaftNodeId& target,
                                         const std::string& data) -> std::string {
-        // Look up target under the registry lock, then release before dispatch.
+        // 在注册锁下查找目标，然后在发送之前释放。
         RaftNode* target_node = nullptr;
         {
             std::lock_guard lock(registry_mutex);
@@ -265,7 +265,7 @@ auto make_rpc_sender(std::unordered_map<std::string, RaftNode*>& registry,
                     target_node->handle_capability_request(parse_raft_capability_request(data)));
             }
         } catch (const std::exception&) {
-            // Log swallowed — RPC timeout is the signal.
+            // — RPC时间停止是信号。
         }
         return {};
     };
@@ -307,12 +307,12 @@ TEST(RaftClusterTest, ThreeNodeClusterElectsSingleLeader) {
         node_store[id] = std::move(node);
     }
 
-    // Start all nodes
+    // 启动所有节点
     for (auto& [_, node] : node_store) {
         node->start();
     }
 
-    // Wait for leader election (up to 3 seconds)
+    // 等待领导人选举 (高达3 秒)
     for (int i = 0; i < 60; ++i) {
         if (leaders.load() >= 1)
             break;
@@ -321,7 +321,7 @@ TEST(RaftClusterTest, ThreeNodeClusterElectsSingleLeader) {
 
     EXPECT_EQ(leaders.load(), 1) << "Exactly one leader should be elected";
 
-    // Stop all
+    // 停止所有
     for (auto& [_, node] : node_store) {
         node->stop();
     }
@@ -361,7 +361,7 @@ TEST(RaftClusterTest, LeaderStepDownOnHigherTerm) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     ASSERT_GE(leader_elected.load(), 1);
 
-    // Send a heartbeat with higher term to all nodes to force step down
+    // 给所有节点发送一个更高的心跳，强迫他们下降。
     AppendEntriesArgs hb{.term = 100, .leader_id = "external"};
     for (auto& [_, node] : node_store) {
         node->handle_append_entries(hb);
@@ -699,7 +699,7 @@ TEST(RaftTest, ApplyCallbackReplaysCommittedEntriesAfterRestart) {
             .peers = {{"apply-replay-node", "", 0}},
         });
         std::vector<std::string> replayed;
-        recovered.on_apply([&replayed](std::uint64_t /*index*/, const LogEntry& entry) {
+        recovered.on_apply([&replayed](std::uint64_t /*索引*/, const LogEntry& entry) {
             replayed.push_back(entry.command);
             return true;
         });

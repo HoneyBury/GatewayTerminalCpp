@@ -9,7 +9,7 @@
 
 namespace v2::diagnostics {
 
-// ── Helper: JSON escape ────────────────────────────────
+// ── JSON逃离 ────────────────────────────────
 
 namespace {
 
@@ -54,7 +54,7 @@ std::string json_escape(const std::string& s) {
 }
 
 std::string json_uint64(std::uint64_t v) {
-    // Use a simple approach: format as unsigned long long.
+    // 使用简单的方法：以未签字长格式。
     char buf[32];
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(v));
     return buf;
@@ -70,7 +70,7 @@ std::string json_bool(bool v) {
     return v ? "true" : "false";
 }
 
-// ── JSON helpers for snapshot types ────────────────────
+// ── JSON快照类型的辅助器 ────────────────────
 
 std::string metrics_to_json(const v2::gateway::BackendMetricsSnapshot& m) {
     return "{"
@@ -105,7 +105,7 @@ std::string dispatch_stats_to_json(const v2::gateway::GatewayServerShadowBridge:
 
 } // anonymous namespace
 
-// ── DiagnosticsManager implementation ──────────────────
+// ── DiagnosticsManager实施 ──────────────────
 
 void DiagnosticsManager::set_backend_metrics(std::shared_ptr<v2::gateway::BackendMetrics> m) {
     backend_metrics_ = std::move(m);
@@ -124,7 +124,7 @@ void DiagnosticsManager::set_shadow_bridge_provider(std::function<ShadowBridgeEn
 }
 
 void DiagnosticsManager::wire_from_demo_server(const v2::gateway::DemoServerDiagnostics& diag) {
-    // Convert io_cores from DemoServerIoCoreSnapshot to IoCoreEntry
+    // 转换io_cores从 DemoServerIoCoreSnapshot到 IoCoreEntry
     std::vector<IoCoreEntry> cores;
     cores.reserve(diag.io_cores.size());
     for (const auto& src : diag.io_cores) {
@@ -137,15 +137,15 @@ void DiagnosticsManager::wire_from_demo_server(const v2::gateway::DemoServerDiag
     }
     io_core_provider_ = [cores = std::move(cores)]() { return cores; };
 
-    // Convert backend_metrics from DemoServer's snapshots
-    // BackendMetricsSnapshot is already of the right type;
-    // we need to wire up a real BackendMetrics that provides these.
-    // Since DemoServerDiagnostics already has the snapshots, we create
-    // a provider that returns them as BackendEntry.
-    // Note: this is a one-time snapshot, not a live connection.
-    // We store the metrics as a provider lambda that returns the entries.
+    // 转换 backend_metrics 从 DemoServer 快速拍照
+    // BackendMetricsSnapshot 我们需要一个真正的电线
+    // BackendMetrics 这提供了这些。
+    // 由于DemoServerDiagnostics已经拥有快照，
+    // 我们创建了一个提供商将它们返回为 BackendEntry.
+    // 注意：这是一次性的快照，而不是现场连接。
+    // 我们将数据存储为返回输入的供应商 lambda.
     auto snapshot_backends = diag.backend_metrics;
-    (void)snapshot_backends; // consumed below via service_registry integration
+    (void)snapshot_backends; // 通过 service_registry集成消耗下面
 }
 
 void DiagnosticsManager::wire_from_shadow_bridge(
@@ -163,7 +163,7 @@ DiagnosticsSnapshot DiagnosticsManager::collect() const {
     DiagnosticsSnapshot snap;
     snap.summary.snapshot_at = std::chrono::steady_clock::now();
 
-    // ── Collect IO core data ──
+    // ── 收集IO核心数据 ──
     if (io_core_provider_) {
         snap.io_cores = io_core_provider_();
     }
@@ -175,7 +175,7 @@ DiagnosticsSnapshot DiagnosticsManager::collect() const {
         snap.summary.total_outbound_dispatches += core.outbound_dispatches;
     }
 
-    // ── Collect backend metrics ──
+    // ── 收集后端指标 ──
     if (backend_metrics_) {
         auto all_metrics = backend_metrics_->all_snapshots();
         snap.summary.registered_backend_count = all_metrics.size();
@@ -188,12 +188,12 @@ DiagnosticsSnapshot DiagnosticsManager::collect() const {
         }
     }
 
-    // ── Collect service registry data ──
+    // ── 收集服务注册表数据 ──
     std::size_t backend_healthy_count = 0;
     if (service_registry_) {
         auto all_instances = service_registry_->all_instances();
         for (auto& backend : snap.backends) {
-            // Convert service_name to ServiceId for matching
+            // 转换service_name为 ServiceId用于匹配
             v2::service::ServiceId sid = v2::service::ServiceId::kGateway;
             if (backend.service_name == "login") {
                 sid = v2::service::ServiceId::kLogin;
@@ -215,12 +215,12 @@ DiagnosticsSnapshot DiagnosticsManager::collect() const {
     }
     snap.summary.healthy_backend_count = backend_healthy_count;
 
-    // ── Collect shadow bridge data ──
+    // ── 收集影子桥数据 ──
     if (shadow_bridge_provider_) {
         snap.shadow_bridge = shadow_bridge_provider_();
     }
 
-    // ── Overall health determination ──
+    // ── 总体健康确定性 ──
     bool all_backends_healthy = true;
     for (const auto& b : snap.backends) {
         if (!b.healthy) {
@@ -228,8 +228,8 @@ DiagnosticsSnapshot DiagnosticsManager::collect() const {
             break;
         }
     }
-    // overall_healthy is true if no backends exist (vacuously true),
-    // or if all existing backends have at least one healthy instance.
+    // overall_healthy是true,如果没有后端 (空中
+    // true),或者所有现有后端至少有一个健康的实例。
     snap.summary.overall_healthy = all_backends_healthy;
 
     return snap;
@@ -306,7 +306,7 @@ std::string DiagnosticsManager::to_json(const DiagnosticsSnapshot& snap) const {
 
     json += "{\n";
 
-    // summary
+    // 总结
     json += "  \"summary\":{"
             "\"overall_healthy\":" +
             json_bool(snap.summary.overall_healthy) +
@@ -330,7 +330,7 @@ std::string DiagnosticsManager::to_json(const DiagnosticsSnapshot& snap) const {
             json_size_t(snap.summary.healthy_backend_count) +
             ",\"messages_per_second\":" + std::to_string(snap.summary.messages_per_second) + "}";
 
-    // backends
+    // 背后
     json += ",\n  \"backends\":[";
     for (std::size_t i = 0; i < snap.backends.size(); ++i) {
         if (i > 0)

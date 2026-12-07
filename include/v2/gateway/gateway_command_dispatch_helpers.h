@@ -25,9 +25,9 @@ struct BridgeRouteResult {
     bool handled = false;
 };
 
-// ── Session Lookup Helper ─────────────────────────────────────────────
-// Centralizes the common session → user → room → player lookup chain
-// used by every command handler in Runtime::handle().
+// ── 会议搜索助手 ─────────────────────────────────────────────
+// 集中了 Runtime::handle() 中每个命令处理器使用的常见会议
+// →用户 →室 →玩家搜索链。
 
 class SessionLookup {
   public:
@@ -163,9 +163,9 @@ class SessionLookup {
     std::unordered_map<std::string, v2::actor::ActorRef> rooms_by_room_id_;
 };
 
-// ── Pending Response Guard ────────────────────────────────────────────
-// RAII helper that automatically clears a pending response entry from a
-// map on scope exit when the response was NOT explicitly handled.
+// ── 应对警卫等待 ────────────────────────────────────────────
+// RAII 帮助器自动清除一个悬而未决的响应输入
+// 时从范围出口的地图中 NOT 经过明确的处理。
 
 template <typename Map> class PendingResponseGuard {
   public:
@@ -192,11 +192,11 @@ template <typename Map> class PendingResponseGuard {
     bool released_ = false;
 };
 
-// ── Bridge Route Helpers ──────────────────────────────────────────────
+// ── 桥路助手 ──────────────────────────────────────────────
 
-// Standard bridge routing: sends JSON payload to a backend service, parses
-// the response, and calls on_ok or on_error callbacks.
-// Returns true if the bridge handled the request (success or not).
+// 标准桥路由：向后端服务发送JSON负载，
+// 解析响应，并调用 on_ok或 on_error回电话。
+// 返回 true 如果桥接处理了请求 (成功或否).
 
 template <typename OnOk, typename OnError>
 bool bridge_route(GatewayServiceBridge* bridge, v2::service::ServiceId service,

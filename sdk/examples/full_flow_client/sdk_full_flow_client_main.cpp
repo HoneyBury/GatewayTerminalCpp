@@ -1,9 +1,9 @@
 // 同一用例验证 SDK 的登录、房间、对局、重连、匹配和排行操作。
-// SDK Full Business Flow Client
-// Runs complete lifecycle against a running gateway server.
+// SDK 完整业务流程客户端
+// 连接运行中的网关，验证完整业务流程。
 //
-// Flow: connect → login → match → room → battle → leaderboard → reconnect
-//       + auto match → room → battle flow
+// 连接 → 登录 → 匹配 → 房间 → 战斗 → 排行榜 → 重连
+//       还覆盖由客户端推动的匹配、建房和开战流程。
 
 #include "boost_gateway/sdk/sdk_client.h"
 
@@ -34,8 +34,8 @@ constexpr auto kRequestTimeout = 15s;
         }                                                                                          \
     } while (0)
 
-/// Wait for a match to be found by polling match_status.
-/// Returns the match_id on success, empty string on timeout.
+/// 轮询 match_status，等待匹配成功。
+/// 成功时返回 match_id，超时返回空字符串。
 static std::string wait_for_match_found(sdk::SdkClient& client, const std::string& user_id,
                                         const std::string& mode,
                                         std::chrono::milliseconds timeout = 15s) {
@@ -43,12 +43,12 @@ static std::string wait_for_match_found(sdk::SdkClient& client, const std::strin
     while (std::chrono::steady_clock::now() < deadline) {
         auto status = client.match_status(user_id, mode, kRequestTimeout);
         if (status.ok) {
-            // Parse response to check if matched
+            // 解析响应，判断是否匹配成功。
             if (status.response_body.find("\"matched\":true") != std::string::npos) {
-                // Extract match_id
+                // 提取 match_id。
                 auto match_pos = status.response_body.find("\"match_id\":\"");
                 if (match_pos != std::string::npos) {
-                    auto start = match_pos + 12; // length of "match_id":"\"
+                    auto start = match_pos + 12; // 字段名及其后引号的总长度。
                     auto end = status.response_body.find("\"", start);
                     if (end != std::string::npos) {
                         return status.response_body.substr(start, end - start);
@@ -59,7 +59,7 @@ static std::string wait_for_match_found(sdk::SdkClient& client, const std::strin
         }
         std::this_thread::sleep_for(200ms);
     }
-    return {}; // timeout
+    return {}; // 等待匹配超时。
 }
 
 static std::optional<std::string> read_token(const char* path) {
@@ -151,23 +151,23 @@ int main(int argc, char* argv[]) {
     alice.on_push(on_push);
     bob.on_push(on_push);
 
-    // 1. CONNECT
+    // 1. 连接网关
     CHECK(alice.connect(host, port, kRequestTimeout), "Alice connect failed");
     CHECK(bob.connect(host, port, kRequestTimeout), "Bob connect failed");
     std::cout << "  Both connected." << std::endl;
 
-    // 2. LOGIN
+    // 2. 登录
     CHECK(login_as(alice, alice_id, *alice_token), "Alice login failed or returned another user");
     std::cout << "  Alice logged in as: " << alice_id << std::endl;
     CHECK(login_as(bob, bob_id, *bob_token), "Bob login failed or returned another user");
     std::cout << "  Bob logged in as: " << bob_id << std::endl;
 
-    // 3. ECHO TEST
+    // 3. 测试 Echo
     auto echo = alice.echo("Hello from SDK!", kRequestTimeout);
     CHECK(echo.ok, "Echo failed");
     std::cout << "  Echo: " << echo.echo_body << std::endl;
 
-    // 4. MATCHMAKING (manual join/status/leave)
+    // 4. 匹配：手动加入、查询状态和离开
     auto alice_match_join = alice.match_join(alice_id, 1200, "1v1", kRequestTimeout);
     CHECK(alice_match_join.ok, "Alice match join: " + alice_match_join.error_message);
     CHECK(alice_match_join.response_body.find("\"queued\":true") != std::string::npos,
@@ -187,9 +187,9 @@ int main(int argc, char* argv[]) {
     CHECK(bob_match_leave.ok, "Bob match leave: " + bob_match_leave.error_message);
     std::cout << "  Match join/status/leave OK." << std::endl;
 
-    // 5. MATCHMAKING → AUTO BATTLE (fully automatic flow)
+    // 5. 自动执行从匹配到对局的流程
 
-    // Both players join the match queue
+    // 两位玩家加入匹配队列。
     auto a_join = alice.match_join(alice_id, 1500, "1v1", kRequestTimeout);
     CHECK(a_join.ok, "Alice auto-match join: " + a_join.error_message);
     std::cout << "  Alice joined match queue." << std::endl;
@@ -198,35 +198,35 @@ int main(int argc, char* argv[]) {
     CHECK(b_join.ok, "Bob auto-match join: " + b_join.error_message);
     std::cout << "  Bob joined match queue." << std::endl;
 
-    // Wait for match found by polling (server-side auto room creation
-    // is not yet deployed, so the client drives the flow)
+    // 轮询等待匹配成功。
+    // 此处由客户端继续建房和开战。
     std::cout << "  Waiting for match..." << std::endl;
     auto match_id = wait_for_match_found(alice, alice_id, "1v1", 20s);
     CHECK(!match_id.empty(), "Match was not found within timeout");
     std::cout << "  Match found: " << match_id << std::endl;
 
-    // Auto-create room from match
+    // 根据匹配结果创建房间。
     const auto auto_room_id = "auto_room_" + match_id;
     auto create = alice.create_room(auto_room_id, kRequestTimeout);
     CHECK(create.ok, "Auto room create: " + create.error_message);
     std::cout << "  Room auto-created: " << auto_room_id << std::endl;
 
-    // Bob auto-joins the room
+    // Bob自动加入了房间
     auto join = bob.join_room(auto_room_id, kRequestTimeout);
     CHECK(join.ok, "Bob auto-join room: " + join.error_message);
     std::cout << "  Bob auto-joined room." << std::endl;
 
-    // Both ready up
+    // 他们都准备好了。
     CHECK(alice.set_ready(true, kRequestTimeout).ok, "Alice auto-ready failed");
     CHECK(bob.set_ready(true, kRequestTimeout).ok, "Bob auto-ready failed");
     std::cout << "  Both auto-ready." << std::endl;
 
-    // Alice starts battle
+    // Alice开始战斗
     auto battle = alice.start_battle(auto_room_id, kRequestTimeout);
     CHECK(battle.ok, "Auto start battle: " + battle.error_message);
     std::cout << "  Battle auto-started." << std::endl;
 
-    // Send some battle inputs
+    // 发送一些战斗输入
     std::this_thread::sleep_for(200ms);
     auto move1 = alice.send_battle_input("move:10,20", kRequestTimeout);
     CHECK(move1.ok, "Alice auto-move rejected: " + move1.error_message);
@@ -234,42 +234,42 @@ int main(int argc, char* argv[]) {
     CHECK(move2.ok, "Bob auto-move rejected: " + move2.error_message);
     std::cout << "  Battle inputs sent." << std::endl;
 
-    // Finish battle
+    // 结束战斗
     auto finish = alice.send_battle_input("finish:surrender", kRequestTimeout);
     CHECK(finish.ok, "Auto surrender rejected: " + finish.error_message);
     std::cout << "  Battle finished (surrender)." << std::endl;
 
-    // Leave the auto room
+    // 离开自动创建的房间。
     CHECK(alice.leave_room(auto_room_id, kRequestTimeout).ok, "Alice auto leave room failed");
     CHECK(bob.leave_room(auto_room_id, kRequestTimeout).ok, "Bob auto leave room failed");
     std::cout << "  Auto match → battle flow complete." << std::endl;
 
-    // 6. CREATE ROOM (manual)
+    // 6. 手动创建房间
     auto create_manual = alice.create_room(room_id, kRequestTimeout);
     CHECK(create_manual.ok, "Create room: " + create_manual.error_message);
     std::cout << "  Room created: " << create_manual.room_id << std::endl;
 
-    // 7. JOIN ROOM
+    // 7. 加入房间
     auto join_manual = bob.join_room(room_id, kRequestTimeout);
     CHECK(join_manual.ok, "Join room: " + join_manual.error_message);
     std::cout << "  Bob joined: " << join_manual.room_id << std::endl;
 
-    // 8. READY
+    // 8. 设置准备状态
     CHECK(alice.set_ready(true, kRequestTimeout).ok, "Alice ready failed");
     CHECK(bob.set_ready(true, kRequestTimeout).ok, "Bob ready failed");
     std::cout << "  Both ready." << std::endl;
 
-    // 9. START BATTLE
+    // 9. 开始对局
     auto battle_manual = alice.start_battle(room_id, kRequestTimeout);
     CHECK(battle_manual.ok, "Start battle: " + battle_manual.error_message);
     CHECK(battle_manual.error_message.find("battle_started") != std::string::npos,
           "Start battle response missing battle_started: " + battle_manual.error_message);
     std::cout << "  Battle started: " << battle_manual.error_message << std::endl;
 
-    // Drain battle state pushes
+    // 读完待处理的战斗状态推送。
     std::this_thread::sleep_for(200ms);
 
-    // 10. BATTLE INPUT
+    // 10. 发送战斗输入
     // 首帧前断开，重登后用空对局 ID 让网关从恢复的房间定位对局，再验证输入。
     bob.disconnect();
     CHECK(bob.connect(host, port, kRequestTimeout), "Battle reconnect failed");
@@ -289,7 +289,7 @@ int main(int argc, char* argv[]) {
     CHECK(move1_manual.ok, "Alice move rejected: " + move1_manual.error_message);
     std::cout << "  Alice move: accepted" << std::endl;
 
-    // 11. FINISH BATTLE
+    // 11. 结束对局
     auto finish_manual = alice.send_battle_input("finish:surrender", kRequestTimeout);
     CHECK(finish_manual.ok, "Surrender rejected: " + finish_manual.error_message);
     CHECK(finish_manual.error_message.find("battle_end_accepted:surrender") != std::string::npos,
@@ -330,7 +330,7 @@ int main(int argc, char* argv[]) {
     CHECK(saw_finished, "Missing battle finished evidence");
     CHECK(saw_reason, "Missing finish reason evidence");
 
-    // 12. LEADERBOARD
+    // 12. 查询排行榜
     auto top = alice.leaderboard_top(20, kRequestTimeout);
     CHECK(top.ok, "Leaderboard top: " + top.error_message);
     CHECK(top.response_body.find("\"entries\"") != std::string::npos,
@@ -364,12 +364,12 @@ int main(int argc, char* argv[]) {
           "Leaderboard rank missing Bob: " + bob_rank.response_body);
     std::cout << "  Leaderboard rank query path OK." << std::endl;
 
-    // 13. LEAVE ROOM
+    // 13. 离开房间
     CHECK(alice.leave_room(room_id, kRequestTimeout).ok, "Alice leave failed");
     CHECK(bob.leave_room(room_id, kRequestTimeout).ok, "Bob leave failed");
     std::cout << "  Both left room." << std::endl;
 
-    // 14. RECONNECT TEST
+    // 14. 验证重连
     CHECK(alice.create_room(reconnect_room_id, kRequestTimeout).ok, "Create reconnect room failed");
     alice.disconnect();
     std::cout << "  Disconnected. Reconnecting..." << std::endl;
@@ -377,7 +377,7 @@ int main(int argc, char* argv[]) {
     CHECK(login_as(alice, alice_id, *alice_token), "Relogin failed or returned another user");
     std::cout << "  Relogin: OK" << std::endl;
 
-    // CLEANUP
+    // 清理
     // alice.leave_room(reconnect_room_id, kRequestTimeout);
     alice.disconnect();
     bob.disconnect();

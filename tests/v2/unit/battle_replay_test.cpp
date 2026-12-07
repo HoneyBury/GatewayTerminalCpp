@@ -1,5 +1,5 @@
 // 检查输入历史、结算回放和快照的往返保存。
-// v2.5.0 T8: Battle replay payload generation and playback tests
+// 2.5.0 T8:战斗回放负载生成和回放测试
 #include "v2/battle/battle_actor.h"
 #include "v2/battle/battle_ecs_components.h"
 #include "v2/battle/battle_simulation_world.h"
@@ -29,7 +29,7 @@ TEST(BattleReplayTest, ReplayInputsCollected) {
         .battle_id = "replay", .room_id = "r", .player_ids = {"a", "b"}, .max_frames = 10};
     ref.tell(std::move(create));
 
-    // Submit inputs
+    // 提交输入
     auto send_input = [&](const char* uid, const char* data, std::uint32_t frame) {
         v2::actor::Message msg;
         msg.header.kind = v2::actor::MessageKind::kUser;
@@ -43,7 +43,7 @@ TEST(BattleReplayTest, ReplayInputsCollected) {
 
     actor_system.dispatch_all();
 
-    // Verify replay inputs were collected (dispatched successfully)
+    // 验证回放输入被收集 (成功发送)
     SUCCEED();
 }
 
@@ -64,14 +64,14 @@ TEST(BattleReplayTest, SettlementContainsReplayPayload) {
         .battle_id = "rep_settle", .room_id = "r", .player_ids = {"a"}, .max_frames = 3};
     ref.tell(std::move(create));
 
-    // Submit one input — "attack:" passes anti-cheat (no distance check)
+    // 提交一个输入 — "attack:"通过反欺骗 (没有距离检查)
     v2::actor::Message input;
     input.header.kind = v2::actor::MessageKind::kUser;
     input.payload = v2::battle::SubmitBattleInputMsg{
         .user_id = "a", .input_data = "attack:nonexistent", .score = 5, .submitted_frame = 1};
     ref.tell(std::move(input));
 
-    // Tick to frame limit
+    // 推进到帧数上限
     for (int i = 0; i < 3; ++i) {
         v2::actor::Message tick;
         tick.header.kind = v2::actor::MessageKind::kUser;
@@ -80,7 +80,7 @@ TEST(BattleReplayTest, SettlementContainsReplayPayload) {
     }
     actor_system.dispatch_all();
 
-    // Find settlement event
+    // 找到结算事件
     for (auto& e : sink.events) {
         auto* settlement = std::get_if<v2::battle::BattleSettlementPreparedMsg>(&e);
         if (settlement) {
@@ -113,28 +113,28 @@ TEST(BattleReplayTest, BattleSnapshotRoundTrip) {
     ref.tell(std::move(create));
     actor_system.dispatch_all();
 
-    // Take snapshot while running
+    // 在运行时拍照
     auto snap = ptr->take_snapshot();
     EXPECT_FALSE(snap.empty()) << "Snapshot should not be empty for active battle";
 
-    // Tick once
+    // 一次点击
     v2::actor::Message tick;
     tick.header.kind = v2::actor::MessageKind::kUser;
     tick.payload = v2::battle::TickBattleMsg{.trigger = "test"};
     ref.tell(std::move(tick));
     actor_system.dispatch_all();
 
-    // Restore from snapshot — should go back to frame 0
+    // 从快照恢复 — 应该返回框0
     EXPECT_TRUE(ptr->restore_from_snapshot(snap));
 }
 
-// ─── World-level replay frame snapshot tests ─────────────────────────────
-// These tests verify BattleReplaySystem::run() captures per-frame ECS state
-// snapshots into the replay log.
+// ─── 世界级回放框架快照测试 ─────────────────────────────
+// 这些测试验验证了 BattleReplaySystem::run() 捕捉每框
+// ECS状态快照在回放日志中。
 
 TEST(V2BattleReplayWorldTest, EmptyWorldNoCrash) {
-    // A SimpleWorld with the replay system but no BattleReplayLogComponent
-    // must not crash when ticked.
+    // 具有回放系统的SimpleWorld,但没有
+    // 推进一帧时也应正常运行。
     auto world = std::make_unique<v2::ecs::SimpleWorld>();
     world->add_system(std::make_unique<v2::battle::BattleReplaySystem>());
 
@@ -177,7 +177,7 @@ TEST(V2BattleReplayWorldTest, MultipleFramesProduceOrderedSnapshots) {
 TEST(V2BattleReplayWorldTest, CapturesParticipantState) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice", "bob"}, 10);
 
-    // Alice gains 5 score directly (bypasses CombatSystem range check).
+    // 艾丽斯直接获得5 分 (绕过CombatSystem范围检查).
     v2::battle::battle_world_apply_input_score(*world, "alice", 5);
     EXPECT_EQ(v2::battle::battle_world_advance_frame(*world, 1, "tick").frame_number, 1U);
 
@@ -190,12 +190,12 @@ TEST(V2BattleReplayWorldTest, CapturesParticipantState) {
         by_user[p.user_id] = p;
     }
 
-    // Alice: 5 score, at spawn, full hp
+    // 五分，在生育时，全马力
     EXPECT_EQ(by_user["alice"].score, 5);
     EXPECT_TRUE(by_user["alice"].online);
     EXPECT_EQ(by_user["alice"].hp, 100);
 
-    // Bob: 0 score, at spawn, full hp (no damage — no attack processed)
+    // Bob：0 分，在生育时，全马力 (没有损伤 — 没有攻击处理)
     EXPECT_EQ(by_user["bob"].score, 0);
     EXPECT_TRUE(by_user["bob"].online);
     EXPECT_EQ(by_user["bob"].hp, 100);

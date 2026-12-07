@@ -16,21 +16,21 @@
 
 #include <gtest/gtest.h>
 
-// ─── Forward declarations ──────────────────────────────────────────
-// v2_test namespace to avoid leaking aliases to includers
+// ─── 前置声明 ──────────────────────────────────────────
+// v2_test名称空间以避免向包含者泄露姓氏
 namespace v2_test {
 
 // ─── ProcessGuard ──────────────────────────────────────────────────
-// RAII wrapper around a native child process.
+// RAII围绕一个原生孩子的过程。
 //
-// Spawns a binary on construction, sends a graceful shutdown signal on
-// destruction, waits up to 5 s, then force-kills.
+// 在施工时，发出一个优雅的关闭信号，
+// 在破坏时等到5 秒，然后强迫杀死。
 class ProcessGuard {
   public:
     ProcessGuard();
 
-    /// Spawn @p binary with @p args.  Throws nothing — errors are captured
-    /// in `startup_error()` so callers can inspect without exceptions.
+    /// spawn @p 二进制与@p args. 扔什么都没有 — 错误被捕获
+    /// 在 `startup_error()` 中，通话者可以无例外检查。
     ProcessGuard(const std::string& binary, const std::vector<std::string>& args);
 
     ~ProcessGuard() noexcept;
@@ -40,7 +40,7 @@ class ProcessGuard {
     ProcessGuard(ProcessGuard&& other) noexcept;
     ProcessGuard& operator=(ProcessGuard&& other) noexcept;
 
-    /// Graceful-then-forced termination.  Idempotent.
+    /// 强迫终止，无力。
     void terminate();
     void kill();
     bool send_signal(int signal) const;
@@ -57,7 +57,7 @@ class ProcessGuard {
     }
 
   private:
-    // The process handle is defined in the implementation file.
+    // 执行文件中定义了过程处理器。
     struct ChildHandle;
     std::unique_ptr<ChildHandle> child_;
     bool started_ = false;
@@ -72,9 +72,9 @@ struct ServiceProcess {
 };
 
 // ─── TestClient ────────────────────────────────────────────────────
-// Simple TCP client that speaks the project's length-prefixed packet
-// protocol.  Mirrors the pattern from backend_routing_test.cpp /
-// tcp_gateway_server_smoke_test.cpp.
+// 简单的 TCP 客户端，
+// 它讲述了项目的长度预定包协议.反映backend_routing_test.cpp
+// / tcp_gateway_server_smoke_test.cpp 的模式。
 class TestClient {
   public:
     TestClient();
@@ -91,28 +91,28 @@ class TestClient {
 
     void send(std::uint16_t message_id, std::uint32_t request_id, const std::string& body);
 
-    /// Blocking read (no timeout).
+    /// 阻碍阅读 (没有时间休息).
     [[nodiscard]] net::packet::DecodedPacket read();
 
-    /// Blocking read with millisecond timeout.
-    /// Throws std::runtime_error on timeout.
+    /// 通过毫秒的时间隔，阻止阅读。
+    /// 在时间休息时投放std::runtime_error.
     [[nodiscard]] net::packet::DecodedPacket read(std::chrono::milliseconds timeout);
 
-    /// Send + blocking read.
+    /// 发送+封锁阅读。
     [[nodiscard]] net::packet::DecodedPacket
     exchange(std::uint16_t message_id, std::uint32_t request_id, const std::string& body);
 
-    /// Send + blocking read with timeout.
+    /// 随着时间休息，发送+封锁阅读。
     [[nodiscard]] net::packet::DecodedPacket exchange(std::uint16_t message_id,
                                                       std::uint32_t request_id,
                                                       const std::string& body,
                                                       std::chrono::milliseconds timeout);
 
-    /// Loop reading until a packet with @p message_id arrives (no timeout).
+    /// 循环阅读，直到一个包含@p message_id的包到达 (没有截止时间).
     [[nodiscard]] net::packet::DecodedPacket expect_message(std::uint16_t message_id);
 
-    /// Loop reading until a packet with @p message_id arrives,
-    /// with an overall timeout.
+    /// 循环阅读，直到一个包含@p
+    /// message_id的包到达，总体时间暂停。
     [[nodiscard]] net::packet::DecodedPacket expect_message(std::uint16_t message_id,
                                                             std::chrono::milliseconds timeout);
 
@@ -121,14 +121,14 @@ class TestClient {
     boost::asio::ip::tcp::socket socket_;
 };
 
-// ─── MultiProcessFixture ───────────────────────────────────────────
-// Google Test fixture that manages the v2 services as real OS processes.
+// ─── 多进程测试夹具 MultiProcessFixture ────────────────────────────
+// GoogleTest 夹具，以独立操作系统进程运行 v2 服务。
 //
-// Usage (in TEST_F):
+// 在 TEST_F 中使用的示例
 //   TEST_F(MultiProcessFixture, MyTest) {
 //       SKIP_IF_V2_RUNTIME_UNAVAILABLE(*this);
 //       auto client = make_client();
-//       // ... test logic ...
+//       // ……测试逻辑……
 //   }
 class MultiProcessFixture : public ::testing::Test {
   public:
@@ -139,33 +139,33 @@ class MultiProcessFixture : public ::testing::Test {
     void SetUp() override;
     void TearDown() override;
 
-    /// Launch the gateway and backends. SDK flows also need matchmaking.
-    /// Returns false on any failure; stores a human-readable error in
-    /// `startup_error()`.
+    /// SDK流量也需要结合。
+    /// 在任何失败时返回false;在
+    /// `startup_error()` 中存储人类可读的错误。
     [[nodiscard]] bool start_all(bool with_matchmaking = false);
 
-    /// Stop all services (reverse order).
+    /// 停止所有服务 (反转命令).
     void stop_all();
 
-    /// Stop a single service by name. Idempotent.
+    /// 停止一个名字的服务。
     void stop_service(const std::string& service_id);
 
-    /// (Re)start a single service by name.
+    /// (重启一个单一的名称服务。
     [[nodiscard]] bool start_service(const std::string& service_id);
 
-    /// Create a TestClient already connected to the gateway port.
+    /// 创建一个已经连接到门口端口的 TestClient.
     std::unique_ptr<TestClient> make_client();
 
-    /// Human-readable startup error, set by start_all / start_service.
+    /// 人类可读的启动错误，设置为 start_all / start_service.
     [[nodiscard]] const std::string& startup_error() const {
         return startup_error_;
     }
 
-    /// Wait until TCP connect succeeds on @p port, or @p timeout elapses.
+    /// 在@p 端口上，等到 TCP连接成功，或者@p 截止时间过去了。
     static bool wait_for_port(std::uint16_t port,
                               std::chrono::milliseconds timeout = kServiceStartTimeout);
 
-    // Binary path helpers — resolved from CMake compile definitions.
+    // 从 CMake编译定义中解决的二进制路径辅助器。
     static std::string gateway_binary();
     static std::string login_binary();
     static std::string room_binary();
@@ -195,9 +195,9 @@ class MultiProcessFixture : public ::testing::Test {
 
 } // namespace v2_test
 
-// ─── SKIP macro ────────────────────────────────────────────────────
-// Drop this at the top of every TEST_F(MultiProcessFixture, ...) that
-// requires real OS processes.
+// ─── SKIP宏 ────────────────────────────────────────────────────
+// 在每一个 TEST_F (MultiProcessFixture,...)
+// 需要真正的 OS 过程的顶部放下。
 #define SKIP_IF_V2_RUNTIME_UNAVAILABLE(fixture)                                                    \
     do {                                                                                           \
         if (!(fixture).start_all()) {                                                              \

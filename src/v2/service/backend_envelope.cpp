@@ -73,7 +73,7 @@ std::optional<BackendEnvelope> from_json(std::string_view json) {
     envelope.source_service = *source_service;
     envelope.target_service = *target_service;
 
-    // Parse message kind
+    // 解析信息类型
     if (kind_str == "request") {
         envelope.kind = MessageKind::kRequest;
     } else if (kind_str == "response") {

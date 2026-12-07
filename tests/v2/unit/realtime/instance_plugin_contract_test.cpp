@@ -1,13 +1,13 @@
 // 用可控插件触发生命周期、错误和异常，检查运行时隔离及回调契约。
-// SPI Compliance Test
+// SPI 合规性测试
 //
-// Verifies that the InstancePlugin SPI contract is upheld by the
-// InstanceRuntime:
-//   - MinimalPlugin lifecycle works (create, tick, snapshot, settlement)
-//   - Plugin exceptions do not crash the runtime (error isolation)
-//   - build_snapshot / build_settlement produce expected output
+// 验证InstancePlugin
+// SPI合同被InstanceRuntime维持：
+//   - MinimalPlugin生命周期工作 (创建，点击，快照，结算)
+//   - 运行时隔离插件异常，继续运行。
+//   - build_snapshot / build_settlement产生的预期产量
 //
-// These tests validate framework-level guarantees, not business logic.
+// 这些测试验证实了框架层面的担保，而不是商业逻辑。
 
 #include <gtest/gtest.h>
 
@@ -22,38 +22,38 @@
 
 namespace {
 
-// ─── MinimalPlugin: simplest possible InstancePlugin ─────────────────
+// ─── MinimalPlugin:最简单的InstancePlugin ─────────────────
 //
-// Tracks lifecycle calls, stores a simple tick counter, and returns
-// deterministic snapshot/settlement payloads.
+// 追踪生命周期电话，存储一个简单的点击计数器，
+// 并返回确定性快照/结算负载。
 
 class MinimalPlugin : public v2::realtime::InstancePlugin {
   public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
         created_called_ = true;
         created_instance_id_ = ctx.instance_id;
-        // Store a pointer to self so the runtime can track us
+        // 存储一个指针到自己，所以运行时可以追踪我们
         ctx.plugin_state = this;
     }
 
-    void on_player_join(v2::realtime::InstanceContext& /*ctx*/,
-                        const v2::realtime::PlayerContext& /*player*/) override {
+    void on_player_join(v2::realtime::InstanceContext& /*实例上下文*/,
+                        const v2::realtime::PlayerContext& /*玩家*/) override {
         player_join_count_++;
     }
 
-    void on_player_leave(v2::realtime::InstanceContext& /*ctx*/,
-                         const v2::realtime::PlayerContext& /*player*/) override {
+    void on_player_leave(v2::realtime::InstanceContext& /*实例上下文*/,
+                         const v2::realtime::PlayerContext& /*玩家*/) override {
         player_leave_count_++;
     }
 
-    v2::realtime::InputResult on_input(v2::realtime::InstanceContext& /*ctx*/,
+    v2::realtime::InputResult on_input(v2::realtime::InstanceContext& /*实例上下文*/,
                                        const v2::realtime::InputEnvelope& input) override {
         last_input_payload_ = input.payload;
         return v2::realtime::InputResult{
             .accepted = true, .ack_seq = static_cast<std::uint64_t>(++input_ack_counter_)};
     }
 
-    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& /*ctx*/,
+    v2::realtime::TickStats on_tick(v2::realtime::InstanceContext& /*实例上下文*/,
                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
         tick_count_++;
         last_tick_frame_ = frame_ctx.frame_number;
@@ -66,7 +66,7 @@ class MinimalPlugin : public v2::realtime::InstancePlugin {
         return stats;
     }
 
-    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& /*ctx*/,
+    v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& /*实例上下文*/,
                                           bool is_resume) noexcept override {
         snapshot_call_count_++;
         v2::realtime::Snapshot snap;
@@ -77,7 +77,7 @@ class MinimalPlugin : public v2::realtime::InstancePlugin {
         return snap;
     }
 
-    std::string build_settlement(v2::realtime::InstanceContext& /*ctx*/,
+    std::string build_settlement(v2::realtime::InstanceContext& /*实例上下文*/,
                                  const v2::realtime::SettlementContext& sctx) noexcept override {
         settlement_call_count_++;
         return std::string(R"({"status":"ok","total_frames":)") +
@@ -85,7 +85,7 @@ class MinimalPlugin : public v2::realtime::InstancePlugin {
     }
 
     v2::realtime::Snapshot
-    build_resume_snapshot(v2::realtime::InstanceContext& /*ctx*/,
+    build_resume_snapshot(v2::realtime::InstanceContext& /*实例上下文*/,
                           const v2::realtime::PlayerContext& player) noexcept override {
         resume_snapshot_call_count_++;
         v2::realtime::Snapshot snap;
@@ -96,7 +96,7 @@ class MinimalPlugin : public v2::realtime::InstancePlugin {
         return snap;
     }
 
-    // Observability for test assertions
+    // 对测试断言的可观察性
     bool created_called_ = false;
     std::string created_instance_id_;
     int player_join_count_ = 0;
@@ -111,15 +111,15 @@ class MinimalPlugin : public v2::realtime::InstancePlugin {
     int resume_snapshot_call_count_ = 0;
 };
 
-// Factory function
+// 工厂功能
 std::unique_ptr<v2::realtime::InstancePlugin> create_minimal_plugin() {
     return std::make_unique<MinimalPlugin>();
 }
 
-// ─── ThrowOnInputPlugin: throws only in on_input ─────────────────────
+// ─── ThrowOnInputPlugin:只投入on_input ─────────────────────
 //
-// Used to verify that an exception in on_input is caught and logged,
-// and the runtime continues normally.
+// 用于验证 on_input 中的例外是否被捕获和记录，
+// 运行时间正常持续。
 
 class ThrowOnInputPlugin : public v2::realtime::InstancePlugin {
   public:
@@ -176,14 +176,14 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_throw_on_input_plugin() {
     return std::make_unique<ThrowOnInputPlugin>();
 }
 
-// ─── ThrowOnInstanceCreatedPlugin: throws in on_instance_created ─────
+// ─── ThrowOnInstanceCreatedPlugin:抛入on_instance_created ─────
 //
-// Used to verify that a plugin that throws during creation does not
-// insert the instance into the runtime.
+// 用于验证在创建过程中丢弃的
+// 插件不会将实例插入运行时间。
 
 class ThrowOnInstanceCreatedPlugin : public v2::realtime::InstancePlugin {
   public:
-    void on_instance_created(v2::realtime::InstanceContext& /*ctx*/) override {
+    void on_instance_created(v2::realtime::InstanceContext& /*实例上下文*/) override {
         throw std::runtime_error("creation failed");
     }
 
@@ -224,9 +224,9 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_throw_on_create_plugin() {
 
 } // namespace
 
-// ─── Tests ──────────────────────────────────────────────────────────
+// ─── 测试 ──────────────────────────────────────────────────────────
 
-// M4-SPI-01: MinimalPlugin lifecycle — create, tick, snapshot, settlement
+// M4 - SPI -01:MinimalPlugin生命周期 — 创建，点击，快照，结算
 TEST(SpiComplianceTest, MinimalPluginLifecycle) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("minimal", &create_minimal_plugin);
@@ -240,7 +240,7 @@ TEST(SpiComplianceTest, MinimalPluginLifecycle) {
     EXPECT_EQ(runtime.instance_count(), 1);
     EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kWaitingPlayers);
 
-    // Tick to transition to running
+    // 标记转向运行
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
@@ -248,12 +248,12 @@ TEST(SpiComplianceTest, MinimalPluginLifecycle) {
     EXPECT_EQ(stats.frame_number, 1);
     EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kRunning);
 
-    // Finish and verify settlement
+    // 完成和验证结算
     runtime.finish_instance("test_001");
     EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kFinished);
 }
 
-// M4-SPI-02: Plugin throwing in on_instance_created does not create instance
+// M4 - SPI -02:插件放入 on_instance_created不会创建实例
 TEST(SpiComplianceTest, PluginThrowOnCreateDoesNotCreateInstance) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("throw_create", &create_throw_on_create_plugin);
@@ -266,7 +266,7 @@ TEST(SpiComplianceTest, PluginThrowOnCreateDoesNotCreateInstance) {
     EXPECT_EQ(runtime.instance_count(), 0);
 }
 
-// M4-SPI-03: Plugin throwing in on_input is isolated — runtime continues
+// M4 - SPI -03:插件投放在 on_input是孤立的 — 运行时继续
 TEST(SpiComplianceTest, PluginThrowOnInputIsIsolated) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("throw_input", &create_throw_on_input_plugin);
@@ -277,7 +277,7 @@ TEST(SpiComplianceTest, PluginThrowOnInputIsIsolated) {
     auto id = runtime.create_instance("test_001", "room_001", "throw_input", {player});
     EXPECT_EQ(id, "test_001");
 
-    // Submit inputs — these will throw in the plugin's on_input
+    // 提交输入 — 这些将投放在插件的 on_input
     v2::realtime::InputEnvelope input;
     input.instance_id = "test_001";
     input.user_id = "alice";
@@ -287,17 +287,17 @@ TEST(SpiComplianceTest, PluginThrowOnInputIsIsolated) {
     auto submit_result = runtime.submit_input(input);
     EXPECT_TRUE(submit_result.accepted);
 
-    // Tick — on_input exception is caught. Runtime should still produce a tick.
+    // 标记 — on_input例外被捕获.运行时仍然应该产生标记。
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     auto stats = runtime.tick_instance("test_001", 1, now);
     EXPECT_EQ(stats.frame_number, 1);
-    // Exception in on_input means the input was NOT accepted into frame
+    // 在 on_input 中的例外是指输入被 NOT 接受到框架中
     EXPECT_EQ(stats.inputs_processed, 0);
 }
 
-// M4-SPI-03b: Multiple throwing inputs are isolated individually
+// M4 - SPI -03b:多个抛物输入单独隔离
 TEST(SpiComplianceTest, MultipleThrowingInputsIsolated) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("throw_input", &create_throw_on_input_plugin);
@@ -308,7 +308,7 @@ TEST(SpiComplianceTest, MultipleThrowingInputsIsolated) {
     auto id = runtime.create_instance("test_001", "room_001", "throw_input", {player});
     EXPECT_EQ(id, "test_001");
 
-    // Submit multiple inputs
+    // 提交多个输入
     for (int i = 0; i < 5; i++) {
         v2::realtime::InputEnvelope input;
         input.instance_id = "test_001";
@@ -318,7 +318,7 @@ TEST(SpiComplianceTest, MultipleThrowingInputsIsolated) {
         EXPECT_TRUE(result.accepted);
     }
 
-    // Tick — all should be rejected by throwing on_input
+    // — 所有应该被抛弃 on_input
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
@@ -327,7 +327,7 @@ TEST(SpiComplianceTest, MultipleThrowingInputsIsolated) {
     EXPECT_EQ(stats.inputs_processed, 0);
 }
 
-// M4-SPI-04: build_snapshot normal path produces expected output
+// M4 - SPI -04:build_snapshot正常路径产生预期输出
 TEST(SpiComplianceTest, BuildSnapshotNormalPath) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("minimal", &create_minimal_plugin);
@@ -341,18 +341,18 @@ TEST(SpiComplianceTest, BuildSnapshotNormalPath) {
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
 
-    // Tick to generate snapshot
+    // 标记生成快照
     auto stats = runtime.tick_instance("test_001", 1, now);
     EXPECT_GE(stats.frame_number, 1);
 
-    // Verify resume snapshot works
+    // 验证重连快照工作
     auto resume = runtime.get_resume_snapshot("test_001", "alice");
     EXPECT_TRUE(resume.is_resume);
     EXPECT_EQ(resume.payload_type, "minimal.resume");
     EXPECT_EQ(resume.payload, "resume:alice");
 }
 
-// M4-SPI-05: build_settlement normal path
+// M4 - SPI -05: build_settlement正常路径
 TEST(SpiComplianceTest, BuildSettlementNormalPath) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("minimal", &create_minimal_plugin);
@@ -362,19 +362,19 @@ TEST(SpiComplianceTest, BuildSettlementNormalPath) {
 
     runtime.create_instance("test_001", "room_001", "minimal", {player});
 
-    // Tick a few frames
+    // 帧推进一些框架。
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     runtime.tick_instance("test_001", 1, now);
     runtime.tick_instance("test_001", 2, now + 33);
 
-    // Finish and verify settlement is produced without error
+    // 完成和验证结算是没有错误的
     runtime.finish_instance("test_001");
     EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kFinished);
 }
 
-// M4-SPI-06: Runtime does not crash on unknown plugin type
+// M4 - SPI -06:在未知的插件类型上运行时不会崩溃
 TEST(SpiComplianceTest, UnknownPluginTypeReturnsEmpty) {
     v2::realtime::InstanceRuntime runtime;
 
@@ -386,7 +386,7 @@ TEST(SpiComplianceTest, UnknownPluginTypeReturnsEmpty) {
     EXPECT_EQ(runtime.instance_count(), 0);
 }
 
-// M4-SPI-07: MinimalPlugin full lifecycle — input, tick 3 frames, finish
+// M4 - SPI -07: MinimalPlugin完整生命周期 — 输入，点击3 个框架，完成
 TEST(SpiComplianceTest, MinimalFullLifecycle) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("minimal", &create_minimal_plugin);
@@ -396,7 +396,7 @@ TEST(SpiComplianceTest, MinimalFullLifecycle) {
 
     runtime.create_instance("test_001", "room_001", "minimal", {player});
 
-    // Submit inputs and tick multiple frames
+    // 提交输入并点击多个框架
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
@@ -419,12 +419,12 @@ TEST(SpiComplianceTest, MinimalFullLifecycle) {
     runtime.finish_instance("test_001");
     EXPECT_EQ(runtime.get_instance_state("test_001"), v2::realtime::InstanceState::kFinished);
 
-    // Destroy
+    // 摧毁
     runtime.destroy_instance("test_001");
     EXPECT_EQ(runtime.instance_count(), 0);
 }
 
-// M4-SPI-08: Resume snapshot for nonexistent player/user returns empty
+// M4 - SPI -08:为不存在的玩家/用户恢复快照
 TEST(SpiComplianceTest, ResumeSnapshotForNonexistentPlayer) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("minimal", &create_minimal_plugin);
@@ -438,7 +438,7 @@ TEST(SpiComplianceTest, ResumeSnapshotForNonexistentPlayer) {
     EXPECT_TRUE(snap.payload.empty());
 }
 
-// M4-SPI-09: Resume snapshot for nonexistent instance returns empty
+// M4 - SPI -09:恢复不存在实例的快照返回空
 TEST(SpiComplianceTest, ResumeSnapshotForNonexistentInstance) {
     v2::realtime::InstanceRuntime runtime;
 

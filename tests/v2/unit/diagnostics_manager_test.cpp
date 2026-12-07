@@ -14,7 +14,7 @@
 namespace v2::diagnostics {
 namespace {
 
-// ── Test 1: EmptyManagerReturnsDefaultSnapshot ─────────
+// ── 测试1: EmptyManagerReturnsDefaultSnapshot ─────────
 
 TEST(DiagnosticsManagerTest, EmptyManagerReturnsDefaultSnapshot) {
     DiagnosticsManager mgr;
@@ -32,7 +32,7 @@ TEST(DiagnosticsManagerTest, EmptyManagerReturnsDefaultSnapshot) {
     EXPECT_EQ(snap.shadow_bridge.dispatch_stats.mirrored_packets, 0u);
 }
 
-// ── Test 2: BackendMetricsFlowThrough ──────────────────
+// ── 测试2: BackendMetricsFlowThrough ──────────────────
 
 TEST(DiagnosticsManagerTest, BackendMetricsFlowThrough) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
@@ -51,7 +51,7 @@ TEST(DiagnosticsManagerTest, BackendMetricsFlowThrough) {
 
     ASSERT_EQ(snap.backends.size(), 3u);
 
-    // Login
+    // 登录
     auto login_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                  [](const BackendEntry& e) { return e.service_name == "login"; });
     ASSERT_NE(login_it, snap.backends.end());
@@ -59,14 +59,14 @@ TEST(DiagnosticsManagerTest, BackendMetricsFlowThrough) {
     EXPECT_EQ(login_it->metrics.total_successes, 1u);
     EXPECT_EQ(login_it->metrics.total_timeouts, 0u);
 
-    // Room
+    // 房间
     auto room_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                 [](const BackendEntry& e) { return e.service_name == "room"; });
     ASSERT_NE(room_it, snap.backends.end());
     EXPECT_EQ(room_it->metrics.total_requests, 1u);
     EXPECT_EQ(room_it->metrics.total_timeouts, 1u);
 
-    // Battle
+    // 战斗
     auto battle_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                   [](const BackendEntry& e) { return e.service_name == "battle"; });
     ASSERT_NE(battle_it, snap.backends.end());
@@ -76,24 +76,24 @@ TEST(DiagnosticsManagerTest, BackendMetricsFlowThrough) {
     EXPECT_EQ(snap.summary.registered_backend_count, 3u);
 }
 
-// ── Test 3: ServiceRegistryFlowThrough ─────────────────
+// ── 测试3: ServiceRegistryFlowThrough ─────────────────
 
 TEST(DiagnosticsManagerTest, ServiceRegistryFlowThrough) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
     auto registry = std::make_shared<v2::service::ServiceRegistry>();
 
-    // Register backends and trigger heartbeats so they are healthy
+    // 记录后退，并触发心跳。
     registry->register_instance(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
     registry->heartbeat(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
 
     registry->register_instance(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
     registry->heartbeat(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
 
-    // Mark Battle as unhealthy
+    // 马克·贝尔认为不健康
     registry->register_instance(v2::service::ServiceId::kBattle, "192.168.1.30", 8083);
     registry->mark_unhealthy(v2::service::ServiceId::kBattle, "192.168.1.30", 8083);
 
-    // Ensure Login has a metric entry so it appears in backends
+    // 确保登录有指标输入，以便在后端显示
     metrics->record_request(v2::service::ServiceId::kLogin);
     metrics->record_request(v2::service::ServiceId::kRoom);
     metrics->record_request(v2::service::ServiceId::kBattle);
@@ -106,7 +106,7 @@ TEST(DiagnosticsManagerTest, ServiceRegistryFlowThrough) {
 
     ASSERT_EQ(snap.backends.size(), 3u);
 
-    // Login should be healthy with 1 healthy instance
+    // 登录应该是健康的1 个健康实例
     auto login_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                  [](const BackendEntry& e) { return e.service_name == "login"; });
     ASSERT_NE(login_it, snap.backends.end());
@@ -114,14 +114,14 @@ TEST(DiagnosticsManagerTest, ServiceRegistryFlowThrough) {
     EXPECT_EQ(login_it->healthy_instances, 1u);
     EXPECT_EQ(login_it->unhealthy_instances, 0u);
 
-    // Room should be healthy
+    // 房间应该是健康的
     auto room_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                 [](const BackendEntry& e) { return e.service_name == "room"; });
     ASSERT_NE(room_it, snap.backends.end());
     EXPECT_TRUE(room_it->healthy);
     EXPECT_EQ(room_it->healthy_instances, 1u);
 
-    // Battle should be unhealthy
+    // 战争应该是不健康的
     auto battle_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                   [](const BackendEntry& e) { return e.service_name == "battle"; });
     ASSERT_NE(battle_it, snap.backends.end());
@@ -132,7 +132,7 @@ TEST(DiagnosticsManagerTest, ServiceRegistryFlowThrough) {
     EXPECT_EQ(snap.summary.healthy_backend_count, 2u);
 }
 
-// ── Test 4: IoCoreProviderFlowThrough ──────────────────
+// ── 测试4: IoCoreProviderFlowThrough ──────────────────
 
 TEST(DiagnosticsManagerTest, IoCoreProviderFlowThrough) {
     DiagnosticsManager mgr;
@@ -165,7 +165,7 @@ TEST(DiagnosticsManagerTest, IoCoreProviderFlowThrough) {
     EXPECT_EQ(snap.summary.total_accepted_sessions, 150u);
 }
 
-// ── Test 5: ShadowBridgeProviderFlowThrough ────────────
+// ── 测试5: ShadowBridgeProviderFlowThrough ────────────
 
 TEST(DiagnosticsManagerTest, ShadowBridgeProviderFlowThrough) {
     DiagnosticsManager mgr;
@@ -194,12 +194,12 @@ TEST(DiagnosticsManagerTest, ShadowBridgeProviderFlowThrough) {
     EXPECT_EQ(snap.shadow_bridge.active_sessions, 88u);
 }
 
-// ── Test 6: ToJsonIsValidJson ───────────────────────────
+// ── 测试6: ToJsonIsValidJson ───────────────────────────
 
 TEST(DiagnosticsManagerTest, ToJsonIsValidJson) {
     DiagnosticsSnapshot snap;
 
-    // Populate with some data
+    // 有一些数据的人口
     snap.summary.overall_healthy = true;
     snap.summary.total_active_sessions = 15;
     snap.summary.total_accepted_sessions = 150;
@@ -235,12 +235,12 @@ TEST(DiagnosticsManagerTest, ToJsonIsValidJson) {
     DiagnosticsManager mgr;
     auto json = mgr.to_json(snap);
 
-    // Validate basic JSON structure
+    // 验证基本JSON结构
     ASSERT_FALSE(json.empty());
     EXPECT_EQ(json.front(), '{');
     EXPECT_EQ(json.back(), '\n');
 
-    // Contains key fields
+    // 包含关键字段
     EXPECT_NE(json.find("\"summary\""), std::string::npos);
     EXPECT_NE(json.find("\"backends\""), std::string::npos);
     EXPECT_NE(json.find("\"io_cores\""), std::string::npos);
@@ -253,7 +253,7 @@ TEST(DiagnosticsManagerTest, ToJsonIsValidJson) {
     EXPECT_NE(json.find("\"login\""), std::string::npos);
     EXPECT_NE(json.find("\"mirrored_packets\""), std::string::npos);
 
-    // Verify the text output is also non-empty
+    // 检查输出文本也没有空
     auto text = mgr.to_text(snap);
     EXPECT_FALSE(text.empty());
     EXPECT_NE(text.find("System Summary"), std::string::npos);
@@ -262,21 +262,21 @@ TEST(DiagnosticsManagerTest, ToJsonIsValidJson) {
     EXPECT_NE(text.find("Shadow Bridge"), std::string::npos);
 }
 
-// ── Test 7: OverallHealthyFalseWhenBackendUnhealthy ───
+// ── 测试7: OverallHealthyFalseWhenBackendUnhealthy ───
 
 TEST(DiagnosticsManagerTest, OverallHealthyFalseWhenBackendUnhealthy) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
     auto registry = std::make_shared<v2::service::ServiceRegistry>();
 
-    // Register a login backend and keep it healthy
+    // 注册一个登录后端，保持它健康
     registry->register_instance(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
     registry->heartbeat(v2::service::ServiceId::kLogin, "192.168.1.10", 8081);
 
-    // Register and mark a room backend as unhealthy
+    // 注册和标记一个房间的后端不健康
     registry->register_instance(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
     registry->mark_unhealthy(v2::service::ServiceId::kRoom, "192.168.1.20", 8082);
 
-    // Ensure both have metrics
+    // 确保两者都有指标
     metrics->record_request(v2::service::ServiceId::kLogin);
     metrics->record_request(v2::service::ServiceId::kRoom);
 
@@ -286,10 +286,10 @@ TEST(DiagnosticsManagerTest, OverallHealthyFalseWhenBackendUnhealthy) {
 
     auto snap = mgr.collect();
 
-    // Room is unhealthy, so overall_healthy should be false
+    // 房间不健康，所以overall_healthy应该是 false
     EXPECT_FALSE(snap.summary.overall_healthy);
 
-    // Verify individual backend health
+    // 检查个人后端健康
     auto login_it = std::find_if(snap.backends.begin(), snap.backends.end(),
                                  [](const BackendEntry& e) { return e.service_name == "login"; });
     ASSERT_NE(login_it, snap.backends.end());
@@ -301,7 +301,7 @@ TEST(DiagnosticsManagerTest, OverallHealthyFalseWhenBackendUnhealthy) {
     EXPECT_FALSE(room_it->healthy);
 }
 
-// ── Test 8: WireFromShadowBridge ───────────────────────
+// ── 测试 8: WireFromShadowBridge ───────────────────────
 
 TEST(DiagnosticsManagerTest, WireFromShadowBridge) {
     DiagnosticsManager mgr;
@@ -329,7 +329,7 @@ TEST(DiagnosticsManagerTest, WireFromShadowBridge) {
     EXPECT_EQ(snap.shadow_bridge.active_sessions, 150u);
 }
 
-// ── Test 9: MultipleCollectReturnsConsistentData ───────
+// ── 测试9: MultipleCollectReturnsConsistentData ───────
 
 TEST(DiagnosticsManagerTest, MultipleCollectReturnsConsistentData) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
@@ -343,14 +343,14 @@ TEST(DiagnosticsManagerTest, MultipleCollectReturnsConsistentData) {
     auto snap1 = mgr.collect();
     auto snap2 = mgr.collect();
 
-    // Both snapshots should contain the same data
+    // 两个快照都应该包含相同的数据
     ASSERT_EQ(snap1.backends.size(), 1u);
     ASSERT_EQ(snap2.backends.size(), 1u);
     EXPECT_EQ(snap1.backends[0].metrics.total_requests, 2u);
     EXPECT_EQ(snap2.backends[0].metrics.total_requests, 2u);
 }
 
-// ── Test 10: ToJsonNoBackendsIsValid ───────────────────
+// ── 测试10: ToJsonNoBackendsIsValid ───────────────────
 
 TEST(DiagnosticsManagerTest, ToJsonNoBackendsIsValid) {
     DiagnosticsSnapshot snap;

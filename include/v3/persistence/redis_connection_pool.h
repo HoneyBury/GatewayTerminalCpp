@@ -1,7 +1,7 @@
 // 借用句柄析构时归还连接，使用者可以将整个操作限制在一次借用内。
 #pragma once
-// v3.2.0: Redis connection pool for multi-threaded access.
-// Provides RAII connection borrowing with automatic return.
+// 3.2.0: Redis多线接入连接池。
+// 提供RAII连接借款自动回报。
 
 #include "v3/persistence/redis_client.h"
 
@@ -65,11 +65,11 @@ class RedisConnectionPool {
     RedisConnectionPool(RedisConnectionPool&&) = delete;
     RedisConnectionPool& operator=(RedisConnectionPool&&) = delete;
 
-    /// Acquire a connection. Blocks up to acquire_timeout if pool is exhausted.
-    /// Returns empty PooledConnection on timeout or if no Redis is reachable.
+    /// 如果游泳池耗尽，就能连接到 acquire_timeout.
+    /// 在截止时间时返回空置 PooledConnection 或如果没有可达的 Redis.
     [[nodiscard]] PooledConnection acquire();
 
-    /// Non-blocking acquire. Returns nullptr immediately if no connection is available.
+    /// 如果没有连接，即时返回 nullptr.
     [[nodiscard]] PooledConnection try_acquire();
 
     [[nodiscard]] std::size_t size() const;

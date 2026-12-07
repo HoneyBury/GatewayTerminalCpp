@@ -12,9 +12,9 @@
 namespace v2::aoi {
 
 struct AoiViewComponent final : v2::ecs::Component {
-    // Entity IDs visible to this entity this frame
+    // 对此实体可见的实体 IDs 本框架
     std::vector<v2::ecs::EntityId> visible_entities;
-    // Number of entities currently in view
+    // 目前正在考虑的实体数量
     std::uint32_t visible_count = 0;
 };
 

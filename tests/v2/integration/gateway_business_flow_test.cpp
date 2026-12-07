@@ -12,10 +12,10 @@
 
 using namespace std::chrono_literals;
 
-// ─── E2E Business Flow ─────────────────────────────────────────────
+// ─── E2E 业务流动 ─────────────────────────────────────────────
 //
-// A single long-running test that exercises the full lifecycle through
-// the real v2 OS processes (gateway + 3 backends).
+// 一个单一的长期测试，通过真实 v2 OS过程
+// (gateway + 3 后端) 运行整个生命周期。
 
 using v2_test::MultiProcessFixture;
 TEST_F(MultiProcessFixture, SdkFullFlowWithAllBackends) {
@@ -52,9 +52,9 @@ TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
     SKIP_IF_V2_RUNTIME_UNAVAILABLE(*this);
 
     constexpr auto kDefaultTimeout = 10s;
-    uint32_t rid = 1; // monotonically increasing request-id
+    uint32_t rid = 1; // 单调增长的请求标识
 
-    // ── 1. Alice login ─────────────────────────────────────────────
+    // ── 1.爱丽丝登录 ─────────────────────────────────────────────
     {
         auto alice = make_client();
         auto resp = alice->exchange(net::protocol::kLoginRequest, rid++,
@@ -62,82 +62,82 @@ TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
         EXPECT_EQ(resp.message_id, net::protocol::kLoginResponse);
         EXPECT_EQ(resp.body, "login_ok:alice");
 
-        // ── 2. Bob login ───────────────────────────────────────────
+        // ── 2. Bob 登录 ───────────────────────────────────────────
         auto bob = make_client();
         resp = bob->exchange(net::protocol::kLoginRequest, rid++, "bob|token:bob_token|Bob",
                              kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kLoginResponse);
         EXPECT_EQ(resp.body, "login_ok:bob");
 
-        // ── 3. Login with invalid token → error ────────────────────
-        // Use a fresh client for the invalid-login attempt.
+        // ── 3. 登录使用无效的符号 →错误 ────────────────────
+        // 用新客户端进行无效登录尝试。
         auto invalid = make_client();
         resp = invalid->exchange(net::protocol::kLoginRequest, rid++, "mallory||Mallory",
                                  kDefaultTimeout);
-        // The real login backend rejects empty tokens.
+        // 实际的登录后端拒绝了空洞代币。
         EXPECT_TRUE(resp.message_id == net::protocol::kErrorResponse || resp.error_code != 0);
 
-        // ── 4. Alice creates room "e2e_room" ───────────────────────
+        // ── 4. 爱丽丝创造了空间 "e2e_room" ───────────────────────
         resp =
             alice->exchange(net::protocol::kRoomCreateRequest, rid++, "e2e_room", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomCreateResponse);
 
-        // ── 5. Bob joins room "e2e_room" ───────────────────────────
+        // ── 5. Bob 加入房间 "e2e_room" ─────────────────────────────
         resp = bob->exchange(net::protocol::kRoomJoinRequest, rid++, "e2e_room", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomJoinResponse);
 
-        // ── 6. Alice sets ready ────────────────────────────────────
+        // ── 6. 艾丽丝准备 ────────────────────────────────────
         resp = alice->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomReadyResponse);
 
-        // ── 7. Bob sets ready ──────────────────────────────────────
+        // ── 7. Bob 设置准备状态 ─────────────────────────────────────
         resp = bob->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomReadyResponse);
 
-        // ── 9. Battle start rejected (non-owner attempts) ──────────
+        // ── 9. 战斗开始被拒绝 (非所有者试图) ──────────
         resp =
             bob->exchange(net::protocol::kBattleStartRequest, rid++, "e2e_room", kDefaultTimeout);
-        // Non-owner should receive an error.
+        // 不是所有者应该收到一个错误。
         EXPECT_TRUE(resp.message_id == net::protocol::kErrorResponse || resp.error_code != 0);
 
-        // ── 8. Alice starts battle (full ready, owner) ─────────────
+        // ── 爱丽丝开始战斗 (完全准备，主人) ─────────────
         resp =
             alice->exchange(net::protocol::kBattleStartRequest, rid++, "e2e_room", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kBattleStartResponse)
             << "body=" << resp.body << " error_code=" << resp.error_code;
 
-        // Drain initial battle-state pushes.
+        // 排泄最初的战斗状态推进。
         auto push_a = alice->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
         EXPECT_EQ(push_a.message_id, net::protocol::kBattleStatePush);
         auto push_b = bob->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
         EXPECT_EQ(push_b.message_id, net::protocol::kBattleStatePush);
 
-        // ── 10. Battle input accepted ──────────────────────────────
+        // ── 10. 接受战斗输入 ──────────────────────────────
         resp =
             alice->exchange(net::protocol::kBattleInputRequest, rid++, "move:1,2", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kBattleInputResponse)
             << "body=" << resp.body << " error_code=" << resp.error_code;
 
-        // ── 11. Battle frame advances ──────────────────────────────
+        // ── 11. 战斗框架的进步 ──────────────────────────────
         push_a = alice->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
         EXPECT_EQ(push_a.message_id, net::protocol::kBattleStatePush);
         push_b = bob->expect_message(net::protocol::kBattleStatePush, kDefaultTimeout);
         EXPECT_EQ(push_b.message_id, net::protocol::kBattleStatePush);
 
-        // ── 12. Battle finish via surrender ────────────────────────
+        // ── 12.通过投降完成战斗 ────────────────────────
         resp = alice->exchange(net::protocol::kBattleInputRequest, rid++, "finish:surrender",
                                kDefaultTimeout);
-        // The input response or a subsequent push should indicate
-        // settlement / battle_finished.
+        // 输入响应或随后的推力
+        // 应该表明结算 / battle_finished.
         if (resp.message_id == net::protocol::kBattleInputResponse) {
-            // For surrender, the response might carry a battle-end indication.
-            // If it does not carry it directly, the push will.
+            // 为了投降，响应可能带有战斗结束的迹象。
+            // 如果它不直接携带，推力会。
         }
 
-        // ── 13. Both players receive settlement pushes ─────────────
-        // The battle finish triggered by "finish:surrender" should
-        // cause settlement pushed to both participants.  Drain pushes
-        // until we see a finish indicator.
+        // ── 13. 两个玩家都得到了结算的推动 ─────────────
+        // "finish:surrender"引发的战斗结
+        // 局应该导致双方
+        // 都被推到解决。
         bool alice_finished = false;
         bool bob_finished = false;
         const auto settle_deadline = std::chrono::steady_clock::now() + 15s;
@@ -148,7 +148,7 @@ TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
                     auto p = alice->expect_message(net::protocol::kBattleStatePush, 8s);
                     alice_finished = p.body.find("finished") != std::string::npos;
                 } catch (const std::exception&) {
-                    alice_finished = true; // give up
+                    alice_finished = true; // 放弃
                 }
             }
             if (!bob_finished) {
@@ -163,7 +163,7 @@ TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
         EXPECT_TRUE(alice_finished) << "Alice did not receive battle-finished push";
         EXPECT_TRUE(bob_finished) << "Bob did not receive battle-finished push";
 
-        // ── 14. Battle settlement auto-submits scores to leaderboard ─
+        // ── 14.战斗结算自动提交分数到排名榜 ─
         resp = alice->exchange(net::protocol::kLeaderboardRankRequest, rid++, "alice",
                                kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kLeaderboardRankResponse)
@@ -176,26 +176,26 @@ TEST_F(MultiProcessFixture, BusinessFlowFullCycle) {
         EXPECT_NE(resp.body.find("\"user_id\":\"alice\""), std::string::npos) << resp.body;
         EXPECT_NE(resp.body.find("\"user_id\":\"bob\""), std::string::npos) << resp.body;
 
-        // ── 15. After battle, ready state reset ────────────────────
-        // Alice re-readies up (post-battle the room may re-arm ready).
+        // ── 15.战后，准备状态重置 ────────────────────
+        // Alice重新准备 (战后房间可能重新武装准备).
         resp = alice->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomReadyResponse);
         resp = bob->exchange(net::protocol::kRoomReadyRequest, rid++, "true", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomReadyResponse);
 
-        // ── 16. Alice leaves room → member count decreases ─────────
+        // ── 16.爱丽丝留下了空间 → 成员数量减少 ─────────
         resp =
             alice->exchange(net::protocol::kRoomLeaveRequest, rid++, "e2e_room", kDefaultTimeout);
         EXPECT_EQ(resp.message_id, net::protocol::kRoomLeaveResponse);
 
-        // Clean up.
+        // 清理。
         alice->close();
         bob->close();
         invalid->close();
     }
 }
 
-// ── Separate test for multiple rapid sequential logins ─────────────
+// ── 单独测试多个快速连续登录 ─────────────
 
 using v2_test::MultiProcessFixture;
 TEST_F(MultiProcessFixture, MultipleConcurrentLogins) {
@@ -237,7 +237,7 @@ TEST_F(MultiProcessFixture, BattleInputAfterFinishRejected) {
     auto alice = make_client();
     auto bob = make_client();
 
-    // Login + room + ready + start
+    // 登录+房间+准备+开始
     ASSERT_EQ(
         alice->exchange(net::protocol::kLoginRequest, rid++, "alice2|token:a2|Alice2", kTimeout)
             .message_id,
@@ -260,7 +260,7 @@ TEST_F(MultiProcessFixture, BattleInputAfterFinishRejected) {
         alice->exchange(net::protocol::kBattleStartRequest, rid++, "post_fight", kTimeout);
     EXPECT_EQ(battle_start.message_id, net::protocol::kBattleStartResponse);
 
-    // Drain initial pushes
+    // 排空初步推力
     (void)alice->expect_message(net::protocol::kBattleStatePush, kTimeout);
     (void)bob->expect_message(net::protocol::kBattleStatePush, kTimeout);
 
@@ -276,7 +276,7 @@ TEST_F(MultiProcessFixture, BattleInputAfterFinishRejected) {
     }
     ASSERT_TRUE(is_terminal_push(outcome)) << outcome.body;
 
-    // After battle, input should be rejected
+    // 战斗后，输入应被拒绝
     auto after = alice->exchange(net::protocol::kBattleInputRequest, rid++, "move:9,9", kTimeout);
     if (after.message_id == net::protocol::kErrorResponse) {
         SUCCEED();

@@ -41,10 +41,10 @@ class FeatureFlags {
 
     // ── 批量加载与环境覆盖 ───────────────────
 
-    /// Load flags from a JSON object.
-    /// Each key is a flag name; value is an object with:
-    ///   "enabled": bool (default false)
-    ///   "rollout_percentage": uint32_t 0-100 (default 0)
+    /// 从一个 JSON 对象中运载标志。
+    /// 每个关键是一个标志名称;值是有：
+    ///   "enabled": bool (默认 false)
+    ///   "rollout_percentage": uint32_t 0-100 (默认 0)
     void load_from_json(const nlohmann::json& json) {
         if (!json.is_object())
             return;
@@ -60,10 +60,10 @@ class FeatureFlags {
         }
     }
 
-    /// Apply environment variable overrides for all registered flags.
-    /// BOOST_<UPPER_NAME>="1"/"0" overrides enabled.
-    /// BOOST_<UPPER_NAME>_ROLLOUT=<N> overrides rollout_percentage.
-    /// Env vars take priority over values set via register_flag / load_from_json.
+    /// 适用于所有注册国旗的环境变量优先级。
+    /// 启用了 BOOST_< UPPER_NAME >= "1" / "0"过关。
+    /// 增_< UPPER_NAME >_ROLLOUT=<N> 覆盖rollout_percentage.
+    /// 通过 register_flag / load_from_json设置的价值优先。
     void apply_env_overrides() {
         std::unique_lock lock(mutex_);
         for (auto& [name, flag] : flags_) {
@@ -146,7 +146,7 @@ class FeatureFlags {
     }
 
   private:
-    // FNV-1a hash (simple, fast, good distribution for modulo bucketing)
+    // FNV -1a 哈希 (简单，快速，适用于模块桶分类的良好分布)
     static std::uint64_t hash_user_id(const std::string& user_id) {
         std::uint64_t hash = 14695981039346656037ULL;
         for (unsigned char c : user_id) {
@@ -157,7 +157,7 @@ class FeatureFlags {
     }
 
     static std::uint64_t hash_user_id(std::uint64_t user_id) {
-        // SplitMix64-style mix for integers
+        // SplitMix64 -整数式混合
         std::uint64_t h = user_id;
         h ^= h >> 30;
         h *= 0xbf58476d1ce4e5b9ULL;

@@ -7,7 +7,7 @@
 
 namespace tank {
 
-// ─── JSON serialisation ─────────────────────────────────────────────
+// ─── JSON连续化 ─────────────────────────────────────────────
 
 nlohmann::json tank_state_to_json(const TankState& t) {
     return {
@@ -64,7 +64,7 @@ nlohmann::json WorldSnapshot::to_json() const {
     return j;
 }
 
-// ─── TankWorld implementation ───────────────────────────────────────
+// ─── TankWorld实施 ───────────────────────────────────────
 
 TankWorld::TankWorld() = default;
 
@@ -88,16 +88,16 @@ void TankWorld::init(const std::vector<std::string>& player_ids, int max_frames,
 }
 
 void TankWorld::generate_walls() {
-    // Simple wall pattern: border walls + some internal walls
+    // 简单的墙壁图案：边界墙 +一些内部墙
     for (int x = 0; x < map_width_; x++) {
-        walls_.push_back({x, 0});               // top
-        walls_.push_back({x, map_height_ - 1}); // bottom
+        walls_.push_back({x, 0});               // 顶部
+        walls_.push_back({x, map_height_ - 1}); // 底部
     }
     for (int y = 0; y < map_height_; y++) {
-        walls_.push_back({0, y});              // left
-        walls_.push_back({map_width_ - 1, y}); // right
+        walls_.push_back({0, y});              // 左右
+        walls_.push_back({map_width_ - 1, y}); // 的确
     }
-    // Internal walls: a few columns
+    // 内部墙：几个柱子
     for (int y = 3; y < map_height_ - 3; y++) {
         walls_.push_back({5, y});
         walls_.push_back({14, y});
@@ -109,7 +109,7 @@ void TankWorld::generate_walls() {
 }
 
 void TankWorld::assign_spawn_points(const std::vector<std::string>& player_ids) {
-    // Spawn points
+    // 生成点
     std::vector<SpawnPoint> candidates = {
         {2, 2},
         {map_width_ - 3, 2},
@@ -143,30 +143,30 @@ bool TankWorld::tick(const std::vector<PlayerInput>& inputs) {
     current_frame_++;
     clear_pending_events();
 
-    // Process inputs
+    // 过程输入
     for (const auto& input : inputs) {
         for (const auto& action : input.actions) {
             apply_action(input.user_id, action);
         }
     }
 
-    // Advance bullets
+    // 前进子弹
     move_bullets();
 
-    // Check collisions
+    // 检查碰撞
     check_collisions();
 
-    // Decrease fire cooldowns
+    // 减少火灾冷却
     for (auto& tank : tanks_) {
         if (tank.fire_cooldown_remaining > 0) {
             tank.fire_cooldown_remaining--;
         }
     }
 
-    // Check finish condition
+    // 检查完成状态
     check_finish_condition();
 
-    // Build snapshot
+    // 创建快照
     build_snapshot();
 
     return !finished_;
@@ -185,7 +185,7 @@ bool TankWorld::apply_action(const std::string& user_id, const InputAction& acti
         int new_x = tank->pos.x + action.dx;
         int new_y = tank->pos.y + action.dy;
 
-        // Update direction based on movement
+        // 根据运动更新方向
         if (action.dx > 0)
             tank->direction = Direction::kRight;
         else if (action.dx < 0)
@@ -224,35 +224,35 @@ bool TankWorld::apply_action(const std::string& user_id, const InputAction& acti
         return true;
     }
     case ActionType::kStop:
-        // No-op: just don't move
+        // 没有行动：不要移动
         return true;
     }
     return false;
 }
 
 bool TankWorld::validate_move(const TankState& tank, int dx, int dy) const {
-    // Must be -1, 0, or 1
+    // 必须是 -1,0 或1
     if (std::abs(dx) > 1 || std::abs(dy) > 1)
         return false;
-    // Can't move diagonally in one action
+    // 在一个动作中不能斜向移动
     if (dx != 0 && dy != 0)
         return false;
-    // Can't stay still (use stop action instead)
+    // 不能静止 (使用停止行动而不是)
     if (dx == 0 && dy == 0)
         return false;
 
     int new_x = tank.pos.x + dx;
     int new_y = tank.pos.y + dy;
 
-    // Bounds check
+    // 限制检查
     if (new_x < 0 || new_x >= map_width_ || new_y < 0 || new_y >= map_height_)
         return false;
 
-    // Wall check
+    // 墙检查
     if (is_wall_at(new_x, new_y))
         return false;
 
-    // Tank check (can't move through another tank)
+    // 坦克检查 (不能通过另一个坦克移动)
     if (is_tank_at(new_x, new_y, tank.user_id))
         return false;
 
@@ -273,14 +273,14 @@ void TankWorld::move_bullets() {
         bullet.pos.x += bullet.dx;
         bullet.pos.y += bullet.dy;
 
-        // Check if bullet went out of bounds
+        // 检查子弹是否过了边界
         if (bullet.pos.x < 0 || bullet.pos.x >= map_width_ || bullet.pos.y < 0 ||
             bullet.pos.y >= map_height_) {
             bullet.active = false;
             continue;
         }
 
-        // Check if bullet hit a wall
+        // 检查弹是否撞到墙上
         if (is_wall_at(bullet.pos.x, bullet.pos.y)) {
             bullet.active = false;
             pending_events_.push_back(
@@ -294,19 +294,19 @@ void TankWorld::check_collisions() {
         if (!bullet.active)
             continue;
 
-        // Check if bullet hit a tank
+        // 检查弹是否撞到坦克
         for (auto& tank : tanks_) {
             if (!tank.alive)
                 continue;
             if (tank.user_id == bullet.owner_user_id)
-                continue; // no self-hit
+                continue; // 没有自杀
 
             if (bullet.pos == tank.pos) {
-                // Hit!
+                // 击中!
                 tank.hp -= kBulletDamage;
                 bullet.active = false;
 
-                // Track damage
+                // 轨道损坏
                 auto* owner = find_tank(bullet.owner_user_id);
                 if (owner) {
                     owner->damage_dealt += kBulletDamage;
@@ -331,7 +331,7 @@ void TankWorld::check_collisions() {
 }
 
 void TankWorld::check_finish_condition() {
-    // Count alive tanks
+    // 计活坦克
     int alive_count = 0;
     std::string last_alive;
     for (const auto& tank : tanks_) {
@@ -341,10 +341,10 @@ void TankWorld::check_finish_condition() {
         }
     }
 
-    // Last tank standing
+    // 最后的坦克站立
     if (alive_count <= 1 && tanks_.size() >= 2) {
         finished_ = true;
-        // Assign scores
+        // 分配分数
         for (auto& tank : tanks_) {
             tank.score += tank.kills * kKillScore;
             tank.score += tank.damage_dealt * kDamageScorePerHp;
@@ -357,10 +357,10 @@ void TankWorld::check_finish_condition() {
         return;
     }
 
-    // Frame limit reached
+    // 达成的框架限制
     if (max_frames_ > 0 && current_frame_ >= max_frames_) {
         finished_ = true;
-        // Find player with most kills (or most damage as tiebreaker)
+        // 找到最多杀伤的玩家 (或最多损害的平局打破者)
         int max_kills = -1;
         int max_damage = -1;
         for (const auto& tank : tanks_) {

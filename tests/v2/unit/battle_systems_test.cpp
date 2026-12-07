@@ -1,32 +1,32 @@
 // 驱动移动和战斗系统核对伤害、攻击冷却等边界条件。
-// v2.5.0 T3: Skill cooldowns and combat system integration tests
+// 2.5.0 T3:技能冷却和战斗系统集成测试
 #include "v2/battle/battle_actor.h"
 #include "v2/battle/input_validator.h"
 #include "v2/runtime/actor_system.h"
 #include <gtest/gtest.h>
 #include <memory>
 
-// ─── Combat cooldown ────────────────────────────────────────────────────
+// ─── 战斗冷却 ────────────────────────────────────────────────────
 
 TEST(BattleSystemsTest, AttackCooldownPreventsRapidAttacks) {
     v2::battle::InputValidator validator;
-    EXPECT_TRUE(validator.is_attack_allowed(10, 0));   // first attack
-    EXPECT_TRUE(validator.is_attack_allowed(10, 7));   // frame 7 → 10: diff=3 >= 3
-    EXPECT_FALSE(validator.is_attack_allowed(11, 9));  // frame 9 → 11: diff=2 < 3
-    EXPECT_FALSE(validator.is_attack_allowed(12, 10)); // frame 10 → 12: diff=2 < 3
-    EXPECT_TRUE(validator.is_attack_allowed(13, 10));  // frame 10 → 13: diff=3 >= 3
+    EXPECT_TRUE(validator.is_attack_allowed(10, 0));   // 第一次袭击
+    EXPECT_TRUE(validator.is_attack_allowed(10, 7));   // 框架7 → 10:diff=3 >=3
+    EXPECT_FALSE(validator.is_attack_allowed(11, 9));  // 框架 9 → 11:diff=2 < 3
+    EXPECT_FALSE(validator.is_attack_allowed(12, 10)); // 框架 10 → 12:diff=2 < 3
+    EXPECT_TRUE(validator.is_attack_allowed(13, 10));  // 框架 10 → 13:diff=3 >=3
 }
 
 TEST(BattleSystemsTest, MultipleAttacksAtCooldownBoundary) {
     v2::battle::InputValidator validator;
-    // Sequential valid attacks at cooldown boundary
+    // 在冷却边界进行序列有效攻击
     EXPECT_TRUE(validator.is_attack_allowed(3, 0));
     EXPECT_TRUE(validator.is_attack_allowed(6, 3));
     EXPECT_TRUE(validator.is_attack_allowed(9, 6));
     EXPECT_TRUE(validator.is_attack_allowed(12, 9));
 }
 
-// ─── Damage bounds ──────────────────────────────────────────────────────
+// ─── 损害限额 ──────────────────────────────────────────────────────
 
 TEST(BattleSystemsTest, DamageExactlyAtMinBoundary) {
     v2::battle::InputValidator validator;
@@ -46,7 +46,7 @@ TEST(BattleSystemsTest, DamageNegativeValues) {
     EXPECT_FALSE(validator.is_damage_valid(-100));
 }
 
-// ─── Frame advance / battle lifecycle ───────────────────────────────────
+// ─── 框架前进/战斗生命周期 ───────────────────────────────────
 
 TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
     v2::runtime::ActorSystem actor_system;
@@ -72,7 +72,7 @@ TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
     EXPECT_EQ(actor_system.dispatch_all(), 1U);
     EXPECT_EQ(ptr->state().lifecycle, v2::battle::BattleLifecycleState::kRunning);
 
-    // Tick to frame limit
+    // 推进到帧数上限
     for (int i = 0; i < 5; ++i) {
         v2::actor::Message tick;
         tick.header.kind = v2::actor::MessageKind::kUser;
@@ -81,10 +81,10 @@ TEST(BattleSystemsTest, BattleLifecycleCreatedToRunningToFinished) {
     }
     actor_system.dispatch_all();
     EXPECT_EQ(ptr->state().lifecycle, v2::battle::BattleLifecycleState::kFinished);
-    EXPECT_GE(sink.events.size(), 3U); // created + settlement + finished
+    EXPECT_GE(sink.events.size(), 3U); // 创建+结算+完成
 }
 
-// ─── Input rejection ────────────────────────────────────────────────────
+// ─── 输入拒绝 ────────────────────────────────────────────────────
 
 TEST(BattleSystemsTest, InputRejectedAfterBattleFinished) {
     v2::runtime::ActorSystem actor_system;
@@ -109,7 +109,7 @@ TEST(BattleSystemsTest, InputRejectedAfterBattleFinished) {
     ref.tell(std::move(tick));
     actor_system.dispatch_all();
 
-    // Now finished — input should be ignored
+    // 现在完成了 — 输入应该被忽视
     v2::actor::Message input;
     input.header.kind = v2::actor::MessageKind::kUser;
     input.payload = v2::battle::SubmitBattleInputMsg{
@@ -117,6 +117,6 @@ TEST(BattleSystemsTest, InputRejectedAfterBattleFinished) {
     ref.tell(std::move(input));
 
     auto dispatched = actor_system.dispatch_all();
-    // After finish, battle_world_process_input returns rejected — no event emitted
+    // 在完成后，battle_world_process_input 返回被拒绝
     EXPECT_GE(dispatched, 0U);
 }

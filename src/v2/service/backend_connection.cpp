@@ -56,7 +56,7 @@ bool BackendConnection::connect() {
         return false;
     }
 
-    // Batch B: allow disabling TLS via env var for backward compatibility
+    // B 批次：为向后兼容，可通过环境变量禁用 TLS。
     if (options_.tls_enabled) {
         const char* disable_tls = std::getenv("BOOST_DISABLE_TLS");
         if (disable_tls != nullptr &&
@@ -65,7 +65,7 @@ bool BackendConnection::connect() {
         }
     }
 
-    // v3.0.0: Perform TLS handshake if TLS config is set.
+    // v3.0.0：配置 TLS 时执行握手。
     if (options_.tls_enabled && options_.tls_config.has_value()) {
         if (!tls_handshake()) {
             close();
@@ -97,7 +97,7 @@ bool BackendConnection::tls_handshake() {
             SSL_CTX_set_cipher_list(ssl_context_->native_handle(), cfg.cipher_list.c_str());
         }
 
-        // Load certificates
+        // 加载证书。
         if (!cfg.cert.cert_chain_path.empty()) {
             ssl_context_->use_certificate_chain_file(cfg.cert.cert_chain_path);
         }
@@ -106,7 +106,7 @@ bool BackendConnection::tls_handshake() {
                                                boost::asio::ssl::context::pem);
         }
 
-        // Set verification mode
+        // 设置证书校验模式。
         if (cfg.verify_mode == v3::cluster::TlsVerifyMode::kNone) {
             ssl_context_->set_verify_mode(boost::asio::ssl::verify_none);
         } else {
@@ -129,7 +129,7 @@ bool BackendConnection::tls_handshake() {
 
 bool BackendConnection::try_acquire_permit() {
     if (options_.max_concurrent_requests == 0)
-        return true; // unlimited
+        return true; // 没有并发上限。
     auto current = active_requests_.load(std::memory_order_acquire);
     while (current < options_.max_concurrent_requests) {
         if (active_requests_.compare_exchange_weak(current, current + 1,
@@ -205,18 +205,18 @@ std::optional<BackendEnvelope>
 BackendConnection::attempt_send_with_retry(BackendEnvelope request, std::uint32_t remaining_retries,
                                            std::chrono::milliseconds backoff) {
 
-    // Try once immediately
+    // 先立即尝试一次。
     auto result = do_send(std::move(request));
     if (result.has_value()) {
         return result;
     }
 
-    // Transient failure and retries remaining
+    // 仅在临时失败且仍可重试时继续。
     if (remaining_retries == 0 || backoff.count() == 0) {
         return std::nullopt;
     }
 
-    // Exponential backoff with jitter
+    // 使用带随机抖动的指数退避。
     std::random_device rd;
     std::mt19937 gen(rd());
     double jitter_range =
@@ -230,7 +230,7 @@ BackendConnection::attempt_send_with_retry(BackendEnvelope request, std::uint32_
              remaining_retries, static_cast<int>(last_failure_stage_));
     std::this_thread::sleep_for(std::chrono::milliseconds(sleep_ms));
 
-    // Reconnect before retry if connection was closed
+    // 如果连接已关闭，在重试前重新连接。
     if (!is_connected() || last_failure_stage_ != FailureStage::kNone) {
         if (!connect()) {
             LOG_WARN("BackendConnection: reconnect failed before retry");
@@ -322,8 +322,8 @@ void BackendConnection::close_transport(bool graceful) {
 bool BackendConnection::is_connected() const {
     std::scoped_lock lock(mutex_);
     if (ssl_stream_) {
-        // Check the underlying TCP socket since SSL stream doesn't
-        // expose is_open() directly.
+        // SSL 流没有直接提供 is_open()，
+        // 因此检查其底层 TCP 套接字。
         return ssl_stream_->next_layer().is_open();
     }
     return socket_ && socket_->is_open();

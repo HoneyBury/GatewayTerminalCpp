@@ -40,7 +40,7 @@ void ServiceRegistrar::start() {
     LOG_INFO("ServiceRegistrar: registered {} as {}:{} (node={})", service_name_, host_, port_,
              node_name_);
 
-    // Start background heartbeat thread
+    // 启动背景心跳线
     running_.store(true, std::memory_order_release);
     heartbeat_thread_ = std::thread(&ServiceRegistrar::heartbeat_loop, this);
 }
@@ -76,7 +76,7 @@ bool ServiceRegistrar::is_healthy() const {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     if (!health_check_fn_) {
-        return true; // No health check function = assume healthy
+        return true; // 没有健康检查功能 =假设健康
     }
     return health_check_fn_();
 }
@@ -107,13 +107,13 @@ void ServiceRegistrar::heartbeat_loop() {
         if (!healthy) {
             LOG_WARN("ServiceRegistrar: {} node={} heartbeat FAILED, skipping update",
                      service_name_, node_name_);
-            // Don't update heartbeat — ClusterRouter::run_health_checks()
-            // will eventually mark this instance unhealthy when it detects
-            // stale last_heartbeat or the health_check_fn_ itself fails.
+            // 不要更新心跳 — ClusterRouter::run_health_checks()
+            // 在检测到过期的 last_heartbeat或健康_check_fn_本身失败时，
+            // 将最终标记这个实例为不健康。
             continue;
         }
 
-        // Update heartbeat: mark healthy so ClusterRouter knows this instance is alive
+        // 更新心跳：标记健康，所以 ClusterRouter知道这个实例活着
         v3::cluster::NodeId node;
         node.host = host_;
         node.port = port_;

@@ -1,5 +1,5 @@
 // 校验节点登记和筛选结果，为轮询和故障摘除提供可复现输入。
-// v3.0.0 Phase 13: Cluster router and TLS config tests
+// 第13 阶段：集群路由器和TLS配置测试
 
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/tls_config.h"
@@ -8,7 +8,7 @@
 
 using namespace v3::cluster;
 
-// ─── Cluster Router ─────────────────────────────────────────────────────
+// ─── 集群路由器 ─────────────────────────────────────────────────────
 
 TEST(ClusterRouterTest, RegisterAndDiscover) {
     ClusterRouter router;
@@ -40,7 +40,7 @@ TEST(ClusterRouterTest, RoundRobinRouting) {
         .service_name = "room",
     });
 
-    // Three discovers should return three different nodes (round-robin)
+    // 三个发现应返回三个不同的节点(圆-robin)
     auto d1 = router.discover("room");
     auto d2 = router.discover("room");
     auto d3 = router.discover("room");
@@ -77,7 +77,7 @@ TEST(ClusterRouterTest, DrainThenUnhealthy) {
     router.register_service(ServiceInstance{.node = node, .service_name = "login"});
 
     router.start_drain("login", node);
-    // During drain, node is NOT discoverable (don't route new requests)
+    // 在排空过程中，节点可以发现NOT (不要路由新的请求)
     auto d = router.discover("login");
     EXPECT_FALSE(d.has_value());
 }
@@ -95,26 +95,26 @@ TEST(ClusterRouterTest, ServiceDiscoveryAcrossMultipleServices) {
     EXPECT_TRUE(router.discover("gateway").has_value());
     EXPECT_TRUE(router.discover("login").has_value());
     EXPECT_TRUE(router.discover("room").has_value());
-    EXPECT_FALSE(router.discover("battle").has_value()); // not registered
+    EXPECT_FALSE(router.discover("battle").has_value()); // 没有登记
 }
 
 TEST(ClusterRouterTest, HealthCheckFlipsUnhealthyNodes) {
     ClusterRouter router;
-    router.set_health_check([](const NodeId&) { return true; }); // all healthy
+    router.set_health_check([](const NodeId&) { return true; }); // 所有人都健康
 
     NodeId node{.host = "10.0.0.1", .node_name = "test-1"};
     router.register_service(ServiceInstance{.node = node, .service_name = "login"});
     router.mark_unhealthy("login", node);
 
-    // Run health checks — should recover
-    router.run_health_checks(); // success #1
-    router.run_health_checks(); // success #2 → should flip to healthy
+    // 进行健康检查 — 应该恢复
+    router.run_health_checks(); // 成功#1.
+    router.run_health_checks(); // 成功#2 →应该转向健康
 
     auto d = router.discover("login");
     EXPECT_TRUE(d.has_value()) << "Should recover after enough health checks";
 }
 
-// ─── TLS Config ─────────────────────────────────────────────────────────
+// ─── TLS 配置 ─────────────────────────────────────────────────────────
 
 TEST(TlsConfigTest, DefaultConfigHasCorrectPaths) {
     auto config = default_tls_config();

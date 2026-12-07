@@ -47,8 +47,8 @@ struct GatewayAppConfig {
     std::string auth_http_endpoint = "http://127.0.0.1:8080/auth/validate";
     std::chrono::milliseconds auth_http_timeout{3000};
     std::size_t max_connections = 10000;
-    std::size_t max_guests = 500;            // max concurrent guest sessions
-    std::size_t per_ip_connection_limit = 0; // 0 = disabled
+    std::size_t max_guests = 500;            // 最多同步的客人会议
+    std::size_t per_ip_connection_limit = 0; // 0 =残疾人
     bool v2_shadow_bridge_enabled = false;
     bool v2_shadow_bridge_emit_responses = false;
     bool v2_shadow_bridge_login = true;

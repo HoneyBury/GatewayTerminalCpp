@@ -31,20 +31,20 @@ struct BackendConnectionOptions {
     std::chrono::milliseconds timeout = std::chrono::milliseconds(5000);
     std::chrono::milliseconds connect_timeout = std::chrono::milliseconds(1000);
 
-    // v3.3.2: Exponential backoff retry for transient failures.
-    // When max_retries > 0, send_request will retry with exponential backoff
-    // on write/read failures before giving up.
+    // 暂时故障的指数反弹试验。
+    // 在 max_retries > 0 时，
+    // send_request将在放弃之前再尝试写/阅读失误的指数值回复。
     BackendConnectionRetryOptions retry_options{};
 
-    // v3.3.2: Max concurrent in-flight requests (bulkhead isolation).
-    // 0 = unlimited (default). When set, send_request waits on a semaphore.
+    // v3.3.2:飞行中最大的同时请求 (隔离套接字).
+    // 0 =无限 (默认). 当设置时，send_request 等待一个半径。
     std::uint32_t max_concurrent_requests = 0;
 
-    // Batch B: TLS default on. Set BOOST_DISABLE_TLS=1 to disable.
+    // TLS默认启动. 设置BOOST_DISABLE_TLS =1 去禁用。
     bool tls_enabled = true;
 
-    // Optional TLS config for encrypted inter-service communication.
-    // When set, BackendConnection performs a TLS handshake after TCP connect.
+    // 对于加密服务间通信，可选的TLS配置。
+    // 当设置时，BackendConnection在 TCP连接后执行TLS握手。
     std::optional<v3::cluster::TlsSessionConfig> tls_config{};
 };
 
@@ -76,21 +76,21 @@ class BackendConnection {
     [[nodiscard]] std::optional<BackendEnvelope> send_request(BackendEnvelope request,
                                                               std::stop_token stop = {});
 
-    /// Send a request with automatic retry on transient failures.
-    /// Retries use exponential backoff with jitter.
+    /// 在暂时故障的情况下，发送一个自动重新尝试的请求。
+    /// 复数使用指数式反转与焦躁。
     [[nodiscard]] std::optional<BackendEnvelope> send_request_with_retry(BackendEnvelope request);
 
-    /// Try to acquire a bulkhead permit. Returns false if max_concurrent_requests
-    /// is exceeded (non-blocking).
+    /// 试图获得隔舱 许可证.
+    /// 如果超过 max_concurrent_requests (不封锁),则返回false.
     [[nodiscard]] bool try_acquire_permit();
 
-    /// Release a previously acquired bulkhead permit.
+    /// 发放以前获得的隔舱 许可证。
     void release_permit();
 
     void close();
 
     [[nodiscard]] bool is_connected() const;
-    // Pool selection must not block behind an in-flight synchronous RPC.
+    // 在飞行中同步的 RPC 后面，池组选择不得被阻塞。
     [[nodiscard]] Availability availability() const;
     [[nodiscard]] FailureStage last_failure_stage() const noexcept {
         return last_failure_stage_;
@@ -99,7 +99,7 @@ class BackendConnection {
         return active_requests_;
     }
 
-    /// Returns true if the connection is secured with TLS.
+    /// 返回 true 如果连接是用TLS固定的。
     [[nodiscard]] bool is_tls_enabled() const {
         return options_.tls_config.has_value();
     }

@@ -17,21 +17,21 @@
 
 namespace {
 
-// ─── Echo Plugin: echoes input back as snapshot ─────────────────────
-// A minimal plugin for testing the runtime lifecycle.
+// ─── 声响插件：作为快照回复的输入 ─────────────────────
+// 一个简单的插件来测试运行周期。
 
 class EchoPlugin : public v2::realtime::InstancePlugin {
   public:
     void on_instance_created(v2::realtime::InstanceContext& ctx) override {
-        // Store a simple counter as plugin state
+        // 存储一个简单的计数器作为插件状态
         ctx.plugin_state = this;
     }
 
-    void on_player_join(v2::realtime::InstanceContext& /*ctx*/,
-                        const v2::realtime::PlayerContext& /*player*/) override {}
+    void on_player_join(v2::realtime::InstanceContext& /*实例上下文*/,
+                        const v2::realtime::PlayerContext& /*玩家*/) override {}
 
-    void on_player_leave(v2::realtime::InstanceContext& /*ctx*/,
-                         const v2::realtime::PlayerContext& /*player*/) override {}
+    void on_player_leave(v2::realtime::InstanceContext& /*实例上下文*/,
+                         const v2::realtime::PlayerContext& /*玩家*/) override {}
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
                                        const v2::realtime::InputEnvelope& input) override {
@@ -272,7 +272,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_player_lifecycle_plugin() {
 
 } // namespace
 
-// ─── Tests ──────────────────────────────────────────────────────────
+// ─── 测试 ──────────────────────────────────────────────────────────
 
 TEST(InstanceRuntimeTest, CreateAndDestroyInstance) {
     v2::realtime::InstanceRuntime runtime;
@@ -351,7 +351,7 @@ TEST(InstanceRuntimeTest, CreateDuplicateInstanceFails) {
     EXPECT_EQ(id1, "inst_001");
 
     auto id2 = runtime.create_instance("inst_001", "room_002", "echo", {player});
-    EXPECT_TRUE(id2.empty()); // duplicate
+    EXPECT_TRUE(id2.empty()); // 复制
 }
 
 TEST(InstanceRuntimeTest, ConcurrentDuplicateCreationKeepsSingleInstance) {
@@ -393,7 +393,7 @@ TEST(InstanceRuntimeTest, NullPluginFactoryFailsWithoutCreatingInstance) {
 
 TEST(InstanceRuntimeTest, UnknownPluginTypeFails) {
     v2::realtime::InstanceRuntime runtime;
-    // Don't register any plugin
+    // 不要注册任何插件
 
     v2::realtime::PlayerContext player;
     player.user_id = "alice";
@@ -411,7 +411,7 @@ TEST(InstanceRuntimeTest, SubmitAndProcessInput) {
 
     runtime.create_instance("inst_001", "room_001", "echo", {player});
 
-    // Submit input
+    // 提交输入
     v2::realtime::InputEnvelope input;
     input.instance_id = "inst_001";
     input.user_id = "alice";
@@ -422,7 +422,7 @@ TEST(InstanceRuntimeTest, SubmitAndProcessInput) {
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick the instance
+    // 标记实例
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
@@ -455,14 +455,14 @@ TEST(InstanceRuntimeTest, InstanceLifecycleStateTransitions) {
     auto id = runtime.create_instance("inst_001", "room_001", "echo", {player});
     EXPECT_EQ(runtime.get_instance_state(id), v2::realtime::InstanceState::kWaitingPlayers);
 
-    // First tick transitions to running
+    // 首先进入运行
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     runtime.tick_instance("inst_001", 1, now);
     EXPECT_EQ(runtime.get_instance_state(id), v2::realtime::InstanceState::kRunning);
 
-    // Finish transitions to finished
+    // 完成过渡到完成
     runtime.finish_instance("inst_001");
     EXPECT_EQ(runtime.get_instance_state(id), v2::realtime::InstanceState::kFinished);
 }
@@ -704,7 +704,7 @@ TEST(InstanceRuntimeTest, InputQueueLimit) {
 
     runtime.create_instance("inst_001", "room_001", "echo", {player});
 
-    // Submit inputs up to the limit (64 by default)
+    // 提交输入到限量 (64 默认)
     for (int i = 0; i < 64; i++) {
         v2::realtime::InputEnvelope input;
         input.instance_id = "inst_001";
@@ -715,7 +715,7 @@ TEST(InstanceRuntimeTest, InputQueueLimit) {
         EXPECT_TRUE(result.accepted) << "input " << i;
     }
 
-    // The 65th should be rejected (queue full)
+    // 第65 号应该被拒绝 (排队满)
     v2::realtime::InputEnvelope overflow;
     overflow.instance_id = "inst_001";
     overflow.user_id = "alice";
@@ -724,13 +724,13 @@ TEST(InstanceRuntimeTest, InputQueueLimit) {
     EXPECT_FALSE(result.accepted);
     EXPECT_EQ(result.reject_reason, "input_queue_full");
 
-    // Tick to drain the queue
+    // 帧推进来排队
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     runtime.tick_instance("inst_001", 1, now);
 
-    // After tick, queue is drained and new inputs should be accepted
+    // 在点击后，排队将被清除，新输入应被接受
     v2::realtime::InputEnvelope after_tick;
     after_tick.instance_id = "inst_001";
     after_tick.user_id = "alice";
@@ -740,7 +740,7 @@ TEST(InstanceRuntimeTest, InputQueueLimit) {
     EXPECT_TRUE(result2.accepted);
 }
 
-// Duplicate seq is rejected
+// 复制次数被拒绝
 TEST(InstanceRuntimeTest, DuplicateSeqRejected) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("echo", &create_echo_plugin);
@@ -759,13 +759,13 @@ TEST(InstanceRuntimeTest, DuplicateSeqRejected) {
     auto r1 = runtime.submit_input(input);
     EXPECT_TRUE(r1.accepted);
 
-    // Same seq should be rejected
+    // 应拒绝。
     auto r2 = runtime.submit_input(input);
     EXPECT_FALSE(r2.accepted);
     EXPECT_EQ(r2.reject_reason, "duplicate_seq");
 }
 
-// ─── P6: Reliability / Recovery ───────────────────────────────────
+// ─── P6:可靠性/恢复 ───────────────────────────────────
 
 TEST(InstanceRuntimeTest, ResumeAfterDisconnect) {
     v2::realtime::InstanceRuntime runtime;
@@ -776,13 +776,13 @@ TEST(InstanceRuntimeTest, ResumeAfterDisconnect) {
 
     runtime.create_instance("inst_001", "room_001", "echo", {player});
 
-    // Tick to advance state
+    // 执行一次帧推进以更新状态
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     runtime.tick_instance("inst_001", 1, now);
 
-    // Get resume snapshot (simulating reconnect)
+    // 获取重连快照 (模拟重新连接)
     auto snap = runtime.get_resume_snapshot("inst_001", "alice");
     EXPECT_GT(snap.frame_number, 0);
     EXPECT_TRUE(snap.is_resume);
@@ -797,7 +797,7 @@ TEST(InstanceRuntimeTest, ResumeFailsForNonexistentPlayer) {
 
     runtime.create_instance("inst_001", "room_001", "echo", {player});
 
-    // Non-existent user should get empty snapshot
+    // 不存在的用户应该得到空白快照
     auto snap = runtime.get_resume_snapshot("inst_001", "nonexistent");
     EXPECT_TRUE(snap.payload.empty());
 }
@@ -818,23 +818,23 @@ TEST(InstanceRuntimeTest, CanSubmitInputAfterResume) {
 
     runtime.create_instance("inst_001", "room_001", "echo", {player});
 
-    // Tick
+    // 帧推进
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     runtime.tick_instance("inst_001", 1, now);
 
-    // "Disconnect" happens here — in the real system the session drops
+    // "Disconnect"发生在这里 — 在现实系统中，会议下降
 
-    // "Reconnect" — get resume snapshot
+    // "Reconnect" — 获取重连快照
     auto snap = runtime.get_resume_snapshot("inst_001", "alice");
     EXPECT_TRUE(snap.is_resume);
 
-    // Submit new input after resume
+    // 简历后提交新的输入
     v2::realtime::InputEnvelope input;
     input.instance_id = "inst_001";
     input.user_id = "alice";
-    input.seq = 10; // new seq after resume
+    input.seq = 10; // 简历后的新课程
     input.payload_type = "echo.input";
     input.payload = R"({"action":"move"})";
 
@@ -857,7 +857,7 @@ TEST(InstanceRuntimeTest, MaxInstancesLimit) {
     EXPECT_EQ(id1, "a");
     EXPECT_EQ(runtime.instance_count(), 1);
 
-    // Second instance should fail
+    // 第二 instances 应该失败
     auto id2 = runtime.create_instance("b", "room_2", "echo", {player});
     EXPECT_TRUE(id2.empty());
 }
@@ -872,7 +872,7 @@ TEST(InstanceRuntimeTest, MultipleInstancesDontInterfere) {
     runtime.create_instance("a", "room_1", "echo", {player});
     runtime.create_instance("b", "room_2", "echo", {player});
 
-    // Submit input to instance a
+    // 提交输入到实例 a
     v2::realtime::InputEnvelope input;
     input.instance_id = "a";
     input.user_id = "alice";
@@ -880,13 +880,13 @@ TEST(InstanceRuntimeTest, MultipleInstancesDontInterfere) {
     auto r1 = runtime.submit_input(input);
     EXPECT_TRUE(r1.accepted);
 
-    // Submit input to instance b
+    // 提交输入到实例 b
     input.instance_id = "b";
     input.seq = 1;
     auto r2 = runtime.submit_input(input);
     EXPECT_TRUE(r2.accepted);
 
-    // Tick both
+    // 帧 着两者
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
@@ -927,7 +927,7 @@ TEST(InstanceRuntimeTest, TicksDifferentInstancesConcurrently) {
     concurrent_tick_state.reset();
 }
 
-// Instance list includes state info
+// 实例列表包含状态信息
 TEST(InstanceRuntimeTest, InstanceSnapshotHasStateInfo) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("echo", &create_echo_plugin);

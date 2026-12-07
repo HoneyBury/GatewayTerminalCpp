@@ -1,7 +1,7 @@
 // 从队列操作验证匹配通知内容、评分规则和离队行为。
-// v2.3.0 G1: Matchmaking end-to-end integration tests.
-// Tests match_found callback, leave, timeout, and MMR-range failure
-// scenarios against the real MatchmakingService in-process.
+// 2.3.0 G1:结合的端到端集成测试。
+// 测试match_found回调，离开，截止时间和MMR范
+// 围失败场景与实际的 MatchmakingService正在进行。
 
 #include "v2/match/match_protocol.h"
 #include "v2/match/matchmaking_service.h"
@@ -32,7 +32,7 @@ using v2::service::ServiceId;
 
 namespace {
 
-// ── Helpers ───────────────────────────────────────────────────────────
+// ── 助手 ───────────────────────────────────────────────────────────
 
 BackendEnvelope make_match_join_request(const std::string& user_id, std::int64_t mmr,
                                         const std::string& mode) {
@@ -82,7 +82,7 @@ bool response_ok(const std::optional<BackendEnvelope>& resp) {
     return resp.has_value() && resp->kind == MessageKind::kResponse;
 }
 
-/// Send a request to the matchmaking service via a fresh connection.
+/// 通过新的连接向结婚服务发送请求。
 std::optional<BackendEnvelope> send_request(std::uint16_t port, const BackendEnvelope& req) {
     BackendConnection conn(BackendConnectionOptions{
         .host = "127.0.0.1",
@@ -96,7 +96,7 @@ std::optional<BackendEnvelope> send_request(std::uint16_t port, const BackendEnv
     return conn.send_request(req);
 }
 
-// ── Test Fixture ──────────────────────────────────────────────────────
+// ── 测试固定 ──────────────────────────────────────────────────────
 
 class MatchmakingE2ETest : public ::testing::Test {
   protected:
@@ -111,7 +111,7 @@ class MatchmakingE2ETest : public ::testing::Test {
         }
     }
 
-    /// Initialize the service with a callback and optional config, then start.
+    /// 通过回调和可选配置启动服务，然后开始。
     void init_service(MatchmakingService::MatchFoundCallback cb,
                       std::optional<v2::match::MatchmakingConfig> config = std::nullopt) {
 
@@ -119,7 +119,7 @@ class MatchmakingE2ETest : public ::testing::Test {
         if (config.has_value()) {
             service_->set_matchmaking_config(std::move(*config));
         } else {
-            // Default fast-matching config for quick tests
+            // 快速测试的默认快速匹配配置
             v2::match::MatchmakingConfig fast;
             fast.mode = MatchMode::k1v1;
             fast.mmr_range_initial = 500;
@@ -131,7 +131,7 @@ class MatchmakingE2ETest : public ::testing::Test {
 
         service_->start();
 
-        // Poll until the server port is ready.
+        // 在服务器端口准备之前进行调查。
         port_ = service_->local_port();
         ASSERT_GT(port_, 0U) << "MatchmakingService failed to bind";
         const auto deadline = std::chrono::steady_clock::now() + 5s;
@@ -152,7 +152,7 @@ class MatchmakingE2ETest : public ::testing::Test {
         ASSERT_TRUE(connected) << "Timed out waiting for matchmaking service on port " << port_;
     }
 
-    /// Wait until a predicate becomes true, with a timeout.
+    /// 等待一个词变为 true,有时间休息。
     template <typename Pred> bool wait_until(Pred pred, std::chrono::milliseconds timeout = 15s) {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (std::chrono::steady_clock::now() < deadline) {
@@ -169,7 +169,7 @@ class MatchmakingE2ETest : public ::testing::Test {
 
 } // namespace
 
-// ── Test 1: 2 players join → match found → callback fires ────────────
+// ── 测试1: 2 名玩家加入 → 匹配发现 → 召回火灾 ────────────
 
 TEST_F(MatchmakingE2ETest, TwoPlayersMatchFoundCallback) {
     MatchResult captured;
@@ -184,27 +184,27 @@ TEST_F(MatchmakingE2ETest, TwoPlayersMatchFoundCallback) {
         cb_cv.notify_one();
     });
 
-    // Player 1 joins matchmaking
+    // 玩家1 加入了比赛
     auto resp1 = send_request(port_, make_match_join_request("alice", 1500, "1v1"));
     ASSERT_TRUE(response_ok(resp1)) << "Alice match_join failed";
 
-    // Player 2 joins matchmaking
+    // 玩家2 加入了比赛
     auto resp2 = send_request(port_, make_match_join_request("bob", 1400, "1v1"));
     ASSERT_TRUE(response_ok(resp2)) << "Bob match_join failed";
 
-    // Wait for match_found callback
+    // 等待 match_found回调
     {
         std::unique_lock lock(cb_mutex);
         ASSERT_TRUE(cb_cv.wait_for(lock, 15s, [&]() { return !captured.match_id.empty(); }))
             << "MatchFound callback was not fired within timeout";
     }
 
-    // Verify callback result
+    // 验证回调结果
     EXPECT_FALSE(captured.match_id.empty());
     EXPECT_EQ(captured.mode, MatchMode::k1v1);
     EXPECT_EQ(captured.player_ids.size(), 2U);
 
-    // Players should be in the result
+    // 玩家应该在结果中
     bool has_alice = false, has_bob = false;
     for (const auto& pid : captured.player_ids) {
         if (pid == "alice")
@@ -216,7 +216,7 @@ TEST_F(MatchmakingE2ETest, TwoPlayersMatchFoundCallback) {
     EXPECT_TRUE(has_bob) << "MatchResult missing bob";
 }
 
-// ── Test 2: MatchFoundPayload format correctness ──────────────────────
+// ── 测试2:MatchFoundPayload格式正确性 ──────────────────────
 
 TEST_F(MatchmakingE2ETest, MatchFoundPayloadFormat) {
     MatchResult captured;
@@ -226,10 +226,10 @@ TEST_F(MatchmakingE2ETest, MatchFoundPayloadFormat) {
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("alice", 1500, "1v1"))));
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("bob", 1400, "1v1"))));
 
-    // Wait for match
+    // 等待比赛
     ASSERT_TRUE(wait_until([&]() { return !captured.match_id.empty(); })) << "Match was not found";
 
-    // Build MatchFoundPayload and verify format
+    // 构建MatchFoundPayload和验证格式
     MatchFoundPayload payload;
     payload.match_id = captured.match_id;
     payload.mode = v2::match::to_string(captured.mode);
@@ -245,13 +245,13 @@ TEST_F(MatchmakingE2ETest, MatchFoundPayloadFormat) {
     ASSERT_TRUE(json["players"].is_array());
     EXPECT_EQ(json["players"].size(), 2U);
 
-    // Verify round-trip
+    // 检查回路
     auto parsed = MatchFoundPayload::from_json(json);
     EXPECT_EQ(parsed.match_id, payload.match_id);
     EXPECT_EQ(parsed.players.size(), 2U);
 }
 
-// ── Test 3: Player leaves → no match fires ───────────────────────────
+// ── 测试3:玩家离开 →没有匹配火灾 ───────────────────────────
 
 TEST_F(MatchmakingE2ETest, PlayerJoinAndLeavePreventsMatch) {
     std::atomic<int> callback_count{0};
@@ -259,58 +259,58 @@ TEST_F(MatchmakingE2ETest, PlayerJoinAndLeavePreventsMatch) {
     init_service(
         [&](const MatchResult&) { callback_count.fetch_add(1, std::memory_order_release); });
 
-    // Bob leaves before another compatible player joins.
+    // 在另一个兼容的玩家加入之前，Bob离开了。
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("bob", 1400, "1v1"))));
     ASSERT_TRUE(response_ok(send_request(port_, make_match_leave_request("bob", "1v1"))));
 
-    // Alice joins after Bob has left; Bob must not be matched retroactively.
+    // Bob离开后，Alice加入了;
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("alice", 1500, "1v1"))));
 
-    // Wait — should NOT get a match since bob left
+    // 等待 — 应该 NOT 自从 Bob离开以来，得到一个匹配
     std::this_thread::sleep_for(2s);
     EXPECT_EQ(callback_count.load(std::memory_order_acquire), 0)
         << "Match should not fire when a player leaves";
 
-    // Cleanup: alice leaves too
+    // 清洁：Alice也离开了
     ASSERT_TRUE(response_ok(send_request(port_, make_match_leave_request("alice", "1v1"))));
 }
 
-// ── Test 4: Only one player → timeout → no match ─────────────────────
+// ── 测试4:只有一名球员 →时间休息 →没有比赛 ─────────────────────
 
 TEST_F(MatchmakingE2ETest, SinglePlayerNeverMatches) {
     std::atomic<int> callback_count{0};
 
-    // Short timeout so the test is fast
+    // 短时间，所以测试很快
     v2::match::MatchmakingConfig config;
     config.mode = MatchMode::k1v1;
     config.mmr_range_initial = 100;
     config.match_check_interval_ms = 50;
-    config.max_wait_ms = 500; // 500ms timeout
+    config.max_wait_ms = 500; // 500ms 时间停止
 
     init_service(
         [&](const MatchResult&) { callback_count.fetch_add(1, std::memory_order_release); },
         config);
 
-    // Only one player — can never form a 1v1 match
+    // 只有一个玩家 — 永远不能形成1v1 比赛
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("alice", 1500, "1v1"))));
 
-    // Wait longer than max_wait_ms
+    // 等待时间超过 max_wait_ms
     std::this_thread::sleep_for(2s);
 
     EXPECT_EQ(callback_count.load(std::memory_order_acquire), 0)
         << "Callback should not fire with only one player";
 }
 
-// ── Test 5: MMR range too wide → no match ────────────────────────────
+// ── 测试5: MMR范围太宽 →没有匹配 ────────────────────────────
 
 TEST_F(MatchmakingE2ETest, MMRRangeCannotMatch) {
     std::atomic<int> callback_count{0};
 
-    // Extremely narrow MMR range that never overlaps
+    // 极其狭窄的 MMR范围，永远不会重叠
     v2::match::MatchmakingConfig config;
     config.mode = MatchMode::k1v1;
     config.mmr_range_initial = 10;
-    config.mmr_range_expand_per_sec = 1; // expands very slowly
+    config.mmr_range_expand_per_sec = 1; // 很慢地扩大
     config.match_check_interval_ms = 100;
     config.max_wait_ms = 3000;
 
@@ -318,47 +318,47 @@ TEST_F(MatchmakingE2ETest, MMRRangeCannotMatch) {
         [&](const MatchResult&) { callback_count.fetch_add(1, std::memory_order_release); },
         config);
 
-    // Two players with very different MMR (4900 gap)
+    // MMR (4900 差距) 的两个玩家
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("alice", 100, "1v1"))));
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("bob", 5000, "1v1"))));
 
-    // Wait — MMR range will not expand enough to bridge the gap
+    // 等待 — MMR范围不会扩大到足以弥合差距
     std::this_thread::sleep_for(3000ms);
 
     EXPECT_EQ(callback_count.load(std::memory_order_acquire), 0)
         << "Callback should not fire with MMR gap too large";
 }
 
-// ── Test 6: Match status reports correctly ───────────────────────────
+// ── 测试6:正确的匹配状态报告 ───────────────────────────
 
 TEST_F(MatchmakingE2ETest, MatchStatusQueuedAndMatched) {
     MatchResult captured;
 
     init_service([&](const MatchResult& result) { captured = result; });
 
-    // Alice joins
+    // Alice加入了
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("alice", 1500, "1v1"))));
 
-    // Check status — should show queued, not matched
+    // 检查状态 — 应显示排队，不匹配
     auto status1 = send_request(port_, make_match_status_request("alice", "1v1"));
     ASSERT_TRUE(response_ok(status1));
     EXPECT_NE(status1->payload.find("\"matched\":false"), std::string::npos)
         << "Status before match should show not matched: " << status1->payload;
 
-    // Bob joins to trigger match
+    // Bob加入了引发的比赛
     ASSERT_TRUE(response_ok(send_request(port_, make_match_join_request("bob", 1400, "1v1"))));
 
-    // Wait for match
+    // 等待比赛
     ASSERT_TRUE(wait_until([&]() { return !captured.match_id.empty(); })) << "Match was not found";
 
-    // After the match is found, the matchmaking service may have already
-    // cleaned up the pending match entry (since commit_match removes players).
-    // Best-effort check: status should either report matched or acknowledge
-    // the player is no longer in the queue.
+    // 在发现比赛后，对决赛服务可能已经清理了
+    // 未完成的比赛入场 (因为commit_match将玩家移除).
+    // 最好的努力检查：状态要么报告匹配，
+    // 或者确认玩家不再在队列中。
     auto status2 = send_request(port_, make_match_status_request("alice", "1v1"));
     if (response_ok(status2)) {
-        // Both "matched:true" or "matched:false,queue_size:0" are valid
-        // outcomes. The important thing is that the service responded.
+        // "matched:true"或"matched:false,queue_size:0"都是
+        // 有效的结果。
         SUCCEED();
     }
 }

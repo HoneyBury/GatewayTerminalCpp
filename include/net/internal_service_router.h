@@ -14,7 +14,7 @@
 
 namespace net {
 
-// Internal service identifiers for multi-process routing
+// 多进程路由的内部服务标识符
 enum class ServiceId : std::uint16_t {
     kGateway = 1,
     kLogin = 2,
@@ -31,8 +31,8 @@ class ServiceRouter {
         services_[service_id] = std::move(handler);
     }
 
-    // Route a message to the handler registered for the target service.
-    // Returns false if no handler is registered for the given service.
+    // 送一个消息给注册为目标服务的操作员。
+    // 返回 false 如果没有任何处理器注册用于该服务。
     bool route(ServiceId target, const DispatchContext& context) const {
         ForwardHandler handler;
         {

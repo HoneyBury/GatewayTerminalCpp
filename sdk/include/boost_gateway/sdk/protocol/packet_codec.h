@@ -1,9 +1,9 @@
 // SDK 侧按固定的网络字节序读写数据包，字段约定与服务端协议同步。
 #pragma once
-// SDK v4.2.1: Standalone packet codec — zero server dependencies.
-// Encodes/decodes the BoostGateway binary protocol:
-// [4B total(BE)][1B version][2B msg_id(BE)][4B req_id(BE)]
-// [4B seq_num(BE)][4B err_code(BE)][1B flags][NB body]
+// SDK v4.2.1:独立的包编程器 — 零服务器依赖。
+// 编码/解码BoostGateway二进制协议：
+// 帧格式：[4 字节总长度][1 字节版本][2 字节消息 ID][4 字节请求 ID]
+// [4 字节序列号][4 字节错误码][1 字节标志位][N 字节正文]。多字节字段使用大端序。
 
 #include <array>
 #include <cstddef>
@@ -18,7 +18,7 @@ namespace protocol {
 
 constexpr std::size_t kLengthHeaderSize = 4;
 
-// v2.0.0 wire format with version and sequence number
+// v2.0.0 电缆格式，版本和序列号
 constexpr std::size_t kProtocolVersionSize = 1;
 constexpr std::size_t kMessageIdSize = 2;
 constexpr std::size_t kRequestIdSize = 4;
@@ -41,7 +41,7 @@ struct DecodedPacket {
     std::string body;
 };
 
-// ── Encode ──────────────────────────────────────────────────────────────
+// ── 编码 ──────────────────────────────────────────────────────────────
 
 inline std::string encode(std::uint16_t message_id, std::uint32_t request_id,
                           std::int32_t error_code, std::string_view body, std::uint8_t flags = 0,
@@ -84,7 +84,7 @@ inline std::string encode(std::uint16_t message_id, std::uint32_t request_id,
     return packet;
 }
 
-// ── Decode ──────────────────────────────────────────────────────────────
+// ── 解码 ──────────────────────────────────────────────────────────────
 
 inline std::uint32_t decode_length(const LengthHeader& header) {
     return (static_cast<std::uint32_t>(header[0]) << 24U) |

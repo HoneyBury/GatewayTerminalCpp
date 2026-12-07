@@ -1,5 +1,5 @@
 // 核对登录、房间和对局事件在业务边界是否产生预期的广播。
-// v2.5.0 T5: Global message broadcast integration tests
+// T5:全球信息广播集成测试
 #include "v2/battle/battle_actor.h"
 #include "v2/player/player_actor.h"
 #include "v2/room/room_actor.h"
@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-// ─── Room state broadcast ───────────────────────────────────────────────
+// ─── 室内状态广播 ───────────────────────────────────────────────
 
 TEST(BroadcastTest, RoomCreatedEventEmitted) {
     v2::runtime::ActorSystem actor_system;
@@ -26,7 +26,7 @@ TEST(BroadcastTest, RoomCreatedEventEmitted) {
         .room_id = "broadcast_room", .owner_user_id = "alice", .owner_actor_id = 1};
     ref.tell(std::move(msg));
     EXPECT_EQ(actor_system.dispatch_all(), 1U);
-    EXPECT_EQ(sink.events.size(), 0U); // create doesn't emit event
+    EXPECT_EQ(sink.events.size(), 0U); // 创建不会发出事件
 }
 
 TEST(BroadcastTest, BattleStartRequestEmitsEvent) {
@@ -40,7 +40,7 @@ TEST(BroadcastTest, BattleStartRequestEmitsEvent) {
     Sink sink;
     auto ref = actor_system.create_actor(std::make_unique<v2::room::RoomActor>(sink));
 
-    // Create room with 2 members, both ready
+    // 创造一个两个成员的空间，
     auto tell = [&](auto payload) {
         v2::actor::Message msg;
         msg.header.kind = v2::actor::MessageKind::kUser;
@@ -60,7 +60,7 @@ TEST(BroadcastTest, BattleStartRequestEmitsEvent) {
     EXPECT_EQ(req->room_id, "r");
 }
 
-// ─── Player events ──────────────────────────────────────────────────────
+// ─── 玩家活动 ──────────────────────────────────────────────────────
 
 TEST(BroadcastTest, LoginEmitsAcceptedAndResume) {
     v2::runtime::ActorSystem actor_system;
@@ -122,7 +122,7 @@ TEST(BroadcastTest, DuplicateLoginEmitsKickPush) {
     EXPECT_EQ(kick->new_session_id, 200U);
 }
 
-// ─── Battle settlement broadcast ────────────────────────────────────────
+// ─── 战斗定居的广播 ────────────────────────────────────────
 
 TEST(BroadcastTest, BattleSettlementEmitsEvents) {
     v2::runtime::ActorSystem actor_system;
@@ -149,7 +149,7 @@ TEST(BroadcastTest, BattleSettlementEmitsEvents) {
     }
     actor_system.dispatch_all();
 
-    // Should have: created + frame_advanced + settlement + finished
+    // 应该：创建+frame_advanced +结算+完成
     ASSERT_GE(sink.events.size(), 3U);
     bool has_settlement = false, has_finished = false;
     for (auto& e : sink.events) {

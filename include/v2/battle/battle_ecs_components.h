@@ -80,10 +80,10 @@ struct AttackStateComponent final : v2::ecs::Component {
     std::string last_target_user_id;
 };
 
-// v2.3.0: Anti-cheat attack cooldown tracking
+// 2.3.0:反作弊攻击冷却追踪
 struct AttackCooldownComponent final : v2::ecs::Component {
     std::uint32_t last_attack_frame = 0;
-    std::uint32_t cooldown_frames = 3; // min frames between attacks
+    std::uint32_t cooldown_frames = 3; // 攻击间的矿山框架
     std::uint32_t attacks_this_frame = 0;
     static constexpr std::uint32_t kMaxAttacksPerFrame = 1;
 };
@@ -118,31 +118,31 @@ class BattleReplaySystem final : public v2::ecs::System {
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 };
 
-// v3.4.0: Projectile with travel time
+// 3.4.0:具有旅行时间的抛射物
 struct ProjectileComponent final : v2::ecs::Component {
-    std::string projectile_id;  // unique ID
-    std::string owner_user_id;  // who fired it
-    std::string target_user_id; // intended target (empty for AoE)
-    std::int32_t start_x = 0;   // launch position
+    std::string projectile_id;  // 唯一 ID
+    std::string owner_user_id;  // 谁开枪了?
+    std::string target_user_id; // 预期的目标 (Aoe 为空)
+    std::int32_t start_x = 0;   // 发射位置
     std::int32_t start_y = 0;
-    std::int32_t target_x = 0; // target position
+    std::int32_t target_x = 0; // 目标位置
     std::int32_t target_y = 0;
     std::int32_t dir_x = 1;
     std::int32_t dir_y = 0;
-    std::int32_t damage = 10;          // damage on impact
-    std::int32_t speed = 50;           // Manhattan distance per frame
-    std::int32_t aoe_radius = 0;       // 0 = single target, >0 = AoE
-    std::uint32_t duration_frames = 0; // damage-over-time frames (0 = instant)
-    std::uint32_t current_frame = 0;   // frames elapsed
+    std::int32_t damage = 10;          // 冲击损害
+    std::int32_t speed = 50;           // 每个框架的曼哈顿距离
+    std::int32_t aoe_radius = 0;       // 0 = 单个目标，>0 = AoE
+    std::uint32_t duration_frames = 0; // 超过时间损坏的框架 (0 = 即时)
+    std::uint32_t current_frame = 0;   // 经过的框架
     bool active = true;
 };
 
-// v3.4.0: Damage-over-time effect applied to entities
+// 3.4.0:对实体的损害过期效应
 struct DamageOverlayComponent final : v2::ecs::Component {
     std::string source_projectile_id;
     std::int32_t damage_per_tick = 0;
     std::uint32_t remaining_ticks = 0;
-    std::uint32_t interval_frames = 1; // apply every N frames
+    std::uint32_t interval_frames = 1; // 应用每一个 N 框架
     std::uint32_t last_applied_frame = 0;
 };
 

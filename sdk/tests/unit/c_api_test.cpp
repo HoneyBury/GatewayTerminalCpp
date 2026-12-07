@@ -1,5 +1,5 @@
 // 检查空句柄、错误参数和未连接调用是否符合 C ABI 约定。
-// SDK v4.2.1: C ABI boundary tests.
+// SDK v4.2.1:C ABI边界测试。
 #include <gtest/gtest.h>
 
 #include "boost_gateway/sdk/c_api.h"

@@ -27,9 +27,9 @@ TEST(ThroughputTrackerTest, RecordIncrementsCount) {
 }
 
 TEST(ThroughputTrackerTest, RateComputation) {
-    ThroughputTracker t(2, 4); // 2-second window
+    ThroughputTracker t(2, 4); // 两个秒钟的窗口
 
-    // Record 100 messages — should show ~50/s rate
+    // 记录100 个消息 — 应该显示50/s 的速度
     for (int i = 0; i < 100; ++i) {
         t.record();
     }
@@ -51,14 +51,14 @@ TEST(ThroughputTrackerTest, ResetClearsAll) {
 }
 
 TEST(ThroughputTrackerTest, WindowSlidingReducesRate) {
-    ThroughputTracker t(1, 10); // 1-second window, 10 buckets = 100ms each
+    ThroughputTracker t(1, 10); // 一秒钟的窗口，10 个桶 = 每一个100ms
 
-    // Record and wait for the window to slide
+    // 记录并等到窗户滑动
     t.record(50);
     const auto snap1 = t.snapshot();
     EXPECT_GT(snap1.rate_per_second, 0.0);
 
-    // Wait long enough for buckets to expire
+    // 等到桶的期限过去了。
     std::this_thread::sleep_for(std::chrono::milliseconds(1200));
 
     const auto snap2 = t.snapshot();

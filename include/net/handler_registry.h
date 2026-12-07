@@ -9,7 +9,7 @@
 
 namespace net {
 
-// Convenience helper for services to declare and register handlers in bulk.
+// 服务提供方便的辅助员，用于批量申报和注册处理人员。
 class HandlerRegistry {
   public:
     using Handler = MessageDispatcher::Handler;

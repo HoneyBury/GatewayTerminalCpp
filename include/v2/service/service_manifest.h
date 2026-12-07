@@ -21,7 +21,7 @@ struct ServiceManifest {
 [[nodiscard]] ServiceManifest room_manifest();
 [[nodiscard]] ServiceManifest battle_manifest();
 
-/// Return all known service manifests.
+/// 返回所有已知服务表。
 [[nodiscard]] const std::vector<ServiceManifest>& all_manifests();
 
 [[nodiscard]] ServiceId owner_of(const std::string& state_name);

@@ -11,12 +11,12 @@
 
 namespace v2::persistence {
 
-/// Persistent player data storage backed by SQLite with an in-memory LRU
-/// cache (1024 entries).
+/// 使用 SQLite 持久化玩家数据，并使用内存 LRU
+/// 缓存，容量为 1024 项。
 ///
-/// All public methods are thread-safe.
+/// 所有公开方法均为线程安全。
 ///
-/// Table schema:
+/// 表结构
 ///   CREATE TABLE IF NOT EXISTS player_data (
 ///       player_id   TEXT PRIMARY KEY,
 ///       data        TEXT NOT NULL,
@@ -27,13 +27,13 @@ class PlayerDataStorage {
     PlayerDataStorage();
     ~PlayerDataStorage();
 
-    /// Persist (insert or replace) player data. Returns true on success.
+    /// 保持 (插入或更换) 玩家数据. 在成功时返回 true.
     bool save_player(const std::string& player_id, const nlohmann::json& data);
 
-    /// Load player data. Returns std::nullopt if the player does not exist.
+    /// 如果玩家不存在，返回std::nullopt.
     std::optional<nlohmann::json> load_player(const std::string& player_id);
 
-    /// Delete a player record. Returns true if a record was removed.
+    /// 删除玩家记录. 如果已删除，则返回 true.
     bool delete_player(const std::string& player_id);
 
   private:

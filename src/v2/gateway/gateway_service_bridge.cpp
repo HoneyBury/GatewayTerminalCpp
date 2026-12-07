@@ -152,7 +152,7 @@ GatewayServiceBridge::GatewayServiceBridge(std::optional<BackendConfig> login_co
         leaderboard_slot_.config = std::move(*leaderboard_config);
     }
 
-    // Log all known service manifests and validate configured backends
+    // 记录全部已知服务清单并校验已配置的后端。
     const auto& manifests = v2::service::all_manifests();
     LOG_INFO("GatewayServiceBridge: loaded {} service manifests", manifests.size());
     for (const auto& m : manifests) {
@@ -162,7 +162,7 @@ GatewayServiceBridge::GatewayServiceBridge(std::optional<BackendConfig> login_co
                   "service=" + std::string(v2::service::to_string(m.service_id)) +
                       " desc=" + m.description);
     }
-    // Validate each configured backend against the known manifest list
+    // 对照已知服务清单校验每个后端配置。
     auto validate_backend = [&](const char* name, v2::service::ServiceId sid,
                                 const std::optional<BackendConfig>& cfg) {
         if (!cfg.has_value())
@@ -282,7 +282,7 @@ GatewayServiceBridge::resolve_backend(v2::service::ServiceId service,
             LOG_INFO("GatewayServiceBridge: resolved {} via cluster router → {}:{}", svc_name,
                      chosen_node->host, chosen_node->port);
 
-            // Cross-reference resolved backend against known service manifests
+            // 将解析得到的后端与已知服务清单核对。
             const auto& manifests = v2::service::all_manifests();
             for (const auto& m : manifests) {
                 if (m.service_id == service) {
@@ -409,19 +409,19 @@ GatewayServiceBridge::connect_backend(v2::service::ServiceId service,
                               return !conn || conn->availability() ==
                                                   v2::service::BackendConnection::Availability::kDisconnected;
                           });
-        // A non-empty pool used to return its first healthy connection here,
-        // which prevented it from ever reaching its configured size. Grow the
-        // pool before reusing connections so concurrent battle routes do not
-        // serialize behind one BackendConnection mutex.
+        // 旧逻辑在连接池非空时立即返回首个健康连接，
+        // 导致池的容量无法增长到配置值。现在先扩充连接池，
+        // 再复用已有连接，避免并发战斗请求全部由同一个
+        // BackendConnection 的互斥锁串行处理。
         if (existing && pool_size >= desired_pool_size && !has_disconnected_connection) {
             if (registry_) {
                 registry_->heartbeat(service, target.config.host, target.config.port);
             }
             return existing;
         }
-        // All pooled connections may be busy with their synchronous request. Do not
-        // block while probing each socket or replace a healthy busy connection; the
-        // caller will wait only on this selected connection's request mutex.
+        // 池中连接可能都在处理同步请求。探测套接字时应避免阻塞，
+        // 并保留仍然健康但忙碌的连接。调用方只等待被选中连接的
+        // 请求互斥锁。
         if (busy_connection && pool_size >= desired_pool_size && !has_disconnected_connection) {
             if (registry_) {
                 registry_->heartbeat(service, target.config.host, target.config.port);

@@ -37,10 +37,10 @@ class BattleInstancePlugin final : public v2::realtime::InstancePlugin {
     build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
                           const v2::realtime::PlayerContext& player) noexcept override;
 
-    // ─── Public state accessors ──────────────────────────────────────────
+    // ─── 国家公务员 ──────────────────────────────────────────
     //
-    // These allow service-level code (e.g. BattleBackendService) to read the
-    // plugin state without coupling to internal layout details.
+    // 这些允许服务级代码 (e.g. BattleBackendService) 阅读插件状态，
+    // 而无需连接到内部布局细节。
 
     struct State {
         std::unique_ptr<v2::ecs::World> world;

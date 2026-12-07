@@ -1,8 +1,8 @@
 // 跨语言接口使用不透明客户端句柄、普通 C 类型和显式错误码。
 #pragma once
-// SDK v4.2.1: Stable C API for cross-language binding.
-// All functions use opaque handle and plain C types.
-// ABI-stable across compiler versions.
+// SDK v4.2.1:稳定 C API用于跨语言绑定。
+// 所有功能都使用不透明的手柄和简单的 C 类型。
+// ABI 在编译版本中稳定。
 
 #include <stdint.h>
 
@@ -25,20 +25,20 @@ typedef struct gsdk_client_t gsdk_client_t;
 typedef void (*gsdk_push_callback_t)(uint16_t message_id, const char* body, void* user_data);
 typedef void (*gsdk_disconnect_callback_t)(void* user_data);
 
-// ── Lifecycle ────────────────────────────────────────────────────────
+// ── 生命周期 ────────────────────────────────────────────────────────
 
 GSDK_API const char* gsdk_version(void);
 GSDK_API gsdk_client_t* gsdk_create(void);
 GSDK_API void gsdk_destroy(gsdk_client_t* client);
 
-// ── Connection ───────────────────────────────────────────────────────
+// ── 连接 ───────────────────────────────────────────────────────
 
 GSDK_API int gsdk_connect(gsdk_client_t* client, const char* host, uint16_t port,
                           int32_t timeout_ms);
 GSDK_API void gsdk_disconnect(gsdk_client_t* client);
 GSDK_API int gsdk_is_connected(const gsdk_client_t* client);
 
-// ── Callbacks ────────────────────────────────────────────────────────
+// ── 返回电话 ────────────────────────────────────────────────────────
 
 GSDK_API void gsdk_on_push(gsdk_client_t* client, gsdk_push_callback_t cb, void* user_data);
 GSDK_API void gsdk_on_disconnect(gsdk_client_t* client, gsdk_disconnect_callback_t cb,
@@ -46,7 +46,7 @@ GSDK_API void gsdk_on_disconnect(gsdk_client_t* client, gsdk_disconnect_callback
 GSDK_API void gsdk_start_heartbeat(gsdk_client_t* client, int32_t interval_seconds);
 GSDK_API void gsdk_stop_heartbeat(gsdk_client_t* client);
 
-// ── Auth ─────────────────────────────────────────────────────────────
+// ── 作者 ─────────────────────────────────────────────────────────────
 
 typedef struct {
     int ok;
@@ -58,7 +58,7 @@ typedef struct {
 GSDK_API gsdk_login_result_t gsdk_login(gsdk_client_t* client, const char* user_id,
                                         const char* token, int32_t timeout_ms);
 
-// ── Room ─────────────────────────────────────────────────────────────
+// ── 房间 ─────────────────────────────────────────────────────────────
 
 typedef struct {
     int ok;
@@ -75,7 +75,7 @@ GSDK_API gsdk_room_result_t gsdk_leave_room(gsdk_client_t* client, const char* r
                                             int32_t timeout_ms);
 GSDK_API gsdk_room_result_t gsdk_set_ready(gsdk_client_t* client, int ready, int32_t timeout_ms);
 
-// ── Battle ───────────────────────────────────────────────────────────
+// ── 战斗 ───────────────────────────────────────────────────────────
 
 typedef struct {
     int ok;
@@ -96,7 +96,7 @@ GSDK_API gsdk_battle_input_result_t gsdk_send_battle_input(gsdk_client_t* client
                                                            const char* input_data,
                                                            int32_t timeout_ms);
 
-// ── Matchmaking ─────────────────────────────────────────────────────
+// ── 匹配 ─────────────────────────────────────────────────────
 
 typedef struct {
     int ok;
@@ -111,7 +111,7 @@ GSDK_API gsdk_match_result_t gsdk_match_leave(gsdk_client_t* client, const char*
 GSDK_API gsdk_match_result_t gsdk_match_status(gsdk_client_t* client, const char* user_id,
                                                const char* mode, int32_t timeout_ms);
 
-// ── Leaderboard ─────────────────────────────────────────────────────
+// ── 排行榜 ─────────────────────────────────────────────────────
 
 typedef struct {
     int ok;
@@ -136,7 +136,7 @@ GSDK_API gsdk_leaderboard_query_result_t gsdk_leaderboard_rank(gsdk_client_t* cl
                                                                const char* user_id,
                                                                int32_t timeout_ms);
 
-// ── Echo ─────────────────────────────────────────────────────────────
+// ── 响应 ─────────────────────────────────────────────────────────────
 
 typedef struct {
     int ok;

@@ -1,5 +1,5 @@
 // 压力程序先建立并认证客户端，再采样业务流量、延迟与失败统计。
-// windows.h NOMINMAX guard — must precede any include that pulls in windows.h
+// windows.h NOMINMAX保护 — 必须先于引入 windows.h的任何插入
 #include "v2/platform/highres_timer.h"
 
 #include "pressure_client_completion_policy.h"
@@ -44,7 +44,7 @@ using tcp = asio::ip::tcp;
 namespace {
 
 // ---------------------------------------------------------------------------
-// Scenario enum
+// 场景概况
 // ---------------------------------------------------------------------------
 
 enum class BenchScenario { kEcho, kBattle, kStability };
@@ -72,7 +72,7 @@ std::optional<BenchScenario> parse_scenario(const std::string& s) {
 }
 
 // ---------------------------------------------------------------------------
-// Runtime config
+// 运行时配置
 // ---------------------------------------------------------------------------
 
 struct BenchConfig {
@@ -81,7 +81,7 @@ struct BenchConfig {
     BenchScenario scenario = BenchScenario::kEcho;
     std::size_t client_count = 100;
     std::size_t room_group_size = 2;
-    std::size_t messages_per_client = 0; // 0 = unlimited (use duration)
+    std::size_t messages_per_client = 0; // 0 =无限 (使用时间)
     std::chrono::seconds duration{30};
     std::chrono::milliseconds send_interval{0};
     v2::gateway_pressure::LoadModel load_model = v2::gateway_pressure::LoadModel::kClosedLoop;
@@ -137,7 +137,7 @@ BenchConfig parse_args(int argc, char* argv[]) {
 }
 
 // ---------------------------------------------------------------------------
-// Aggregation
+// 集成
 // ---------------------------------------------------------------------------
 
 struct BenchResult {
@@ -750,7 +750,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     }
 
     // -------------------------------------------------------------------
-    // Echo / Stability flow
+    // 声响/稳定流量
     // -------------------------------------------------------------------
 
     void handle_echo_flow(const net::packet::DecodedPacket& pkt) {
@@ -783,7 +783,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     }
 
     // -------------------------------------------------------------------
-    // Battle flow: login → join room → ready → exchange inputs
+    // 战斗流：登录 →加入室 →准备 →交换输入
     // -------------------------------------------------------------------
 
     void handle_battle_flow(const net::packet::DecodedPacket& pkt) {
@@ -845,7 +845,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
             return;
         }
 
-        // Battle push (input broadcast)
+        // 战斗推 (输入广播)
         if (pkt.message_id == net::protocol::kBattleInputPush) {
             ++received_battle_inputs_;
             throughput_->record();
@@ -858,7 +858,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
             return;
         }
 
-        // Battle input response
+        // 战斗输入响应
         if (pkt.message_id == net::protocol::kBattleInputResponse) {
             if (graceful_stop_requested_ && battle_finish_requested_) {
                 battle_finished_ = true;
@@ -951,7 +951,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     }
 
     // -------------------------------------------------------------------
-    // Scheduling
+    // 时间表
     // -------------------------------------------------------------------
 
     void schedule_next() {
@@ -1285,7 +1285,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     }
 
     // -------------------------------------------------------------------
-    // Termination
+    // 终止
     // -------------------------------------------------------------------
 
     void request_battle_cleanup() {
@@ -1363,7 +1363,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     }
 
     // -------------------------------------------------------------------
-    // Members
+    // 议员
     // -------------------------------------------------------------------
 
     asio::strand<asio::io_context::executor_type> strand_;
@@ -1386,7 +1386,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
     v2::benchmark::LatencyHistogram histogram_;
     v2::benchmark::ThroughputTracker* throughput_;
 
-    // scenario state
+    // 场景状态
     bool in_room_ = false;
     bool in_battle_ = false;
     bool battle_loop_started_ = false;
@@ -1422,7 +1422,7 @@ class LoadClient : public std::enable_shared_from_this<LoadClient> {
 };
 
 // ---------------------------------------------------------------------------
-// JSON output
+// JSON输出
 // ---------------------------------------------------------------------------
 
 nlohmann::json to_json(const BenchResult& r) {
@@ -1488,7 +1488,7 @@ nlohmann::json to_json(const BenchResult& r) {
 } // namespace
 
 // ---------------------------------------------------------------------------
-// main
+// 主要
 // ---------------------------------------------------------------------------
 
 int main(int argc, char* argv[]) {
@@ -1791,7 +1791,7 @@ int main(int argc, char* argv[]) {
     const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now() - started_at);
 
-    // Aggregate results
+    // 总结结果
     BenchResult result;
     result.scenario = config.scenario;
     result.target_clients = config.client_count;
@@ -1853,7 +1853,7 @@ int main(int argc, char* argv[]) {
             ? static_cast<double>(result.business_send_successes) /
                   result.steady_state_elapsed_seconds
             : 0.0;
-    // Merge per-client histograms
+    // 合并每客户的 histograms
     v2::benchmark::LatencyHistogram merged;
     for (const auto& c : clients) {
         const auto snap = c->histogram().snapshot();
@@ -1926,7 +1926,7 @@ int main(int argc, char* argv[]) {
         output << result_json << '\n';
     }
 
-    // Output JSON
+    // 输出 JSON
     LOG_INFO("v2_gateway_pressure done: connected={} failed={} rejected={} msgs={} "
              "elapsed={:.3f}s throughput={:.1f}/s p50={:.3f}ms p99={:.3f}ms",
              result.connected_clients, result.failed_clients, result.rejected_clients,

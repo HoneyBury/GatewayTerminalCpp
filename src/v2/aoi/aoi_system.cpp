@@ -19,13 +19,13 @@ void AoiSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) {
 
     grid_.clear();
 
-    // Populate grid with all entities that have positions
+    // 填充所有有位置的实体格
     simple_world->for_each<v2::battle::PositionComponent>(
         [&](v2::ecs::EntityHandle handle, v2::battle::PositionComponent& pos) {
             grid_.add(handle.id, pos.x, pos.y);
         });
 
-    // Query visible neighbors for each online participant
+    // 查询每个网上参与者的可见邻居
     simple_world->for_each<v2::battle::BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle handle, v2::battle::BattleParticipantComponent& participant) {
             if (!participant.online)

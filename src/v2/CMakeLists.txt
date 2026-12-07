@@ -53,7 +53,7 @@ add_library(project_v2 STATIC
     login/login_backend_service.cpp
     battle/battle_backend_service.cpp
     battle/battle_instance_plugin.cpp
-    # battle/tank_battle_plugin.cpp -- moved to demo/games/tank_battle/ (Batch A)
+    # battle/tank_battle_plugin.cpp 已在 A 批次迁至 demo/games/tank_battle/。
     leaderboard/leaderboard_service.cpp
     match/matchmaking_service.cpp
     security/anti_cheat.cpp
@@ -91,17 +91,17 @@ if(BOOST_BUILD_SQLITE)
   endif()
 endif()
 
-# gRPC gateway (experimental, disabled by default).
-# Enable with: cmake -B build -DBOOST_BUILD_GRPC=ON
-# Test with: ctest -C Debug -R "gateway_grpc"
+# gRPC 网关目前处于实验阶段，默认禁用。
+# 启用命令：cmake -B build -DBOOST_BUILD_GRPC=ON
+# 测试命令：ctest -C Debug -R "gateway_grpc"
 #
-# Batch B gap analysis (2026-05-23): gRPC GatewayServer implements 3 RPCs
-# (Login/Logout/Health). Missing vs TCP Gateway: Room Create/Join/Leave/Ready/
-# StartBattle, Battle Input/Finish/FramePush(streaming), Match Join/Leave/Status,
-# Leaderboard Submit/Top/Rank, Session Kick/Resume, Rate Limiting, RBAC, TLS.
-# gRPC remains experimental — compile when available, but do NOT start listener
-# by default (use --enable-grpc or config to activate at runtime).
-# ─── gRPC server sources (conditional on BOOST_BUILD_GRPC) ─────────────────
+# B 批次差异分析（2026-05-23）：gRPC GatewayServer 当时实现 3 个 RPC，
+# 即登录、退出登录和健康检查。与 TCP 网关相比，当时还缺少房间创建、加入、离开、准备、
+# 开战、战斗输入、结束、帧推送流、匹配加入、离开、状态查询、
+# 排行榜提交、榜单查询、名次查询、踢出会话、恢复会话、限流、RBAC 和 TLS。
+# gRPC 仍为实验功能。有构建依赖时可编译，默认不启动监听。
+# 运行时使用 --enable-grpc 或配置文件启用。
+# ─── gRPC 服务端源码（启用 BOOST_BUILD_GRPC 时编译） ─────────────────
 if(BOOST_BUILD_GRPC)
   target_sources(project_v2 PRIVATE
     grpc/gateway_grpc_server.cpp
@@ -121,6 +121,6 @@ if(BOOST_BUILD_GRPC)
       BOOST_BUILD_GRPC
   )
 
-  # Ensure proto/gRPC stubs are generated before compiling gRPC sources.
+  # 编译 gRPC 源码前，先生成协议和 gRPC 存根。
   add_dependencies(project_v2 generate_v3_proto generate_v3_grpc)
 endif()

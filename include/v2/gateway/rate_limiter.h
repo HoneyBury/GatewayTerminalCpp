@@ -14,7 +14,7 @@
 namespace v2::gateway {
 
 // ---------------------------------------------------------------------------
-// RateLimitResult — returned by every rate-limit check
+// RateLimitResult — 每一次限流检查返回
 // ---------------------------------------------------------------------------
 struct RateLimitResult {
     bool allowed = true;
@@ -23,11 +23,11 @@ struct RateLimitResult {
 };
 
 // ---------------------------------------------------------------------------
-// TokenBucket — token-bucket algorithm with time-based refill
+// TokenBucket — 令牌桶算法，以时间为基础的填充
 // ---------------------------------------------------------------------------
 struct TokenBucket {
     double capacity = 100.0;
-    double refill_rate = 10.0; // tokens per second
+    double refill_rate = 10.0; // 每秒的代币
     double current = 100.0;
     std::chrono::steady_clock::time_point last_refill = std::chrono::steady_clock::now();
 
@@ -37,7 +37,7 @@ struct TokenBucket {
         : capacity(cap), refill_rate(rate), current(cap),
           last_refill(std::chrono::steady_clock::now()) {}
 
-    // Refill tokens based on elapsed time, never exceeding capacity.
+    // 基于过去的时间，永远不会超过容量。
     void refill() {
         const auto now = std::chrono::steady_clock::now();
         const auto elapsed = now - last_refill;
@@ -48,7 +48,7 @@ struct TokenBucket {
         }
     }
 
-    // Consume `count` tokens.  Returns true iff enough tokens were available.
+    // 消费 `count` 代币，回报 true 如果有足够的代币。
     bool try_consume(double count = 1.0) {
         refill();
         if (current >= count) {
@@ -58,7 +58,7 @@ struct TokenBucket {
         return false;
     }
 
-    // Estimate how many milliseconds until a single token is available.
+    // 估计到单个代币可用之前有多少毫秒。
     int estimate_retry_ms() const {
         if (current >= 1.0)
             return 0;
@@ -69,23 +69,23 @@ struct TokenBucket {
 };
 
 // ---------------------------------------------------------------------------
-// RateLimiter — multi-level rate limiter
+// RateLimiter — 多级限流器
 //
-// Checks are applied in this order:
-//   1. per-connection (session_id)
-//   2. global per-message-type
-//   3. per-IP  (when ip_hint is non-empty)
-//   4. per-user (when user_id is non-empty)
-//   5. login-specific (when protocol_message_id == 2001)
+// 检查应按照下列顺序进行：
+//   1.每连接 (session_id)
+//   2.全球每条消息类型
+//   3. per- IP (当ip_hint不空时)
+//   4.每用户 (当user_id不空时)
+//   5. 登录特定 (当protocol_message_id == 2001)
 // ---------------------------------------------------------------------------
 class RateLimiter {
   public:
     struct Config {
-        double connection_limit = 100.0;   // tokens/s per connection
-        double message_type_limit = 500.0; // tokens/s per protocol message type
-        double ip_limit = 200.0;           // tokens/s per IP
-        double user_limit = 50.0;          // tokens/s per user
-        double login_limit = 5.0;          // tokens/s for login globally
+        double connection_limit = 100.0;   // 每个连接的代币/秒
+        double message_type_limit = 500.0; // 每个协议消息类型的代币/s
+        double ip_limit = 200.0;           // 每个 IP 的代币/秒
+        double user_limit = 50.0;          // 每个用户的代币/秒
+        double login_limit = 5.0;          // 全球登录代币
     };
 
     RateLimiter() : config_{} {}
@@ -115,30 +115,30 @@ class RateLimiter {
         return {connection_buckets_.size(), user_buckets_.size()};
     }
 
-    // Check whether the request described by `envelope` is allowed.
-    // `session_id` identifies the TCP/WS connection.
-    // `ip_hint` is the remote address (may be empty).
-    // `user_id` is the authenticated user (may be empty for pre-auth msgs).
+    // 检查`envelope`所描述的请求是否允许。
+    // `session_id`标识TCP/WS连接。
+    // `ip_hint`是远程地址 (可能是空的).
+    // `user_id`是身份验证的用户 (可能为前作者 MSG 空).
     RateLimitResult check(const ClientEnvelope& envelope, SessionId session_id,
                           const std::string& ip_hint = {}, const std::string& user_id = {}) {
         std::scoped_lock lock(mutex_);
         prune_idle_locked(Clock::now());
 
-        // 1. Per-connection
+        // 1.每连接
         auto& conn_bucket =
             get_or_create(connection_buckets_, session_id, config_.connection_limit);
         if (!conn_bucket.try_consume()) {
             return {false, "connection_rate_limited", conn_bucket.estimate_retry_ms()};
         }
 
-        // 2. Global per-message-type
+        // 2. 全球每条消息类型
         auto& msg_bucket = get_or_create(msg_type_buckets_, envelope.protocol_message_id,
                                          config_.message_type_limit);
         if (!msg_bucket.try_consume()) {
             return {false, "message_type_rate_limited", msg_bucket.estimate_retry_ms()};
         }
 
-        // 3. Per-IP
+        // 3. 每个 IP
         if (!ip_hint.empty()) {
             auto& ip_bucket = get_or_create(ip_buckets_, ip_hint, config_.ip_limit);
             if (!ip_bucket.try_consume()) {
@@ -146,7 +146,7 @@ class RateLimiter {
             }
         }
 
-        // 4. Per-user
+        // 4. 每个用户
         if (!user_id.empty()) {
             auto& user_bucket = get_or_create(user_buckets_, user_id, config_.user_limit);
             if (!user_bucket.try_consume()) {
@@ -154,7 +154,7 @@ class RateLimiter {
             }
         }
 
-        // 5. Login-specific aggressive limit
+        // 5. 登录特定的攻击性限制
         if (envelope.protocol_message_id == 2001) { // kLoginRequest
             if (!login_bucket_.try_consume()) {
                 return {false, "login_rate_limited", login_bucket_.estimate_retry_ms()};
@@ -182,8 +182,8 @@ class RateLimiter {
         std::erase_if(ip_buckets_, idle_and_full);
     }
 
-    // Get-or-create helper: returns reference to the bucket for `key`,
-    // initialising it with `limit` tokens if it does not exist yet.
+    // 获取或创建辅助器：返回`key`的桶引用，
+    // 如果它还不存在，将其初始化为 `limit`代币。
     template <typename Key>
     static TokenBucket& get_or_create(std::unordered_map<Key, TokenBucket>& map, const Key& key,
                                       double limit) {

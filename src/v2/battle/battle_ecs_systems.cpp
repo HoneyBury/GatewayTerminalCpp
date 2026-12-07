@@ -1,7 +1,7 @@
 // 服务端系统依次消费输入并更新位置和战斗状态，动作约束在状态写入前检查。
-// v2.3.0: Anti-cheat hardened MovementSystem and CombatSystem.
-// MovementSystem: speed limits + teleport detection (no silent clamping).
-// CombatSystem: attack cooldown + damage bounds + attacks-per-frame limit.
+// 2.3.0:防欺诈硬化 MovementSystem 和 CombatSystem
+// MovementSystem:限速+远程端口检测(无静态夹击).
+// CombatSystem:攻击冷却 + 损害限制 + 每个框架的攻击限制。
 
 #include "v2/battle/battle_ecs_systems.h"
 
@@ -22,7 +22,7 @@ namespace v2::battle {
 namespace {
 constexpr std::int32_t kMaxX = 1000;
 constexpr std::int32_t kMaxY = 1000;
-constexpr std::int32_t kMaxMoveDelta = 200; // max Manhattan distance per frame
+constexpr std::int32_t kMaxMoveDelta = 200; // 每个框架的最大曼哈顿距离
 constexpr std::int32_t kProjectileRange = 1400;
 constexpr std::int32_t kProjectileDamage = 25;
 constexpr std::int32_t kProjectileSpeed = 100;
@@ -59,26 +59,26 @@ void MovementSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx
         auto target_x = participant.pending_move_x;
         auto target_y = participant.pending_move_y;
 
-        // ── Position bounds check ──────────────────────────
+        // ── 检查位置边界 ──────────────────────────
         if (target_x < 0 || target_x > kMaxX || target_y < 0 || target_y > kMaxY) {
             participant.has_pending_move = false;
-            participant.pending_move_x = pos->x; // reset
+            participant.pending_move_x = pos->x; // 再设置
             participant.pending_move_y = pos->y;
             return;
         }
 
-        // ── Speed limit / teleport detection ───────────────
+        // ── 速度限制/远程传输检测 ───────────────
         auto dx = std::abs(target_x - pos->x);
         auto dy = std::abs(target_y - pos->y);
         if ((dx + dy) > kMaxMoveDelta) {
-            // Reject: move too fast (potential teleport cheat)
+            // 拒绝：走得太快 (潜在的远程传输骗局)
             participant.has_pending_move = false;
             participant.pending_move_x = pos->x;
             participant.pending_move_y = pos->y;
             return;
         }
 
-        // v3.4.0: Statistical anomaly detection
+        // 3.4.0:统计异常检测
         static thread_local std::unordered_map<std::string, std::vector<int>> player_speed_history;
         auto speed = dx + dy;
         auto& history = player_speed_history[participant.user_id];
@@ -93,7 +93,7 @@ void MovementSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx
             }
         }
 
-        // ── Accept valid move ──────────────────────────────
+        // ── 接受有效的举动 ──────────────────────────────
         const auto old_x = pos->x;
         const auto old_y = pos->y;
         pos->x = target_x;
@@ -114,7 +114,7 @@ void CombatSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) 
 
     auto current_frame = ctx.frame_number;
 
-    // Collect attack intents (source entity → target user_id)
+    // 收集攻击意图 (来源实体 →目标 user_id)
     struct AttackIntent {
         v2::ecs::EntityHandle source;
         std::string target_user_id;
@@ -152,14 +152,14 @@ void CombatSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) 
 
             auto* cooldown = simple_world->get_component<AttackCooldownComponent>(handle);
 
-            // ── Attacks-per-frame limit ────────────────────────
+            // ── 每个框架的攻击限制 ────────────────────────
             if (cooldown != nullptr) {
                 if (cooldown->attacks_this_frame >= AttackCooldownComponent::kMaxAttacksPerFrame) {
                     participant.pending_target_user_id.clear();
                     return;
                 }
 
-                // ── Cooldown check ─────────────────────────────
+                // ── 降温检查 ─────────────────────────────
                 if (cooldown->last_attack_frame > 0 &&
                     (current_frame - cooldown->last_attack_frame) < cooldown->cooldown_frames) {
                     participant.pending_target_user_id.clear();
@@ -173,14 +173,14 @@ void CombatSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) 
             participant.pending_target_user_id.clear();
         });
 
-    // Resolve each attack intent
+    // 解决每个攻击意图
     for (const auto& intent : intents) {
         auto* source_pos = simple_world->get_component<PositionComponent>(intent.source);
         auto* source_attack = simple_world->get_component<AttackStateComponent>(intent.source);
         if (source_pos == nullptr || source_attack == nullptr)
             continue;
 
-        // ── Damage bounds check ───────────────────────────────
+        // ── 损害限额检查 ───────────────────────────────
         auto damage = source_attack->damage;
         static thread_local v2::security::AntiCheatManager ac_manager;
         if (!ac_manager.validate_damage(damage, kMinDamage, kMaxDamage)) {
@@ -191,7 +191,7 @@ void CombatSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) 
             continue;
         }
 
-        // Find target entity by user_id
+        // 在 user_id 中找到目标实体
         simple_world->for_each<BattleParticipantComponent>(
             [&](v2::ecs::EntityHandle target_handle,
                 BattleParticipantComponent& target_participant) {
@@ -205,14 +205,14 @@ void CombatSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) 
                 if (target_pos == nullptr || target_health == nullptr)
                     return;
 
-                // Manhattan distance range check
+                // 曼哈顿距离检查
                 auto dx = std::abs(source_pos->x - target_pos->x);
                 auto dy = std::abs(source_pos->y - target_pos->y);
                 if (dx <= source_attack->range && dy <= source_attack->range) {
                     target_health->hp =
                         std::max(static_cast<std::int32_t>(0), target_health->hp - damage);
 
-                    // ── Record cooldown ────────────────────────
+                    // ── 记录冷却 ────────────────────────
                     auto* cooldown =
                         simple_world->get_component<AttackCooldownComponent>(intent.source);
                     if (cooldown != nullptr) {
@@ -262,7 +262,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
     if (simple_world == nullptr)
         return;
 
-    // ── Phase 1: Process projectile movement and impacts ─────────────
+    // ── 第一个阶段：工艺弹药运动和影响 ─────────────
     simple_world->for_each<ProjectileComponent>([&](v2::ecs::EntityHandle handle,
                                                     ProjectileComponent& proj) {
         if (!proj.active)
@@ -340,7 +340,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
                             return;
                         }
 
-                        // When target_user_id is set, only damage the matching entity
+                        // 当 target_user_id 设置时，仅损坏匹配实体
                         if (!proj.target_user_id.empty() &&
                             participant.user_id != proj.target_user_id) {
                             return;
@@ -369,7 +369,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
                                     }
                                 });
 
-                            // Apply DoT if duration > 0
+                            // 如果持续时间 > 0 则应使用 DoT
                             if (proj.duration_frames > 0) {
                                 auto& dot =
                                     world.add_component<DamageOverlayComponent>(target_handle);
@@ -382,7 +382,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
                         }
                     });
             } else {
-                // ── Area of effect ───────────────────────────────
+                // ── 影响区域 ───────────────────────────────
                 simple_world->for_each<PositionComponent>([&](v2::ecs::EntityHandle target_handle,
                                                               PositionComponent& pos) {
                     auto dx = std::abs(pos.x - impact_x);
@@ -396,7 +396,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
 
                     health->hp = std::max(static_cast<std::int32_t>(0), health->hp - proj.damage);
 
-                    // Apply DoT if duration > 0
+                    // 如果持续时间 > 0 则应使用 DoT
                     if (proj.duration_frames > 0) {
                         auto& dot = world.add_component<DamageOverlayComponent>(target_handle);
                         dot.source_projectile_id = proj.projectile_id;
@@ -410,7 +410,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
 
             proj.active = false;
         } else {
-            // ── Interpolate position during flight ───────────────
+            // ── 在飞行过程中间断位置 ───────────────
             double progress =
                 std::min(1.0, static_cast<double>(static_cast<std::int64_t>(proj.current_frame) *
                                                   proj.speed) /
@@ -427,7 +427,7 @@ void ProjectileSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& c
         }
     });
 
-    // ── Phase 2: Process damage-over-time ticks ──────────────────────
+    // ── 第二阶段：逐帧处理持续伤害 ────────────────────────────
     std::vector<v2::ecs::EntityHandle> expired_dots;
 
     simple_world->for_each<DamageOverlayComponent>(

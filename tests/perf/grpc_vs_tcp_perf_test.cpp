@@ -342,7 +342,7 @@ run_single_benchmark(const std::string& protocol, int concurrency,
 } // namespace
 
 int main() {
-    // Per-request server INFO logs dominate this small local microbenchmark.
+    // 每次请求服务器 INFO日志占据了这个小地方微型标记。
     spdlog::set_level(spdlog::level::warn);
 
     auto tcp_server = make_login_backend();

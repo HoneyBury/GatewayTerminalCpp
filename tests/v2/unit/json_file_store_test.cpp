@@ -41,7 +41,7 @@ class JsonFileStoreTest : public ::testing::Test {
     std::unique_ptr<v2::gateway::JsonFileBattleDataStore> store_;
 };
 
-// ─── Save+Load Round-Trip Tests ─────────────────────────────────────
+// ─── 保存+加载回路测试 ─────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, SaveAndLoadReplay) {
     const std::string battle_id = "battle_001";
@@ -77,7 +77,7 @@ TEST_F(JsonFileStoreTest, SaveAndLoadSnapshot) {
     EXPECT_EQ(snapshot_data, *loaded);
 }
 
-// ─── Missing Data Tests ────────────────────────────────────────────
+// ─── 缺失数据测试 ────────────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, LoadNonExistentReturnsNullopt) {
     EXPECT_FALSE(store_->load_replay("nonexistent").has_value());
@@ -85,7 +85,7 @@ TEST_F(JsonFileStoreTest, LoadNonExistentReturnsNullopt) {
     EXPECT_FALSE(store_->load_snapshot("nonexistent").has_value());
 }
 
-// ─── Overwrite Tests ───────────────────────────────────────────────
+// ─── 重写测试 ───────────────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, OverwriteExistingReplay) {
     const std::string battle_id = "overwrite_test";
@@ -120,7 +120,7 @@ TEST_F(JsonFileStoreTest, OverwriteExistingSnapshot) {
     EXPECT_EQ(R"({"tick":2,"state":"final"})", *loaded);
 }
 
-// ─── Multiple Independent Battles ──────────────────────────────────
+// ─── 多次独立战斗 ──────────────────────────────────
 
 TEST_F(JsonFileStoreTest, MultipleBattlesIndependent) {
     const std::vector<std::string> battle_ids = {"alpha", "beta", "gamma"};
@@ -141,7 +141,7 @@ TEST_F(JsonFileStoreTest, MultipleBattlesIndependent) {
     }
 }
 
-// ─── Persist Delegates Correctly ───────────────────────────────────
+// ─── 坚持正确的代表 ───────────────────────────────────
 
 TEST_F(JsonFileStoreTest, PersistDelegatesCorrectly) {
     v2::gateway::Runtime::BattleArchive archive;
@@ -157,7 +157,7 @@ TEST_F(JsonFileStoreTest, PersistDelegatesCorrectly) {
 
     ASSERT_TRUE(store_->persist(archive));
 
-    // Verify replay file exists and round-trips
+    // 检查复制文件是否存在和回路
     auto replay_file = dir_ / "replays" / (archive.battle_id + ".replay");
     EXPECT_TRUE(std::filesystem::exists(replay_file));
 
@@ -165,7 +165,7 @@ TEST_F(JsonFileStoreTest, PersistDelegatesCorrectly) {
     ASSERT_TRUE(loaded_replay.has_value());
     EXPECT_EQ(archive.replay_payload, *loaded_replay);
 
-    // Verify result file exists and round-trips
+    // 检查结果文件是否存在和回程
     auto result_file = dir_ / "results" / (archive.battle_id + ".result");
     EXPECT_TRUE(std::filesystem::exists(result_file));
 
@@ -173,7 +173,7 @@ TEST_F(JsonFileStoreTest, PersistDelegatesCorrectly) {
     ASSERT_TRUE(loaded_result.has_value());
     EXPECT_FALSE(loaded_result->empty());
 
-    // Spot-check the result JSON contains expected fields
+    // 现场检查结果 JSON包含预期的字段
     auto result_json = nlohmann::json::parse(*loaded_result);
     EXPECT_EQ(archive.battle_id, result_json["battle_id"].get<std::string>());
     EXPECT_EQ(archive.room_id, result_json["room_id"].get<std::string>());
@@ -187,7 +187,7 @@ TEST_F(JsonFileStoreTest, PersistDelegatesCorrectly) {
     EXPECT_EQ(2, result_json["scores"].size());
 }
 
-// ─── File Existence on Disk ────────────────────────────────────────
+// ─── 文件存在于磁盘上 ────────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, ReplayFileCreatedOnDisk) {
     const std::string battle_id = "disk_file_check";
@@ -222,10 +222,10 @@ TEST_F(JsonFileStoreTest, SnapshotFileCreatedOnDisk) {
     EXPECT_TRUE(std::filesystem::file_size(expected_path) > 0);
 }
 
-// ─── Large Payload Round Trip ──────────────────────────────────────
+// ─── 大型运载回路 ──────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, LargePayloadRoundTrip) {
-    // Generate a ~100KB JSON payload
+    // 产生100KB JSON的负载
     const std::string battle_id = "large_payload";
     std::string large_json = R"({"values":[)";
 
@@ -251,7 +251,7 @@ TEST_F(JsonFileStoreTest, LargePayloadRoundTrip) {
     EXPECT_EQ(large_json, *loaded);
 }
 
-// ─── Special Characters in Battle ID ───────────────────────────────
+// ─── 战斗中的特殊人物 ID ───────────────────────────────
 
 TEST_F(JsonFileStoreTest, SpecialCharactersInBattleId) {
     const std::string battle_id = "battle-id_123.456-789";
@@ -259,7 +259,7 @@ TEST_F(JsonFileStoreTest, SpecialCharactersInBattleId) {
 
     ASSERT_TRUE(store_->save_replay(battle_id, payload));
 
-    // Verify the file was created with the exact battle_id as filename
+    // 验证该文件是用确切的 battle_id作为文件名创建的
     auto expected_path = dir_ / "replays" / (battle_id + ".replay");
     EXPECT_TRUE(std::filesystem::exists(expected_path));
 
@@ -268,23 +268,23 @@ TEST_F(JsonFileStoreTest, SpecialCharactersInBattleId) {
     EXPECT_EQ(payload, *loaded);
 }
 
-// ─── Empty Temp Dir Cleanup ────────────────────────────────────────
+// ─── 清洁时间空 ────────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, EmptyTempDirCleanup) {
     const std::string battle_id = "cleanup_check";
     ASSERT_TRUE(store_->save_replay(battle_id, R"({"temp":"data"})"));
     ASSERT_TRUE(std::filesystem::exists(dir_));
 
-    // TearDown will run and remove all files
-    // We verify the directory existed before teardown
+    // TearDown将运行和删除所有文件
+    // 我们验证该目录在拆除之前存在
     EXPECT_TRUE(std::filesystem::exists(dir_ / "replays" / (battle_id + ".replay")));
 
-    // After TearDown completes, the directory should be gone
-    // This is verified implicitly since TearDown calls remove_all
-    // We explicitly check in the test body before TearDown
+    // 在 TearDown 完成后，该目录应该消失
+    // 由于TearDown调用 remove_all,因此这一点被隐含地验证。
+    // 在 TearDown 之前，我们明确检查测试体
 }
 
-// ─── Persist with Full Archive ─────────────────────────────────────
+// ─── 保持完整的档案 ─────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, PersistWithFullArchive) {
     v2::gateway::Runtime::BattleArchive archive;
@@ -304,12 +304,12 @@ TEST_F(JsonFileStoreTest, PersistWithFullArchive) {
 
     ASSERT_TRUE(store_->persist(archive));
 
-    // Verify replay round-trips
+    // 检查重复回程
     auto loaded_replay = store_->load_replay(archive.battle_id);
     ASSERT_TRUE(loaded_replay.has_value());
     EXPECT_EQ(archive.replay_payload, *loaded_replay);
 
-    // Verify result round-trips and structure
+    // 检查结果回路和结构
     auto loaded_result = store_->load_result(archive.battle_id);
     ASSERT_TRUE(loaded_result.has_value());
 
@@ -320,7 +320,7 @@ TEST_F(JsonFileStoreTest, PersistWithFullArchive) {
     EXPECT_EQ(archive.triggering_user_id, result_json["triggering_user_id"].get<std::string>());
     EXPECT_EQ(archive.total_frames, result_json["total_frames"].get<std::uint32_t>());
 
-    // Verify participants array
+    // 验证参与者阵列
     ASSERT_TRUE(result_json.contains("participants"));
     ASSERT_EQ(archive.participant_user_ids.size(), result_json["participants"].size());
     for (size_t i = 0; i < archive.participant_user_ids.size(); ++i) {
@@ -328,11 +328,11 @@ TEST_F(JsonFileStoreTest, PersistWithFullArchive) {
                   result_json["participants"][i].get<std::string>());
     }
 
-    // Verify winner
+    // 验证获胜者
     ASSERT_TRUE(result_json.contains("winner_user_id"));
     EXPECT_EQ(*archive.result.winner_user_id, result_json["winner_user_id"].get<std::string>());
 
-    // Verify scores array
+    // 验证分数阵列
     ASSERT_TRUE(result_json.contains("scores"));
     ASSERT_EQ(archive.result.scores.size(), result_json["scores"].size());
     for (size_t i = 0; i < archive.result.scores.size(); ++i) {
@@ -342,12 +342,12 @@ TEST_F(JsonFileStoreTest, PersistWithFullArchive) {
                   result_json["scores"][i]["score"].get<std::int64_t>());
     }
 
-    // Verify files exist on disk
+    // 验证磁盘上存在的文件
     EXPECT_TRUE(std::filesystem::exists(dir_ / "replays" / (archive.battle_id + ".replay")));
     EXPECT_TRUE(std::filesystem::exists(dir_ / "results" / (archive.battle_id + ".result")));
 }
 
-// ─── Persist With No Winner (nullopt) ──────────────────────────────
+// ─── 坚持，没有赢家 (无选择) ──────────────────────────────
 
 TEST_F(JsonFileStoreTest, PersistWithNoWinner) {
     v2::gateway::Runtime::BattleArchive archive;
@@ -358,7 +358,7 @@ TEST_F(JsonFileStoreTest, PersistWithNoWinner) {
     archive.total_frames = 100;
     archive.participant_user_ids = {"p1", "p2"};
     archive.replay_payload = R"({"frames":[]})";
-    archive.result.winner_user_id = std::nullopt; // No winner (draw)
+    archive.result.winner_user_id = std::nullopt; // 没有赢家 (抽奖)
     archive.result.scores = {{"p1", 500}, {"p2", 500}};
 
     ASSERT_TRUE(store_->persist(archive));
@@ -370,20 +370,20 @@ TEST_F(JsonFileStoreTest, PersistWithNoWinner) {
     EXPECT_TRUE(result_json["winner_user_id"].is_null());
 }
 
-// ─── Empty Replay Payload ──────────────────────────────────────────
+// ─── 无需回放的负载 ──────────────────────────────────────────
 
 TEST_F(JsonFileStoreTest, EmptyReplayPayload) {
     const std::string battle_id = "empty_replay";
-    // An empty replay payload — implementation may treat this differently
-    // but should not crash or produce invalid state
+    // 一个空的重复负载 — 实现可能以不同的方式处理
+    // 但不应 毁或产生无效状态
     ASSERT_TRUE(store_->save_replay(battle_id, ""));
 
-    // load_replay of an empty payload: the encode/decode layer will still
-    // write the header, and decode should return the empty string
+    // load_replay的空载：编码/解码层仍然会写标题，
+    // 并且解码应该返回空串
     auto loaded = store_->load_replay(battle_id);
-    // If the implementation considers empty-after-decode as "not found",
-    // loaded may be nullopt. We just test it doesn't crash.
-    // The file should exist on disk regardless.
+    // 如果实现将空后解码视为"not found",加载可能是
+    // 结果可以是 nullopt。此处仅验证程序可以正常运行。
+    // 文件应该在磁盘上存在。
     auto replay_file = dir_ / "replays" / (battle_id + ".replay");
     EXPECT_TRUE(std::filesystem::exists(replay_file));
 }

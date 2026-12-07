@@ -1,20 +1,20 @@
 // 在实例运行时中模拟完整对局，包括挂载玩家、结算与重连快照。
-// Tank Battle E2E Closed-Loop Test
+// 坦克战斗 E2E闭环测试
 //
-// Tests the full lifecycle at the InstanceRuntime + TankPlugin level:
-//   C0.1 — Player init: create instance with players, verify waiting state
-//   C0.2 — Battle flow: submit tank inputs, tick, verify snapshot state
-//   C0.3 — Settlement: finish instance, verify settlement payload
-//   C0.4 — Reconnect: get resume snapshot for reconnecting player
-//   C0.5 — Anti-cheat: invalid moves are rejected
-//   C1.0 — Three-player full battle
-//   C1.1 — Battle with a disconnected player finishing normally
-//   C1.2 — Settlement JSON field completeness
-//   C1.3 — Resume restores player position after reconnect
-//   C1.4 — Resume after window expired (instance destroyed) returns empty
+// 在 InstanceRuntime + TankPlugin级别测试整个生命周期：
+//   C0.1 — 玩家 init:创建与玩家的实例，验证等待状态
+//   C0.2 — 战斗流量：提交坦克输入，点击，验证快照状态
+//   C0.3  冻结算：完成实例，验证结算负载
+//   C0.4 — 重新连接：获取恢复快照重连接玩家
+//   C0.5 — 反作弊：无效移动被拒绝
+//   C1.0 — 三人完整战斗
+//   C1.1 — 一个失联的玩家正常完成的战斗
+//   C1.2  冻结算 JSON场的完整性
+//   C1.3 — 重新连接后恢复玩家位置
+//   C1.4 — 窗口过期后恢复 (实例被摧毁) 返回空
 //
-// This test links against tank_battle_server (TankPlugin + TankWorld)
-// and project_v2 (InstanceRuntime). No network or gateway required.
+// 这个测试链接到 tank_battle_server (TankPlugin + TankWorld)
+// 和 project_v2 (InstanceRuntime) 无需网络或网关。
 
 #include <gtest/gtest.h>
 
@@ -31,7 +31,7 @@
 
 namespace {
 
-// ─── Fixture ──────────────────────────────────────────────────────────
+// ─── 固定物 ──────────────────────────────────────────────────────────
 
 class TankBattleE2ETest : public ::testing::Test {
   protected:
@@ -52,7 +52,7 @@ class TankBattleE2ETest : public ::testing::Test {
     v2::realtime::InstanceEvent last_event_;
     std::string captured_settlement_;
 
-    // Helper: create a PlayerContext
+    // 助手：创建一个 PlayerContext
     static v2::realtime::PlayerContext make_player(const std::string& user_id,
                                                    const std::string& display_name = "") {
         v2::realtime::PlayerContext pc;
@@ -61,7 +61,7 @@ class TankBattleE2ETest : public ::testing::Test {
         return pc;
     }
 
-    // Helper: create a tank move input envelope
+    // 帮助者：创建油箱移动输入信封
     static v2::realtime::InputEnvelope make_move_input(const std::string& instance_id,
                                                        const std::string& user_id,
                                                        std::uint64_t seq, int dx, int dy) {
@@ -75,7 +75,7 @@ class TankBattleE2ETest : public ::testing::Test {
         return input;
     }
 
-    // Helper: create a tank fire input envelope
+    // 助手：创建一个坦克消防输入信封
     static v2::realtime::InputEnvelope make_fire_input(const std::string& instance_id,
                                                        const std::string& user_id,
                                                        std::uint64_t seq, int direction) {
@@ -90,7 +90,7 @@ class TankBattleE2ETest : public ::testing::Test {
     }
 };
 
-// ─── C0.1: Player Init ────────────────────────────────────────────────
+// ─── C0.1:玩家 Init ────────────────────────────────────────────────
 
 TEST_F(TankBattleE2ETest, CreateInstanceWithPlayers) {
     auto alice = make_player("alice", "Alice");
@@ -103,7 +103,7 @@ TEST_F(TankBattleE2ETest, CreateInstanceWithPlayers) {
               v2::realtime::InstanceState::kWaitingPlayers);
 }
 
-// ─── C0.2: Battle Flow with Tank Inputs ───────────────────────────────
+// ─── C0.2:与坦克输入的战斗流动 ───────────────────────────────
 
 TEST_F(TankBattleE2ETest, FullBattleFlow) {
     auto alice = make_player("alice");
@@ -111,24 +111,24 @@ TEST_F(TankBattleE2ETest, FullBattleFlow) {
 
     runtime_.create_instance("battle_001", "room_001", "tank", {alice, bob});
 
-    // Submit move inputs for several ticks
+    // 提交几个 帧的移动输入
     for (int i = 0; i < 5; i++) {
         auto input = make_move_input("battle_001", "alice", i + 1, 1, 0);
         auto result = runtime_.submit_input(input);
         EXPECT_TRUE(result.accepted) << "tick " << i;
     }
 
-    // Tick should transition to running and process inputs
+    // 标记应过渡到运行和处理输入
     auto stats = runtime_.tick_instance("battle_001", 1, base_time_);
     EXPECT_EQ(stats.frame_number, 1);
     EXPECT_EQ(runtime_.get_instance_state("battle_001"), v2::realtime::InstanceState::kRunning);
 
-    // Tick again without inputs
+    // 没有输入的再次点击
     auto stats2 = runtime_.tick_instance("battle_001", 2, base_time_ + 33);
     EXPECT_EQ(stats2.frame_number, 2);
 }
 
-// ─── C0.3: Settlement ─────────────────────────────────────────────────
+// ─── C0.3:和解 ─────────────────────────────────────────────────
 
 TEST_F(TankBattleE2ETest, BattleSettlementAfterFinish) {
     auto alice = make_player("alice");
@@ -136,16 +136,16 @@ TEST_F(TankBattleE2ETest, BattleSettlementAfterFinish) {
 
     runtime_.create_instance("battle_001", "room_001", "tank", {alice, bob});
 
-    // Run a few ticks
+    // 运行一些 帧
     runtime_.tick_instance("battle_001", 1, base_time_);
     runtime_.tick_instance("battle_001", 2, base_time_ + 33);
     runtime_.tick_instance("battle_001", 3, base_time_ + 66);
 
-    // Finish with normal reason
+    // 用正常的理由完成。
     runtime_.finish_instance("battle_001", v2::realtime::FinishReason::kNormal);
     EXPECT_EQ(runtime_.get_instance_state("battle_001"), v2::realtime::InstanceState::kFinished);
 
-    // Verify settlement was captured via event callback
+    // 验证结算通过事件回调被捕获
     EXPECT_FALSE(captured_settlement_.empty());
     auto settlement = nlohmann::json::parse(captured_settlement_, nullptr, false);
     EXPECT_FALSE(settlement.is_discarded());
@@ -154,7 +154,7 @@ TEST_F(TankBattleE2ETest, BattleSettlementAfterFinish) {
     EXPECT_EQ(settlement.value("reason", ""), "normal");
 }
 
-// ─── C0.4: Reconnect / Resume Snapshot ────────────────────────────────
+// ─── C0.4:重新连接/恢复快照 ────────────────────────────────
 
 TEST_F(TankBattleE2ETest, ResumeSnapshotForReconnectingPlayer) {
     auto alice = make_player("alice");
@@ -162,25 +162,25 @@ TEST_F(TankBattleE2ETest, ResumeSnapshotForReconnectingPlayer) {
 
     runtime_.create_instance("battle_001", "room_001", "tank", {alice, bob});
 
-    // Tick to advance state
+    // 执行一次帧推进以更新状态
     runtime_.tick_instance("battle_001", 1, base_time_);
     runtime_.tick_instance("battle_001", 2, base_time_ + 33);
 
-    // Get resume snapshot (simulates reconnect)
+    // 获取重连快照 (模拟重新连接)
     auto snap = runtime_.get_resume_snapshot("battle_001", "alice");
     EXPECT_TRUE(snap.is_resume);
     EXPECT_FALSE(snap.payload.empty());
 
-    // Non-existent player gets empty
+    // 不存在的玩家就被空了。
     auto no_player = runtime_.get_resume_snapshot("battle_001", "nonexistent");
     EXPECT_TRUE(no_player.payload.empty());
 
-    // Non-existent instance gets empty
+    // 不存在的实例变得空
     auto no_inst = runtime_.get_resume_snapshot("no_such", "alice");
     EXPECT_TRUE(no_inst.payload.empty());
 }
 
-// ─── C0.5: Anti-Cheat ─────────────────────────────────────────────────
+// ─── C0.5:反欺诈 ─────────────────────────────────────────────────
 
 TEST_F(TankBattleE2ETest, InvalidInputRejectedByPlugin) {
     auto alice = make_player("alice");
@@ -188,34 +188,35 @@ TEST_F(TankBattleE2ETest, InvalidInputRejectedByPlugin) {
 
     runtime_.create_instance("battle_001", "room_001", "tank", {alice, bob});
 
-    // Diagonal move should be rejected by anti-cheat
+    // 通过反作弊方法，应拒绝对角的移动
     auto input = make_move_input("battle_001", "alice", 1, 1, 1);
     auto result = runtime_.submit_input(input);
-    EXPECT_TRUE(result.accepted); // accepted at runtime level (plugin validates on tick)
+    EXPECT_TRUE(result.accepted); // 在运行时水平上接受 (插件在点击时验证)
 
-    // Tick and verify the anti-cheat filtered it
+    // 标签和验证反作弊过滤 它
     auto stats = runtime_.tick_instance("battle_001", 1, base_time_);
     EXPECT_EQ(stats.frame_number, 1);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Task 3: Multi-Player E2E Tests
+// 任务3:多玩家测试E2E
 // ═══════════════════════════════════════════════════════════════════════
 
-// ─── C1.0: Three-Player Full Battle ───────────────────────────────────
+// ─── C1.0:三人完整战斗 ───────────────────────────────────
 
 TEST_F(TankBattleE2ETest, ThreePlayerFullBattle) {
     auto alice = make_player("alice");
     auto bob = make_player("bob");
     auto charlie = make_player("charlie");
 
-    // Use max_frames to let the battle end naturally after a few ticks
+    // 使用 max_frames 让战斗在几次 帧推进后自然结束
     runtime_.create_instance("battle_m3", "room_m3", "tank", {alice, bob, charlie}, 33, 5);
 
-    // Submit inputs for all 3 players for max_frames=5 ticks
+    // 提交所有3 名玩家的输入，为 max_frames =5 个 帧
     std::uint64_t seq = 1;
     for (int tick = 0; tick < 5; ++tick) {
-        auto r1 = runtime_.submit_input(make_move_input("battle_m3", "alice", seq++, 0, 0)); // stop
+        auto r1 =
+            runtime_.submit_input(make_move_input("battle_m3", "alice", seq++, 0, 0)); // 停止移动
         EXPECT_TRUE(r1.accepted);
 
         auto r2 = runtime_.submit_input(make_move_input("battle_m3", "bob", seq++, 0, 0));
@@ -228,23 +229,23 @@ TEST_F(TankBattleE2ETest, ThreePlayerFullBattle) {
         EXPECT_EQ(stats.frame_number, tick + 1);
     }
 
-    // One more tick to transition from kFinishing to kFinished
+    // 从 kFinishing 过渡到 kFinished 再一次点击
     runtime_.tick_instance("battle_m3", 6, base_time_ + 5 * 33);
     EXPECT_EQ(runtime_.get_instance_state("battle_m3"), v2::realtime::InstanceState::kFinished)
         << "battle should be finished after max_frames ticks";
 
-    // Capture the settlement payload from the event callback
+    // 从事件回调中捕获结算负载
     EXPECT_FALSE(captured_settlement_.empty());
 
     auto settlement = nlohmann::json::parse(captured_settlement_, nullptr, false);
     ASSERT_FALSE(settlement.is_discarded());
 
-    // Verify all 3 players are in the settlement
+    // 查看所有3 名玩家都在结算中
     ASSERT_TRUE(settlement.contains("players"));
     ASSERT_TRUE(settlement["players"].is_array());
     EXPECT_EQ(settlement["players"].size(), 3);
 
-    // Collect user_ids from settlement
+    // 从结算中收取user_ids
     std::vector<std::string> settled_users;
     for (const auto& p : settlement["players"]) {
         settled_users.push_back(p.value("user_id", ""));
@@ -254,34 +255,34 @@ TEST_F(TankBattleE2ETest, ThreePlayerFullBattle) {
     EXPECT_NE(std::find(settled_users.begin(), settled_users.end(), "charlie"),
               settled_users.end());
 
-    // Verify winner exists
+    // 验证获胜者存在
     EXPECT_TRUE(settlement.contains("winner_user_id"));
     EXPECT_FALSE(settlement["winner_user_id"].empty());
 }
 
-// ─── C1.1: Battle With Disconnected Player ────────────────────────────
+// ─── C1.1:与无线播放器的战斗 ────────────────────────────
 
 TEST_F(TankBattleE2ETest, BattleWithDisconnectedPlayerFinish) {
     auto alice = make_player("alice");
     auto bob = make_player("bob");
 
-    // Set max_frames so the battle finishes without requiring player interaction
+    // 设置max_frames以使战斗结束而不需要玩家互动
     runtime_.create_instance("battle_dc", "room_dc", "tank", {alice, bob}, 33, 3);
 
-    // Only alice submits inputs; bob is "disconnected"
+    // 只有Alice提交输入;Bob 是 "disconnected"
     std::uint64_t seq = 1;
     for (int tick = 0; tick < 3; ++tick) {
-        auto input = make_move_input("battle_dc", "alice", seq++, 0, 0); // stop
+        auto input = make_move_input("battle_dc", "alice", seq++, 0, 0); // 停下来
         runtime_.submit_input(input);
 
         auto stats = runtime_.tick_instance("battle_dc", tick + 1, base_time_ + tick * 33);
         EXPECT_EQ(stats.frame_number, tick + 1);
     }
 
-    // Battle should finish due to max_frames
+    // 由于max_frames战斗应该结束
     EXPECT_EQ(runtime_.get_instance_state("battle_dc"), v2::realtime::InstanceState::kFinished);
 
-    // Verify settlement contains both players (even the disconnected one)
+    // 验证结算包含两个玩家 (甚至连接不下来的)
     ASSERT_FALSE(captured_settlement_.empty());
     auto settlement = nlohmann::json::parse(captured_settlement_, nullptr, false);
     ASSERT_FALSE(settlement.is_discarded());
@@ -289,12 +290,12 @@ TEST_F(TankBattleE2ETest, BattleWithDisconnectedPlayerFinish) {
     ASSERT_TRUE(settlement.contains("players"));
     EXPECT_EQ(settlement["players"].size(), 2);
 
-    // Verify disconnected player (bob) is present with scores
+    // 验证连接不开的玩家 (bob) 有分数
     bool bob_found = false;
     for (const auto& p : settlement["players"]) {
         if (p.value("user_id", "") == "bob") {
             bob_found = true;
-            // bob didn't do anything, so his stats should all be 0
+            // 所以他的统计数据都应该是0.
             EXPECT_EQ(p.value("kills", -1), 0);
             EXPECT_EQ(p.value("deaths", -1), 0);
             EXPECT_EQ(p.value("damage", -1), 0);
@@ -304,7 +305,7 @@ TEST_F(TankBattleE2ETest, BattleWithDisconnectedPlayerFinish) {
     EXPECT_TRUE(bob_found) << "disconnected player should appear in settlement";
 }
 
-// ─── C1.2: Settlement JSON Field Completeness ─────────────────────────
+// ─── C1.2:结算JSON 场的完整性 ─────────────────────────
 
 TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
     auto alice = make_player("alice");
@@ -312,8 +313,8 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
 
     runtime_.create_instance("battle_fields", "room_fields", "tank", {alice, bob}, 33, 5);
 
-    // Alice shoots bob to generate kills/damage
-    runtime_.submit_input(make_fire_input("battle_fields", "alice", 1, 0)); // fire up
+    // Alice射击 Bob产生杀伤/损害
+    runtime_.submit_input(make_fire_input("battle_fields", "alice", 1, 0)); // 燃烧起来
 
     runtime_.tick_instance("battle_fields", 1, base_time_);
     runtime_.tick_instance("battle_fields", 2, base_time_ + 33);
@@ -321,15 +322,15 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
     runtime_.tick_instance("battle_fields", 4, base_time_ + 99);
     runtime_.tick_instance("battle_fields", 5, base_time_ + 132);
 
-    // Battle should be finished by now (max_frames=5 from frame_limit)
+    // 战斗应该已经结束了 (max_frames =5 从 frame_limit)
     EXPECT_EQ(runtime_.get_instance_state("battle_fields"), v2::realtime::InstanceState::kFinished);
 
-    // Parse settlement
+    // 帕斯定居
     ASSERT_FALSE(captured_settlement_.empty()) << "settlement was captured";
     auto settlement = nlohmann::json::parse(captured_settlement_, nullptr, false);
     ASSERT_FALSE(settlement.is_discarded());
 
-    // Verify top-level fields
+    // 验证最高级别的字段
     EXPECT_TRUE(settlement.contains("reason"));
     EXPECT_TRUE(settlement.contains("total_frames"));
     EXPECT_TRUE(settlement.contains("players"));
@@ -337,7 +338,7 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
     ASSERT_TRUE(settlement["players"].is_array());
     ASSERT_GE(settlement["players"].size(), 2);
 
-    // Verify per-player fields
+    // 验证每个玩家的字段
     for (const auto& player : settlement["players"]) {
         EXPECT_TRUE(player.contains("user_id")) << "player should have user_id";
         EXPECT_TRUE(player.contains("kills")) << "player should have kills";
@@ -346,7 +347,7 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
         EXPECT_TRUE(player.contains("score")) << "player should have score";
         EXPECT_TRUE(player.contains("win")) << "player should have win flag";
 
-        // Type checks
+        // 类型检查
         EXPECT_TRUE(player["kills"].is_number_integer());
         EXPECT_TRUE(player["deaths"].is_number_integer());
         EXPECT_TRUE(player["damage"].is_number_integer());
@@ -354,15 +355,15 @@ TEST_F(TankBattleE2ETest, SettlementJsonHasAllExpectedFields) {
         EXPECT_TRUE(player["win"].is_boolean());
     }
 
-    // Settlemet should have winner_user_id (determined by frame_limit scoring)
+    // 结算应有winner_user_id (由frame_limit得分确定)
     EXPECT_TRUE(settlement.contains("winner_user_id"));
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Task 4: Resume/Reconnect E2E Tests
+// 任务4:恢复/重新连接E2E测试
 // ═══════════════════════════════════════════════════════════════════════
 
-// ─── C1.3: Resume Restores Player Position ────────────────────────────
+// ─── C1.3:重启恢复玩家位置 ────────────────────────────
 
 TEST_F(TankBattleE2ETest, ReconnectResumeRestoresPlayerPosition) {
     auto alice = make_player("alice");
@@ -370,32 +371,32 @@ TEST_F(TankBattleE2ETest, ReconnectResumeRestoresPlayerPosition) {
 
     runtime_.create_instance("battle_resume", "room_resume", "tank", {alice, bob});
 
-    // Move alice right by 2 cells
+    // 移动Alice到右边2 个细胞
     runtime_.submit_input(make_move_input("battle_resume", "alice", 1, 1, 0));
     runtime_.tick_instance("battle_resume", 1, base_time_);
 
     runtime_.submit_input(make_move_input("battle_resume", "alice", 2, 1, 0));
     runtime_.tick_instance("battle_resume", 2, base_time_ + 33);
 
-    // Get resume snapshot for alice
+    // 给Alice一个简历的快照
     auto snap = runtime_.get_resume_snapshot("battle_resume", "alice");
     ASSERT_FALSE(snap.payload.empty());
     EXPECT_TRUE(snap.is_resume);
 
-    // Parse snapshot payload to verify position
+    // 分析快照负载以验证位置
     auto snapshot_json = nlohmann::json::parse(snap.payload, nullptr, false);
     ASSERT_FALSE(snapshot_json.is_discarded());
 
     ASSERT_TRUE(snapshot_json.contains("tanks"));
     ASSERT_TRUE(snapshot_json["tanks"].is_array());
 
-    // Find alice in the tanks array
+    // 在坦克阵列中找到Alice
     bool alice_found = false;
     for (const auto& tank : snapshot_json["tanks"]) {
         if (tank.value("user_id", "") == "alice") {
             alice_found = true;
-            // Alice started at (2, 2) and moved right by 2
-            // So she should be at x=4, y=2
+            // Alice开始在 (2, 2) 并移动到 2
+            // 所以她应该在 x=4,y=2
             EXPECT_EQ(tank.value("x", -1), 4);
             EXPECT_EQ(tank.value("y", -1), 2);
             EXPECT_TRUE(tank.value("alive", false));
@@ -405,29 +406,29 @@ TEST_F(TankBattleE2ETest, ReconnectResumeRestoresPlayerPosition) {
     EXPECT_TRUE(alice_found) << "alice should be in the resume snapshot";
 }
 
-// ─── C1.4: Resume After Window Expired ────────────────────────────────
+// ─── C1.4: 经过窗口结束后复习 ────────────────────────────────
 
 TEST_F(TankBattleE2ETest, ReconnectAfterWindowExpired) {
     auto alice = make_player("alice");
     auto bob = make_player("bob");
 
-    // No max_frames (0 = unlimited), short resume window
+    // 没有 max_frames (0 =无限),重连窗口短
     runtime_.create_instance("battle_expired", "room_expired", "tank", {alice, bob}, 33, 0, 1);
 
-    // Tick twice so instance has some state
+    // 标记两次，所以实例有某种状态
     runtime_.tick_instance("battle_expired", 1, base_time_);
     runtime_.tick_instance("battle_expired", 2, base_time_ + 33);
 
-    // While instance exists and player is present, resume works
+    // 只要实例存在，并且玩家存在，恢复工作
     auto snap_before = runtime_.get_resume_snapshot("battle_expired", "alice");
     EXPECT_FALSE(snap_before.payload.empty());
 
-    // Simulate window expiry by destroying the instance
-    // (the resume_window_ms field is stored but the runtime does not
-    //  auto-destroy; the owner is responsible for cleanup.)
+    // 通过摧毁实例来模拟窗口过期
+    // (该 resume_window_ms 字段存储，
+    //  但运行时间不会自动破坏;所有者负责清理).
     runtime_.destroy_instance("battle_expired");
 
-    // After destruction, resume snapshot should be empty (instance not found)
+    // 破坏后，恢复快照应该是空的 (未找到实例)
     auto snap_after = runtime_.get_resume_snapshot("battle_expired", "alice");
     EXPECT_TRUE(snap_after.payload.empty()) << "resume should fail after window expired";
     EXPECT_EQ(runtime_.get_instance_state("battle_expired"), v2::realtime::InstanceState::kClosed);

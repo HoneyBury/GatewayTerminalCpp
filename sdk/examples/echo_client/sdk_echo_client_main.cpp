@@ -1,9 +1,9 @@
 // Echo 示例使用 SDK 建立连接并等待一轮请求与响应，便于验证端口可用。
-// BoostGateway SDK: Echo client example.
-// Connects to a gateway server, sends an echo request, prints the response.
+// BoostGateway SDK:Echo 客户端例子。
+// 连接到网关服务器，发送回声请求，打印响应。
 //
-// Usage: sdk_echo_client [host] [port]
-//   Default: 127.0.0.1:9201
+// 使用：sdk_echo_client [主机] [码头]
+//   默认：127.0.0.1:9201
 
 #include "boost_gateway/sdk/sdk_client.h"
 
@@ -21,19 +21,19 @@ int main(int argc, char* argv[]) {
 
     boost_gateway::sdk::SdkClient client;
 
-    // Register push callback
+    // 注册反弹呼叫
     client.on_push([](const boost_gateway::sdk::PushMessage& push) {
         std::cout << "[PUSH] msg_id=" << push.message_id << " body=" << push.body << std::endl;
     });
 
-    // Connect
+    // 连接
     if (!client.connect(host, port, std::chrono::seconds(5))) {
         std::cerr << "Failed to connect to " << host << ":" << port << std::endl;
         return 1;
     }
     std::cout << "Connected!" << std::endl;
 
-    // Login
+    // 登录
     auto login = client.login("echo_user", "token:echo_user", std::chrono::seconds(5));
     if (!login.ok) {
         std::cerr << "Login failed: " << login.error_message << std::endl;
@@ -41,7 +41,7 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "Logged in as: " << login.user_id << std::endl;
 
-    // Echo
+    // 响应
     auto echo = client.echo("Hello, Gateway!", std::chrono::seconds(5));
     if (echo.ok) {
         std::cout << "Echo response: " << echo.echo_body << std::endl;

@@ -52,7 +52,7 @@ void Session::send_batch(std::vector<PacketMessage> messages) {
             return;
 
         // 出站协议增强顺序（v1.1.2 / T04 固定为）：
-        //   serialize body -> compress (only when zlib available) -> encode
+        //   序列化体 -> 压缩 (只有在 zlib 可用时) ->编码
         // 分片在 v1.x 维护期内属于 reserved 能力，主链不接入。
         // 见 docs/development-optimization.md §6.A / §8.3 与 docs/v1-maturity-matrix.md §2.3。
         std::string combined;
@@ -153,45 +153,44 @@ void Session::do_read_header() {
     read_phase_ = ReadPhase::kHeader;
     auto self = shared_from_this();
     // async_read 会一直读取到 4 字节长度头完整到达，因此天然支持半包。
-    asio::async_read(socket_, asio::buffer(read_header_),
-                     asio::bind_executor(strand_, [self](const error_code& ec,
-                                                         std::size_t /*bytes_transferred*/) {
-                         if (self->read_phase_ != ReadPhase::kHeader) {
-                             return;
-                         }
-                         if (ec) {
-                             self->read_phase_ = ReadPhase::kIdle;
-                             self->handle_close(ec);
-                             return;
-                         }
+    asio::async_read(
+        socket_, asio::buffer(read_header_),
+        asio::bind_executor(strand_, [self](const error_code& ec, std::size_t /*已传输字节数*/) {
+            if (self->read_phase_ != ReadPhase::kHeader) {
+                return;
+            }
+            if (ec) {
+                self->read_phase_ = ReadPhase::kIdle;
+                self->handle_close(ec);
+                return;
+            }
 
-                         self->touch_activity();
-                         self->expected_body_length_ = packet::decode_length(self->read_header_);
+            self->touch_activity();
+            self->expected_body_length_ = packet::decode_length(self->read_header_);
 
-                         if (self->expected_body_length_ < packet::kFixedMetadataSize) {
-                             LOG_WARN("Session {} invalid packet length {}",
-                                      self->remote_endpoint(), self->expected_body_length_);
-                             self->read_phase_ = ReadPhase::kIdle;
-                             self->handle_close(asio::error::invalid_argument);
-                             return;
-                         }
+            if (self->expected_body_length_ < packet::kFixedMetadataSize) {
+                LOG_WARN("Session {} invalid packet length {}", self->remote_endpoint(),
+                         self->expected_body_length_);
+                self->read_phase_ = ReadPhase::kIdle;
+                self->handle_close(asio::error::invalid_argument);
+                return;
+            }
 
-                         if (self->expected_body_length_ > self->options_.max_packet_size) {
-                             LOG_WARN("Session {} packet too large: {} bytes",
-                                      self->remote_endpoint(), self->expected_body_length_);
-                             self->read_phase_ = ReadPhase::kIdle;
-                             self->handle_close(asio::error::message_size);
-                             return;
-                         }
+            if (self->expected_body_length_ > self->options_.max_packet_size) {
+                LOG_WARN("Session {} packet too large: {} bytes", self->remote_endpoint(),
+                         self->expected_body_length_);
+                self->read_phase_ = ReadPhase::kIdle;
+                self->handle_close(asio::error::message_size);
+                return;
+            }
 
-                         // Acquire from buffer pool to reduce allocation churn
-                         auto pooled =
-                             BufferPool::instance().acquire_vector(self->expected_body_length_);
-                         self->read_body_ = std::move(pooled);
-                         self->read_body_.assign(self->expected_body_length_, '\0');
-                         self->read_phase_ = ReadPhase::kBody;
-                         self->do_read_body();
-                     }));
+            // 从缓冲池中获取，以减少分配费用
+            auto pooled = BufferPool::instance().acquire_vector(self->expected_body_length_);
+            self->read_body_ = std::move(pooled);
+            self->read_body_.assign(self->expected_body_length_, '\0');
+            self->read_phase_ = ReadPhase::kBody;
+            self->do_read_body();
+        }));
 }
 
 void Session::do_read_body() {
@@ -199,8 +198,7 @@ void Session::do_read_body() {
     // async_read 会一直读满包体长度，因此天然支持粘包拆分。
     asio::async_read(
         socket_, asio::buffer(read_body_),
-        asio::bind_executor(strand_, [self](const error_code& ec,
-                                            std::size_t /*bytes_transferred*/) {
+        asio::bind_executor(strand_, [self](const error_code& ec, std::size_t /*已传输字节数*/) {
             if (self->read_phase_ != ReadPhase::kBody) {
                 return;
             }
@@ -216,7 +214,7 @@ void Session::do_read_body() {
                 auto packet = packet::decode_payload(self->read_body_);
 
                 // 入站协议增强顺序（v1.1.2 / T04 固定为）：
-                //   decode -> decompress (only when zlib available) -> dispatch
+                //   解码 -> 解压缩 (只有在 zlib 可用时) -> 发送
                 // 当对端发送了 kCompressed 但本端未链接 zlib 时直接拒绝包，
                 // 以避免 fallback decompress_body 在不同构建间产出错乱语义。
                 if (packet.flags & packet::flags::kCompressed) {
@@ -258,7 +256,7 @@ void Session::do_read_body() {
                 return;
             }
 
-            // Release read buffer back to pool before next read
+            // 在下一次阅读之前将读取缓冲器重新放入池中
             if (!self->read_body_.empty()) {
                 BufferPool::instance().release_vector(std::move(self->read_body_));
             }
@@ -284,7 +282,7 @@ void Session::enqueue_write(PacketMessage message, bool high_priority) {
         }
 
         // 出站协议增强顺序（v1.1.2 / T04 固定为）：
-        //   serialize body -> compress (only when zlib available) -> encode
+        //   序列化体 -> 压缩 (只有在 zlib 可用时) ->编码
         // 分片在 v1.x 维护期内属于 reserved 能力，主链不接入。
         // 见 docs/development-optimization.md §6.A / §8.3 与 docs/v1-maturity-matrix.md §2.3。
         auto body = message.body;

@@ -268,8 +268,8 @@ TEST(V2DemoServerSmokeTest, DisconnectCleanupIsSerializedWithQueuedRequests) {
         client.close();
     }
 
-    // Close callbacks and packet handling must share the gateway worker instead
-    // of concurrently mutating Runtime and ActorSystem state from I/O threads.
+    // 密切回调和包处理必须共享网关工作者，
+    // 而不是同时从 I/O 线程中突变运行时间和ActorSystem状态。
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
 
     TestClient survivor;

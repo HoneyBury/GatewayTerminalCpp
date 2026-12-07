@@ -71,7 +71,7 @@ class CountingStore final : public v2::gateway::BattleArchiveSink {
 
 } // namespace
 
-// ─── End-to-end: save → flush → read from cache ─────────────────────
+// ─── 结尾到结尾：保存 →冲动 →从缓存中读取 ─────────────────────
 
 TEST(V2DataLayerIntegrationTest, E2ESaveFlushReadCache) {
     auto delegate = std::make_shared<CountingStore>();
@@ -86,7 +86,7 @@ TEST(V2DataLayerIntegrationTest, E2ESaveFlushReadCache) {
     EXPECT_EQ(delegate->save_result_count, 1);
     EXPECT_EQ(delegate->save_snapshot_count, 1);
 
-    // Reads hit cache (no delegate calls).
+    // 读取按缓存 (没有代表调用).
     auto replay = store.load_replay("b001");
     ASSERT_TRUE(replay.has_value());
     EXPECT_EQ(*replay, R"({"r":1})");
@@ -100,7 +100,7 @@ TEST(V2DataLayerIntegrationTest, E2ESaveFlushReadCache) {
     EXPECT_EQ(*snap, R"({"frame":10})");
 }
 
-// ─── Cache miss falls back to delegate ──────────────────────────────
+// ─── 缓存小姐回来委托 ──────────────────────────────
 
 TEST(V2DataLayerIntegrationTest, CacheMissFallsBackToDelegate) {
     auto delegate = std::make_shared<CountingStore>();
@@ -115,30 +115,30 @@ TEST(V2DataLayerIntegrationTest, CacheMissFallsBackToDelegate) {
     EXPECT_EQ(*replay, R"({"cold":"data"})");
     EXPECT_EQ(delegate->load_replay_count, 1);
 
-    // Second read hits cache — no additional delegate call.
+    // 没有额外的代表调用。
     auto replay2 = store.load_replay("cold");
     ASSERT_TRUE(replay2.has_value());
-    EXPECT_EQ(delegate->load_replay_count, 1); // unchanged
+    EXPECT_EQ(delegate->load_replay_count, 1); // 没有改变
 }
 
-// ─── Async write + read before flush returns cached value ───────────
+// ─── 在 flush 返回缓存值之前，async write + read ───────────
 
 TEST(V2DataLayerIntegrationTest, ReadBeforeFlushReturnsCachedWrite) {
     auto delegate = std::make_shared<CountingStore>();
     v2::data::CachedBattleDataStore store(delegate);
 
     store.save_replay("b003", R"({"immediate":"val"})");
-    // Don't flush — data is in cache but not yet in delegate.
+    // — 数据在缓存中，但还没有被委托。
 
     auto replay = store.load_replay("b003");
     ASSERT_TRUE(replay.has_value());
     EXPECT_EQ(*replay, R"({"immediate":"val"})");
 
-    // Delegate shouldn't have received the write yet.
+    // 代表还没有收到这封信。
     EXPECT_EQ(delegate->save_replay_count, 0);
 }
 
-// ─── Persist round-trip ─────────────────────────────────────────────
+// ─── 持续回来旅行 ─────────────────────────────────────────────
 
 TEST(V2DataLayerIntegrationTest, PersistRoundTrip) {
     auto delegate = std::make_shared<CountingStore>();
@@ -156,14 +156,14 @@ TEST(V2DataLayerIntegrationTest, PersistRoundTrip) {
     store.persist(archive);
     store.flush();
 
-    // WriteBehind decompose persist into save_result + save_replay on delegate.
+    // WriteBehind分解保持在 save_result + save_replay上代表。
     EXPECT_EQ(delegate->save_result_count, 1);
     EXPECT_EQ(delegate->save_replay_count, 1);
     ASSERT_TRUE(delegate->results.contains("b100"));
     ASSERT_TRUE(delegate->replays.contains("b100"));
 }
 
-// ─── Multiple battle IDs ────────────────────────────────────────────
+// ─── 多次战斗 IDs ────────────────────────────────────────────
 
 TEST(V2DataLayerIntegrationTest, MultipleBattlesEndToEnd) {
     auto delegate = std::make_shared<CountingStore>();
@@ -182,7 +182,7 @@ TEST(V2DataLayerIntegrationTest, MultipleBattlesEndToEnd) {
     EXPECT_EQ(delegate->save_result_count, kBattleCount);
     EXPECT_EQ(delegate->save_snapshot_count, kBattleCount);
 
-    // All reads hit cache.
+    // 所有阅读都在缓存中。
     for (int i = 0; i < kBattleCount; ++i) {
         auto id = "battle_" + std::to_string(i);
         auto replay = store.load_replay(id);
@@ -196,25 +196,25 @@ TEST(V2DataLayerIntegrationTest, MultipleBattlesEndToEnd) {
     }
 }
 
-// ─── Cache eviction on overflow ─────────────────────────────────────
+// ─── 随着溢出而缓存流离失所 ─────────────────────────────────────
 
 TEST(V2DataLayerIntegrationTest, CacheEvictsWhenFull) {
     auto delegate = std::make_shared<CountingStore>();
-    v2::data::CachedBattleDataStore store(delegate, /*cache_size=*/5);
+    v2::data::CachedBattleDataStore store(delegate, /*缓存容量=*/5);
 
-    // Write 10 items (b_0..b_9) — cache holds last 5 (b_5..b_9).
+    // 编写10 个项目 (b_0.. b_9) — 缓存保存最后5 个 (b_5.. b_9).
     for (int i = 0; i < 10; ++i) {
         store.save_replay("b_" + std::to_string(i), std::to_string(i));
     }
     store.flush();
 
-    // Load in reverse: b_9..b_5 hit cache, b_4..b_0 miss and fall back.
+    // b_9.. b_5按缓存，b_4.. b_0错过并倒退。
     for (int i = 9; i >= 0; --i) {
         auto val = store.load_replay("b_" + std::to_string(i));
         ASSERT_TRUE(val.has_value()) << "missing b_" << i;
         EXPECT_EQ(*val, std::to_string(i));
     }
 
-    // 5 cache misses: b_4, b_3, b_2, b_1, b_0.
+    // 5 个缓存错误：b_4, b_3, b_2, b_1, b_0.
     EXPECT_EQ(delegate->load_replay_count, 5);
 }

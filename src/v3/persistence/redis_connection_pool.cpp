@@ -1,5 +1,5 @@
 // 池管理借出、归还与可用性，调用方用持有期限制连接的独占范围。
-// v3.2.0: Redis connection pool implementation.
+// Redis连接池的实现。
 
 #include "v3/persistence/redis_connection_pool.h"
 
@@ -41,7 +41,7 @@ void PooledConnection::release() {
 RedisConnectionPool::RedisConnectionPool(Config config) : config_(std::move(config)) {}
 
 RedisConnectionPool::~RedisConnectionPool() {
-    // PooledConnections must be destroyed before the pool.
+    // PooledConnections必须在游泳池之前被摧毁。
 }
 
 PooledConnection RedisConnectionPool::acquire() {
@@ -49,12 +49,12 @@ PooledConnection RedisConnectionPool::acquire() {
     auto deadline = std::chrono::steady_clock::now() + config_.acquire_timeout;
 
     while (true) {
-        // 1. Try an existing idle connection.
+        // 1.试用现有无效连接。
         for (auto& slot : slots_) {
             if (slot.in_use)
                 continue;
             if (!slot.client->is_connected()) {
-                // Dead connection — try to revive.
+                // 死亡的连接，试着恢复。
                 if (!slot.client->reconnect())
                     continue;
             }
@@ -62,7 +62,7 @@ PooledConnection RedisConnectionPool::acquire() {
             return {slot.client.get(), this};
         }
 
-        // 2. Create a new connection if under max.
+        // 2. 创建新连接，如果最大。
         if (slots_.size() < config_.max_size) {
             auto client = std::make_unique<RedisClient>(config_.redis);
             if (client->reconnect()) {
@@ -72,7 +72,7 @@ PooledConnection RedisConnectionPool::acquire() {
             }
         }
 
-        // 3. Wait for a connection to be returned.
+        // 3. 等待连接返回。
         if (cv_.wait_until(lock, deadline) == std::cv_status::timeout) {
             return {};
         }
@@ -82,7 +82,7 @@ PooledConnection RedisConnectionPool::acquire() {
 PooledConnection RedisConnectionPool::try_acquire() {
     std::lock_guard lock(mutex_);
 
-    // 1. Try an existing idle connection.
+    // 1.试用现有无效连接。
     for (auto& slot : slots_) {
         if (slot.in_use)
             continue;
@@ -94,7 +94,7 @@ PooledConnection RedisConnectionPool::try_acquire() {
         return {slot.client.get(), this};
     }
 
-    // 2. Create a new connection if under max.
+    // 2. 创建新连接，如果最大。
     if (slots_.size() < config_.max_size) {
         auto client = std::make_unique<RedisClient>(config_.redis);
         if (client->reconnect()) {
@@ -104,7 +104,7 @@ PooledConnection RedisConnectionPool::try_acquire() {
         }
     }
 
-    // 3. Pool is full and no idle connections.
+    // 3. 游泳池是完整的，没有闲置的连接。
     return {};
 }
 

@@ -1,6 +1,6 @@
 // 组合不同节点验证选主、日志复制和兼容格式的升级回滚。
-// v3.4.0: Raft consensus E2E integration tests.
-// Tests leader election, log replication, and non-leader redirect in a 3-node cluster.
+// Raft共识 E2E集成测试。
+// 在3 节点集群中测试领导选择，日志复制和非领导重定向。
 
 #include <gtest/gtest.h>
 
@@ -19,7 +19,7 @@
 
 using namespace v3::cluster;
 
-// ── Helpers ────────────────────────────────────────────────────────────
+// ── 助手 ────────────────────────────────────────────────────────────
 
 struct RaftTestNode {
     std::unique_ptr<RaftNode> node;
@@ -48,11 +48,11 @@ static RaftConfig make_config(const std::string& node_id, const std::vector<Raft
     cfg.election_timeout_min = std::chrono::milliseconds(100);
     cfg.election_timeout_max = std::chrono::milliseconds(200);
     cfg.heartbeat_interval = std::chrono::milliseconds(50);
-    cfg.storage_dir = ""; // in-memory for tests
+    cfg.storage_dir = ""; // 用于测试的内存
     return cfg;
 }
 
-// ── Test fixture ───────────────────────────────────────────────────────
+// ── 测试装置 ───────────────────────────────────────────────────────
 
 class RaftE2ETest : public ::testing::Test {
   protected:
@@ -69,8 +69,8 @@ class RaftE2ETest : public ::testing::Test {
             online_[id] = true;
         }
 
-        // Wire up in-process RPC dispatch so nodes can communicate without
-        // real network I/O.
+        // 连接过程中的 RPC发送器，
+        // 以便节点可以在没有真正的网络 I/O 的情况下通信。
         for (auto& [id, test_node] : nodes_) {
             test_node.node->set_rpc_sender([this](const RaftNodeId& target,
                                                   const std::string& data) -> std::string {
@@ -114,12 +114,12 @@ class RaftE2ETest : public ::testing::Test {
             });
         }
 
-        // Start all nodes
+        // 启动所有节点
         for (auto& [_, n] : nodes_) {
             n.node->start();
         }
 
-        // Allow election to settle
+        // 让选举解决问题
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 
@@ -203,16 +203,16 @@ class RaftE2ETest : public ::testing::Test {
     std::atomic<std::uint64_t> non_legacy_consensus_rpc_count_{0};
 };
 
-// ── Test cases ─────────────────────────────────────────────────────────
+// ── 测试用例 ─────────────────────────────────────────────────────────
 
 TEST_F(RaftE2ETest, E2E_HasLeader) {
-    // After election timeout, at least one node should be leader.
+    // 在选举休息后，至少有一个节点应该是领导者。
     auto lid = leader_id();
     EXPECT_FALSE(lid.empty());
 }
 
 TEST_F(RaftE2ETest, E2E_OnlyOneLeader) {
-    // Exactly one node should report as leader.
+    // 一个节点应该成为领导者。
     std::size_t count = 0;
     for (const auto& [_, n] : nodes_) {
         if (n.node && n.node->is_leader())
@@ -222,11 +222,11 @@ TEST_F(RaftE2ETest, E2E_OnlyOneLeader) {
 }
 
 TEST_F(RaftE2ETest, E2E_LeaderRedirect) {
-    // Non-leader nodes should know who the leader is.
+    // 非领导节点应该知道谁是领导者。
     auto actual_leader = leader_id();
     ASSERT_FALSE(actual_leader.empty());
 
-    // Find a non-leader node.
+    // 找一个非领袖节点。
     std::string non_leader;
     for (const auto& [id, n] : nodes_) {
         if (id != actual_leader) {
@@ -242,7 +242,7 @@ TEST_F(RaftE2ETest, E2E_LeaderRedirect) {
 }
 
 TEST_F(RaftE2ETest, E2E_AppendAndCommit) {
-    // Appending a command to the leader should advance commit_index.
+    // 增加指令到领导者应该进步 commit_index.
     auto lid = leader_id();
     ASSERT_FALSE(lid.empty());
 
@@ -251,14 +251,14 @@ TEST_F(RaftE2ETest, E2E_AppendAndCommit) {
 
     ASSERT_TRUE(leader.append_command("test_command_123"));
 
-    // Wait for the commit to propagate.
+    // 等待承诺传播。
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
     EXPECT_GT(leader.commit_index(), before);
 }
 
 TEST_F(RaftE2ETest, E2E_LeaderStepDownOnHigherTerm) {
-    // A leader receiving a RequestVote with a higher term must step down.
+    // 领袖获得更高职位的RequestVote必须辞职。
     auto lid = leader_id();
     ASSERT_FALSE(lid.empty());
 
@@ -275,7 +275,7 @@ TEST_F(RaftE2ETest, E2E_LeaderStepDownOnHigherTerm) {
 
     EXPECT_FALSE(leader.is_leader());
 
-    // Allow new election to settle.
+    // 让新的选举解决。
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
     auto new_leader = leader_id();
@@ -283,7 +283,7 @@ TEST_F(RaftE2ETest, E2E_LeaderStepDownOnHigherTerm) {
 }
 
 TEST_F(RaftE2ETest, E2E_LogReplication) {
-    // Entries appended to the leader should be replicated to all followers.
+    // 加入领导的条目应被所有追随者复制。
     auto lid = leader_id();
     ASSERT_FALSE(lid.empty());
 
@@ -291,7 +291,7 @@ TEST_F(RaftE2ETest, E2E_LogReplication) {
     ASSERT_TRUE(nodes_[lid].node->append_command("cmd_2"));
     ASSERT_TRUE(nodes_[lid].node->append_command("cmd_3"));
 
-    // Wait for replication.
+    // 等待复制。
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
     auto leader_log_index = nodes_[lid].node->last_log_index();

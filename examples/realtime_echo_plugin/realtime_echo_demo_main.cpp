@@ -1,17 +1,17 @@
 // 独立创建实例运行时和示例插件，复现从挂载到释放的调用顺序。
-// EchoRealtimePlugin Demo
+// EchoRealtimePlugin演示
 //
-// Standalone verification that the InstancePlugin SPI works end-to-end:
-//   1. Create an InstanceRuntime and register EchoPlugin
-//   2. Create an instance with one player
-//   3. Submit inputs and tick the instance
-//   4. Verify snapshot contains echoed payload
-//   5. Finish the instance and verify settlement
-//   6. Destroy the instance
+// 独立验证InstancePlugin SPI工作的终端到终端：
+//   1. 创建一个 InstanceRuntime并注册EchoPlugin
+//   2. 创建一个玩家的实例
+//   3. 提交输入并点击实例
+//   4. 检查快照含有回声负载
+//   5. 完成实例并验证结算
+//   6. 破坏实例
 //
-// This program exits with 0 on success, 1 on failure.
+// 这项计划在成功时输出0 个，失败时输入1 个。
 //
-// Usage:
+// 用法：
 //   realtime_echo_plugin
 
 #include "echo_plugin.h"
@@ -34,11 +34,11 @@ int main() {
 
     std::cout << "=== EchoRealtimePlugin Demo ===" << std::endl;
 
-    // 1. Create runtime and register plugin
+    // 1.创建运行时和注册插件
     InstanceRuntime runtime;
     runtime.register_plugin("echo", &echo_plugin::create_echo_plugin);
 
-    // 2. Create instance
+    // 2. 创建实例
     PlayerContext player;
     player.user_id = "demo_user";
     player.display_name = "Demo User";
@@ -53,7 +53,7 @@ int main() {
     std::cout << "Instance created: " << instance_id << std::endl;
     std::cout << "  state=" << to_string(runtime.get_instance_state(instance_id)) << std::endl;
 
-    // 3. Submit inputs and tick
+    // 3. 提交输入和点击
     auto t0 = now_ms();
     for (int frame = 1; frame <= 3; frame++) {
         InputEnvelope input;
@@ -79,7 +79,7 @@ int main() {
     std::cout << "Instance state after ticks: "
               << to_string(runtime.get_instance_state(instance_id)) << std::endl;
 
-    // 4. Verify resume snapshot
+    // 4. 检查重连快照
     auto resume = runtime.get_resume_snapshot(instance_id, "demo_user");
     if (resume.payload.empty()) {
         std::cerr << "FAIL: resume snapshot is empty" << std::endl;
@@ -87,12 +87,12 @@ int main() {
     }
     std::cout << "Resume snapshot: " << resume.payload.substr(0, 80) << "..." << std::endl;
 
-    // 5. Finish and verify settlement
+    // 5. 完成和验证结算
     runtime.finish_instance(instance_id, FinishReason::kNormal);
     std::cout << "After finish state: " << to_string(runtime.get_instance_state(instance_id))
               << std::endl;
 
-    // 6. Cleanup
+    // 6. 清洁
     runtime.destroy_instance(instance_id);
     std::cout << "Instance destroyed. Count: " << runtime.instance_count() << std::endl;
 

@@ -29,18 +29,18 @@ class WriteBehindDataStore final : public v2::gateway::BattleArchiveSink {
     explicit WriteBehindDataStore(std::shared_ptr<v2::gateway::BattleArchiveSink> delegate);
     ~WriteBehindDataStore() override;
 
-    // Reads go directly to the delegate (synchronous).
+    // 阅读直接传递给代表 (同步).
     std::optional<std::string> load_replay(const std::string& battle_id) override;
     std::optional<std::string> load_result(const std::string& battle_id) override;
     std::optional<std::string> load_snapshot(const std::string& battle_id) override;
 
-    // Writes are enqueued and return immediately (fire-and-forget).
+    // 书籍被排队，然后立即返回。
     bool save_replay(const std::string& battle_id, std::string_view replay_json) override;
     bool save_result(const std::string& battle_id, std::string_view result_json) override;
     bool save_snapshot(const std::string& battle_id, std::string_view snapshot_json) override;
     bool persist(const v2::gateway::Runtime::BattleArchive& archive) override;
 
-    // Blocks until all pending writes are flushed to the delegate.
+    // 在所有悬而未决的信件被送给代表之前。
     void flush();
     [[nodiscard]] Stats stats() const;
 

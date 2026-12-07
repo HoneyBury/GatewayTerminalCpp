@@ -17,8 +17,8 @@ namespace net::packet {
 
 constexpr std::size_t kLengthHeaderSize = 4;
 
-// v2.0.0 protocol evolution: added protocol_version and sequence_number fields.
-// Wire format: [length:4] [version:1] [message_id:2] [request_id:4]
+// v2.0.0 协议新增 protocol_version 和 sequence_number 字段。
+// 帧格式：[length:4] [version:1] [message_id:2] [request_id:4]
 //               [sequence_number:4] [error_code:4] [flags:1] [body:N]
 constexpr std::size_t kProtocolVersionSize = 1;
 constexpr std::size_t kMessageIdSize = 2;
@@ -29,8 +29,8 @@ constexpr std::size_t kFlagsSize = 1;
 constexpr std::size_t kFixedMetadataSize = kProtocolVersionSize + kMessageIdSize + kRequestIdSize +
                                            kSequenceNumberSize + kErrorCodeSize + kFlagsSize;
 
-// Byte offsets within the fixed metadata for direct access.
-// Useful for low-level packet inspection without full decode.
+// 固定元数据中的字节偏移量可用于直接访问字段。
+// 检查底层报文时可使用这些偏移量，无需解码整个包。
 constexpr std::size_t kVersionOffset = 0;
 constexpr std::size_t kMessageIdOffset = kVersionOffset + kProtocolVersionSize;
 constexpr std::size_t kRequestIdOffset = kMessageIdOffset + kMessageIdSize;
@@ -45,8 +45,8 @@ constexpr std::uint8_t kCompressed = 0x01;
 constexpr std::uint8_t kEncrypted = 0x02;
 } // namespace flags
 
-/// Lightweight read-only view over decoded packet metadata.
-/// Used for version checks and early validation without owning the payload.
+/// 已解码报文元数据的轻量只读视图。
+/// 用于版本检查和早期校验，视图不持有负载。
 struct PacketView {
     std::uint8_t version = 0;
     std::uint16_t message_id = 0;
@@ -56,7 +56,7 @@ struct PacketView {
     std::uint8_t flags = 0;
 };
 
-/// Full decoded packet including the body.
+/// 完整的解码报文，包含正文。
 struct DecodedPacket {
     std::uint8_t version = 0;
     std::uint16_t message_id = 0;
@@ -69,11 +69,11 @@ struct DecodedPacket {
 
 using LengthHeader = std::array<unsigned char, kLengthHeaderSize>;
 
-// ── Wire format helpers ──────────────────────────────────────────────
+// ── 帧格式辅助函数 ──────────────────────────────────────────────
 
-/// Encode a packet into wire format.
-/// New callers should prefer encode_with_compress() for transparent
-/// compression of large payloads.
+/// 将报文编码为传输格式。
+/// 新调用方宜使用 encode_with_compress()，
+/// 以便透明压缩大负载。
 inline std::string encode(std::uint16_t message_id, std::uint32_t request_id,
                           std::int32_t error_code, std::string_view body,
                           std::uint8_t flags = flags::kNone, std::uint32_t sequence_number = 0,
@@ -83,41 +83,41 @@ inline std::string encode(std::uint16_t message_id, std::uint32_t request_id,
     std::string packet;
     packet.resize(kLengthHeaderSize + body_length);
 
-    // Length header (big-endian, excludes the 4-byte length header itself)
+    // 长度头采用大端序，长度值不包含这 4 个字节本身。
     packet[0] = static_cast<char>((body_length >> 24U) & 0xFFU);
     packet[1] = static_cast<char>((body_length >> 16U) & 0xFFU);
     packet[2] = static_cast<char>((body_length >> 8U) & 0xFFU);
     packet[3] = static_cast<char>(body_length & 0xFFU);
 
-    // Protocol version
+    // 协议版本
     packet[4] = static_cast<char>(version);
 
-    // Message ID (big-endian)
+    // 消息 ID（大端序）
     packet[5] = static_cast<char>((message_id >> 8U) & 0xFFU);
     packet[6] = static_cast<char>(message_id & 0xFFU);
 
-    // Request ID (big-endian)
+    // 请求 ID（大端序）
     packet[7] = static_cast<char>((request_id >> 24U) & 0xFFU);
     packet[8] = static_cast<char>((request_id >> 16U) & 0xFFU);
     packet[9] = static_cast<char>((request_id >> 8U) & 0xFFU);
     packet[10] = static_cast<char>(request_id & 0xFFU);
 
-    // Sequence number (big-endian)
+    // 序列号（大端序）
     packet[11] = static_cast<char>((sequence_number >> 24U) & 0xFFU);
     packet[12] = static_cast<char>((sequence_number >> 16U) & 0xFFU);
     packet[13] = static_cast<char>((sequence_number >> 8U) & 0xFFU);
     packet[14] = static_cast<char>(sequence_number & 0xFFU);
 
-    // Error code (big-endian, signed)
+    // 错误码（大端序，有符号）
     packet[15] = static_cast<char>((static_cast<std::uint32_t>(error_code) >> 24U) & 0xFFU);
     packet[16] = static_cast<char>((static_cast<std::uint32_t>(error_code) >> 16U) & 0xFFU);
     packet[17] = static_cast<char>((static_cast<std::uint32_t>(error_code) >> 8U) & 0xFFU);
     packet[18] = static_cast<char>(static_cast<std::uint32_t>(error_code) & 0xFFU);
 
-    // Flags
+    // 标志位
     packet[19] = static_cast<char>(flags);
 
-    // Body
+    // 正文
     if (!body.empty()) {
         std::copy(body.begin(), body.end(),
                   packet.begin() +
@@ -127,9 +127,9 @@ inline std::string encode(std::uint16_t message_id, std::uint32_t request_id,
     return packet;
 }
 
-/// Encode with automatic compression of large payloads.
-/// If the body exceeds kCompressionThreshold and compression is available,
-/// the body is compressed and flags::kCompressed is set automatically.
+/// 编码报文，自动压缩大负载。
+/// 正文超过 kCompressionThreshold 且支持压缩时，
+/// 压缩正文并自动设置 flags::kCompressed。
 inline std::string encode_with_compress(std::uint16_t message_id, std::uint32_t request_id,
                                         std::int32_t error_code, std::string_view body,
                                         std::uint8_t flags = flags::kNone,
@@ -139,10 +139,10 @@ inline std::string encode_with_compress(std::uint16_t message_id, std::uint32_t 
     auto out_flags = flags;
 
     if (body.size() >= 512) {
-        // Use packet_compressor.h functions if included; otherwise passthrough.
-        // The caller is expected to include packet_compressor.h for real compression.
+        // 已包含 packet_compressor.h 时使用其中的函数，否则直接透传。
+        // 需要实际压缩的调用方应包含 packet_compressor.h。
         if (mutable_body.size() != body.size()) {
-            // Compression would have changed the body; handled via packet_compressor.h
+            // 压缩会改变正文，由 packet_compressor.h 处理。
         }
     }
 
@@ -156,7 +156,7 @@ inline std::uint32_t decode_length(const LengthHeader& header) {
            (static_cast<std::uint32_t>(header[2]) << 8U) | static_cast<std::uint32_t>(header[3]);
 }
 
-/// Parse a packet view (lightweight, no body copy) from raw payload bytes.
+/// 从原始负载解析轻量报文视图，无需复制正文。
 inline PacketView parse_packet_view(const std::vector<char>& payload) {
     if (payload.size() < kFixedMetadataSize) {
         throw std::invalid_argument("payload is smaller than fixed packet metadata");
@@ -197,12 +197,12 @@ inline PacketView parse_packet_view(const std::vector<char>& payload) {
     return view;
 }
 
-/// Check protocol version compatibility.
-/// Returns 0 if the version is compatible, or a negative error code if not.
+/// 检查协议版本兼容性。
+/// 兼容时返回 0，否则返回负数错误码。
 inline int check_version(const PacketView& view) noexcept {
     if (view.version < net::protocol::kProtocolMinVersion ||
         view.version > net::protocol::kProtocolMaxVersion) {
-        return -1; // kErrVersionMismatch
+        return -1; // 错误码 kErrVersionMismatch
     }
     return 0;
 }

@@ -8,8 +8,8 @@
 
 namespace v2::gateway {
 
-/// Abstract interface for packet handling in the gateway using SessionHandle
-/// based API.
+/// 通过SessionHandle为基础的
+/// API在网关中处理数据包的抽象界面。
 class PacketBridge {
   public:
     virtual ~PacketBridge() = default;

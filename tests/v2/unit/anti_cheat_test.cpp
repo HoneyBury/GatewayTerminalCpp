@@ -1,5 +1,5 @@
 // 对服务端动作校验逐项覆盖合法输入、越界及超速等拒绝原因。
-// v2.3.0: Anti-cheat tests — input validation, speed limits, cooldowns, damage bounds.
+// 2.3.0:防欺诈测试 — 输入验证，速度限制，降温，损害限度。
 
 #include <gtest/gtest.h>
 
@@ -11,7 +11,7 @@
 
 #include <memory>
 
-// ─── Input Validation ────────────────────────────────────────────────────
+// ─── 输入验证 ────────────────────────────────────────────────────
 
 TEST(AntiCheatTest, ValidMoveInput) {
     v2::battle::InputValidator validator;
@@ -30,7 +30,7 @@ TEST(AntiCheatTest, MoveOutOfBoundsRejected) {
 
 TEST(AntiCheatTest, MoveTooFastRejected) {
     v2::battle::InputValidator validator;
-    // Current at (0,0), trying to jump to (500,500) in one frame (dist=1000)
+    // 电流在 (0,0),试图跳到 (500,500) 在一个框架中 (dist=1000)
     auto result = validator.validate("move:500,500", 0, 0);
     EXPECT_FALSE(result.valid);
     EXPECT_EQ(result.error, "move_too_fast");
@@ -64,38 +64,38 @@ TEST(AntiCheatTest, ValidFinishInput) {
     EXPECT_EQ(result.finish_reason, "surrender");
 }
 
-// ─── Movement Speed Limits ───────────────────────────────────────────────
+// ─── 运动速度限制 ───────────────────────────────────────────────
 
 TEST(AntiCheatTest, NormalSpeedMoveAccepted) {
     v2::battle::InputValidator validator;
-    // Move 50 units (well within 100 limit)
+    // 移动50 个单位 (在100 个极限内)
     EXPECT_TRUE(validator.is_move_within_bounds(0, 0, 50, 0));
     EXPECT_TRUE(validator.is_move_within_bounds(100, 100, 150, 100));
 }
 
 TEST(AntiCheatTest, TeleportMoveRejected) {
     v2::battle::InputValidator validator;
-    // Move >200 units (exceeds 200 limit)
-    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 100, 101)); // dist=201
-    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 0, 250));   // dist=250
+    // 移动>200 个单位 (超过200 限额)
+    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 100, 101)); // 排量=201
+    EXPECT_FALSE(validator.is_move_within_bounds(0, 0, 0, 250));   // 排量=250
 }
 
-// ─── Attack Cooldown ─────────────────────────────────────────────────────
+// ─── 攻击冷却 ─────────────────────────────────────────────────────
 
 TEST(AntiCheatTest, AttackCooldownBlocksSecondAttack) {
     v2::battle::InputValidator validator;
-    // Attack at frame 10, try again at frame 11 (cooldown=3)
+    // 在框架 10 时攻击，在框架 11 时再试一次(coldown= 3)
     EXPECT_FALSE(validator.is_attack_allowed(11, 10));
-    // Attack at frame 13 (cooldown=3, 13-10=3 >= 3)
+    // 在框架13 (冷却=3,13-10=3 >=3)
     EXPECT_TRUE(validator.is_attack_allowed(13, 10));
 }
 
 TEST(AntiCheatTest, FirstAttackAlwaysAllowed) {
     v2::battle::InputValidator validator;
-    EXPECT_TRUE(validator.is_attack_allowed(10, 0)); // last_attack_frame=0 means first attack
+    EXPECT_TRUE(validator.is_attack_allowed(10, 0)); // last_attack_frame=0 意味着第一次攻击
 }
 
-// ─── Damage Bounds ───────────────────────────────────────────────────────
+// ─── 损害的限制 ───────────────────────────────────────────────────────
 
 TEST(AntiCheatTest, NormalDamageAccepted) {
     v2::battle::InputValidator validator;
@@ -111,7 +111,7 @@ TEST(AntiCheatTest, ExcessiveDamageRejected) {
     EXPECT_FALSE(validator.is_damage_valid(-1));
 }
 
-// ─── Cooldown Component ──────────────────────────────────────────────────
+// ─── 降温组件 ──────────────────────────────────────────────────
 
 TEST(AntiCheatTest, CooldownComponentDefaults) {
     v2::battle::AttackCooldownComponent cooldown;
@@ -139,7 +139,7 @@ TEST(AntiCheatManagerTest, TeleportDetection_Valid) {
 
 TEST(AntiCheatManagerTest, StatisticalAnomaly_DetectsOutlier) {
     v2::security::AntiCheatManager ac;
-    // 2-sigma: mean=52.5, sdv≈52.4, threshold≈157, 500 >> threshold
+    // 2sigma:平均值=52.5,dv≈52.4, 值≈157,500 >>
     std::vector<int> speeds = {10, 10, 10, 10, 10, 500};
     EXPECT_TRUE(ac.detect_statistical_anomaly(speeds));
 }

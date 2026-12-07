@@ -1,10 +1,10 @@
 // 服务端基础类型声明 TLS 选项和错误转换，使各 RPC 复用后端失败映射。
 #pragma once
 
-// grpc_server_base.h — Generic gRPC server base class with lifecycle management,
-// health check endpoint, and error code translation.
+// grpc_server_base.h — 通用 gRPC服务器基础类，具有生命周期管理，
+// 健康检查终点和错误代码翻译。
 //
-// Conditionally compiled only when BOOST_BUILD_GRPC is defined.
+// 只有在定义BOOST_BUILD_GRPC时才会有条件编译。
 
 #include <atomic>
 #include <chrono>
@@ -74,11 +74,11 @@ inline BackendFailure decode_backend_failure(
 }
 
 // -------------------------------------------------------------------
-// ErrorCodeMapper: maps net::protocol::ErrorCode to gRPC StatusCode.
+// ErrorCodeMapper:地图net::protocol::ErrorCode到gRPCStatusCode.
 // -------------------------------------------------------------------
 struct ErrorCodeMapper {
-    /// Convert a project-internal error code to a gRPC status code.
-    /// kOk (0) -> OK, positive values -> specific codes, negative -> Unknown.
+    /// 将项目内部错误代码转换为 gRPC状态代码。
+    /// kOk (0) -> OK,正值 ->特定代码，负值 ->未知。
     static ::grpc::StatusCode to_grpc_status(std::int32_t error_code) noexcept {
         using net::protocol::ErrorCode;
 
@@ -137,7 +137,7 @@ struct ErrorCodeMapper {
         }
     }
 
-    /// Build a ::grpc::Status from a project error code and optional message.
+    /// 从项目错误代码和可选消息中构建一个：: grpc::Status.
     static ::grpc::Status from_error_code(std::int32_t error_code, std::string message = {}) {
         if (error_code == 0) {
             return ::grpc::Status::OK;
@@ -161,7 +161,7 @@ struct ErrorCodeMapper {
 };
 
 // -------------------------------------------------------------------
-// GrpcServer base class
+// GrpcServer基础类
 // -------------------------------------------------------------------
 class GrpcServer {
   public:
@@ -171,12 +171,12 @@ class GrpcServer {
 
     virtual ~GrpcServer() = default;
 
-    // Non-copyable, non-movable.
+    // 禁止复制和移动。
     GrpcServer(const GrpcServer&) = delete;
     GrpcServer& operator=(const GrpcServer&) = delete;
 
-    /// Start the gRPC server on the configured port.
-    /// Returns true if the server started successfully.
+    /// 在配置端口上启动 gRPC 服务器。
+    /// 如果服务器成功启动，则返回 true.
     bool start() {
         if (server_) {
             SPDLOG_WARN("{}: gRPC server already running", server_name_);
@@ -190,14 +190,14 @@ class GrpcServer {
             return false;
         }
 
-        // Build server address string
+        // 创建服务器地址字符串
         const std::string address = fmt::format("0.0.0.0:{}", port_);
         SPDLOG_INFO("{}: starting gRPC server on {}", server_name_, address);
 
         ::grpc::EnableDefaultHealthCheckService(true);
         ::grpc::reflection::InitProtoReflectionServerBuilderPlugin();
 
-        // Let subclasses register services before building
+        // 让小类在建设前注册服务
         register_services(builder_);
 
         std::shared_ptr<::grpc::ServerCredentials> credentials;
@@ -218,9 +218,9 @@ class GrpcServer {
         int selected_port = 0;
         builder_.AddListeningPort(address, credentials, &selected_port);
 
-        // Optional: set server-level resource limits
-        builder_.SetMaxReceiveMessageSize(4 * 1024 * 1024); // 4 MB
-        builder_.SetMaxSendMessageSize(4 * 1024 * 1024);    // 4 MB
+        // 选择性：设置服务器级资源限制
+        builder_.SetMaxReceiveMessageSize(4 * 1024 * 1024); // 示例：4 MB
+        builder_.SetMaxSendMessageSize(4 * 1024 * 1024);    // 示例：4 MB
 
         server_ = builder_.BuildAndStart();
         if (!server_ || selected_port <= 0 || selected_port > 65535) {
@@ -235,7 +235,7 @@ class GrpcServer {
         return true;
     }
 
-    /// Gracefully shut down the server.
+    /// 优雅地关闭服务器。
     void shutdown() {
         if (server_) {
             SPDLOG_INFO("{}: shutting down gRPC server", server_name_);
@@ -244,29 +244,29 @@ class GrpcServer {
         }
     }
 
-    /// Block until the server is shut down (for main-loop integration).
+    /// 在服务器关闭之前阻止 (用于主循环集成).
     void wait() {
         if (server_) {
             server_->Wait();
         }
     }
 
-    /// Get local port.
+    /// 找当地端口。
     std::uint16_t port() const noexcept {
         return port_;
     }
 
-    /// Get server name.
+    /// 得到服务器的名字。
     const std::string& server_name() const noexcept {
         return server_name_;
     }
 
-    /// Whether the underlying gRPC listener is still available.
+    /// 如果底层 gRPC 听者仍然可用。
     bool running() const noexcept {
         return static_cast<bool>(server_);
     }
 
-    /// Uptime in seconds since start() was called.
+    /// 在开始后的几秒钟内，
     std::uint64_t uptime_seconds() const {
         const auto now = std::chrono::steady_clock::now();
         return static_cast<std::uint64_t>(
@@ -274,7 +274,7 @@ class GrpcServer {
     }
 
   protected:
-    /// Subclasses override this to register gRPC services on the builder.
+    /// 亚级优先于此，以注册gRPC服务在施工商。
     virtual void register_services(::grpc::ServerBuilder& builder) = 0;
 
     ::grpc::ServerBuilder builder_;

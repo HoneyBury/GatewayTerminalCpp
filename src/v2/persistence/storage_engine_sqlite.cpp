@@ -5,15 +5,15 @@
 
 #include <utility>
 
-// The class is only compiled when HAS_SQLITE is defined; the header guards
-// the declaration with the same define.
+// 在 HAS_SQLITE 定义时才编译类;
+// 标题用相同的定义保护声明。
 
 #ifdef HAS_SQLITE
 
 namespace v2::persistence {
 
 // -----------------------------------------------------------------------
-// Handle  (RAII)
+// 处理器 (RAII)
 // -----------------------------------------------------------------------
 
 StorageEngineSQLite::Handle::Handle(sqlite3* db, StorageEngineSQLite* pool)
@@ -72,7 +72,7 @@ StorageEngineSQLite::~StorageEngineSQLite() {
 }
 
 // -----------------------------------------------------------------------
-// acquire / release
+// 收购/释放
 // -----------------------------------------------------------------------
 
 StorageEngineSQLite::Handle StorageEngineSQLite::acquire() {
@@ -80,7 +80,7 @@ StorageEngineSQLite::Handle StorageEngineSQLite::acquire() {
 
     while (idle_.empty() && !stopped_) {
         if (total_connections_ < static_cast<std::size_t>(opts_.max_connections)) {
-            // Try to grow the pool.  Release the lock during I/O.
+            // 试着扩大游泳池，在 I/O 期间释放锁。
             lock.unlock();
             auto* db = create_connection();
             lock.lock();
@@ -140,7 +140,7 @@ bool StorageEngineSQLite::health_check() {
 }
 
 // -----------------------------------------------------------------------
-// execute
+// 执行
 // -----------------------------------------------------------------------
 
 bool StorageEngineSQLite::execute(const std::string& sql,
@@ -190,7 +190,7 @@ bool StorageEngineSQLite::execute(const std::string& sql,
 }
 
 // -----------------------------------------------------------------------
-// Private helpers
+// 个人助理
 // -----------------------------------------------------------------------
 
 sqlite3* StorageEngineSQLite::create_connection() {
@@ -226,4 +226,4 @@ bool StorageEngineSQLite::configure_wal(sqlite3* db) {
 
 } // namespace v2::persistence
 
-#endif // HAS_SQLITE
+#endif // 相关配置（HAS_SQLITE）

@@ -1,14 +1,14 @@
 // 将真实服务实例注册到集群路由，验证轮转、健康变化和摘流后的选择结果。
-// v3.0.0 E2E: Cluster Router integration tests.
+// 3.0.0 E2E:集群路由器整合测试。
 //
-// Tests cover:
-//   - Round-robin load balancing across multiple instances
-//   - Healthy/unhealthy state transitions
-//   - Health check auto-detection via ClusterRouter::run_health_checks()
-//   - GatewayServiceBridge::resolve_backend() integration
+// 测试范围：
+//   - 在多个实例之间轮询，实现负载均衡。
+//   - 健康/不健康的状态过渡
+//   - 通过 ClusterRouter::run_health_checks()进行健康检查自动检测
+//   - GatewayServiceBridge::resolve_backend()集成
 //
-// These tests operate on the ClusterRouter and GatewayServiceBridge
-// directly without requiring real socket connections.
+// 这些测试直接在 ClusterRouter 和 GatewayServiceBridge 上运行，
+// 而不需要真正的插座连接。
 
 #include <gtest/gtest.h>
 
@@ -21,12 +21,12 @@
 using namespace v3::cluster;
 using namespace v2::gateway;
 
-// ─── Test 1: Round-robin with multiple instances ──────────────────────────
+// ─── 测试1:多个实例的轮盘 ──────────────────────────
 
 TEST(ClusterRouterE2ETest, RoundRobinAcrossMultipleLoginInstances) {
     ClusterRouter router;
 
-    // Register 2 login instances
+    // 注册2 个登录实例
     router.register_service(ServiceInstance{
         .node = {.host = "10.0.0.1", .port = 9302, .node_name = "login-1"},
         .service_name = "login",
@@ -36,16 +36,16 @@ TEST(ClusterRouterE2ETest, RoundRobinAcrossMultipleLoginInstances) {
         .service_name = "login",
     });
 
-    // First two discovers should return different instances (round-robin)
+    // 前两个发现应返回不同实例(圆-robin)
     auto d1 = router.discover("login");
     ASSERT_TRUE(d1.has_value());
     auto d2 = router.discover("login");
     ASSERT_TRUE(d2.has_value());
 
-    // Round-robin: they should be different
+    // 圆旋宾：它们应该不同
     EXPECT_NE(d1->node.node_name, d2->node.node_name);
 
-    // Third discover wraps around back to the first
+    // 第三个发现包裹回头到第一个
     auto d3 = router.discover("login");
     ASSERT_TRUE(d3.has_value());
     EXPECT_EQ(d1->node.node_name, d3->node.node_name);
@@ -63,11 +63,11 @@ TEST(ClusterRouterE2ETest, RoundRobinSkipsUnhealthyInstances) {
         .service_name = "login",
     });
 
-    // Mark login-1 as unhealthy
+    // 标记登录-1 为不健康
     NodeId n1{.host = "10.0.0.1", .port = 9302, .node_name = "login-1"};
     router.mark_unhealthy("login", n1);
 
-    // Both discovers should return login-2
+    // 两个发现者都应该返回登录-2
     auto d1 = router.discover("login");
     ASSERT_TRUE(d1.has_value());
     EXPECT_EQ(d1->node.node_name, "login-2");
@@ -77,7 +77,7 @@ TEST(ClusterRouterE2ETest, RoundRobinSkipsUnhealthyInstances) {
     EXPECT_EQ(d2->node.node_name, "login-2");
 }
 
-// ─── Test 2: Healthy/unhealthy transitions ────────────────────────────────
+// ─── 试验2:健康/不健康的转型 ────────────────────────────────
 
 TEST(ClusterRouterE2ETest, UnhealthyNodeExcludedThenRecovered) {
     ClusterRouter router;
@@ -88,14 +88,14 @@ TEST(ClusterRouterE2ETest, UnhealthyNodeExcludedThenRecovered) {
         .service_name = "login",
     });
 
-    // Initially healthy
+    // 最初健康
     EXPECT_TRUE(router.discover("login").has_value());
 
-    // Mark unhealthy → no longer discoverable
+    // 标志不健康 → 不能再发现
     router.mark_unhealthy("login", node);
     EXPECT_FALSE(router.discover("login").has_value());
 
-    // Mark healthy again → discoverable
+    // 标记恢复健康 → 可发现
     router.mark_healthy("login", node);
     EXPECT_TRUE(router.discover("login").has_value());
 }
@@ -115,25 +115,25 @@ TEST(ClusterRouterE2ETest, DrainNodeExcludedUntilTimeout) {
         .service_name = "login",
     });
 
-    // Start draining → not discoverable
+    // 开始排空 →无法发现
     router.start_drain("login", node);
     EXPECT_FALSE(router.discover("login").has_value());
 
-    // Wait for drain timeout
+    // 等待排空时间
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
-    // Run health checks → drain timeout should mark it unhealthy
+    // 进行健康检查 →排泄时间应该标记为不健康
     router.run_health_checks();
 
-    // Still not discoverable (now unhealthy instead of draining)
+    // 仍然无法发现 (现在不健康，而不是排空)
     EXPECT_FALSE(router.discover("login").has_value());
 }
 
-// ─── Test 3: Health check auto-detection ──────────────────────────────────
+// ─── 测试3:健康检查自动检测 ──────────────────────────────────
 
 TEST(ClusterRouterE2ETest, HealthCheckMarksUnhealthyAndRecovers) {
     ClusterRouter router;
-    router.set_health_check([](const NodeId&) { return false; }); // always fail
+    router.set_health_check([](const NodeId&) { return false; }); // 总是失败
 
     NodeId node{.host = "10.0.0.1", .port = 9302, .node_name = "login-1"};
     router.register_service(ServiceInstance{
@@ -141,19 +141,19 @@ TEST(ClusterRouterE2ETest, HealthCheckMarksUnhealthyAndRecovers) {
         .service_name = "login",
     });
 
-    // Initially healthy
+    // 最初健康
     EXPECT_TRUE(router.discover("login").has_value());
 
-    // Run health checks enough times to exceed failure_threshold (default 3)
-    router.run_health_checks(); // failure #1
-    router.run_health_checks(); // failure #2
-    router.run_health_checks(); // failure #3 → should flip to unhealthy
+    // 进行足够多次健康检查，以超过 failure_threshold (默认3)
+    router.run_health_checks(); // 失败#1
+    router.run_health_checks(); // 失败#2
+    router.run_health_checks(); // 失败#3 →应该转向不健康
     EXPECT_FALSE(router.discover("login").has_value());
 
-    // Now make health check pass
-    router.set_health_check([](const NodeId&) { return true; }); // always pass
-    router.run_health_checks();                                  // success #1
-    router.run_health_checks();                                  // success #2 → should recover
+    // 现在让健康检查通过
+    router.set_health_check([](const NodeId&) { return true; }); // 总是通过
+    router.run_health_checks();                                  // 成功#1.
+    router.run_health_checks();                                  // 成功#2 →应该恢复
     EXPECT_TRUE(router.discover("login").has_value());
 }
 
@@ -175,51 +175,51 @@ TEST(ClusterRouterE2ETest, HealthCheckPerNodeIndependence) {
     router.register_service(ServiceInstance{.node = n1, .service_name = "room"});
     router.register_service(ServiceInstance{.node = n2, .service_name = "room"});
 
-    // Both healthy
+    // 两者都很健康
     auto d = router.discover("room");
     ASSERT_TRUE(d.has_value());
 
-    // Take room-1 down
+    // 放下第一间房间
     node1_healthy = false;
     for (int i = 0; i < 3; ++i)
         router.run_health_checks();
 
-    // Should still find room-2
+    // 应该找到第二个房间。
     d = router.discover("room");
     ASSERT_TRUE(d.has_value());
     EXPECT_EQ(d->node.node_name, "room-2");
 
-    // Take room-2 down too
+    // 放下第二间房间。
     node2_healthy = false;
     for (int i = 0; i < 3; ++i)
         router.run_health_checks();
 
-    // No healthy rooms
+    // 没有健康的房间
     EXPECT_FALSE(router.discover("room").has_value());
 
-    // Recover room-1
+    // 恢复室-1
     node1_healthy = true;
     for (int i = 0; i < 2; ++i)
         router.run_health_checks();
     EXPECT_TRUE(router.discover("room").has_value());
 }
 
-// ─── Test 4: Gateway service bridge integration with ClusterRouter ─────────
+// ─── 测试4:与 ClusterRouter 的网关服务桥梁集成 ─────────
 
 TEST(ClusterRouterE2ETest, GatewayBridgeUsesClusterRouterWhenSet) {
     auto bridge = std::make_unique<GatewayServiceBridge>();
     auto router = std::make_shared<ClusterRouter>();
 
-    // Register a login backend in the cluster
+    // 在集群中注册登录后端
     router->register_service(ServiceInstance{
         .node = {.host = "192.168.1.100", .port = 9302, .node_name = "login-prod-1"},
         .service_name = "login",
     });
 
-    // Set cluster router on the bridge
+    // 设置集群路由器在桥上
     bridge->set_cluster_router(router);
 
-    // Bridge should discover from cluster router
+    // 桥应该从集群路由器发现
     auto resolved = bridge->resolve_backend(v2::service::ServiceId::kLogin);
     ASSERT_TRUE(resolved.has_value());
     EXPECT_TRUE(resolved->from_cluster);
@@ -238,12 +238,12 @@ TEST(ClusterRouterE2ETest, GatewayBridgeFallsBackToStaticWhenClusterRouterReturn
         .service_name = "login",
     });
 
-    // Mark the cluster instance unhealthy, so discover() returns nullopt
+    // 标记集群实例不健康，所以发现() 返回 nullopt
     router->mark_unhealthy("login",
                            NodeId{.host = "10.0.0.1", .port = 9302, .node_name = "login-1"});
     bridge->set_cluster_router(router);
 
-    // Bridge should fall back to static config since cluster router returns none
+    // 桥应该恢复到静态配置，因为集群路由器返回没有
     auto resolved = bridge->resolve_backend(v2::service::ServiceId::kLogin);
     ASSERT_TRUE(resolved.has_value());
     EXPECT_FALSE(resolved->from_cluster);
@@ -255,10 +255,10 @@ TEST(ClusterRouterE2ETest, GatewayBridgeReturnsNulloptWhenBothClusterAndStaticEm
     auto bridge = std::make_unique<GatewayServiceBridge>();
     auto router = std::make_shared<ClusterRouter>();
 
-    // Set cluster router but register nothing
+    // 设置集群路由器，但没有记录任何东西
     bridge->set_cluster_router(router);
 
-    // No login registered in cluster and no static config
+    // 在集群中没有登录和没有静态配置
     auto resolved = bridge->resolve_backend(v2::service::ServiceId::kLogin);
     EXPECT_FALSE(resolved.has_value());
 }
@@ -266,7 +266,7 @@ TEST(ClusterRouterE2ETest, GatewayBridgeReturnsNulloptWhenBothClusterAndStaticEm
 TEST(ClusterRouterE2ETest, GatewayBridgeClusterRouterShardAffinity) {
     auto router = std::make_shared<ClusterRouter>();
 
-    // Register 3 room instances with different node names
+    // 注册不同节点名称的3 个房间实例
     router->register_service(ServiceInstance{
         .node = {.host = "10.0.0.1", .port = 9402, .node_name = "room-alpha"},
         .service_name = "room",
@@ -280,7 +280,7 @@ TEST(ClusterRouterE2ETest, GatewayBridgeClusterRouterShardAffinity) {
         .service_name = "room",
     });
 
-    // Without a ShardRouter, resolve_backend uses round-robin via discover()
+    // 没有ShardRouter,resolve_backend通过发现()使用圆形 robin
     auto bridge = std::make_unique<GatewayServiceBridge>();
     bridge->set_cluster_router(router);
     bridge->update_backend_config(
@@ -295,11 +295,11 @@ TEST(ClusterRouterE2ETest, GatewayBridgeClusterRouterShardAffinity) {
     ASSERT_TRUE(r2.has_value());
     EXPECT_TRUE(r2->from_cluster);
 
-    // Round-robin: they should point to different nodes
+    // 圆 robin:它们应该指向不同的节点
     EXPECT_NE(r1->config.host, r2->config.host);
 }
 
-// ─── Test 5: Multi-service discovery ──────────────────────────────────────
+// ─── 测试5:多服务发现 ──────────────────────────────────────
 
 TEST(ClusterRouterE2ETest, MultipleServiceTypesDiscoveredIndependently) {
     ClusterRouter router;
@@ -324,14 +324,14 @@ TEST(ClusterRouterE2ETest, MultipleServiceTypesDiscoveredIndependently) {
     EXPECT_EQ(router.healthy_count("match"), 0U);
     EXPECT_EQ(router.healthy_count("leaderboard"), 0U);
 
-    // Mark room unhealthy — only room count drops
+    // 标记房间不健康只有房间数量下降
     router.mark_unhealthy("room", NodeId{.host = "10.0.0.2", .port = 9402, .node_name = "room-1"});
     EXPECT_EQ(router.healthy_count("login"), 1U);
     EXPECT_EQ(router.healthy_count("room"), 0U);
     EXPECT_EQ(router.healthy_count("battle"), 1U);
 }
 
-// ─── Test 6: discover_all returns all healthy instances ───────────────────
+// ─── 测试6:discover_all返回所有健康病例 ───────────────────
 
 TEST(ClusterRouterE2ETest, DiscoverAllReturnsOnlyHealthy) {
     ClusterRouter router;
@@ -352,7 +352,7 @@ TEST(ClusterRouterE2ETest, DiscoverAllReturnsOnlyHealthy) {
     auto all = router.discover_all("login");
     EXPECT_EQ(all.size(), 3U);
 
-    // Mark login-2 as unhealthy
+    // 标记登录-2 为不健康
     router.mark_unhealthy("login",
                           NodeId{.host = "10.0.0.2", .port = 9302, .node_name = "login-2"});
 

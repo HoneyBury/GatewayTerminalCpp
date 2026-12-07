@@ -11,7 +11,7 @@
 
 namespace {
 
-// ─── In-memory delegate for testing ──────────────────────────────
+// ─── 记忆中的代表进行测试 ──────────────────────────────
 
 class InMemoryStore final : public v2::gateway::BattleArchiveSink {
   public:
@@ -96,7 +96,7 @@ class FailingStore final : public v2::gateway::BattleArchiveSink {
 
 } // namespace
 
-// ─── Tests ───────────────────────────────────────────────────────
+// ─── 测试 ───────────────────────────────────────────────────────
 
 TEST(V2WriteBehindStoreTest, WriteBehindSaveReplayIsFlushed) {
     auto delegate = std::make_shared<InMemoryStore>();
@@ -164,7 +164,7 @@ TEST(V2WriteBehindStoreTest, WriteBehindLoadGoesDirectlyToDelegate) {
     auto* raw = delegate.get();
     v2::data::WriteBehindDataStore store(std::move(delegate));
 
-    // Pre-populate the delegate directly.
+    // 直接预填代表。
     raw->replays["battle_010"] = R"({"direct":"replay"})";
     raw->results["battle_010"] = R"({"direct":"result"})";
     raw->snapshots["battle_010"] = R"({"direct":"snapshot"})";
@@ -190,7 +190,7 @@ TEST(V2WriteBehindStoreTest, WriteBehindDestructorFlushesRemaining) {
         store.save_replay("battle_020", R"({"destructed":"replay"})");
         store.save_result("battle_020", R"({"destructed":"result"})");
         store.save_snapshot("battle_020", R"({"destructed":"snapshot"})");
-        // No explicit flush — destructor will handle it.
+        // 没有明确的冲击驱逐器会处理它。
     }
 
     ASSERT_TRUE(delegate->replays.contains("battle_020"));
@@ -204,8 +204,8 @@ TEST(V2WriteBehindStoreTest, WriteBehindDestructorFlushesRemaining) {
 TEST(V2WriteBehindStoreTest, EmptyDestructorCannotMissWorkerShutdown) {
     auto delegate = std::make_shared<InMemoryStore>();
 
-    // Repeated construction makes it likely that destruction races worker
-    // startup; every instance must still join without a lost notification.
+    // 每个实例都必须在没有丢
+    // 失的通知的情况下加入。
     for (int i = 0; i < 200; ++i) {
         v2::data::WriteBehindDataStore store(delegate);
     }

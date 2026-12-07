@@ -164,8 +164,8 @@ void Runtime::set_session_role(SessionId session_id, v2::auth::Role role) {
 bool Runtime::is_session_allowed(SessionId session_id, std::uint16_t protocol_message_id) const {
     auto it = session_roles_.find(session_id);
     if (it == session_roles_.end()) {
-        // No role stored — skip the check (allowed by default).
-        // This covers unauthenticated sessions and the local auth path.
+        // 会话没有记录角色时默认放行。
+        // 适用于尚未认证的会话和进程内认证路径。
         return true;
     }
     return v2::auth::Authorizer::instance().is_allowed(it->second, protocol_message_id);
@@ -230,7 +230,7 @@ v2::actor::ActorRef Runtime::create_gateway_actor() {
     return actor_system_.create_actor(std::make_unique<GatewayActor>(
         write_sink_, this,
         [this](const ClientEnvelope& envelope, SessionId session_id) -> RateLimitResult {
-            // IP hint is not yet available in this context; pass empty.
+            // 此处尚无来源 IP，传入空值。
             const std::string ip_hint;
             const auto user_id = lookup_.user_id_for(session_id);
             return rate_limiter_->check(envelope, session_id, ip_hint, user_id);
@@ -325,15 +325,15 @@ void Runtime::mark_session_authenticated(SessionId session_id, const std::string
 }
 
 bool Runtime::handle(const GatewayCommand& command) {
-    // v2.2.0: Setup cross-service trace context for distributed tracing
+    // v2.2.0：建立跨服务追踪上下文，供分布式追踪使用。
     if (bridge_) {
         auto trace_ctx = v2::tracing::TraceContext::create_root();
         bridge_->set_trace_context(trace_ctx.trace_id, trace_ctx.current_span_id);
     }
 
-    // v2.2.0: RBAC check via Authorizer
-    // Only enforced for sessions with a stored role (post-login sessions).
-    // Unauthenticated sessions (no role) bypass the check.
+    // v2.2.0：通过 Authorizer 检查基于角色的访问权限。
+    // 只对已记录角色的会话执行检查，角色在登录后保存。
+    // 尚未认证的会话没有角色，直接跳过。
     if (!is_session_allowed(command.session_id, command.protocol_message_id)) {
         emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
              static_cast<std::int32_t>(net::protocol::ErrorCode::kAuthRequired),
@@ -351,7 +351,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Bridge path: delegate auth decision to login_backend
+        // 跨进程路径由 login_backend 决定是否通过认证。
         if (bridge_) {
             nlohmann::json auth_payload{
                 {"user_id", login_body->user_id},
@@ -378,7 +378,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                 if (!resp.is_discarded() && resp.value("status", "") == "ok") {
                     bool is_duplicate = resp.value("is_duplicate", false);
 
-                    // Store role for Authorizer RBAC checks
+                    // 保存角色，供 Authorizer 检查访问权限。
                     std::string role_str = resp.value("role", "player");
                     set_session_role(command.session_id, v2::auth::role_from_string(role_str));
 
@@ -433,7 +433,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                     return true;
                 }
 
-                // Backend responded but rejected the auth
+                // 后端已响应，但认证未通过。
                 std::string reason =
                     resp.is_discarded() ? "auth_failed" : resp.value("reason", "auth_failed");
                 emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
@@ -443,7 +443,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                 return true;
             }
 
-            // Bridge routing failure (timeout, unavailable, etc.)
+            // 路由失败，例如后端超时或不可用。
             auto net_error = net::protocol::ErrorCode::kLoginBackendUnavailable;
             if (result.error == v2::service::ServiceErrorCode::kRejected) {
                 net_error = net::protocol::ErrorCode::kInvalidToken;
@@ -453,7 +453,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Local path: no bridge configured, use PlayerActor auth
+        // 未配置后端桥接器时，通过进程内 PlayerActor 认证。
         pending_login_[command.session_id] = PendingResponse{
             .session_id = command.session_id,
             .request_id = command.request_id,
@@ -520,7 +520,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Bridge path: delegate room state management to room_backend
+        // 跨进程路径由 room_backend 管理房间状态。
         if (bridge_) {
             nlohmann::json room_payload{
                 {"user_id", user_id},
@@ -558,7 +558,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Local path: create RoomActor
+        // 进程内路径创建 RoomActor。
         auto room_actor = actor_system_.create_actor(std::make_unique<v2::room::RoomActor>(*this));
         lookup_.set_room(*room_id, room_actor);
         auto pending_guard = PendingResponseGuard(pending_room_create_, *room_id, nullptr);
@@ -598,7 +598,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Bridge path: delegate to room_backend
+        // 跨进程路径由 room_backend 处理。
         if (bridge_) {
             nlohmann::json room_payload{
                 {"user_id", user_id},
@@ -646,7 +646,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Local path
+        // 进程内路径。
         auto* room_ref = lookup_.room(*room_id);
         if (room_ref == nullptr) {
             return false;
@@ -691,7 +691,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Bridge path: delegate to room_backend
+        // 跨进程路径由 room_backend 处理。
         if (bridge_) {
             nlohmann::json room_payload{
                 {"user_id", user_id},
@@ -742,7 +742,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Local path
+        // 进程内路径。
         auto* room_ref = lookup_.room(session_room_id);
         if (room_ref == nullptr) {
             return false;
@@ -773,7 +773,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return false;
         }
 
-        // Bridge path: delegate to room_backend
+        // 跨进程路径由 room_backend 处理。
         if (bridge_) {
             nlohmann::json room_payload{
                 {"user_id", user_id},
@@ -815,7 +815,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Local path: notify RoomActor
+        // 进程内路径通知 RoomActor。
         auto* room_ref = lookup_.room(session_room_id);
         if (room_ref == nullptr) {
             return false;
@@ -969,7 +969,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Bridge path: room_start_battle → cascade to battle_create
+        // 跨进程路径先调用 room_start_battle，再按转发指令调用 battle_create。
         if (bridge_) {
             nlohmann::json room_payload{
                 {"user_id", user_id},
@@ -1015,7 +1015,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                 return true;
             }
 
-            // Check for forward instruction to cascade to battle_backend
+            // 检查是否有转发到 battle_backend 的指令。
             if (room_resp.contains("forward")) {
                 const auto& fwd = room_resp["forward"];
                 std::string fwd_target = fwd.value("target", "");
@@ -1033,15 +1033,15 @@ bool Runtime::handle(const GatewayCommand& command) {
                         if (!battle_resp.is_discarded() &&
                             battle_resp.value("status", "") == "ok") {
 
-                            // Track battle by room_id for push broadcasting
+                            // 按 room_id 记录对局，供广播推送使用。
                             std::string battle_id = battle_resp.value("battle_id", "");
                             if (!battle_id.empty()) {
                                 battles_by_room_id_[session_room_id] =
-                                    v2::actor::ActorRef{}; // placeholder for bridge mode
+                                    v2::actor::ActorRef{}; // 跨进程模式使用的占位值。
                                 room_to_battle_id_[session_room_id] = battle_id;
                             }
 
-                            // Emit kBattleStartResponse to requester
+                            // 向请求方发送 kBattleStartResponse。
                             emit(net::protocol::kBattleStartResponse, command.session_id,
                                  command.request_id,
                                  static_cast<std::int32_t>(net::protocol::ErrorCode::kOk),
@@ -1049,7 +1049,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                             AUDIT_LOG("battle_started",
                                       "room_id=" + session_room_id + " user_id=" + user_id);
 
-                            // Broadcast push_to_sessions events
+                            // 广播 push_to_sessions 中的事件。
                             if (battle_resp.contains("push_to_sessions")) {
                                 for (const auto& push : battle_resp["push_to_sessions"]) {
                                     std::string kind = push.value("kind", "");
@@ -1070,14 +1070,14 @@ bool Runtime::handle(const GatewayCommand& command) {
                 }
             }
 
-            // Room start succeeded but no forward (shouldn't normally happen)
+            // 房间已开始对局，但没有转发指令。正常情况下不会出现。
             emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
                  static_cast<std::int32_t>(net::protocol::ErrorCode::kBattleNotStarted),
                  "no_battle_forward");
             return true;
         }
 
-        // Local path
+        // 进程内路径。
         auto* room_ref = lookup_.room(session_room_id);
         if (room_ref == nullptr) {
             return false;
@@ -1107,7 +1107,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Bridge path: route to battle_backend
+        // 跨进程路径将请求转给 battle_backend。
         if (bridge_) {
             auto battle_it = battles_by_room_id_.find(session_room_id);
             if (battle_it == battles_by_room_id_.end()) {
@@ -1182,7 +1182,7 @@ bool Runtime::handle(const GatewayCommand& command) {
                 return true;
             }
 
-            // Normal input
+            // 普通战斗输入。
             nlohmann::json input_payload{
                 {"user_id", user_id},
                 {"battle_id", bridge_battle_id},
@@ -1246,7 +1246,7 @@ bool Runtime::handle(const GatewayCommand& command) {
             return true;
         }
 
-        // Local path
+        // 进程内路径。
         auto battle_it = battles_by_room_id_.find(session_room_id);
         if (battle_it == battles_by_room_id_.end()) {
             emit(net::protocol::kErrorResponse, command.session_id, command.request_id,
@@ -1592,10 +1592,10 @@ bool Runtime::handle(const GatewayCommand& command) {
         return false;
     }
 
-    // v2.2.0: Diagnostics snapshot available via diagnostics().collect()
-    // for external polling (HTTP metrics endpoint, health check).
-    // The DiagnosticsManager is wired via set_backend_metrics_for_diagnostics()
-    // and set_service_registry_for_diagnostics().
+    // v2.2.0：通过 diagnostics().collect() 提取诊断快照，
+    // 供 HTTP 指标端点或健康检查轮询。
+    // 通过 set_backend_metrics_for_diagnostics() 和
+    // set_service_registry_for_diagnostics() 为 DiagnosticsManager 提供数据。
 
     return false;
 }
@@ -1850,11 +1850,11 @@ void Runtime::push(v2::room::RoomEvent event) {
     }
 }
 
-// ── Match-found handling ─────────────────────────────────────────────
+// ── 匹配结果处理 ────────────────────────────────────────────────
 
 void Runtime::send_match_found_pushes(const v2::match::MatchResult& result,
                                       const std::string& room_id) {
-    // Build MatchFoundPayload from the result
+    // 根据匹配结果构造 MatchFoundPayload。
     v2::match::MatchFoundPayload payload;
     payload.match_id = result.match_id;
     payload.mode = v2::match::to_string(result.mode);
@@ -1867,7 +1867,7 @@ void Runtime::send_match_found_pushes(const v2::match::MatchResult& result,
     }
     const auto payload_str = payload.to_json_str();
 
-    // Send kMatchFoundPush to each matched player
+    // 向每个匹配成功的玩家发送 kMatchFoundPush。
     for (const auto& pid : result.player_ids) {
         const auto sid = lookup_.session_for_user(pid);
         if (sid.has_value()) {
@@ -1880,17 +1880,17 @@ void Runtime::send_match_found_pushes(const v2::match::MatchResult& result,
 }
 
 std::string Runtime::create_room_from_match(const v2::match::MatchResult& result) {
-    // Generate a deterministic room_id from the match_id
+    // 根据 match_id 生成固定的 room_id。
     const std::string room_id = "room_" + result.match_id;
 
-    // Idempotency: if room already exists, return its id
+    // 房间已存在时返回其 ID，使建房操作保持幂等。
     if (lookup_.room(room_id) != nullptr) {
         SPDLOG_INFO("Room {} already exists for match {}, skipping creation", room_id,
                     result.match_id);
         return room_id;
     }
 
-    // Use the first player as the "owner" for room creation
+    // 由首位玩家担任房主并创建房间。
     if (result.player_ids.empty()) {
         SPDLOG_ERROR("Cannot create room for match {}: no players", result.match_id);
         return {};
@@ -1899,7 +1899,7 @@ std::string Runtime::create_room_from_match(const v2::match::MatchResult& result
     const std::string& owner_id = result.player_ids.front();
 
     if (bridge_) {
-        // Bridge path: delegate room creation to room_backend
+        // 跨进程路径由 room_backend 创建房间。
         nlohmann::json room_payload{
             {"user_id", owner_id},
             {"room_id", room_id},
@@ -1912,7 +1912,7 @@ std::string Runtime::create_room_from_match(const v2::match::MatchResult& result
             return {};
         }
 
-        // Associate all matched players with the room in the lookup
+        // 在查询表里将所有匹配到的玩家关联到房间。
         for (const auto& pid : result.player_ids) {
             const auto sid = lookup_.session_for_user(pid);
             if (sid.has_value()) {
@@ -1920,7 +1920,7 @@ std::string Runtime::create_room_from_match(const v2::match::MatchResult& result
             }
         }
 
-        // Join all non-owner players to the room
+        // 让房主之外的玩家加入房间。
         for (std::size_t i = 1; i < result.player_ids.size(); ++i) {
             const auto& pid = result.player_ids[i];
             nlohmann::json join_payload{
@@ -1939,7 +1939,7 @@ std::string Runtime::create_room_from_match(const v2::match::MatchResult& result
         return room_id;
     }
 
-    // Local path: create RoomActor
+    // 进程内路径创建 RoomActor。
     auto room_actor = actor_system_.create_actor(std::make_unique<v2::room::RoomActor>(*this));
     lookup_.set_room(room_id, room_actor);
 
@@ -1953,7 +1953,7 @@ std::string Runtime::create_room_from_match(const v2::match::MatchResult& result
     };
     room_actor.tell(std::move(create));
 
-    // Assign room to all players and join non-owners
+    // 为所有玩家登记房间，并让房主之外的玩家加入。
     for (std::size_t i = 0; i < result.player_ids.size(); ++i) {
         const auto& pid = result.player_ids[i];
         const auto sid = lookup_.session_for_user(pid);
@@ -1972,7 +1972,7 @@ std::string Runtime::create_room_from_match(const v2::match::MatchResult& result
             player_ref->tell(std::move(assign));
 
             if (i > 0) {
-                // Non-owner: send JoinRoomMsg
+                // 向房间发送 JoinRoomMsg，让该玩家加入。
                 v2::actor::Message join;
                 join.header.kind = v2::actor::MessageKind::kUser;
                 join.payload = v2::room::JoinRoomMsg{
@@ -2043,7 +2043,7 @@ void Runtime::start_battle_for_room(const std::string& room_id, const std::strin
             return;
         }
 
-        // Handle forward cascade if present
+        // 如有转发指令，则继续向目标后端发出请求。
         if (room_resp.contains("forward")) {
             const auto& fwd = room_resp["forward"];
             std::string fwd_target = fwd.value("target", "");
@@ -2072,14 +2072,14 @@ void Runtime::start_battle_for_room(const std::string& room_id, const std::strin
         return;
     }
 
-    // Local path: send StartBattleMsg
+    // 进程内路径发送 StartBattleMsg。
     auto* room_ref = lookup_.room(room_id);
     if (room_ref == nullptr) {
         SPDLOG_ERROR("Room {} not found for start_battle_for_room", room_id);
         return;
     }
     pending_battle_start_[room_id] = PendingResponse{
-        .session_id = 0, // no specific session for auto-start
+        .session_id = 0, // 自动开战没有对应的会话。
         .request_id = 0,
     };
     v2::actor::Message start;
@@ -2090,7 +2090,7 @@ void Runtime::start_battle_for_room(const std::string& room_id, const std::strin
 }
 
 void Runtime::on_match_found(const v2::match::MatchResult& result) {
-    // Idempotency: skip if this match was already processed
+    // 跳过已处理的匹配结果，保证幂等。
     if (!processed_match_ids_.insert(result.match_id).second) {
         SPDLOG_INFO("Match {} already processed, skipping", result.match_id);
         return;
@@ -2099,7 +2099,7 @@ void Runtime::on_match_found(const v2::match::MatchResult& result) {
     SPDLOG_INFO("Processing match_found: match_id={} mode={} players={}", result.match_id,
                 v2::match::to_string(result.mode), fmt::join(result.player_ids, ","));
 
-    // Step 1: Create room for the match
+    // 步骤 1：为此次匹配创建房间。
     const std::string room_id = create_room_from_match(result);
     if (room_id.empty()) {
         SPDLOG_ERROR("Failed to create room for match {}", result.match_id);
@@ -2107,21 +2107,21 @@ void Runtime::on_match_found(const v2::match::MatchResult& result) {
         return;
     }
 
-    // Step 2: Send MatchFound push notifications to all matched players
+    // 步骤 2：向所有匹配到的玩家推送 MatchFound 通知。
     send_match_found_pushes(result, room_id);
 
-    // Step 3: Set all matched players ready
+    // 步骤 3：为所有匹配到的玩家设置准备状态。
     ready_all_players(result, room_id);
 
-    // Step 4: Start battle
-    // Use the first player as the requester for battle start
+    // 步骤 4：开始战斗。
+    // 首位玩家作为开战请求方。
     const std::string& starter_id = result.player_ids.front();
     start_battle_for_room(room_id, starter_id);
 
     AUDIT_LOG("match_to_battle_complete", "match_id=" + result.match_id + " room_id=" + room_id);
 }
 
-// ── Player management ────────────────────────────────────────────────
+// ── 玩家管理 ───────────────────────────────────────────────────
 
 v2::actor::ActorRef Runtime::get_or_create_player(const std::string& user_id) {
     auto* existing = lookup_.player(user_id);

@@ -1,6 +1,6 @@
 // 核对排行榜服务的生命周期与后端不可用场景，分数接口统一报告状态。
-// v2.3.0 G2: Leaderboard unit tests
-// v3.2.0: RedisLeaderboard tests added.
+// G2:排行板单元测试
+// v3.2.0: RedisLeaderboard测试添加。
 
 #include <gtest/gtest.h>
 
@@ -10,7 +10,7 @@
 #include "v2/leaderboard/leaderboard_service.h"
 #include "v3/persistence/redis_leaderboard.h"
 
-// ── Redis availability check ──────────────────────────────────────────────
+// ── Redis可用性检查 ──────────────────────────────────────────────
 
 static bool is_redis_running() {
     v3::persistence::RedisClient::Config cfg;
@@ -21,7 +21,7 @@ static bool is_redis_running() {
 
 static bool redis_available = is_redis_running();
 
-// ── LeaderboardService tests ──────────────────────────────────────────────
+// ── LeaderboardService测试 ──────────────────────────────────────────────
 
 TEST(LeaderboardTest, ServiceStartStop) {
     v2::leaderboard::LeaderboardService service(0);
@@ -38,7 +38,7 @@ TEST(LeaderboardTest, EntryDefaults) {
     EXPECT_EQ(entry.rank, 0);
 }
 
-// ── RedisLeaderboard graceful degradation (no Redis) ──────────────────────
+// ── RedisLeaderboard优雅的降解 (没有Redis) ──────────────────────
 
 class RedisLeaderboardDegradedTest : public ::testing::Test {
   protected:
@@ -74,7 +74,7 @@ TEST_F(RedisLeaderboardDegradedTest, SizeReturnsZero) {
     EXPECT_EQ(lb_->size(), 0U);
 }
 
-// ── RedisLeaderboard live tests (requires Redis) ──────────────────────────
+// ── RedisLeaderboard现实测试 (要求Redis) ──────────────────────────
 
 class RedisLeaderboardLiveTest : public ::testing::Test {
   protected:
@@ -88,7 +88,7 @@ class RedisLeaderboardLiveTest : public ::testing::Test {
     }
 
     void TearDown() override {
-        // Best-effort cleanup — key is unique per test so no cross-test pollution.
+        // 最好的清洁工作 — 键是每个测试的唯一，因此没有跨测试污染。
     }
 
     static std::string unique_key() {

@@ -10,12 +10,12 @@ class World;
 
 namespace v2::battle {
 
-// Serialize the full ECS world state to a JSON snapshot.
+// 连载全部 ECS 世界国家到一个 JSON 一个快照。
 [[nodiscard]] std::string battle_world_snapshot_to_json(v2::ecs::World& world);
 
-// Restore ECS world state from a previously taken JSON snapshot.
-// The world must already have been initialized via create_battle_world().
-// Returns false if the snapshot is malformed or incompatible.
+// 从以前拍摄的 JSON快照中恢复ECS世界状态。
+// 世界必须已经通过create_battle_world () 启动。
+// 返回 false 如果快照是错误的或不兼容的。
 [[nodiscard]] bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json);
 
 } // namespace v2::battle

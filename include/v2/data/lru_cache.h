@@ -22,30 +22,30 @@ template <typename K, typename V> class LruCache {
         if (it == map_.end()) {
             return nullptr;
         }
-        // Move to front (most recently used)
+        // 转向前面 (最近使用)
         list_.splice(list_.begin(), list_, it->second);
         return std::make_shared<const V>(it->second->second);
     }
 
-    /// Put a key-value pair. Returns the evicted entry if any.
+    /// 放一个关键值对，返回被驱逐的入口。
     std::optional<std::pair<K, V>> put(const K& key, const V& value) {
         std::unique_lock lock(mutex_);
         std::optional<std::pair<K, V>> evicted;
         auto it = map_.find(key);
         if (it != map_.end()) {
-            // Key exists: update value and move to front
+            // 关键存在：更新值并转向前方
             it->second->second = value;
             list_.splice(list_.begin(), list_, it->second);
             return evicted;
         }
-        // Evict if at capacity
+        // 如果有容量，驱逐出境
         if (map_.size() >= max_size_) {
             auto lru = list_.back();
             evicted = std::move(lru);
             map_.erase(evicted->first);
             list_.pop_back();
         }
-        // Insert at front
+        // 在前面插入
         list_.emplace_front(key, value);
         map_[key] = list_.begin();
         return evicted;
@@ -82,12 +82,12 @@ template <typename K, typename V> class LruCache {
         if (it == map_.end()) {
             return false;
         }
-        // Move to front on access (LRU ordering)
+        // 在接入时向前移动 (LRU 订单)
         list_.splice(list_.begin(), list_, it->second);
         return true;
     }
 
-    /// Iterate over all entries (read-only).
+    /// 在所有条目中重复 (只可阅读).
     template <typename F> void for_each(F&& func) const {
         std::shared_lock lock(mutex_);
         for (const auto& [key, value] : list_) {
@@ -95,7 +95,7 @@ template <typename K, typename V> class LruCache {
         }
     }
 
-    /// Drain all entries into a vector and clear the cache.
+    /// 在一个向量中排泄所有输入，然后清除缓存。
     [[nodiscard]] std::vector<std::pair<K, V>> drain() {
         std::unique_lock lock(mutex_);
         std::vector<std::pair<K, V>> result;

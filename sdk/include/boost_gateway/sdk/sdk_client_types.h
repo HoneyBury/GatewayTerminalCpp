@@ -1,6 +1,6 @@
 // 公共结果结构统一暴露成功状态和错误信息，推送使用独立回调。
 #pragma once
-// BoostGateway SDK: public types and callbacks for the client SDK.
+// BoostGateway SDK:客户的公开类型和回调方式 SDK.
 
 #include <cstdint>
 #include <functional>
@@ -13,14 +13,14 @@ namespace sdk {
 using SessionId = std::uint64_t;
 using RequestId = std::uint32_t;
 
-// ── Push message from server ──────────────────────────────────────────
+// ── 从服务器推送消息 ──────────────────────────────────────────
 
 struct PushMessage {
     std::uint16_t message_id = 0;
     std::string body;
 };
 
-// ── Result types ──────────────────────────────────────────────────────
+// ── 结果类型 ──────────────────────────────────────────────────────
 
 struct LoginResult {
     bool ok = false;
@@ -121,7 +121,7 @@ struct EchoResult {
     std::string echo_body;
 };
 
-// ── Callback types ────────────────────────────────────────────────────
+// ── 回调类型 ────────────────────────────────────────────────────
 
 using PushCallback = std::function<void(const PushMessage&)>;
 using DisconnectCallback = std::function<void()>;

@@ -1,8 +1,8 @@
 // C++ 客户端封装连接、请求与推送，业务调用通过返回值报告结果。
 #pragma once
-// BoostGateway SDK: main client class.
-// High-level API for connecting to a BoostGateway server, sending requests,
-// receiving responses, and handling server push messages.
+// BoostGateway SDK:主要客户类。
+// 高级 API用于连接到 BoostGateway 服务器，
+// 发送请求，接收响应和处理服务器推文。
 
 #include "boost_gateway/sdk/sdk_client_types.h"
 #include "boost_gateway/sdk/sdk_error_codes.h"
@@ -25,21 +25,21 @@ class SdkClient {
     SdkClient(const SdkClient&) = delete;
     SdkClient& operator=(const SdkClient&) = delete;
 
-    // ── Connection ──────────────────────────────────────────────────
+    // ── 连接 ──────────────────────────────────────────────────
 
-    /// Connect to a gateway server. Returns true on success.
+    /// 连接到网关服务器。 true 在成功方面。
     bool connect(const std::string& host, std::uint16_t port,
                  std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    /// Disconnect from the server.
+    /// 断开服务器。
     void disconnect();
 
-    /// Check if currently connected.
+    /// 检查目前是否连接。
     [[nodiscard]] bool is_connected() const;
 
-    // ── Authentication ──────────────────────────────────────────────
+    // ── 验证 ──────────────────────────────────────────────
 
-    /// Login with user_id and token.
+    /// 用 user_id 登录和代币。
     LoginResult login(const std::string& user_id, const std::string& token,
                       std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
@@ -47,7 +47,7 @@ class SdkClient {
                                     const std::string& display_name = "",
                                     std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    // ── Room ────────────────────────────────────────────────────────
+    // ── 房间 ────────────────────────────────────────────────────────
 
     RoomResult create_room(const std::string& room_id,
                            std::chrono::milliseconds timeout = std::chrono::seconds(5));
@@ -74,7 +74,7 @@ class SdkClient {
     room_transfer_owner(const std::string& new_owner_id,
                         std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    // ── Battle ──────────────────────────────────────────────────────
+    // ── 战斗 ──────────────────────────────────────────────────────
 
     BattleStartResult start_battle(const std::string& room_id,
                                    std::chrono::milliseconds timeout = std::chrono::seconds(5));
@@ -89,7 +89,7 @@ class SdkClient {
     ReplayLoadResult replay_load(const std::string& battle_id,
                                  std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    // ── Matchmaking ─────────────────────────────────────────────────
+    // ── 匹配 ─────────────────────────────────────────────────
 
     MatchResult match_join(const std::string& user_id, std::int64_t mmr = 1000,
                            const std::string& mode = "1v1",
@@ -101,7 +101,7 @@ class SdkClient {
     MatchResult match_status(const std::string& user_id, const std::string& mode = "1v1",
                              std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    // ── Leaderboard ─────────────────────────────────────────────────
+    // ── 排行榜 ─────────────────────────────────────────────────
 
     LeaderboardSubmitResult
     leaderboard_submit(const std::string& user_id, const std::string& display_name,
@@ -116,53 +116,53 @@ class SdkClient {
     leaderboard_rank(const std::string& user_id,
                      std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    // ── Echo (test) ─────────────────────────────────────────────────
+    // ── 响应 (测试) ─────────────────────────────────────────────────
 
     EchoResult echo(const std::string& body,
                     std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    // ── Async API (v3.4.0) ─────────────────────────────────────────────────
+    // ── 同步 API (v3.4.0) ─────────────────────────────────────────────────
 
-    /// Async connect. Callback fires on completion.
+    /// 同步连接，回调完成。
     void async_connect(const std::string& host, std::uint16_t port,
                        std::function<void(bool)> callback,
                        std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    /// Async login. Callback fires with result.
+    /// 同步登录，回调结果。
     void async_login(const std::string& user_id, const std::string& token,
                      std::function<void(LoginResult)> callback,
                      std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    /// Async create_room.
+    /// 同步 create_room .
     void async_create_room(const std::string& room_id, std::function<void(RoomResult)> callback,
                            std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    /// Async join_room.
+    /// 同步 join_room .
     void async_join_room(const std::string& room_id, std::function<void(RoomResult)> callback,
                          std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    /// Async battle input.
+    /// 没有同步的战斗输入。
     void async_send_battle_input(const std::string& input_data,
                                  std::function<void(BattleInputResult)> callback,
                                  std::chrono::milliseconds timeout = std::chrono::seconds(5));
 
-    /// Set async push callback (called from background receive thread).
+    /// 设置 async push callback (从背景接收线程调用).
     void on_async_push(std::function<void(const std::string&)> callback);
 
-    /// Set async disconnect callback.
+    /// 设置 async 切断回调。
     void on_async_disconnect(std::function<void()> callback);
 
-    // ── Callbacks ───────────────────────────────────────────────────
+    // ── 返回电话 ───────────────────────────────────────────────────
 
-    /// Set callback for server push messages (kicked, resumed, room state, battle state).
+    /// 设置服务器推送消息的回调 (被打开，恢复，房间状态，战斗状态).
     void on_push(PushCallback callback);
 
-    /// Set callback for unexpected disconnection.
+    /// 设置返回电话，以实现意想不到的断开。
     void on_disconnect(DisconnectCallback callback);
 
-    // ── Heartbeat ───────────────────────────────────────────────────
+    // ── 心跳 ───────────────────────────────────────────────────
 
-    /// Start automatic heartbeat. Call after login.
+    /// 在登录后调用。
     void start_heartbeat(std::chrono::seconds interval = std::chrono::seconds(15));
 
     void stop_heartbeat();

@@ -102,7 +102,7 @@ class Runtime final : public GatewayCommandSink,
         return bridge_.get();
     }
 
-    // ── Diagnostics integration ─────────────────────────────────────────
+    // ── 诊断集成 ─────────────────────────────────────────
     [[nodiscard]] v2::diagnostics::DiagnosticsManager& diagnostics() noexcept {
         return *diagnostics_;
     }
@@ -116,7 +116,7 @@ class Runtime final : public GatewayCommandSink,
         return *health_check_;
     }
 
-    // Wire diagnostics data sources. These delegate to the internal DiagnosticsManager.
+    // 电线诊断数据来源.这些数据向内部 DiagnosticsManager委托。
     void set_backend_metrics_for_diagnostics(std::shared_ptr<BackendMetrics> m);
     void set_service_registry_for_diagnostics(std::shared_ptr<v2::service::ServiceRegistry> r);
     [[nodiscard]] BattleRouteDiagnostics battle_route_diagnostics() const noexcept;
@@ -146,19 +146,19 @@ class Runtime final : public GatewayCommandSink,
     void open_leaderboard_settlements(const std::filesystem::path& directory,
                                       LeaderboardSettlementLimits limits = {});
 
-    // ── Authorizer integration ─────────────────────────────────────────
-    // Store the role for a session after successful authentication.
+    // ── 授权者集成 ─────────────────────────────────────────
+    // 在成功验证后，存储角色为一个会话。
     void set_session_role(SessionId session_id, v2::auth::Role role);
-    // Check if a session is authorized for a given message. If no role is
-    // stored for the session, the check is skipped (allowed by default).
+    // 检查给定的消息是否被授权访问. 如果没有任何角色存储用于该会议，
+    // 则会跳过检查 (默认允许).
     [[nodiscard]] bool is_session_allowed(SessionId session_id,
                                           std::uint16_t protocol_message_id) const;
 
-    // ── Match-found handling ──────────────────────────────────────────
-    // Called when a match is found (either via MatchFoundCallback in-process
-    // or via match_found push from the matchmaking backend).
-    // Automatically creates a room, joins matched players, readies them,
-    // and starts the battle. Idempotent for the same match_id.
+    // ── 匹配的处理 ──────────────────────────────────────────
+    // 当找到匹配时调用 (通过
+    // MatchFoundCallback在过程中或通过 match_found从匹配后端推送).
+    // 自动创建一个房间，加入匹配的玩家，
+    // 准备他们，开始战斗。 match_id .
     void on_match_found(const v2::match::MatchResult& result);
 
   private:
@@ -167,7 +167,7 @@ class Runtime final : public GatewayCommandSink,
         int received_acks = 0;
     };
 
-    // Tracks a player waiting in the match queue for auto-polling.
+    // 追踪一个在比赛队列中等候的玩家。
     struct MatchWaitEntry {
         std::string user_id;
         std::string mode;
@@ -176,9 +176,9 @@ class Runtime final : public GatewayCommandSink,
         std::uint32_t request_id;
     };
 
-    // ── Idempotency tracking ─────────────────────────────────────────
-    // Tracks which match_ids have already been processed for room creation.
-    // Ensures that duplicate MatchFound callbacks do not create duplicate rooms.
+    // ── 无力追踪 ─────────────────────────────────────────
+    // match_ids已为空间创建处理的轨道。
+    // 确保重复 MatchFound回调不会产生重复房间。
     std::unordered_set<std::string> processed_match_ids_;
 
     [[nodiscard]] v2::actor::ActorRef get_or_create_player(const std::string& user_id);
@@ -212,18 +212,18 @@ class Runtime final : public GatewayCommandSink,
     void process_battle_finished(const v2::battle::BattleFinishedMsg& finished);
     void process_deferred_finished(const std::string& battle_id);
 
-    // ── Auto match-found flow helpers ─────────────────────────────────
-    // Sends kMatchFoundPush to all matched players.
+    // ── 自动匹配的流量辅助器 ─────────────────────────────────
+    // 发送kMatchFoundPush给所有匹配的玩家。
     void send_match_found_pushes(const v2::match::MatchResult& result, const std::string& room_id);
 
-    // Creates a room from a MatchResult and joins all players.
-    // Returns the room_id on success, empty string on failure.
+    // 从一个 MatchResult创建了一个房间，并加入所有玩家。
+    // 在成功时返回room_id,在失败时返回空串。
     std::string create_room_from_match(const v2::match::MatchResult& result);
 
-    // Sets all matched players ready in the room.
+    // 让所有匹配的玩家都准备好。
     void ready_all_players(const v2::match::MatchResult& result, const std::string& room_id);
 
-    // Starts a battle for the given room (via bridge or local).
+    // 开始争取给定的房间 (通过桥梁或本地).
     void start_battle_for_room(const std::string& room_id, const std::string& user_id);
 
     void emit(std::uint16_t message_id, SessionId session_id, std::uint32_t request_id,
@@ -309,11 +309,11 @@ class Runtime final : public GatewayCommandSink,
     std::unique_ptr<GatewayServiceBridge> bridge_;
     SchemaValidator schema_validator_;
 
-    // ── Diagnostics & health check ─────────────────────────────────────
+    // ── 诊断和健康检查 ─────────────────────────────────────
     std::unique_ptr<v2::diagnostics::DiagnosticsManager> diagnostics_;
     std::unique_ptr<v2::diagnostics::HealthCheck> health_check_;
 
-    // ── Session role tracking (Authorizer) ──────────────────────────────
+    // ── 会议角色追踪 (授权者) ──────────────────────────────
     std::unordered_map<SessionId, v2::auth::Role> session_roles_;
 };
 

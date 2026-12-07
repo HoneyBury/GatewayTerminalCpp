@@ -1,7 +1,7 @@
 // 同一调用链共享 Trace ID，各步骤使用自己的 Span ID 和父子关系。
 #pragma once
 
-#include "v2/actor/actor_message.h" // for TraceId
+#include "v2/actor/actor_message.h" // 对于 TraceId
 
 #include <atomic>
 #include <chrono>
@@ -10,7 +10,7 @@
 
 namespace v2::tracing {
 
-// ── Span Identity ──────────────────────────────────
+// ── 跨度身份 ──────────────────────────────────
 
 using SpanId = std::uint64_t;
 
@@ -26,7 +26,7 @@ inline v2::actor::TraceId generate_trace_id() {
     return counter.fetch_add(1, std::memory_order_relaxed);
 }
 
-// ── Span ────────────────────────────────────────────
+// ── 跨度 ────────────────────────────────────────────
 
 // Span 表示追踪树中的一个操作节点。
 // 构造时自动生成 span_id 并记录开始时间。
@@ -164,9 +164,9 @@ struct TraceContext {
         return s;
     }
 
-    // ── W3C TraceContext (traceparent header) ──────────
-    // Format: "00-{trace_id_hex(32)}-{span_id_hex(16)}-{trace_flags(2)}"
-    // trace_flags: "01" = sampled
+    // ── W3C TraceContext (追踪标题) ──────────
+    // 格式：
+    // "00-{trace_id_hex(32)}-{span_id_hex(16)}-{trace_flags(2)}" trace_flags: "01" =采样
 
     [[nodiscard]] std::string to_w3c_traceparent() const {
         char buf[56];
@@ -181,10 +181,10 @@ struct TraceContext {
         if (header.size() < 55 || header[0] != '0' || header[1] != '0' || header[2] != '-') {
             return ctx;
         }
-        // Parse trace_id (32 hex chars)
+        // 解析 trace_id (32 个六重字符)
         ctx.trace_id = std::strtoull(header.substr(3, 16).c_str(), nullptr, 16);
-        // Skip parent_span_id (16 hex chars at position 36)
-        // Parse span_id at position 36
+        // 跳过 parent_span_id (16 个六轴车位在36 位置)
+        // 在第36 位置解析span_id
         ctx.current_span_id = std::strtoull(header.substr(36, 16).c_str(), nullptr, 16);
         return ctx;
     }

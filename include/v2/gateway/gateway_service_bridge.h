@@ -62,9 +62,9 @@ class GatewayServiceBridge {
     GatewayServiceBridge(GatewayServiceBridge&&) = delete;
     GatewayServiceBridge& operator=(GatewayServiceBridge&&) = delete;
 
-    /// Route a message to a backend. When shard_key is non-empty and
-    /// a ShardRouter is configured, consistent hashing picks which
-    /// backend node to use (session-affinity for rooms/battles).
+    /// 导航消息到后端.当shard_key不空，
+    /// 并且配置了 ShardRouter时，一致的哈希选出使用后端节点
+    /// (房间/战斗的会话亲密性).
     [[nodiscard]] BackendRoutingResult
     route(v2::service::ServiceId target, const std::string& message_type,
           const std::string& payload, const std::string& shard_key = "", std::stop_token stop = {});
@@ -75,15 +75,15 @@ class GatewayServiceBridge {
     [[nodiscard]] std::shared_ptr<BackendMetrics> get_metrics() const;
     [[nodiscard]] std::shared_ptr<v2::service::ServiceRegistry> get_registry() const;
 
-    // v3.0.0: Set ClusterRouter for dynamic service discovery.
-    // When set, ensure_connection() discovers backend addresses from the
-    // router instead of using the static BackendConfig.
+    // V3.0.0:为动态服务发现设置ClusterRouter.
+    // 当设置时，ensure_connection ()
+    // 将从路由器中发现后端地址而不是使用静态 BackendConfig.
     void set_cluster_router(std::shared_ptr<v3::cluster::ClusterRouter> router);
     [[nodiscard]] std::shared_ptr<v3::cluster::ClusterRouter> get_cluster_router() const;
 
-    // v3.0.0: Set ShardRouter for consistent-hash-based session affinity.
-    // When set together with a ClusterRouter, room_id/battle_id are used as
-    // shard keys to pin rooms and battles to specific backend nodes.
+    // V3.0.0:设置ShardRouter为一致基于 hash 的会话亲密性。
+    // 配置 ClusterRouter 后，使用 room_id 和 battle_id 作为分片键，
+    // 将房间和对局固定路由到指定后端节点。
     void set_shard_router(std::shared_ptr<v3::cluster::ShardRouter> router);
     [[nodiscard]] std::shared_ptr<v3::cluster::ShardRouter> get_shard_router() const;
 
@@ -92,23 +92,23 @@ class GatewayServiceBridge {
     void configure_circuit_breaker(v2::service::ServiceId service,
                                    v2::service::CircuitBreakerOptions options);
 
-    // v2.2.0: Set trace context for cross-service distributed tracing.
+    // 2.2.0:设置跨服务分布式追踪的跟踪环境。
     void set_trace_context(std::uint64_t trace_id, std::uint64_t span_id) {
         std::scoped_lock lock(mutex_);
         current_trace_id_ = trace_id;
         current_span_id_ = span_id;
     }
 
-    // v3.0.0 B5: OpenTelemetry span export for distributed tracing.
+    // B5: OpenTelemetry分布式追踪的跨度出口。
     void set_otel_exporter(std::shared_ptr<v3::tracing::OtlpExporter> exporter);
     [[nodiscard]] std::shared_ptr<v3::tracing::OtlpExporter> get_otel_exporter() const;
     [[nodiscard]] std::optional<v3::tracing::OtlpExporter::Metrics> otel_exporter_metrics() const;
 
-    // v3.1.0: Security policy for TLS/mTLS inter-service communication.
+    // 3.1.0: TLS /mTLS 服务间通信的安全政策。
     void set_security_policy(v3::cluster::SecurityPolicy policy);
     [[nodiscard]] const std::optional<v3::cluster::SecurityPolicy>& get_security_policy() const;
 
-    // v3.1.0: Feature flags for gradual rollout of v3 features.
+    // 3.1.0: 用于逐步推出 v3 功能的功能标志。
     void set_feature_flags(std::shared_ptr<v2::config::FeatureFlags> flags);
     [[nodiscard]] std::shared_ptr<v2::config::FeatureFlags> get_feature_flags() const;
 

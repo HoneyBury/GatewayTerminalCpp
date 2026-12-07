@@ -1,7 +1,7 @@
 // 写入事件后可分别通过聚合和类型读取，序号用于重放时过滤旧记录。
-// v3.1.0: RedisEventStore implementation.
-// Events are stored as JSON strings in Redis lists per aggregate.
-// Global ordering is maintained via the es:{prefix}:next_seq counter.
+// RedisEventStore 实施。
+// 在 Redis 列表中，事件按总数存储为JSON字符串。
+// 全球排序通过 es:{prefix}: next_seq计数来维持。
 
 #include "v3/persistence/redis_event_store.h"
 
@@ -52,8 +52,8 @@ class RedisEventStore::Impl {
         if (!ensure_redis())
             return result;
 
-        // LPUSH puts newest first, so LRANGE 0 -1 returns newest to oldest.
-        // Read all then filter and reverse.
+        // LPUSH将最新的放在第一位，所以LRANGE 0 -1 返回最新到最古老的。
+        // 阅读全部，然后过滤 和反转。
         auto raw = client_.lrange(agg_key(aggregate_id), 0, -1);
         for (auto it = raw.rbegin(); it != raw.rend(); ++it) {
             if (result.size() >= max_count)
@@ -68,7 +68,7 @@ class RedisEventStore::Impl {
     std::uint64_t latest_sequence(const std::string& aggregate_id) const {
         if (!redis_available())
             return 0;
-        // Newest entry is at index 0 (LPUSH).
+        // 最新条目是指数0 (LPUSH).
         auto raw = const_cast<Impl*>(this)->client_.lrange(agg_key(aggregate_id), 0, 0);
         if (raw.empty())
             return 0;
@@ -152,7 +152,7 @@ class RedisEventStore::Impl {
     RedisClient client_;
 };
 
-// ── PIMPL forwarding ──────────────────────────────────────────────────────
+// ── PIMPL发送 ──────────────────────────────────────────────────────
 
 RedisEventStore::RedisEventStore(Config config)
     : impl_(std::make_unique<Impl>(std::move(config))) {}

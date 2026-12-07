@@ -1,5 +1,5 @@
 // 探测结果更新实例健康状态，实际转发只使用当前符合条件的节点。
-// v3.0.0 D1: ClusterRouter implementation.
+// D1:ClusterRouter的实施。
 
 #include "v3/cluster/cluster_router.h"
 
@@ -16,8 +16,8 @@
 namespace v3::cluster {
 
 struct ClusterRouter::RemoteRoutingData {
-    // RemoteActorRefs keyed by NodeId::node_name.
-    // Protected by ClusterRouter::mutex_.
+    // RemoteActorRefs按NodeId::node_name键。
+    // 被ClusterRouter::mutex_保护。
     std::unordered_map<std::string, RemoteActorRef> refs;
 };
 
@@ -34,7 +34,7 @@ void ClusterRouter::register_service(ServiceInstance instance) {
         instance.state = ServiceState::kHealthy;
     }
 
-    // Capture node info before instance is moved into the route table
+    // 在实例被移动到路线表之前捕获节点信息
     const bool is_remote_node =
         local_node_id_.has_value() && instance.node.node_name != local_node_id_->node_name;
     const auto node_name = instance.node.node_name;
@@ -52,7 +52,7 @@ void ClusterRouter::register_service(ServiceInstance instance) {
         route.instances.push_back(std::move(instance));
     }
 
-    // Create a RemoteActorRef when a remote node is first discovered
+    // 在远程节点首次被发现时创建RemoteActorRef
     if (is_remote_node && remote_routing_->refs.find(node_name) == remote_routing_->refs.end()) {
         NodeId remote_node;
         remote_node.node_name = node_name;
@@ -185,7 +185,7 @@ void ClusterRouter::set_local_node_id(NodeId node) {
 
 bool ClusterRouter::send_to(const std::string& node_id, const std::string& actor_id,
                             const std::string& payload) {
-    // Parse the target actor ID from its decimal string representation
+    // 分析目标Actor ID 从其数值字符串表示中
     v2::actor::ActorId target_actor = 0;
     try {
         target_actor = static_cast<v2::actor::ActorId>(std::stoull(actor_id));
@@ -197,16 +197,16 @@ bool ClusterRouter::send_to(const std::string& node_id, const std::string& actor
 
     std::lock_guard lock(mutex_);
 
-    // Prevent sending via the remote path to a node that is actually local
+    // 防止通过远程路径向实际本地节点发送
     if (local_node_id_.has_value() && local_node_id_->node_name == node_id) {
         LOG_WARN("ClusterRouter::send_to: node '{}' is local, use local delivery", node_id);
         return false;
     }
 
-    // Look up or lazily create a RemoteActorRef for the target node
+    // 向上看或懒散地为目标节点创建 RemoteActorRef
     auto ref_it = remote_routing_->refs.find(node_id);
     if (ref_it == remote_routing_->refs.end()) {
-        // Search the route table for the node's host/port details
+        // 在路线表中搜索节点的主机/端口详情
         NodeId target_node;
         bool found = false;
         for (const auto& [name, route] : routes_) {
@@ -237,7 +237,7 @@ bool ClusterRouter::send_to(const std::string& node_id, const std::string& actor
                                                     std::to_string(target_node.port));
     }
 
-    // Build the actor message
+    // 建立Actor 的信息
     v2::actor::Message msg;
     msg.header.kind = v2::actor::MessageKind::kUser;
     msg.header.target_actor = target_actor;

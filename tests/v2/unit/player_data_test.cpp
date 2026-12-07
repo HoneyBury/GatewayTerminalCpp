@@ -12,7 +12,7 @@
 namespace {
 
 // -----------------------------------------------------------------------
-// PlayerDataStorage CRUD tests
+// PlayerDataStorage CRUD测试
 // -----------------------------------------------------------------------
 
 TEST(V2PlayerDataTest, SaveAndLoad) {
@@ -96,7 +96,7 @@ TEST(V2PlayerDataTest, SaveAndLoadComplexNestedData) {
 }
 
 // -----------------------------------------------------------------------
-// Cache behaviour tests
+// 缓存行为测试
 // -----------------------------------------------------------------------
 
 TEST(V2PlayerDataTest, CacheHitReturnsSameData) {
@@ -105,12 +105,12 @@ TEST(V2PlayerDataTest, CacheHitReturnsSameData) {
     const nlohmann::json data = {{"key", "cache_test"}};
     ASSERT_TRUE(storage.save_player("player_cache", data));
 
-    // First load -- cache miss, reads from backend.
+    // 首次加载，缓存错误，从后端读取。
     auto first = storage.load_player("player_cache");
     ASSERT_TRUE(first.has_value());
     EXPECT_EQ((*first)["key"], "cache_test");
 
-    // Second load -- should be a cache hit.
+    // 第二次加载应该是缓存击中。
     auto second = storage.load_player("player_cache");
     ASSERT_TRUE(second.has_value());
     EXPECT_EQ((*second)["key"], "cache_test");
@@ -125,7 +125,7 @@ TEST(V2PlayerDataTest, CacheUpdatedAfterSave) {
     ASSERT_TRUE(first.has_value());
     EXPECT_EQ((*first)["version"], 1);
 
-    // Update and reload -- should see new data (cache should be updated).
+    // 更新和重新加载 - 应该看到新的数据 (缓存应更新).
     ASSERT_TRUE(storage.save_player("player_cache_upd", {{"version", 2}}));
 
     auto second = storage.load_player("player_cache_upd");
@@ -139,13 +139,13 @@ TEST(V2PlayerDataTest, CacheInvalidatedAfterDelete) {
     ASSERT_TRUE(storage.save_player("player_cache_del", {{"data", "value"}}));
     ASSERT_TRUE(storage.load_player("player_cache_del").has_value());
 
-    // Delete should purge the cache entry.
+    // 删除应该清除缓存输入。
     ASSERT_TRUE(storage.delete_player("player_cache_del"));
     EXPECT_FALSE(storage.load_player("player_cache_del").has_value());
 }
 
 // -----------------------------------------------------------------------
-// Edge cases
+// 边缘盒子
 // -----------------------------------------------------------------------
 
 TEST(V2PlayerDataTest, EmptyPlayerId) {

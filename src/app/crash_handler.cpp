@@ -69,7 +69,7 @@ void write_crash_report(const std::string& signal_name) {
             output << "hostname: " << hostname << "\n";
         }
     } catch (...) {
-        // Last resort — nothing we can do
+        // 最后的手段，我们什么也不能做。
     }
 }
 

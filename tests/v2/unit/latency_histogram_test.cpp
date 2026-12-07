@@ -36,26 +36,26 @@ TEST(LatencyHistogramTest, RecordUsConvertsToMs) {
 
 TEST(LatencyHistogramTest, BucketingDistributesCorrectly) {
     LatencyHistogram h;
-    // Record values that should land in different buckets
-    h.record_ms(0.5);  // bucket 0: <= 1ms
-    h.record_ms(1.5);  // bucket 1: <= 2ms
-    h.record_ms(4.0);  // bucket 2: <= 5ms
-    h.record_ms(8.0);  // bucket 3: <= 10ms
-    h.record_ms(80.0); // bucket 9: <= 100ms
+    // 记录值应在不同的桶中降落
+    h.record_ms(0.5);  // 示例：bucket 0: <= 1ms
+    h.record_ms(1.5);  // 一个 : <= 2ms
+    h.record_ms(4.0);  // 帧 2: <= 5ms
+    h.record_ms(8.0);  // 3 个桶：<= 10ms
+    h.record_ms(80.0); // 9 个桶：<= 100ms
 
     const auto snap = h.snapshot();
     EXPECT_EQ(snap.total_count, 5);
-    EXPECT_EQ(snap.bucket_counts[0], 1); // 0.5ms
-    EXPECT_EQ(snap.bucket_counts[1], 1); // 1.5ms
+    EXPECT_EQ(snap.bucket_counts[0], 1); // 半秒钟
+    EXPECT_EQ(snap.bucket_counts[1], 1); // 一个半秒钟
     EXPECT_EQ(snap.bucket_counts[2], 1); // 4.0ms
     EXPECT_EQ(snap.bucket_counts[3], 1); // 8.0ms
-    EXPECT_EQ(snap.bucket_counts[9], 1); // 80.0ms
+    EXPECT_EQ(snap.bucket_counts[9], 1); // 80 分钟
 }
 
 TEST(LatencyHistogramTest, PercentileComputation) {
     LatencyHistogram h;
-    // 49 at 3ms (bucket 2, <=5ms), 30 at 8ms (bucket 3, <=10ms),
-    // 15 at 80ms (bucket 9, <=100ms), 6 at 800ms (bucket 17, <=1000ms)
+    // 在 3ms (桶 2, <=5ms), 30 在 8ms (桶 3, <=10ms),
+    // 15 个80ms (桶9,<=100ms),6 个800ms (桶 17, <=1000ms)
     for (int i = 0; i < 49; ++i)
         h.record_ms(3.0);
     for (int i = 0; i < 30; ++i)
@@ -67,9 +67,9 @@ TEST(LatencyHistogramTest, PercentileComputation) {
 
     const auto snap = h.snapshot();
     EXPECT_EQ(snap.total_count, 100);
-    EXPECT_DOUBLE_EQ(snap.p50_ms, 10.0);   // 50th: in bucket 3 → upper bound 10ms
-    EXPECT_DOUBLE_EQ(snap.p90_ms, 100.0);  // 90th: in bucket 9 -> upper bound 100ms
-    EXPECT_DOUBLE_EQ(snap.p99_ms, 1000.0); // 99th: in bucket 17 -> upper bound 1000ms
+    EXPECT_DOUBLE_EQ(snap.p50_ms, 10.0);   // 第50 位：在桶3 →上限10ms
+    EXPECT_DOUBLE_EQ(snap.p90_ms, 100.0);  // 第90 位：在桶 9 -> 上边界 100ms
+    EXPECT_DOUBLE_EQ(snap.p99_ms, 1000.0); // 第99 位：在桶17 -> 上限1000ms
 }
 
 TEST(LatencyHistogramTest, CapacityGateBucketsHaveFineResolution) {

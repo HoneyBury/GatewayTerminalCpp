@@ -71,7 +71,7 @@ void SimpleWorld::set_allocator(std::unique_ptr<v2::memory::BumpArena> arena) {
 EntityHandle SimpleWorld::create_entity() {
     const auto entity_id = next_entity_id_++;
 
-    // Allocate entity storage (arena if available, otherwise heap)
+    // 分配实体存储 (如果有机场，否则堆积)
     EntityStorage* storage = nullptr;
     if (arena_) {
         storage = static_cast<EntityStorage*>(arena_->alloc(sizeof(EntityStorage)));
@@ -84,7 +84,7 @@ EntityHandle SimpleWorld::create_entity() {
     }
     entity_storage_[entity_id] = storage;
 
-    // Acquire handle from pool
+    // 从游泳池中获得手柄
     EntityHandle* slot = handle_pool_.acquire();
     if (slot) {
         slot->id = entity_id;
@@ -105,7 +105,7 @@ void SimpleWorld::destroy_entity(EntityHandle entity) {
         store.erase(component_entity_key(entity));
     }
 
-    // Free entity storage
+    // 免费的实体存储
     auto sit = entity_storage_.find(entity.id);
     if (sit != entity_storage_.end()) {
         if (!sit->second->arena_allocated) {
@@ -114,7 +114,7 @@ void SimpleWorld::destroy_entity(EntityHandle entity) {
         entity_storage_.erase(sit);
     }
 
-    // Release handle back to pool
+    // 将控件放回池中
     auto hit = handle_map_.find(entity.id);
     if (hit != handle_map_.end()) {
         handle_pool_.release(hit->second);

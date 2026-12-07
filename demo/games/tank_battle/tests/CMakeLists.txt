@@ -6,7 +6,7 @@ if(ENABLE_TESTING AND BOOST_BUILD_TANK_DEMO)
     target_include_directories(tank_battle_simulation_test
         PRIVATE
             "${CMAKE_SOURCE_DIR}/include"
-            "${CMAKE_SOURCE_DIR}"  # for demo/games/ include path
+            "${CMAKE_SOURCE_DIR}"  # 用于解析以 demo/games/ 开头的包含路径
             "${CMAKE_CURRENT_SOURCE_DIR}/../server"
     )
     target_link_libraries(tank_battle_simulation_test
@@ -20,7 +20,7 @@ if(ENABLE_TESTING AND BOOST_BUILD_TANK_DEMO)
         DISCOVERY_TIMEOUT 30
     )
 
-    # Performance smoke test (standalone, not GTest)
+    # 性能烟雾测试 (独立，而不是GTest)
     add_executable(tank_battle_perf_test
         tank_battle_tick_benchmark.cpp
     )
@@ -38,7 +38,7 @@ if(ENABLE_TESTING AND BOOST_BUILD_TANK_DEMO)
     )
     apply_project_warnings(tank_battle_perf_test)
 
-    # E2E closed-loop test (GTest)
+    # E2E闭环测试 (GTest)
     add_executable(tank_battle_e2e_test
         tank_battle_lifecycle_test.cpp
     )

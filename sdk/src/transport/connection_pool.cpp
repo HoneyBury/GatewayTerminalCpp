@@ -1,5 +1,5 @@
 // 连接池独占传输对象，按空闲和借出状态复用连接。
-// SDK v4.2.1: Connection pool implementation.
+// SDK v4.2.1:实现连接池。
 #include "boost_gateway/sdk/transport/client_transport.h"
 
 #include <algorithm>
@@ -19,12 +19,12 @@ class ConnectionPool::Impl {
     ITransport* acquire() {
         std::unique_lock lock(mutex_);
 
-        // Wait until an idle transport is available or we can create a new one.
+        // 等待一个 空闲的运输可用，或者我们可以创建新的。
         while (idle_.empty() && (in_use_.size() + idle_.size()) >= config_.max_connections) {
             cv_.wait(lock);
         }
 
-        // Prefer an idle transport.
+        // 我更喜欢无用的交通工具。
         if (!idle_.empty()) {
             auto* t = idle_.back();
             idle_.pop_back();
@@ -32,12 +32,12 @@ class ConnectionPool::Impl {
             return t;
         }
 
-        // Create a new transport if under the max.
+        // 如果低于最大值，就创建一个新的运输。
         auto transport = factory_();
         if (!transport)
             return nullptr;
 
-        // If host/port were set via connect_all, connect the new transport.
+        // 如果通过 connect_all 设置主机/端口，将新运输连接。
         if (!host_.empty() && port_ > 0) {
             if (!transport->connect(host_, port_, config_.connect_timeout)) {
                 return nullptr;

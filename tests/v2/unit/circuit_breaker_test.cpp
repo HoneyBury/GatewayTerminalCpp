@@ -9,7 +9,7 @@ using v2::service::CircuitBreaker;
 using v2::service::CircuitBreakerOptions;
 using v2::service::CircuitBreakerState;
 
-// ─── Initial state is CLOSED ────────────────────────────────────────
+// ─── 起始状态是 CLOSED ────────────────────────────────────────
 
 TEST(V2CircuitBreakerTest, InitialStateIsClosed) {
     CircuitBreaker cb;
@@ -18,7 +18,7 @@ TEST(V2CircuitBreakerTest, InitialStateIsClosed) {
     EXPECT_TRUE(cb.allow_request());
 }
 
-// ─── CLOSED → OPEN after consecutive failures ───────────────────────
+// ─── CLOSED → OPEN连续故障后 ───────────────────────
 
 TEST(V2CircuitBreakerTest, OpensAfterConsecutiveFailures) {
     CircuitBreakerOptions opts{.failure_threshold = 3};
@@ -37,7 +37,7 @@ TEST(V2CircuitBreakerTest, OpensAfterConsecutiveFailures) {
     EXPECT_EQ(cb.state(), CircuitBreakerState::kOpen);
 }
 
-// ─── OPEN rejects requests ──────────────────────────────────────────
+// ─── OPEN拒绝申请 ──────────────────────────────────────────
 
 TEST(V2CircuitBreakerTest, OpenRejectsRequests) {
     CircuitBreakerOptions opts{.failure_threshold = 1, .timeout = std::chrono::milliseconds(1000)};
@@ -49,7 +49,7 @@ TEST(V2CircuitBreakerTest, OpenRejectsRequests) {
     EXPECT_FALSE(cb.allow_request());
 }
 
-// ─── OPEN transitions to HALF_OPEN after timeout ────────────────────
+// ─── OPEN 过渡到 HALF_OPEN 在截止日期后 ────────────────────
 
 TEST(V2CircuitBreakerTest, TransitionsToHalfOpenAfterTimeout) {
     CircuitBreakerOptions opts{.failure_threshold = 1, .timeout = std::chrono::milliseconds(50)};
@@ -58,14 +58,14 @@ TEST(V2CircuitBreakerTest, TransitionsToHalfOpenAfterTimeout) {
     cb.on_failure();
     EXPECT_EQ(cb.state(), CircuitBreakerState::kOpen);
 
-    // Wait for timeout
+    // 等待时间休息
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     EXPECT_TRUE(cb.allow_request());
     EXPECT_EQ(cb.state(), CircuitBreakerState::kHalfOpen);
 }
 
-// ─── HALF_OPEN success returns to CLOSED ────────────────────────────
+// ─── HALF_OPEN成功返回CLOSED ────────────────────────────
 
 TEST(V2CircuitBreakerTest, HalfOpenSuccessReturnsToClosed) {
     CircuitBreakerOptions opts{.failure_threshold = 2,
@@ -73,12 +73,12 @@ TEST(V2CircuitBreakerTest, HalfOpenSuccessReturnsToClosed) {
                                .half_open_max_requests = 2};
     CircuitBreaker cb(opts);
 
-    // Trip breaker
+    // 旅行打断器
     cb.on_failure();
     cb.on_failure();
     EXPECT_EQ(cb.state(), CircuitBreakerState::kOpen);
 
-    // Wait and probe
+    // 等待，探测
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     EXPECT_TRUE(cb.allow_request());
     EXPECT_EQ(cb.state(), CircuitBreakerState::kHalfOpen);
@@ -90,28 +90,28 @@ TEST(V2CircuitBreakerTest, HalfOpenSuccessReturnsToClosed) {
     EXPECT_EQ(cb.failure_count(), 0);
 }
 
-// ─── HALF_OPEN failure goes back to OPEN ────────────────────────────
+// ─── HALF_OPEN失败回归OPEN ────────────────────────────
 
 TEST(V2CircuitBreakerTest, HalfOpenFailureGoesBackToOpen) {
     CircuitBreakerOptions opts{.failure_threshold = 2, .timeout = std::chrono::milliseconds(50)};
     CircuitBreaker cb(opts);
 
-    // Trip to OPEN
+    // 旅行到 OPEN
     cb.on_failure();
     cb.on_failure();
 
-    // Wait and go to HALF_OPEN
+    // 待，然后去 HALF_OPEN
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     EXPECT_TRUE(cb.allow_request());
     EXPECT_EQ(cb.state(), CircuitBreakerState::kHalfOpen);
 
-    // Fail in HALF_OPEN → back to OPEN
+    // 在 HALF_OPEN →返回OPEN中失败
     cb.on_failure();
     EXPECT_EQ(cb.state(), CircuitBreakerState::kOpen);
     EXPECT_FALSE(cb.allow_request());
 }
 
-// ─── Success in CLOSED resets failure count ─────────────────────────
+// ─── CLOSED重设故障计数的成功 ─────────────────────────
 
 TEST(V2CircuitBreakerTest, SuccessResetsFailureCount) {
     CircuitBreakerOptions opts{.failure_threshold = 3};
@@ -124,13 +124,13 @@ TEST(V2CircuitBreakerTest, SuccessResetsFailureCount) {
     cb.on_success();
     EXPECT_EQ(cb.failure_count(), 0);
 
-    // Two more failures shouldn't trip (counter was reset)
+    // 另外两次失败不应该发生 (计量器重新设置)
     cb.on_failure();
     cb.on_failure();
     EXPECT_EQ(cb.state(), CircuitBreakerState::kClosed);
 }
 
-// ─── reset() returns to CLOSED ──────────────────────────────────────
+// ─── 重新设置() 返回 CLOSED ──────────────────────────────────────
 
 TEST(V2CircuitBreakerTest, ResetReturnsToClosed) {
     CircuitBreaker cb;

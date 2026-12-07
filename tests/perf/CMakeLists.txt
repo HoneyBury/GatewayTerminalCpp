@@ -1,9 +1,9 @@
 # TCP 基准可独立构建，启用 gRPC 时才加入对应协议对照。
-# Perf test — gRPC vs TCP protocol benchmark.
+# — gRPC与 TCP协议基准。
 #
-# Requires BOOST_BUILD_GRPC=ON for the gRPC benchmark path.
-# The TCP benchmark uses the existing v2::service::BackendConnection
-# and works regardless of gRPC availability.
+# 要求BOOST_BUILD_GRPC = ON为 gRPC基准路径。
+# TCP基准使用现有v2::service::BackendConnection
+# ,不管gRPC是否可用。
 
 add_executable(grpc_vs_tcp_perf_test
     grpc_vs_tcp_perf_test.cpp

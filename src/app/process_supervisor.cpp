@@ -28,12 +28,12 @@ extern "C" char** environ;
 namespace app {
 
 // ===================================================================
-// Platform-independent helpers
+// 基于平台的辅助员
 // ===================================================================
 
 namespace {
 
-// RAII wrapper for TCP socket on POSIX.
+// RAII包装用于TCP套接字在 POSIX上。
 class TcpSocket {
   public:
     TcpSocket() : sock_(-1) {}
@@ -47,7 +47,7 @@ class TcpSocket {
         if (sock_ < 0)
             return false;
 
-        // Set non-blocking.
+        // 设置非封锁。
         int flags = fcntl(sock_, F_GETFL, 0);
         fcntl(sock_, F_SETFL, flags | O_NONBLOCK);
 
@@ -58,7 +58,7 @@ class TcpSocket {
 
         ::connect(sock_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
 
-        // Wait with select().
+        // 随着 select(等待。
         fd_set write_set;
         FD_ZERO(&write_set);
         FD_SET(sock_, &write_set);
@@ -84,7 +84,7 @@ class TcpSocket {
 } // anonymous namespace
 
 // ===================================================================
-// Constructor / Destructor
+// 建设者/破坏者
 // ===================================================================
 
 ProcessSupervisor::ProcessSupervisor() {
@@ -97,7 +97,7 @@ ProcessSupervisor::~ProcessSupervisor() {
 }
 
 // ===================================================================
-// Configuration
+// 配置
 // ===================================================================
 
 void ProcessSupervisor::add_process(const ProcessConfig& config) {
@@ -113,7 +113,7 @@ void ProcessSupervisor::set_crash_callback(CrashCallback cb) {
 }
 
 // ===================================================================
-// Health check
+// 卫生检查
 // ===================================================================
 
 bool ProcessSupervisor::health_check(const ProcessConfig& config) {
@@ -129,7 +129,7 @@ bool ProcessSupervisor::health_check(const ProcessConfig& config) {
 }
 
 // ===================================================================
-// Start all processes
+// 启动所有进程
 // ===================================================================
 
 bool ProcessSupervisor::start_all() {
@@ -166,7 +166,7 @@ bool ProcessSupervisor::start_all() {
 }
 
 // ===================================================================
-// Stop all
+// 停止所有
 // ===================================================================
 
 void ProcessSupervisor::stop_all() {
@@ -187,7 +187,7 @@ void ProcessSupervisor::stop_all() {
 }
 
 // ===================================================================
-// Wait
+// 待一点。
 // ===================================================================
 
 void ProcessSupervisor::wait() {
@@ -217,7 +217,7 @@ void ProcessSupervisor::wait() {
 }
 
 // ===================================================================
-// Restart single process
+// 重新启动单个过程
 // ===================================================================
 
 bool ProcessSupervisor::restart_process(const std::string& name) {
@@ -279,7 +279,7 @@ int ProcessSupervisor::restart_count(const std::string& name) const {
 }
 
 // ===================================================================
-// Monitor routine
+// 监控常规
 // ===================================================================
 
 void ProcessSupervisor::monitor_routine(std::shared_ptr<ProcessState> state) {
@@ -362,37 +362,37 @@ void ProcessSupervisor::terminate_process(const ProcessConfig& config, ProcessSt
     if (pid <= 0)
         return;
 
-    // 1. Graceful signal the whole process group.
+    // 1. 给整个过程群体提供优雅的信号。
     const pid_t process_group = -pid;
     ::kill(process_group, SIGTERM);
 
-    // 2. Wait up to 5 seconds.
+    // 2,等到5 秒。
     for (int i = 0; i < 50; ++i) {
         int status = 0;
         pid_t result = waitpid(pid, &status, WNOHANG);
         if (result == pid) {
-            // The group leader may exit before a shell child. Do not leave a
-            // descendant holding inherited stdout/stderr descriptors open.
+            // 组织领导者可以在 帧之前离开.
+            // 不要让一个后代持有遗传的 stdout/stderr 描述符开放。
             ::kill(process_group, SIGKILL);
             return;
         }
         if (result < 0 && errno == ECHILD) {
-            // The monitor may have reaped the leader first. The process group
-            // can still contain descendants that inherited output handles.
+            // 监视器可能首先收获了领导者.过程
+            // 组仍然可以包含继承输出手柄的后代。
             ::kill(process_group, SIGKILL);
             return;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    // 3. Force kill the whole process group.
+    // 3. 强迫杀死整个过程组。
     LOG_WARN("ProcessSupervisor: force killing '{}' (PID {})", config.name, pid);
     ::kill(process_group, SIGKILL);
     waitpid(pid, nullptr, 0);
 }
 
 // ===================================================================
-// Process spawning (POSIX)
+// 工艺繁殖 (POSIX)
 // ===================================================================
 
 bool ProcessSupervisor::spawn_posix(const ProcessConfig& config, ProcessState& state) {
@@ -406,7 +406,7 @@ bool ProcessSupervisor::spawn_posix(const ProcessConfig& config, ProcessState& s
 
     pid_t pid = fork();
     if (pid == 0) {
-        // Child: set own process group, close non-stdio fds, exec.
+        // 孩子：设置自己的过程组，关闭非工作室的 fds, exec.
         setpgid(0, 0);
         for (int fd = 3; fd < 1024; ++fd) {
             ::close(fd);
@@ -423,8 +423,8 @@ bool ProcessSupervisor::spawn_posix(const ProcessConfig& config, ProcessState& s
 
     state.pid = pid;
 
-    // The child also calls setpgid(), but doing so in the parent closes the
-    // fork/exec race before lifecycle signals target the new process group.
+    // 孩子还调用 setpgid(),但在父母中这样做，
+    // 在生命周期信号针对新过程组之前关闭叉/exec 比赛。
     if (::setpgid(pid, pid) < 0 && errno != EACCES && errno != ESRCH) {
         LOG_WARN("ProcessSupervisor: setpgid failed for '{}' (PID {}, error {})", config.name, pid,
                  strerror(errno));

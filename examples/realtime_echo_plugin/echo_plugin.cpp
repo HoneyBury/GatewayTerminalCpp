@@ -1,5 +1,5 @@
 // 用最小实例插件展示输入、快照和结算的回调边界。
-// EchoRealtimePlugin implementation
+// EchoRealtimePlugin实施
 
 #include "echo_plugin.h"
 
@@ -12,23 +12,23 @@ void EchoPlugin::on_instance_created(v2::realtime::InstanceContext& ctx) {
     tick_count_ = 0;
 }
 
-void EchoPlugin::on_player_join(v2::realtime::InstanceContext& /*ctx*/,
-                                const v2::realtime::PlayerContext& /*player*/) {
-    // No special handling for player join in echo demo
+void EchoPlugin::on_player_join(v2::realtime::InstanceContext& /*实例上下文*/,
+                                const v2::realtime::PlayerContext& /*玩家*/) {
+    // 对于玩家来说，没有特殊的处理。
 }
 
-void EchoPlugin::on_player_leave(v2::realtime::InstanceContext& /*ctx*/,
-                                 const v2::realtime::PlayerContext& /*player*/) {
-    // No special handling for player leave in echo demo
+void EchoPlugin::on_player_leave(v2::realtime::InstanceContext& /*实例上下文*/,
+                                 const v2::realtime::PlayerContext& /*玩家*/) {
+    // 没有特殊的处理在回声演示中
 }
 
-v2::realtime::InputResult EchoPlugin::on_input(v2::realtime::InstanceContext& /*ctx*/,
+v2::realtime::InputResult EchoPlugin::on_input(v2::realtime::InstanceContext& /*实例上下文*/,
                                                const v2::realtime::InputEnvelope& input) {
     latest_input_payload_ = input.payload;
     return v2::realtime::InputResult{.accepted = true, .ack_seq = 1};
 }
 
-v2::realtime::TickStats EchoPlugin::on_tick(v2::realtime::InstanceContext& /*ctx*/,
+v2::realtime::TickStats EchoPlugin::on_tick(v2::realtime::InstanceContext& /*实例上下文*/,
                                             const v2::realtime::FrameContext& frame_ctx) noexcept {
     tick_count_++;
 
@@ -39,7 +39,7 @@ v2::realtime::TickStats EchoPlugin::on_tick(v2::realtime::InstanceContext& /*ctx
     return stats;
 }
 
-v2::realtime::Snapshot EchoPlugin::build_snapshot(v2::realtime::InstanceContext& /*ctx*/,
+v2::realtime::Snapshot EchoPlugin::build_snapshot(v2::realtime::InstanceContext& /*实例上下文*/,
                                                   bool is_resume) noexcept {
     v2::realtime::Snapshot snap;
     snap.payload_type = "echo.snapshot";
@@ -55,7 +55,7 @@ v2::realtime::Snapshot EchoPlugin::build_snapshot(v2::realtime::InstanceContext&
 }
 
 std::string
-EchoPlugin::build_settlement(v2::realtime::InstanceContext& /*ctx*/,
+EchoPlugin::build_settlement(v2::realtime::InstanceContext& /*实例上下文*/,
                              const v2::realtime::SettlementContext& settlement_ctx) noexcept {
     nlohmann::json j;
     j["status"] = "ok";
@@ -65,7 +65,7 @@ EchoPlugin::build_settlement(v2::realtime::InstanceContext& /*ctx*/,
 }
 
 v2::realtime::Snapshot
-EchoPlugin::build_resume_snapshot(v2::realtime::InstanceContext& /*ctx*/,
+EchoPlugin::build_resume_snapshot(v2::realtime::InstanceContext& /*实例上下文*/,
                                   const v2::realtime::PlayerContext& player) noexcept {
     v2::realtime::Snapshot snap;
     snap.payload_type = "echo.resume";
@@ -76,7 +76,7 @@ EchoPlugin::build_resume_snapshot(v2::realtime::InstanceContext& /*ctx*/,
     return snap;
 }
 
-// ─── Factory ────────────────────────────────────────────────────────
+// ─── 工厂 ────────────────────────────────────────────────────────
 
 std::unique_ptr<v2::realtime::InstancePlugin> create_echo_plugin() {
     return std::make_unique<EchoPlugin>();

@@ -102,13 +102,13 @@ DemoServer::DemoServer(std::uint16_t port, net::SessionOptions session_options,
         bridge->set_service_registry(service_registry_);
         runtime_.set_service_bridge(std::move(bridge));
 
-        // P1a: Wire ClusterRouter for dynamic service discovery.
-        // Instances are registered in load_gateway_config() as backends
-        // are loaded, so the router is seeded with real host:port pairs.
+        // P1a：接入 ClusterRouter，支持动态服务发现。
+        // load_gateway_config() 加载各后端时将实例注册到路由器，
+        // 并提供实际的主机地址和端口。
         runtime_.service_bridge()->set_cluster_router(
             std::make_shared<v3::cluster::ClusterRouter>());
 
-        // P1b: Wire OtlpExporter for distributed tracing (env-opt-in)
+        // P1b：接入 OtlpExporter，可通过环境变量启用分布式追踪。
         const char* otel_endpoint = std::getenv("OTEL_EXPORT_ENDPOINT");
         if (otel_endpoint && otel_endpoint[0] != '\0') {
             v3::tracing::OtlpExporter::Config otel_cfg;
@@ -121,7 +121,7 @@ DemoServer::DemoServer(std::uint16_t port, net::SessionOptions session_options,
 
         load_gateway_config();
 
-        // P1c: Seed cluster_router_ member and set up health checks
+        // P1c：初始化 cluster_router_ 并配置健康检查。
         cluster_router_ = runtime_.service_bridge()->get_cluster_router();
         if (cluster_router_) {
             cluster_router_->set_health_check([](const v3::cluster::NodeId& node) -> bool {
@@ -196,7 +196,7 @@ void DemoServer::start() {
         http_manager_->set_health_provider([this]() { return health_json(); });
         http_manager_->set_ready_provider([this]() { return ready_json(); });
         http_manager_->set_metrics_provider([this]() { return metrics_snapshot(); });
-        // v3.4.0: Audit log query endpoint
+        // v3.4.0：审计日志查询端点。
         http_manager_->register_route(
             "/audit-log", [this](const net::HttpRequest&) -> net::HttpResponse {
                 std::ifstream file("logs/audit.log");
@@ -246,7 +246,7 @@ void DemoServer::stop() {
         config_watcher_.reset();
     }
 
-    // Stop health check thread and service registrars first
+    // 先停止健康检查线程和服务注册器。
     health_check_running_ = false;
     health_check_cv_.notify_all();
     if (health_check_thread_ && health_check_thread_->joinable()) {
@@ -258,7 +258,7 @@ void DemoServer::stop() {
     }
     service_registrars_.clear();
 
-    // Stop HTTP management before tearing down sessions
+    // 关闭会话前停止 HTTP 管理服务。
     if (http_manager_) {
         http_manager_->stop();
     }
@@ -595,7 +595,7 @@ std::string DemoServer::ready_json() const {
     auto status = health_check_.check();
     nlohmann::json doc;
     bool ready = status.is_healthy();
-    // Include backend reachability details
+    // 附上后端的可达性详情。
     nlohmann::json checks = nlohmann::json::array();
     for (const auto& check : status.checks) {
         checks.push_back({
@@ -646,7 +646,7 @@ net::HttpMetricsSnapshot DemoServer::metrics_snapshot() const {
     const auto diag = diagnostics();
     net::HttpMetricsSnapshot snap;
 
-    // Build Prometheus text format
+    // 生成 Prometheus 文本格式的指标。
     std::string prom;
     auto add_counter = [&](const char* name, const char* help, uint64_t val) {
         prom += "# HELP " + std::string(name) + " " + std::string(help) + "\n";
@@ -793,7 +793,7 @@ void DemoServer::do_accept() {
             return;
         }
 
-        // Check connection limit before accepting.
+        // 接受连接前检查连接数上限。
         if (options_.max_connections.has_value() &&
             io_engine_->total_session_count() > *options_.max_connections) {
             const auto core_id = session->owning_core_id();
@@ -1222,7 +1222,7 @@ void DemoServer::load_gateway_config() {
         auto cfg_port = cfg.port;
         bridge->update_backend_config(service_id, std::move(cfg));
 
-        // P1a: Register instance in cluster router for service discovery
+        // P1a：将实例注册到集群路由器，供服务发现使用。
         if (auto* cr = bridge->get_cluster_router().get()) {
             v3::cluster::ServiceInstance inst;
             inst.node.host = cfg_host;
@@ -1238,7 +1238,7 @@ void DemoServer::load_gateway_config() {
         LOG_INFO("DemoServer: reloaded {} backend -> {}:{}", key, cfg_host, cfg_port);
     }
 
-    // v3.1.0: Feature flags
+    // v3.1.0：功能开关。
     if (doc.contains("feature_flags")) {
         feature_flags_ = std::make_shared<v2::config::FeatureFlags>();
         feature_flags_->load_from_json(doc["feature_flags"]);
@@ -1246,7 +1246,7 @@ void DemoServer::load_gateway_config() {
         bridge->set_feature_flags(feature_flags_);
     }
 
-    // v3.1.0: TLS config + security policy
+    // v3.1.0：TLS 配置和安全策略。
     if (doc.contains("tls") || doc.contains("security_policy")) {
         v3::cluster::SecurityPolicy policy;
 

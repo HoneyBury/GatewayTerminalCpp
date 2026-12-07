@@ -1,5 +1,5 @@
 // 验证 Span 导出的批处理、失败后重入队以及事件存储的读取约定。
-// v3.0.0 Phase 16: OpenTelemetry exporter + Event store tests
+// OpenTelemetry出口商+事件仓库测试
 
 #include "v3/persistence/event_store.h"
 #include "v3/tracing/otel_exporter.h"
@@ -12,7 +12,7 @@
 using namespace v3::tracing;
 using namespace v3::persistence;
 
-// ─── OpenTelemetry Exporter ──────────────────────────────────────────────
+// ─── OpenTelemetry出口商 ──────────────────────────────────────────────
 
 TEST(OtelExporterTest, ExportSingleSpan) {
     OtlpExporter::Config config{.service_name = "test-service"};
@@ -28,7 +28,7 @@ TEST(OtelExporterTest, ExportSingleSpan) {
     EXPECT_FALSE(json.empty());
     EXPECT_NE(json.find("test_operation"), std::string::npos);
     EXPECT_NE(json.find("spanId"), std::string::npos);
-    EXPECT_EQ(exporter.buffer_size(), 0U); // flushed
+    EXPECT_EQ(exporter.buffer_size(), 0U); // 红色的
     const auto metrics = exporter.metrics();
     EXPECT_EQ(metrics.enqueued_spans, 1U);
     EXPECT_EQ(metrics.exported_spans, 1U);
@@ -241,7 +241,7 @@ TEST(OtelExporterTest, SpanRecordFields) {
     EXPECT_EQ(records[0].service_name, "login");
 }
 
-// ─── Event Store (InMemory) ──────────────────────────────────────────────
+// ─── 活动商店 (InMemory) ──────────────────────────────────────────────
 
 TEST(EventStoreTest, AppendAndRead) {
     InMemoryEventStore store;
@@ -263,7 +263,7 @@ TEST(EventStoreTest, ReadWithSequenceFilter) {
     store.append(EventRecord{.event_type = "login", .aggregate_id = "user_1", .payload = "v2"});
     store.append(EventRecord{.event_type = "login", .aggregate_id = "user_1", .payload = "v3"});
 
-    // Read from sequence 2
+    // 从序列2 中读取
     auto events = store.read("user_1", 2);
     ASSERT_EQ(events.size(), 2U);
     EXPECT_EQ(events[0].payload, "v2");

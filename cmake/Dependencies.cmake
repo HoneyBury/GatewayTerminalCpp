@@ -157,7 +157,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
         message(STATUS "Third-party directory not found — fetching from remote URLs")
     endif()
     # ---------------------------------------------------------------------------
-    # fmt 11.2.0
+    # fmt 版本 11.2.0
     # ---------------------------------------------------------------------------
     project_resolve_source_dir("fmt" "CMakeLists.txt" FMT_SOURCE_DIR)
     if(FMT_SOURCE_DIR)
@@ -179,7 +179,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     endif()
 
     # ---------------------------------------------------------------------------
-    # googletest v1.15.0
+    # googletest 版本 v1.15.0
     # ---------------------------------------------------------------------------
     project_resolve_source_dir("googletest" "CMakeLists.txt" GOOGLETEST_SOURCE_DIR)
     if(GOOGLETEST_SOURCE_DIR)
@@ -201,7 +201,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     endif()
 
     # ---------------------------------------------------------------------------
-    # spdlog v1.15.3
+    # spdlog 版本 v1.15.3
     # ---------------------------------------------------------------------------
     project_resolve_source_dir("spdlog" "CMakeLists.txt" SPDLOG_SOURCE_DIR)
     if(SPDLOG_SOURCE_DIR)
@@ -223,7 +223,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     endif()
 
     # ---------------------------------------------------------------------------
-    # nlohmann_json v3.12.0
+    # nlohmann_json 版本 v3.12.0
     # ---------------------------------------------------------------------------
     project_resolve_source_dir("nlohmann_json" "CMakeLists.txt" NLOHMANN_JSON_SOURCE_DIR)
     if(NLOHMANN_JSON_SOURCE_DIR)
@@ -245,7 +245,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     endif()
 
     # ---------------------------------------------------------------------------
-    # OpenSSL (v3.0+ required for TLS/mTLS)
+    # OpenSSL（TLS 和 mTLS 需要 3.0 或更高版本）
     # ---------------------------------------------------------------------------
     project_ensure_openssl()
     message(STATUS "OpenSSL found: ${OPENSSL_VERSION}")
@@ -254,7 +254,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     message(STATUS "  crypto:  ${OPENSSL_CRYPTO_LIBRARY}")
 
     # ---------------------------------------------------------------------------
-    # Boost 1.86.0
+    # Boost 版本 1.86.0
     # ---------------------------------------------------------------------------
     project_resolve_source_dir("boost" "boost/version.hpp" BOOST_SOURCE_CACHE_DIR)
     if(BOOST_SOURCE_CACHE_DIR)
@@ -282,7 +282,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     endif()
 
     # ---------------------------------------------------------------------------
-    # hiredis v1.2.0 (Redis C client)
+    # hiredis 版本 v1.2.0（Redis C 客户端）
     # ---------------------------------------------------------------------------
     project_resolve_source_dir("hiredis" "CMakeLists.txt" HIREDIS_SOURCE_DIR)
     if(HIREDIS_SOURCE_DIR)
@@ -307,11 +307,11 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
     set(HIREDIS_TEST OFF CACHE BOOL "" FORCE)
     set(DISABLE_TESTS ON CACHE BOOL "" FORCE)
 
-    # hiredis requires CMake >= 3.5 policy compatibility
+    # hiredis 需要兼容 CMake 3.5 或更高版本的策略。
     set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
     # ---------------------------------------------------------------------------
-    # Make targets available
+    # 提供依赖目标
     # ---------------------------------------------------------------------------
     set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
@@ -333,7 +333,7 @@ if(BOOST_DEPENDENCY_PROVIDER STREQUAL "fetchcontent")
 endif()
 
 # ---------------------------------------------------------------------------
-# Boost.Asio header-only interface target
+# Boost.Asio 仅头文件的接口目标
 # ---------------------------------------------------------------------------
 # 通过同一个接口目标传递 Boost.Asio 头文件和所需编译定义。
 add_library(project_boost_asio INTERFACE)

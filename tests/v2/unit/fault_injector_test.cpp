@@ -23,7 +23,7 @@ using v2::test::LatencyInjector;
 using v2::test::NetworkPartitionSimulator;
 
 // ============================================================================
-// Helpers
+// 助手
 // ============================================================================
 
 namespace {
@@ -31,7 +31,7 @@ namespace {
 using tcp = boost::asio::ip::tcp;
 
 // ------------------------------------------------------------------
-// EchoServer: a minimal single-threaded TCP echo server for tests.
+// EchoServer:用于测试的最小单线式TCP回声服务器。
 // ------------------------------------------------------------------
 class EchoServer {
   public:
@@ -133,8 +133,8 @@ class EchoServer {
 };
 
 // ------------------------------------------------------------------
-// Connect to a TCP port, send data, and read back the response.
-// Uses a read timeout so that tests do not hang indefinitely.
+// 连接到一个 TCP端口，发送数据，然后再阅读回复。
+// 使用阅读时间，以免测试持续无限期。
 // ------------------------------------------------------------------
 std::string tcp_send_recv(uint16_t port, const std::string& data,
                           std::chrono::milliseconds timeout = 3s) {
@@ -152,7 +152,7 @@ std::string tcp_send_recv(uint16_t port, const std::string& data,
         return {};
     }
 
-    // Async read with a deadline timer.
+    // 通过截止日期定时器进行同步。
     std::array<char, 4096> buf;
     std::size_t len = 0;
     bool read_done = false;
@@ -181,10 +181,10 @@ std::string tcp_send_recv(uint16_t port, const std::string& data,
 } // anonymous namespace
 
 // ============================================================================
-// LatencyInjector Tests
+// LatencyInjector测试
 // ============================================================================
 
-// ─── Fixed delay is within expected bounds ──────────────────────────
+// ─── 固定延迟在预期范围内 ──────────────────────────
 
 TEST(V2FaultInjectorTest, LatencyInjectorFixedDelay) {
     int call_count = 0;
@@ -195,13 +195,13 @@ TEST(V2FaultInjectorTest, LatencyInjectorFixedDelay) {
     auto elapsed = std::chrono::steady_clock::now() - start;
 
     EXPECT_EQ(call_count, 1);
-    // sleep_for should wait at least the requested duration; allow
-    // generous bounds for scheduler noise on CI / Windows.
+    // sleep_for应至少等待所需的时间;允许在CI/Windows
+    // 上放宽调度器噪音的限制。
     EXPECT_GE(elapsed, 40ms) << "delay was too short";
     EXPECT_LE(elapsed, 500ms) << "delay was too long";
 }
 
-// ─── Range delay stays within configured min and max ────────────────
+// ─── 距离延迟保持在配置的 min 和 max 内 ────────────────
 
 TEST(V2FaultInjectorTest, LatencyInjectorRangeDelay) {
     int call_count = 0;
@@ -211,20 +211,20 @@ TEST(V2FaultInjectorTest, LatencyInjectorRangeDelay) {
         auto start = std::chrono::steady_clock::now();
         injector();
         auto elapsed = std::chrono::steady_clock::now() - start;
-        // Each delay should be roughly within [10ms, 100ms]
+        // 每次延迟应大约在10ms,100ms 内
         EXPECT_LE(elapsed, 500ms) << "iteration " << i;
     }
 
     EXPECT_EQ(call_count, 20);
 }
 
-// ─── Changing delay at runtime works ───────────────────────────────
+// ─── 运行时间工作的延迟变化 ───────────────────────────────
 
 TEST(V2FaultInjectorTest, LatencyInjectorSetDelay) {
     int call_count = 0;
     LatencyInjector injector([&]() { ++call_count; }, 200ms);
 
-    // Change to a shorter fixed delay.
+    // 改为更短的固定延迟。
     injector.set_delay(10ms);
 
     auto start = std::chrono::steady_clock::now();
@@ -236,10 +236,10 @@ TEST(V2FaultInjectorTest, LatencyInjectorSetDelay) {
 }
 
 // ============================================================================
-// FailureInjector Tests
+// FailureInjector测试
 // ============================================================================
 
-// ─── Rate of 0.0 never fails ────────────────────────────────────────
+// ─── 0.0 的速度永远不会失败 ────────────────────────────────────────
 
 TEST(V2FaultInjectorTest, FailureInjectorNeverFails) {
     FailureInjector injector(0.0);
@@ -249,7 +249,7 @@ TEST(V2FaultInjectorTest, FailureInjectorNeverFails) {
     }
 }
 
-// ─── Rate of 1.0 always fails ───────────────────────────────────────
+// ─── 总是失败的1.0 ───────────────────────────────────────
 
 TEST(V2FaultInjectorTest, FailureInjectorAlwaysFails) {
     FailureInjector injector(1.0);
@@ -259,7 +259,7 @@ TEST(V2FaultInjectorTest, FailureInjectorAlwaysFails) {
     }
 }
 
-// ─── Rate of 0.5 converges within 5 % over 10 000 iterations ───────
+// ─── 迭代 10000 次时，0.5 的实测概率误差在 5% 内 ──────────
 
 TEST(V2FaultInjectorTest, FailureInjectorRateConverges) {
     FailureInjector injector(0.5);
@@ -277,7 +277,7 @@ TEST(V2FaultInjectorTest, FailureInjectorRateConverges) {
     EXPECT_NEAR(observed_rate, 0.5, kTolerance);
 }
 
-// ─── set_rate() takes effect immediately ────────────────────────────
+// ─── set_rate () 立即生效 ────────────────────────────
 
 TEST(V2FaultInjectorTest, FailureInjectorSetRate) {
     FailureInjector injector(0.0);
@@ -298,10 +298,10 @@ TEST(V2FaultInjectorTest, FailureInjectorSetRate) {
 }
 
 // ============================================================================
-// NetworkPartitionSimulator Tests
+// NetworkPartitionSimulator测试
 // ============================================================================
 
-// ─── Basic relay: data sent reaches echo server and is returned ─────
+// ─── 基本继电器：发送的数据到达回声服务器，然后返回 ─────
 
 TEST(V2FaultInjectorTest, NetworkPartitionSimulatorBasicRelay) {
     EchoServer echo;
@@ -319,22 +319,22 @@ TEST(V2FaultInjectorTest, NetworkPartitionSimulatorBasicRelay) {
     echo.stop();
 }
 
-// ─── Drop after byte threshold ──────────────────────────────────────
+// ─── 达到字节阈值后丢弃数据 ──────────────────────────────────
 
 TEST(V2FaultInjectorTest, NetworkPartitionSimulatorDropAfterBytes) {
     EchoServer echo;
     echo.start();
 
     NetworkPartitionSimulator relay(0, "127.0.0.1", echo.port());
-    relay.set_drop_after_bytes(12); // Allow ~12 bytes then drop.
+    relay.set_drop_after_bytes(12); // 然后放下~12 字节。
     relay.start();
     ASSERT_TRUE(relay.is_running());
 
-    // Small payload under the threshold: should be relayed.
+    // 低于阈值 的小实用载荷：应转移。
     auto r1 = tcp_send_recv(relay.listen_port(), "hi", 3s);
     EXPECT_EQ(r1, "hi");
 
-    // Larger payload after the threshold: relay should drop it.
+    // 在阈值 后的更大的负载：继电器应该放下。
     auto r2 = tcp_send_recv(relay.listen_port(), std::string(200, 'X'), 3s);
     EXPECT_TRUE(r2.empty());
 
@@ -342,7 +342,7 @@ TEST(V2FaultInjectorTest, NetworkPartitionSimulatorDropAfterBytes) {
     echo.stop();
 }
 
-// ─── Stop / start cycle works ───────────────────────────────────────
+// ─── 停止/启动周期工作 ───────────────────────────────────────
 
 TEST(V2FaultInjectorTest, NetworkPartitionSimulatorStopStart) {
     EchoServer echo;
@@ -354,7 +354,7 @@ TEST(V2FaultInjectorTest, NetworkPartitionSimulatorStopStart) {
     relay.stop();
     EXPECT_FALSE(relay.is_running());
 
-    // Can start again on the same instance (port 0 picks a new port).
+    // 可以在同一个实例上重新启动 (port 0 选择了新的端口).
     relay.start();
     ASSERT_TRUE(relay.is_running());
 

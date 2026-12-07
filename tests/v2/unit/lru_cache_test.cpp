@@ -3,7 +3,7 @@
 
 #include "v2/data/lru_cache.h"
 
-// ─── Basic Put and Get ────────────────────────────────────────────
+// ─── 基本设置和获取 ────────────────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheBasicPutAndGet) {
     v2::data::LruCache<int, int> cache;
@@ -25,7 +25,7 @@ TEST(V2LruCacheTest, LruCacheBasicPutAndGet) {
     EXPECT_EQ(*v3, 300);
 }
 
-// ─── Get Missing Returns Nullptr ──────────────────────────────────
+// ─── 获取失踪回报 ──────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheGetMissingReturnsNullptr) {
     v2::data::LruCache<int, int> cache;
@@ -35,7 +35,7 @@ TEST(V2LruCacheTest, LruCacheGetMissingReturnsNullptr) {
     EXPECT_EQ(result, nullptr);
 }
 
-// ─── Evicts Oldest When At Capacity ───────────────────────────────
+// ─── 在能力的时候，最老的人会被赶走 ───────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheEvictsOldestWhenAtCapacity) {
     v2::data::LruCache<int, int> cache(3);
@@ -44,22 +44,22 @@ TEST(V2LruCacheTest, LruCacheEvictsOldestWhenAtCapacity) {
     cache.put(2, 200);
     cache.put(3, 300);
 
-    // Cache is at capacity. Inserting a 4th item should evict key 1.
+    // 如果插入第四个项目，就会驱逐钥匙1.
     cache.put(4, 400);
 
     EXPECT_EQ(cache.size(), 3U);
-    EXPECT_EQ(cache.get(1), nullptr); // evicted
+    EXPECT_EQ(cache.get(1), nullptr); // 被驱逐出境
     ASSERT_NE(cache.get(4), nullptr);
     EXPECT_EQ(*cache.get(4), 400);
 
-    // Remaining items are accessible
+    // 剩下的项目可访问
     ASSERT_NE(cache.get(2), nullptr);
     EXPECT_EQ(*cache.get(2), 200);
     ASSERT_NE(cache.get(3), nullptr);
     EXPECT_EQ(*cache.get(3), 300);
 }
 
-// ─── Get Updates LRU Order ────────────────────────────────────────
+// ─── 获取更新LRU命令 ────────────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheGetUpdatesLruOrder) {
     v2::data::LruCache<int, int> cache(3);
@@ -68,14 +68,14 @@ TEST(V2LruCacheTest, LruCacheGetUpdatesLruOrder) {
     cache.put(2, 200);
     cache.put(3, 300);
 
-    // Access the middle item (key 1), making it most recently used.
-    // Order should now be: 1, 3, 2.
-    // So key 2 is now the LRU and should be evicted first.
+    // 访问中间项 (关键 1),使其最近使用。
+    // 现在应该是1,3,2.
+    // 所以关键2 现在是LRU应该先被驱逐出境。
     (void)cache.get(1);
 
-    cache.put(4, 400); // Should evict key 2 (the LRU)
+    cache.put(4, 400); // 应该驱逐钥匙2 (LRU)
 
-    EXPECT_EQ(cache.get(2), nullptr); // evicted
+    EXPECT_EQ(cache.get(2), nullptr); // 被驱逐出境
     ASSERT_NE(cache.get(1), nullptr);
     EXPECT_EQ(*cache.get(1), 100);
     ASSERT_NE(cache.get(3), nullptr);
@@ -84,13 +84,13 @@ TEST(V2LruCacheTest, LruCacheGetUpdatesLruOrder) {
     EXPECT_EQ(*cache.get(4), 400);
 }
 
-// ─── Put Duplicate Updates Value ──────────────────────────────────
+// ─── 输入重复更新值 ──────────────────────────────────
 
 TEST(V2LruCacheTest, LruCachePutDuplicateUpdatesValue) {
     v2::data::LruCache<int, int> cache(3);
 
     cache.put(1, 100);
-    cache.put(1, 999); // update value
+    cache.put(1, 999); // 更新值
 
     auto v = cache.get(1);
     ASSERT_NE(v, nullptr);
@@ -98,7 +98,7 @@ TEST(V2LruCacheTest, LruCachePutDuplicateUpdatesValue) {
     EXPECT_EQ(cache.size(), 1U);
 }
 
-// ─── Remove Deletes Item ──────────────────────────────────────────
+// ─── 删除删除项 ──────────────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheRemoveDeletesItem) {
     v2::data::LruCache<int, int> cache;
@@ -114,7 +114,7 @@ TEST(V2LruCacheTest, LruCacheRemoveDeletesItem) {
     EXPECT_EQ(*cache.get(2), 200);
 }
 
-// ─── Clear Empties All ────────────────────────────────────────────
+// ─── 清除所有空白 ────────────────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheClearEmptiesAll) {
     v2::data::LruCache<int, int> cache;
@@ -131,7 +131,7 @@ TEST(V2LruCacheTest, LruCacheClearEmptiesAll) {
     EXPECT_EQ(cache.get(3), nullptr);
 }
 
-// ─── Size And MaxSize ─────────────────────────────────────────────
+// ─── 尺寸和MaxSize ─────────────────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheSizeAndMaxSize) {
     v2::data::LruCache<int, int> cache(5);
@@ -144,12 +144,12 @@ TEST(V2LruCacheTest, LruCacheSizeAndMaxSize) {
     cache.put(2, 200);
     EXPECT_EQ(cache.size(), 2U);
 
-    // Default max_size
+    // 默认 max_size
     v2::data::LruCache<int, int> default_cache;
     EXPECT_EQ(default_cache.max_size(), 10000U);
 }
 
-// ─── Contains Returns Correctly ───────────────────────────────────
+// ─── 包含正确的回复 ───────────────────────────────────
 
 TEST(V2LruCacheTest, LruCacheContainsReturnsCorrectly) {
     v2::data::LruCache<int, int> cache;

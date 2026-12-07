@@ -18,11 +18,11 @@ BumpArena::~BumpArena() {
 void* BumpArena::alloc(std::size_t n) noexcept {
     constexpr auto alignment = alignof(std::max_align_t);
 
-    // Align the bump pointer up to the alignment boundary
+    // 将凸起指针对齐到对齐边界
     auto const raw = reinterpret_cast<std::uintptr_t>(current_);
     auto const aligned = (raw + alignment - 1) & ~(alignment - 1);
 
-    // Round allocation size up to alignment
+    // 圆的分配尺寸到调整
     auto const aligned_n = (n + alignment - 1) & ~(alignment - 1);
 
     auto const next = reinterpret_cast<unsigned char*>(aligned + aligned_n);

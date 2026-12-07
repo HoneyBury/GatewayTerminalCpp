@@ -377,7 +377,7 @@ TEST(V2PlayerActorTest, ReconnectWithinWindowRestoresRoomState) {
     auto* actor_ptr = actor.get();
     auto actor_ref = actor_system.create_actor(std::move(actor));
 
-    // Initial login
+    // 首次登录
     actor_ref.tell(
         make_message(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{
@@ -393,12 +393,12 @@ TEST(V2PlayerActorTest, ReconnectWithinWindowRestoresRoomState) {
     EXPECT_EQ(actor_system.dispatch_all(), 3U);
     EXPECT_EQ(actor_ptr->state().lifecycle, v2::player::PlayerLifecycleState::kInRoom);
 
-    // Session closes → suspended
+    // 会议结束 →暂停
     actor_ref.tell(make_message(v2::player::SessionClosedMsg{.session_id = 100}));
     EXPECT_EQ(actor_system.dispatch_all(), 1U);
     EXPECT_EQ(actor_ptr->state().lifecycle, v2::player::PlayerLifecycleState::kSuspended);
 
-    // Reconnect before timer expires
+    // 在计时时间到期之前重新连接
     actor_ref.tell(
         make_message(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901}));
     actor_ref.tell(make_message(v2::player::LoginRequestMsg{

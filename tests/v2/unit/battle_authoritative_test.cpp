@@ -20,7 +20,7 @@ TEST(V2BattleAuthoritativeTest, ProcessInputRejectsDuplicateFrame) {
     EXPECT_TRUE(r1.accepted);
 
     auto r2 =
-        v2::battle::battle_world_process_input(*world, "alice", "move:3,4", 0, 1); // same frame
+        v2::battle::battle_world_process_input(*world, "alice", "move:3,4", 0, 1); // 同一个框架
     EXPECT_FALSE(r2.accepted);
     EXPECT_EQ(r2.reject_reason, "duplicate_frame");
 }
@@ -114,7 +114,7 @@ TEST(V2BattleAuthoritativeTest, MarkOfflineReturnsCorrectStatus) {
     auto world = v2::battle::create_battle_world("auth_06", "r6", {"alice", "bob"}, 5);
 
     EXPECT_TRUE(v2::battle::battle_world_mark_offline(*world, "alice"));
-    EXPECT_FALSE(v2::battle::battle_world_mark_offline(*world, "alice")); // already offline
+    EXPECT_FALSE(v2::battle::battle_world_mark_offline(*world, "alice")); // 已经离线
     EXPECT_FALSE(v2::battle::battle_world_mark_offline(*world, "nobody"));
 }
 
@@ -125,7 +125,7 @@ TEST(V2BattleAuthoritativeTest, HandleDisconnectMarksOfflineAndSuggestsFinish) {
     EXPECT_TRUE(result.participant_existed);
     EXPECT_TRUE(result.battle_should_finish);
 
-    // Second disconnect should not suggest finish (already offline)
+    // 第二次断开不应该表明完成 (已经离线)
     auto result2 = v2::battle::battle_world_handle_disconnect(*world, "alice");
     EXPECT_FALSE(result2.participant_existed);
     EXPECT_FALSE(result2.battle_should_finish);
@@ -134,7 +134,7 @@ TEST(V2BattleAuthoritativeTest, HandleDisconnectMarksOfflineAndSuggestsFinish) {
 TEST(V2BattleAuthoritativeTest, InputFromOfflinePlayerNotProcessed) {
     auto world = v2::battle::create_battle_world("auth_08", "r8", {"alice"}, 5);
 
-    // Reset position to origin so the position assertion is deterministic
+    // 重新设置位置到原点，所以位置声明是确定性的
     auto* sw = dynamic_cast<v2::ecs::SimpleWorld*>(world.get());
     ASSERT_NE(sw, nullptr);
     sw->for_each<v2::battle::PositionComponent>(
@@ -146,11 +146,11 @@ TEST(V2BattleAuthoritativeTest, InputFromOfflinePlayerNotProcessed) {
     (void)v2::battle::battle_world_mark_offline(*world, "alice");
 
     auto result = v2::battle::battle_world_process_input(*world, "alice", "move:1,2", 0, 1);
-    EXPECT_TRUE(result.accepted); // frame validation passes
+    EXPECT_TRUE(result.accepted); // 框架验证通过
 
     (void)v2::battle::battle_world_advance_frame(*world, 1, "tick");
 
-    // Offline player's pending input is not applied during tick
+    // 在线玩家的悬而未决输入不会在点击过程中应用
     auto snapshot = v2::battle::battle_world_snapshot(*world);
     ASSERT_GE(snapshot.participants.size(), 1U);
     EXPECT_EQ(snapshot.participants[0].score, 0);
@@ -170,7 +170,7 @@ TEST(V2BattleAuthoritativeTest, DisconnectWhenNotRunningDoesNothing) {
 TEST(V2BattleAuthoritativeTest, SnapshotIncludesAllParticipantsWithHealthAndPosition) {
     auto world = v2::battle::create_battle_world("auth_10", "r10", {"alice", "bob", "charlie"}, 5);
 
-    // Reset positions to origin for deterministic assertions
+    // 对确定性断言的原始位置重新设置
     auto* sw = dynamic_cast<v2::ecs::SimpleWorld*>(world.get());
     ASSERT_NE(sw, nullptr);
     sw->for_each<v2::battle::PositionComponent>(

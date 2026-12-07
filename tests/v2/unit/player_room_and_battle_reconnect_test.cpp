@@ -1,5 +1,5 @@
 // 覆盖会话断线、房间恢复时限和对局继续运行的状态变化。
-// v2.5.0 T7: Disconnect and reconnect integration tests
+// T7:切断和重新连接集成测试
 #include "v2/battle/battle_actor.h"
 #include "v2/player/player_actor.h"
 #include "v2/room/room_actor.h"
@@ -7,7 +7,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 
-// ─── Player disconnect → suspend → reconnect ───────────────────────────
+// ─── 播放器断开 →暂停 →重新连接 ───────────────────────────
 
 TEST(ReconnectTest, SessionCloseWithRoomEntersSuspended) {
     v2::runtime::ActorSystem actor_system;
@@ -87,7 +87,7 @@ TEST(ReconnectTest, ReconnectWithinWindowRestoresRoomState) {
         msg.payload = std::move(payload);
         ref.tell(std::move(msg));
     };
-    // Initial login + enter room
+    // 首次登录+进入室
     tell(v2::player::BindSessionMsg{.session_id = 100, .connection_id = 900});
     tell(v2::player::LoginRequestMsg{
         .session_id = 100, .user_id = "r3", .token = "t", .display_name = "R"});
@@ -95,12 +95,12 @@ TEST(ReconnectTest, ReconnectWithinWindowRestoresRoomState) {
     actor_system.dispatch_all();
     EXPECT_EQ(ptr->state().lifecycle, v2::player::PlayerLifecycleState::kInRoom);
 
-    // Disconnect → suspended
+    // 断开 →暂停
     tell(v2::player::SessionClosedMsg{.session_id = 100});
     actor_system.dispatch_all();
     EXPECT_EQ(ptr->state().lifecycle, v2::player::PlayerLifecycleState::kSuspended);
 
-    // Reconnect within window
+    // 在窗口内重新连接
     tell(v2::player::BindSessionMsg{.session_id = 200, .connection_id = 901});
     tell(v2::player::LoginRequestMsg{
         .session_id = 200, .user_id = "r3", .token = "t", .display_name = "R"});
@@ -113,7 +113,7 @@ TEST(ReconnectTest, ReconnectWithinWindowRestoresRoomState) {
     EXPECT_EQ(*ptr->state().room_id, "room_y");
 }
 
-// ─── Battle disconnect grace period ─────────────────────────────────────
+// ─── 战斗脱节宽容期 ─────────────────────────────────────
 
 TEST(ReconnectTest, BattleDisconnectDoesNotImmediatelyFinish) {
     v2::runtime::ActorSystem actor_system;
@@ -135,16 +135,16 @@ TEST(ReconnectTest, BattleDisconnectDoesNotImmediatelyFinish) {
     ref.tell(std::move(create));
     actor_system.dispatch_all();
 
-    // Disconnect player "a"
+    // 断开玩家 "a"
     v2::actor::Message dc;
     dc.header.kind = v2::actor::MessageKind::kUser;
     dc.payload = v2::battle::PlayerDisconnectedMsg{.user_id = "a"};
     ref.tell(std::move(dc));
     actor_system.dispatch_all();
 
-    // Battle should STILL be running (grace period, not immediate finish)
+    // STILL战斗应该在进行中 (优待期，而不是立即结束)
     EXPECT_EQ(ptr->state().lifecycle, v2::battle::BattleLifecycleState::kRunning);
-    // Only Created event emitted (no finish events)
+    // 只有创建事件发射 (没有完成事件)
     bool has_finished = false;
     for (auto& e : sink.events) {
         if (std::holds_alternative<v2::battle::BattleFinishedMsg>(e))
@@ -172,13 +172,13 @@ TEST(ReconnectTest, BattleReconnectWithinGracePeriodRestoresOnline) {
         v2::battle::CreateBattleMsg{.battle_id = "dc2", .room_id = "r", .player_ids = {"a", "b"}};
     ref.tell(std::move(create));
 
-    // Disconnect
+    // 断开连接
     v2::actor::Message dc;
     dc.header.kind = v2::actor::MessageKind::kUser;
     dc.payload = v2::battle::PlayerDisconnectedMsg{.user_id = "a"};
     ref.tell(std::move(dc));
 
-    // Reconnect within grace
+    // 在恩典中重新连接
     v2::actor::Message rc;
     rc.header.kind = v2::actor::MessageKind::kUser;
     rc.payload = v2::battle::PlayerReconnectedMsg{.user_id = "a"};
@@ -186,5 +186,5 @@ TEST(ReconnectTest, BattleReconnectWithinGracePeriodRestoresOnline) {
 
     actor_system.dispatch_all();
     EXPECT_EQ(ptr->state().lifecycle, v2::battle::BattleLifecycleState::kRunning);
-    EXPECT_EQ(sink.events.size(), 1U); // only Created
+    EXPECT_EQ(sink.events.size(), 1U); // 只有创造
 }

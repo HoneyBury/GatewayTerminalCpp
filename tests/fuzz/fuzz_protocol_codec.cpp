@@ -14,7 +14,7 @@
 #include <vector>
 
 // 最大输入长度限制，防止超大输入导致超时或 OOM
-static constexpr std::size_t kMaxInputSize = 1024 * 1024; // 1 MB
+static constexpr std::size_t kMaxInputSize = 1024 * 1024; // 示例：1 MB
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     // 拒绝超大输入

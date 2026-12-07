@@ -43,9 +43,9 @@ struct RoomState {
     std::vector<RoomMember> members;
     std::string active_battle_id;
     nlohmann::json metadata = nlohmann::json::object();
-    std::uint32_t capacity = 0;        // 0 = unlimited
-    std::string visibility = "public"; // public or private
-    std::uint32_t version = 0;         // incremented on each state change
+    std::uint32_t capacity = 0;        // 0 =无限
+    std::string visibility = "public"; // 公共或私人
+    std::uint32_t version = 0;         // 每个状态变化增加
     RoomStatus status = RoomStatus::kWaiting;
     std::int64_t created_at_ms = 0;
     std::optional<std::chrono::steady_clock::time_point> last_activity_at_;
@@ -78,7 +78,7 @@ struct RoomStateManager {
                                                        [](const RoomMember& m) { return m.ready; });
     }
 
-    // Build a JSON object for a room (used by list and detail)
+    // 为一个房间构建JSON对象 (按列表和细节使用)
     nlohmann::json room_to_json(const RoomState& room) const {
         nlohmann::json members_json = nlohmann::json::array();
         for (const auto& m : room.members) {
@@ -163,7 +163,7 @@ class RoomBackendService::Impl {
     void start() {
         v2::service::BackendServer::HandlerMap handlers;
 
-        // Wrap handlers with diagnostics tracking.
+        // 用诊断跟踪的处理器包装。
         auto diag_wrap =
             [this](const std::string& name,
                    std::function<v2::service::BackendEnvelope(const v2::service::BackendEnvelope&)>
@@ -243,7 +243,7 @@ class RoomBackendService::Impl {
     std::mutex cleanup_wait_mutex_;
     std::thread cleanup_thread_;
 
-    // v2.2.0: Diagnostics integration — snapshot collector for health /metrics
+    // 2.2.0:诊断集成 — 健康/计量快照收藏器
     v2::diagnostics::DiagnosticsManager diagnostics_;
 
     void start_cleanup_timer() {
@@ -290,7 +290,7 @@ class RoomBackendService::Impl {
         }
     }
 
-    // ─── room_create ─────────────────────────────────────────────────
+    // ─── 创建房间（room_create） ─────────────────────────────────────────────────
 
     v2::service::BackendEnvelope handle_room_create(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -346,7 +346,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomCreateResponse);
     }
 
-    // ─── room_join ───────────────────────────────────────────────────
+    // ─── 加入房间（room_join） ───────────────────────────────────────────────────
 
     v2::service::BackendEnvelope handle_room_join(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -381,7 +381,7 @@ class RoomBackendService::Impl {
                 v3::proto::EnvelopeMessageKind::kRoomJoinResponse);
         }
 
-        // Check capacity
+        // 检查能力
         if (room->capacity > 0 && room->members.size() >= room->capacity) {
             return make_error(v2::service::ServiceErrorCode::kRoomFull, "room_full");
         }
@@ -397,7 +397,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomJoinResponse);
     }
 
-    // ─── room_ready ──────────────────────────────────────────────────
+    // ─── 设置准备状态（room_ready） ──────────────────────────────────────────────────
 
     v2::service::BackendEnvelope handle_room_ready(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -437,7 +437,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomReadyResponse);
     }
 
-    // ─── room_start_battle ───────────────────────────────────────────
+    // ─── 开始对局（room_start_battle） ───────────────────────────────────────────
 
     v2::service::BackendEnvelope
     handle_room_start_battle(const v2::service::BackendEnvelope& request) {
@@ -512,7 +512,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomStartBattleResponse);
     }
 
-    // ─── room_leave ──────────────────────────────────────────────────
+    // ─── 离开房间（room_leave） ──────────────────────────────────────────────────
 
     v2::service::BackendEnvelope handle_room_leave(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -567,7 +567,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomLeaveResponse);
     }
 
-    // ─── room_list ───────────────────────────────────────────────────
+    // ─── 列出房间（room_list） ───────────────────────────────────────────────────
 
     v2::service::BackendEnvelope
     handle_room_battle_finished(const v2::service::BackendEnvelope& request) {
@@ -626,7 +626,7 @@ class RoomBackendService::Impl {
 
         std::lock_guard<std::mutex> lock(room_manager_.mutex_);
 
-        // Collect matching rooms
+        // 收集相匹配的房间
         std::vector<nlohmann::json> matches;
         for (const auto& [id, room] : room_manager_.rooms_) {
             if (!filter_visibility.empty() && room.visibility != filter_visibility)
@@ -637,7 +637,7 @@ class RoomBackendService::Impl {
             matches.push_back(room_manager_.room_to_json(room));
         }
 
-        // Paginate
+        // 页面化
         std::uint32_t total = static_cast<std::uint32_t>(matches.size());
         std::uint32_t total_pages = (total + page_size - 1) / page_size;
         if (total_pages < 1)
@@ -665,7 +665,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomListResponse);
     }
 
-    // ─── room_detail ─────────────────────────────────────────────────
+    // ─── 查询房间详情（room_detail） ─────────────────────────────────────────────────
 
     v2::service::BackendEnvelope handle_room_detail(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -692,7 +692,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomDetailResponse);
     }
 
-    // ─── room_kick ───────────────────────────────────────────────────
+    // ─── 踢出成员（room_kick） ───────────────────────────────────────────────────
 
     v2::service::BackendEnvelope handle_room_kick(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -745,7 +745,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomKickResponse);
     }
 
-    // ─── room_transfer_owner ─────────────────────────────────────────
+    // ─── 转让房主（room_transfer_owner） ─────────────────────────────────────────
 
     v2::service::BackendEnvelope
     handle_room_transfer_owner(const v2::service::BackendEnvelope& request) {
@@ -798,7 +798,7 @@ class RoomBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kRoomTransferOwnerResponse);
     }
 
-    // ─── room_state_push ───────────────────────────────────────────────
+    // ─── 推送房间状态（room_state_push） ───────────────────────────────────────────────
 
     v2::service::BackendEnvelope
     handle_room_state_push(const v2::service::BackendEnvelope& request) {
@@ -819,7 +819,7 @@ class RoomBackendService::Impl {
             return make_error(v2::service::ServiceErrorCode::kRoomNotFound, "room_not_found");
         }
 
-        // Build a push payload with current room state
+        // 构建一个具有当前房间状态的推力负载
         nlohmann::json push_body;
         push_body["type"] = "room_state_push";
         push_body["event_type"] = event_type;
@@ -829,7 +829,7 @@ class RoomBackendService::Impl {
                                      std::chrono::system_clock::now().time_since_epoch())
                                      .count();
 
-        // Collect member user_ids so the gateway knows who to push to
+        // 收集成员 user_ids所以门户知道谁推到
         nlohmann::json member_ids = nlohmann::json::array();
         for (const auto& m : room->members) {
             member_ids.push_back(m.user_id);

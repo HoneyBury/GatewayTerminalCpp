@@ -1,5 +1,5 @@
 // TCP 传输管理异步任务、取消与回调生命周期，调用方可以通过接口发送和接收数据。
-// SDK v4.2.1: TCP transport implementing ITransport.
+// SDK v4.2.1: TCP运输实施 ITransport.
 #include "boost_gateway/sdk/transport/client_transport.h"
 
 #include <boost/asio.hpp>
@@ -129,7 +129,7 @@ class TcpTransport final : public ITransport {
         return receive_state(state_, timeout);
     }
 
-    void set_receive_callback(ReceiveCallback /*cb*/) override {}
+    void set_receive_callback(ReceiveCallback /*回调*/) override {}
 
     void async_connect(const std::string& host, std::uint16_t port,
                        std::function<void(bool)> callback) override {
@@ -277,7 +277,7 @@ class TcpTransport final : public ITransport {
     std::thread async_read_thread_;
 };
 
-// Factory function for ConnectionPool
+// ConnectionPool的工厂功能
 std::unique_ptr<ITransport> make_tcp_transport() {
     return std::make_unique<TcpTransport>();
 }

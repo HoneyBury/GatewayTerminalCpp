@@ -1,7 +1,7 @@
 // 提交与查询在这里选择单机 Redis、内存或 Raft 路径，保留各模式的成功与重放语义。
-// v2.3.0 G2: In-memory sorted-set leaderboard backend service.
-// v3.2.0: Optional Redis backend via RedisLeaderboard.
-// Supports score submission, Top-K queries, and rank lookup.
+// G2:内存排序设置的排行榜后端服务。
+// 3.2.0:可选的 Redis 后端通过 RedisLeaderboard.
+// 支持评分提交，最高级别查询和排名搜索。
 
 #include "v2/leaderboard/leaderboard_service.h"
 #include "v2/service/backend_connection.h"
@@ -33,13 +33,13 @@ namespace v2::leaderboard {
 
 namespace {
 
-// Custom comparator: higher score first, then by user_id for stability.
+// 定制比较器：首先高分，然后为 user_id稳定。
 struct ScoreCompare {
     bool operator()(const std::pair<std::int64_t, std::string>& a,
                     const std::pair<std::int64_t, std::string>& b) const {
         if (a.first != b.first)
-            return a.first > b.first; // descending score
-        return a.second < b.second;   // ascending user_id for tiebreak
+            return a.first > b.first; // 下降分数
+        return a.second < b.second;   // 连接断层递升 user_id
     }
 };
 
@@ -185,7 +185,7 @@ std::string make_submit_command(const std::string& user_id, const std::string& d
 
 } // namespace
 
-// ── Implementation ──────────────────────────────────────────────────────
+// ── 实现 ──────────────────────────────────────────────────────
 
 class LeaderboardService::Impl {
   public:
@@ -227,7 +227,7 @@ class LeaderboardService::Impl {
                 raft_node_->on_become_leader([this]() { leader_.store(true); });
                 raft_node_->on_step_down([this]() { leader_.store(false); });
                 raft_node_->on_apply(
-                    [this](std::uint64_t /*index*/, const v3::cluster::LogEntry& entry) {
+                    [this](std::uint64_t /*索引*/, const v3::cluster::LogEntry& entry) {
                         return apply_raft_entry(entry.command);
                     });
                 raft_node_->start();
@@ -271,7 +271,7 @@ class LeaderboardService::Impl {
         return raft_node_ && raft_node_->is_leader();
     }
 
-    // v3.4.0: Non-leader redirect with leader hint.
+    // 3.4.0:带领者提示的非领导重定向。
     std::string get_leader_hint() const {
         if (!raft_node_)
             return {};
@@ -291,10 +291,10 @@ class LeaderboardService::Impl {
         tls_config_ = std::move(tls_config);
     }
 
-    // Try auto-connect Redis on startup, falling back to in-memory if unconfigured.
+    // 在启动时尝试自动连接 Redis,如果未配置，则返回内存。
     void try_auto_connect_redis() {
         if (redis_lb_)
-            return; // already configured explicitly
+            return; // 已明确配置
 
         const char* disable_env = std::getenv("BOOST_DISABLE_REDIS_AUTO_CONNECT");
         if (disable_env && std::string(disable_env) != "0") {
@@ -322,7 +322,7 @@ class LeaderboardService::Impl {
                             host, port);
                 return;
             }
-            conn = {}; // release connection back to pool
+            conn = {}; // 释放回游泳池连接
 
             v3::persistence::RedisLeaderboard::Config lb_cfg;
             lb_cfg.redis.host = host;
@@ -334,7 +334,7 @@ class LeaderboardService::Impl {
                         "using Redis backend",
                         host, port);
 
-            // Also set up event store
+            // 还设置活动商店
             v3::persistence::RedisEventStore::Config es_cfg;
             es_cfg.redis.host = host;
             es_cfg.redis.port = static_cast<std::uint16_t>(port);
@@ -490,7 +490,7 @@ class LeaderboardService::Impl {
         const auto& doc = decoded->payload;
         std::size_t k = doc.value("k", 10);
         if (k > 100)
-            k = 100; // cap
+            k = 100; // 封顶
 
         nlohmann::json arr = nlohmann::json::array();
 

@@ -21,7 +21,7 @@ int main(int argc, char* argv[]) {
         config.port = static_cast<std::uint16_t>(std::stoi(argv[1]));
     }
 
-    // Parse optional --plugin argument
+    // 解析可选的--plugin参数
     std::string plugin_type = "battle";
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--plugin" && i + 1 < argc) {

@@ -36,10 +36,10 @@ class SpatialGrid {
     std::int32_t grid_width_cells_;
     std::int32_t grid_height_cells_;
 
-    // cells_ indexed by cell_y * grid_width_cells_ + cell_x
+    // 列表中的 cells_ cell_y * grid_width_cells_ + cell_x
     std::vector<std::vector<EntityId>> cells_;
 
-    // entity_id -> (cell_x, cell_y)
+    // 示例：entity_id -> (cell_x, cell_y)
     std::unordered_map<EntityId, std::pair<std::int32_t, std::int32_t>> entity_positions_;
 };
 

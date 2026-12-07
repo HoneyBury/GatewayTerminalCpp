@@ -79,39 +79,39 @@ class IoEngine {
   public:
     virtual ~IoEngine() = default;
 
-    // One io_context per core, each run by a dedicated thread.
+    // 每个核心一个io_context,每一个由专门的线程运行。
     [[nodiscard]] virtual std::uint32_t num_io_cores() const noexcept = 0;
 
-    // Strand-per-core: session dispatched to the core it was accepted on.
+    // 节点为核心：会议发送到被接受的核心。
     virtual void dispatch_to_core(std::uint32_t core_id, std::function<void()> task) = 0;
     virtual void dispatch_to_all_cores(std::function<void(std::uint32_t core_id)> task) = 0;
     [[nodiscard]] virtual std::optional<std::uint32_t> current_core_id() const noexcept = 0;
 
-    // Listen on address, calling on_accept on the accepting core.
+    // 收听地址，调用 on_accept 在接受的核心。
     virtual std::unique_ptr<IoAcceptor> listen(const char* address, std::uint16_t port,
                                                net::SessionOptions session_options = {},
                                                IoListenOptions options = {}) = 0;
 
-    // Run all io_contexts on their dedicated threads.
+    // 在他们的专用线程上运行所有io_contexts.
     virtual void run() = 0;
     virtual void stop() = 0;
 
-    // Session counting for accept policy (kLeastLoaded).
+    // 接受政策的会议 (kLeastLoaded).
     virtual void register_session(std::uint32_t core_id) = 0;
     virtual void unregister_session(std::uint32_t core_id) = 0;
     [[nodiscard]] virtual std::uint32_t session_count(std::uint32_t core_id) const noexcept = 0;
     [[nodiscard]] virtual std::uint32_t total_session_count() const noexcept = 0;
 
-    // Cross-core actor message mailbox.
-    // On failure message is not consumed, allowing the caller to retry or
-    // surface backpressure without reconstructing the payload.
+    // 跨核心Actor 的邮箱。
+    // 在故障时消息不会被消耗，
+    // 允许调用者重新尝试或不需要重建负载。
     virtual bool post_mailbox(std::uint32_t core_id, v2::actor::Message&& message) = 0;
     [[nodiscard]] virtual std::vector<v2::actor::Message> drain_mailbox(std::uint32_t core_id) = 0;
     [[nodiscard]] virtual MailboxMetrics mailbox_metrics() const noexcept {
         return {};
     }
 
-    // ActorSystem integration for core-affinity message routing.
+    // ActorSystem核心亲密信息路由集成。
     virtual void set_actor_system(v2::runtime::ActorSystem* actor_system) = 0;
 };
 
@@ -130,18 +130,18 @@ class AsioIoEngine final : public IoEngine {
     void run() override;
     void stop() override;
 
-    // Session counting.
+    // 会议计数。
     void register_session(std::uint32_t core_id) override;
     void unregister_session(std::uint32_t core_id) override;
     [[nodiscard]] std::uint32_t session_count(std::uint32_t core_id) const noexcept override;
     [[nodiscard]] std::uint32_t total_session_count() const noexcept override;
 
-    // Cross-core mailbox.
+    // 跨核邮箱。
     bool post_mailbox(std::uint32_t core_id, v2::actor::Message&& message) override;
     [[nodiscard]] std::vector<v2::actor::Message> drain_mailbox(std::uint32_t core_id) override;
     [[nodiscard]] MailboxMetrics mailbox_metrics() const noexcept override;
 
-    // ActorSystem integration.
+    // ActorSystem整合。
     void set_actor_system(v2::runtime::ActorSystem* actor_system) override;
 
   private:

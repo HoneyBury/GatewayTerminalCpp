@@ -23,7 +23,7 @@ class InternalBus : public std::enable_shared_from_this<InternalBus> {
     InternalBus(asio::io_context& io, ServiceRegistry& registry, MessageDispatcher& dispatcher)
         : io_(io), registry_(registry), dispatcher_(dispatcher) {}
 
-    // Connect to all registered backend services for a given service type
+    // 连接给特定服务类型的所有注册后端服务
     void connect_to_service(ServiceId service_id) {
         for (const auto& inst : registry_.healthy_instances(service_id)) {
             auto connector = std::make_shared<BackendConnector>(io_, inst.host, inst.port,

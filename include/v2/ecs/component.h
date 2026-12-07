@@ -7,13 +7,13 @@
 
 namespace v2::ecs {
 
-// Tag base — all components inherit from this.
-// Components are POD or trivially-movable value types stored contiguously.
+// 所有组件都从此继承。
+// 组件是连续存储的POD或轻微可移动值类型。
 struct Component {
     virtual ~Component() = default;
 };
 
-// Each component type gets a unique runtime ID for sparse-set lookup.
+// 每个组件类型都会获得一个独特的运行时 ID用于稀少集合搜索。
 using ComponentTypeId = std::uint32_t;
 
 [[nodiscard]] inline ComponentTypeId next_component_type_id() noexcept {
@@ -21,7 +21,7 @@ using ComponentTypeId = std::uint32_t;
     return next.fetch_add(1, std::memory_order_relaxed);
 }
 
-// Returns a globally unique ID per T, assigned on first call.
+// 返回一个全球唯一的 ID 每 T,分配在第一次调用。
 template <typename T> [[nodiscard]] ComponentTypeId component_type_id() noexcept {
     static_assert(std::is_base_of_v<Component, T>, "T must derive from v2::ecs::Component");
     static const ComponentTypeId id = next_component_type_id();

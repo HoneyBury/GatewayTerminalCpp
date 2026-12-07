@@ -1,27 +1,27 @@
 // 客户端 gRPC 接口使用独立 schema，承载登录、房间、对局及推送订阅。
-// v3.0.0: Gateway service gRPC definition.
-// PoC for Stage E dual-stack (TCP + gRPC) support.
+// v3.0.0 网关服务的 gRPC 定义。
+// 用于 E 阶段验证 TCP 和 gRPC 双协议支持。
 syntax = "proto3";
 package boost.gateway.v3;
 
-// Gateway service handles client-facing authentication and session management.
+// 网关负责客户端会话认证和管理。
 service Gateway {
-  // Authenticate a client session.
+  // 认证客户端会话。
   rpc RequestLogin(LoginRequest) returns (LoginResponse);
 
-  // Terminate an authenticated client session.
+  // 结束已认证的客户端会话。
   rpc RequestLogout(LogoutRequest) returns (LogoutResponse);
 
-  // Liveness probe for health-check endpoints.
+  // 健康检查使用的存活探针。
   rpc Health(HealthRequest) returns (HealthResponse);
 
-  // Room management PoC.
+  // 房间管理概念验证。
   rpc RequestRoomCreate(RoomCreateRequest) returns (RoomCreateResponse);
   rpc RequestRoomJoin(RoomJoinRequest) returns (RoomJoinResponse);
   rpc RequestRoomLeave(RoomLeaveRequest) returns (RoomLeaveResponse);
   rpc RequestRoomReady(RoomReadyRequest) returns (RoomReadyResponse);
 
-  // Matchmaking and leaderboard PoC.
+  // 匹配和排行榜概念验证。
   rpc RequestMatchJoin(MatchJoinRequest) returns (MatchJoinResponse);
   rpc RequestMatchLeave(MatchLeaveRequest) returns (MatchLeaveResponse);
   rpc RequestMatchStatus(MatchStatusRequest) returns (MatchStatusResponse);
@@ -29,7 +29,7 @@ service Gateway {
   rpc RequestLeaderboardTop(LeaderboardTopRequest) returns (LeaderboardTopResponse);
   rpc RequestLeaderboardRank(LeaderboardRankRequest) returns (LeaderboardRankResponse);
 
-  // Battle PoC.
+  // 战斗服务概念验证。
   rpc RequestBattleCreate(BattleCreateRequest) returns (BattleCreateResponse);
   rpc RequestBattleInput(BattleInputRequest) returns (BattleInputResponse);
   rpc RequestBattleState(BattleStateRequest) returns (BattleStateResponse);
@@ -236,11 +236,11 @@ message BattleInputResponse {
 
 message BattleStateRequest {
   string battle_id = 1;
-  // Zero keeps the experimental server stream open until the client cancels
-  // it. Positive values cap the stream and are clamped by the server.
+  // 设为零时，实验性服务端流保持开启，直至客户端取消。
+  // 正值限制流的输出量，服务端会将其约束到允许范围内。
   uint32 max_updates = 2;
-  // Requested interval between state snapshots. The server applies its own
-  // lower and upper bounds to protect the battle backend.
+  // 请求的状态快照间隔。服务端会应用自己的上下限，
+  // 以控制战斗后端负荷。
   uint32 update_interval_ms = 3;
 }
 

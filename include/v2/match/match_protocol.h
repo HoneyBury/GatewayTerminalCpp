@@ -1,7 +1,7 @@
 // 匹配结果列出模式和参与者，房间与对局入口据此衔接下一步。
 #pragma once
-// v2.3.0 G1: Match protocol definitions for the matchmaking-to-battle flow.
-// Defines MatchFound push format, MatchToRoom request/response types.
+// G1:对决协议的定义，用于交战流程。
+// 定义MatchFound推格式，MatchToRoom请求/响应类型。
 
 #include <cstdint>
 #include <string>
@@ -12,7 +12,7 @@
 namespace v2::match {
 
 // ── MatchPlayerInfo ───────────────────────────────────────────────────
-// Per-player information included in MatchFound push notifications.
+// 在 MatchFound推送通知中包含的每个玩家信息。
 
 struct MatchPlayerInfo {
     std::string user_id;
@@ -20,13 +20,13 @@ struct MatchPlayerInfo {
 };
 
 // ── MatchFoundPayload ─────────────────────────────────────────────────
-// Payload carried in the kMatchFoundPush message sent to all matched
-// players when the matchmaking service finds a match.
+// 匹配服务发现匹配时，
+// 将 kMatchFoundPush 信息输送给所有匹配的玩家。
 
 struct MatchFoundPayload {
     std::string match_id;
     std::vector<MatchPlayerInfo> players;
-    std::string mode; // "1v1", "2v2", or "4v4"
+    std::string mode; // "1v1","2v2",或"4v4"
     std::string room_id;
 
     [[nodiscard]] nlohmann::json to_json() const {
@@ -71,8 +71,8 @@ struct MatchFoundPayload {
 };
 
 // ── MatchToRoomRequest ────────────────────────────────────────────────
-// Sent by the matchmaking service (or gateway) to the room backend to
-// request automatic room creation after a successful match.
+// 通过匹配服务 (或网关) 发送到房间后端，
+// 要求在成功的匹配之后自动创建房间。
 
 struct MatchToRoomRequest {
     std::string match_id;
@@ -122,7 +122,7 @@ struct MatchToRoomRequest {
 };
 
 // ── MatchToRoomResponse ───────────────────────────────────────────────
-// Response from the room backend after processing a MatchToRoomRequest.
+// 在处理MatchToRoomRequest后，房间背端的响应。
 
 struct MatchToRoomResponse {
     bool success = false;
@@ -158,7 +158,7 @@ struct MatchToRoomResponse {
 };
 
 // ── MatchTimeoutPayload ───────────────────────────────────────────────
-// Sent when a player's matchmaking request times out.
+// 在玩家的交友请求结束时发送。
 
 struct MatchTimeoutPayload {
     std::string user_id;

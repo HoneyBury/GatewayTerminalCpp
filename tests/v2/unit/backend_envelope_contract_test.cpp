@@ -28,7 +28,7 @@ TEST(V2ServiceBoundaryTest, MessageKindToString) {
     EXPECT_STREQ(v2::service::to_string(v2::service::MessageKind::kError), "error");
 }
 
-// ─── BackendEnvelope: JSON Round-Trip ──────────────────────────
+// ─── BackendEnvelope: JSON 往返旅行 ──────────────────────────
 
 TEST(V2ServiceBoundaryTest, BackendEnvelopeJsonRoundTrip) {
     v2::service::BackendEnvelope original{
@@ -71,7 +71,7 @@ TEST(V2ServiceBoundaryTest, BackendEnvelopeMessageTypeRoundTrip) {
 }
 
 TEST(V2ServiceBoundaryTest, FromJsonMessageTypeDefaultsToEmpty) {
-    // JSON without message_type (old format) still parses, message_type is ""
+    // JSON没有message_type (旧格式) 仍然解析，message_type是""
     const auto parsed = v2::service::from_json(
         R"({"correlation_id":1,"source_service":"gateway","target_service":"login","kind":"request","payload":"{}"})");
     ASSERT_TRUE(parsed.has_value());
@@ -151,7 +151,7 @@ TEST(V2ServiceBoundaryTest, BackendEnvelopePushRoundTrip) {
     EXPECT_EQ(parsed->kind, v2::service::MessageKind::kPush);
 }
 
-// ─── BackendEnvelope: Validation ────────────────────────────────
+// ─── BackendEnvelope:验证 ────────────────────────────────
 
 TEST(V2ServiceBoundaryTest, BackendEnvelopeToTypedEnvelopeCopiesMetaPayloadAndKind) {
     v2::service::BackendEnvelope backend{
@@ -496,7 +496,7 @@ TEST(V2ServiceBoundaryTest, FromJsonRejectsUnknownService) {
             .has_value());
 }
 
-// ─── CorrelationId Generation ──────────────────────────────────
+// ─── CorrelationId 世代 ──────────────────────────────────
 
 TEST(V2ServiceBoundaryTest, GenerateCorrelationIdIsMonotonic) {
     const auto first = v2::service::generate_correlation_id();
@@ -504,7 +504,7 @@ TEST(V2ServiceBoundaryTest, GenerateCorrelationIdIsMonotonic) {
     EXPECT_LT(first, second);
 }
 
-// ─── Service Manifest: Ownership ───────────────────────────────
+// ─── 服务公告：所有权 ───────────────────────────────
 
 TEST(V2ServiceBoundaryTest, GatewayManifestOwnsSessions) {
     const auto manifest = v2::service::gateway_manifest();
@@ -558,7 +558,7 @@ TEST(V2ServiceBoundaryTest, BattleManifestOwnsFrames) {
     EXPECT_TRUE(owns_replay);
 }
 
-// ─── Owner / Handler Lookup ────────────────────────────────────
+// ─── 业主/经理查找 ────────────────────────────────────
 
 TEST(V2ServiceBoundaryTest, OwnerLookupReturnsCorrectService) {
     EXPECT_EQ(v2::service::owner_of("session"), v2::service::ServiceId::kGateway);
@@ -578,7 +578,7 @@ TEST(V2ServiceBoundaryTest, OwnerLookupUnknownReturnsGateway) {
     EXPECT_EQ(v2::service::owner_of("nonexistent_state"), v2::service::ServiceId::kGateway);
 }
 
-// ─── Error Codes ───────────────────────────────────────────────
+// ─── 错误代码 ───────────────────────────────────────────────
 
 TEST(V2ServiceBoundaryTest, ErrorCodeToString) {
     EXPECT_STREQ(v2::service::to_string(v2::service::ServiceErrorCode::kOk), "ok");
@@ -598,7 +598,7 @@ TEST(V2ServiceBoundaryTest, ErrorCodeToClientMapping) {
     EXPECT_EQ(v2::service::to_client_error(v2::service::ServiceErrorCode::kNotImplemented), -2006);
 }
 
-// ─── All Manifests Are Consistent ───────────────────────────────
+// ─── 所有的表现都一致 ───────────────────────────────
 
 TEST(V2ServiceBoundaryTest, AllManifestsHaveUniqueServiceIds) {
     std::vector<v2::service::ServiceId> ids;

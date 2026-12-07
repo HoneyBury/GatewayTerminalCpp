@@ -34,10 +34,10 @@ struct HealthStatus {
 // 健康检查条件配置
 struct HealthCheckConfig {
     // 后端至少有此数量健康实例才算 pass
-    std::size_t min_healthy_backends_per_service = 0; // 0 = at least one
+    std::size_t min_healthy_backends_per_service = 0; // 0 =至少一个
 
     // 服务注册中心至少需要多少实例
-    std::size_t min_total_instances = 0; // 0 = no minimum
+    std::size_t min_total_instances = 0; // 0 =没有最小值
 
     // 是否检查后端指标（成功率过低则 warn）
     bool check_backend_error_rate = true;

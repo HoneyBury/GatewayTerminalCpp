@@ -151,7 +151,7 @@ TEST(VersionSecurityTest, VersionMaxUint8) {
 
 TEST(VersionSecurityTest, VersionMismatchOnDecodedPacket) {
     // 编码一个版本号为 255 的包，验证解码后 check_version 拒绝
-    const auto encoded = net::packet::encode(1, 1, 0, "test_body", 0, 0, 255); // version=255
+    const auto encoded = net::packet::encode(1, 1, 0, "test_body", 0, 0, 255); // 版本=255
 
     net::packet::LengthHeader header{};
     std::copy_n(encoded.begin(), 4, header.begin());

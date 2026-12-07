@@ -12,7 +12,7 @@
 
 namespace {
 
-// ─── Finish reason helpers ───────────────────────────────────────────────
+// ─── 结束原因转换 ───────────────────────────────────────
 
 v2::realtime::FinishReason map_to_realtime(v2::battle::BattleFinishReason r) {
     using BF = v2::battle::BattleFinishReason;
@@ -60,7 +60,7 @@ v2::battle::BattleFinishReason map_to_battle(v2::realtime::FinishReason r) {
 
 namespace v2::battle {
 
-// ─── State accessors ─────────────────────────────────────────────────────
+// ─── 实例状态访问 ───────────────────────────────────────
 
 BattleInstancePlugin::State&
 BattleInstancePlugin::get_state(v2::realtime::InstanceContext& instance_ctx) {
@@ -74,10 +74,10 @@ BattleInstancePlugin::get_state(const v2::realtime::InstanceContext& instance_ct
     return *state;
 }
 
-// ─── Lifecycle hooks ────────────────────────────────────────────────────
+// ─── 生命周期回调 ────────────────────────────────────────────────────
 
 void BattleInstancePlugin::on_instance_created(v2::realtime::InstanceContext& instance_ctx) {
-    // Extract player_ids from the instance context
+    // 从实例上下文提取 player_ids。
     std::vector<std::string> player_ids;
     for (const auto& p : instance_ctx.players) {
         player_ids.push_back(p.user_id);
@@ -85,13 +85,13 @@ void BattleInstancePlugin::on_instance_created(v2::realtime::InstanceContext& in
 
     auto state = std::make_unique<State>();
 
-    // Create full battle world via the authoritative factory function.
-    // This sets up all 7 systems (BattleClock, BattleInput, Movement,
-    // Combat, Aoi, BattleLifecycle, BattleReplay) + ParallelSystemExecutor.
+    // 通过统一工厂函数创建完整的战斗世界。
+    // 工厂部署战斗时钟、输入、移动、战斗、AOI、生命周期及回放系统，
+    // 并配置 ParallelSystemExecutor。
     state->world = create_battle_world(instance_ctx.instance_id, instance_ctx.room_id, player_ids,
                                        instance_ctx.max_frames);
 
-    // Build the input routing index in one ECS traversal.
+    // 遍历一次 ECS，构建输入路由索引。
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(state->world.get());
     if (simple_world != nullptr) {
         state->player_entities.reserve(player_ids.size());
@@ -114,12 +114,12 @@ void BattleInstancePlugin::on_player_join(v2::realtime::InstanceContext& instanc
                                           const v2::realtime::PlayerContext& player) {
     auto& state = get_state(instance_ctx);
 
-    // Do nothing if player already exists
+    // 检查玩家实体是否已存在。
     if (state.player_entities.find(player.user_id) != state.player_entities.end()) {
         return;
     }
 
-    // Create a new entity for the joining player with standard battle components
+    // 使用标准战斗组件创建新实体。
     auto* simple_world = dynamic_cast<v2::ecs::SimpleWorld*>(state.world.get());
     if (simple_world == nullptr)
         return;
@@ -141,14 +141,14 @@ void BattleInstancePlugin::on_player_leave(v2::realtime::InstanceContext& instan
                                            const v2::realtime::PlayerContext& player) {
     auto& state = get_state(instance_ctx);
 
-    // Use the authoritative disconnect handler which marks the participant
-    // offline and checks whether the battle should finish.
-    // The return value is intentionally discarded; the InstanceRuntime
-    // manages instance lifecycle, not the plugin.
+    // 使用统一的断开处理函数标记玩家离线，
+    // 并检查对局是否应结束。
+    // 此处忽略返回值。实例生命周期
+    // 由 InstanceRuntime 管理。
     (void)battle_world_handle_disconnect(*state.world, player.user_id);
 }
 
-// ─── Input processing ───────────────────────────────────────────────────
+// ─── 输入处理 ───────────────────────────────────────────────────
 
 v2::realtime::InputResult
 BattleInstancePlugin::on_input(v2::realtime::InstanceContext& instance_ctx,
@@ -176,7 +176,7 @@ BattleInstancePlugin::on_input(v2::realtime::InstanceContext& instance_ctx,
     return input_result;
 }
 
-// ─── Tick / simulation ──────────────────────────────────────────────────
+// ─── 帧推进与仿真 ──────────────────────────────────────────────────
 
 v2::realtime::TickStats
 BattleInstancePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
@@ -184,26 +184,26 @@ BattleInstancePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
     auto& state = get_state(instance_ctx);
 
     try {
-        // Build trigger from the first input processed this tick (if any)
+        // 如果本帧处理了输入，用第一条输入构造追踪信息。
         std::string trigger = "tick";
         if (!frame_ctx.inputs_this_tick.empty()) {
             trigger = "input:" + frame_ctx.inputs_this_tick[0].user_id;
         }
 
-        // Advance the frame via the authoritative entry point.
-        // Internally this calls world.tick() which runs all 7 systems
-        // (BattleClockSystem, BattleInputSystem, MovementSystem,
-        // CombatSystem, AoiSystem, BattleLifecycleSystem,
-        // BattleReplaySystem) via the ParallelSystemExecutor.
+        // 通过统一入口推进一帧。
+        // 内部调用 world.tick()，由 ParallelSystemExecutor 执行七个系统。
+        // 系统包括 BattleClockSystem、BattleInputSystem、MovementSystem、
+        // CombatSystem、AoiSystem、BattleLifecycleSystem 和 BattleReplaySystem。
+        //
         auto frame_result =
             battle_world_advance_frame(*state.world, frame_ctx.frame_number, trigger);
 
-        // After the tick, check if the BattleLifecycleSystem has set the
-        // lifecycle to kFinished (e.g. idle timeout, all players offline).
+        // 推进一帧后，检查 BattleLifecycleSystem 是否将状态设为
+        // kFinished，例如对局空闲超时或所有玩家都已离线。
         auto lifecycle = battle_world_lifecycle(*state.world);
         bool lifecycle_finished = (lifecycle == BattleLifecycleState::kFinished);
 
-        // Also check if a player explicitly requested finish via input
+        // 检查是否有玩家通过输入明确请求结束对局。
         bool player_requested_finish = state.finish_requested;
         state.finish_requested = false;
 
@@ -221,12 +221,12 @@ BattleInstancePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
             } else if (frame_result.should_finish) {
                 stats.finish_reason = map_to_realtime(frame_result.finish_reason);
             } else {
-                // Lifecycle system triggered finish; map to a reasonable default
+                // 生命周期系统发起的结束事件使用默认结束原因。
                 stats.finish_reason = v2::realtime::FinishReason::kNormal;
             }
 
-            // Ensure the underlying world lifecycle is set so subsequent
-            // operations see a finished state
+            // 同步底层世界的生命周期状态，
+            // 随后执行的操作即可看到已结束的状态。
             if (!lifecycle_finished) {
                 battle_world_set_lifecycle(*state.world, BattleLifecycleState::kFinished);
             }
@@ -235,7 +235,7 @@ BattleInstancePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
         return stats;
 
     } catch (...) {
-        // noexcept contract: must not throw
+        // 按 noexcept 约定在内部处理异常。
         v2::realtime::TickStats stats;
         stats.frame_number = frame_ctx.frame_number;
         stats.should_finish = true;
@@ -244,7 +244,7 @@ BattleInstancePlugin::on_tick(v2::realtime::InstanceContext& instance_ctx,
     }
 }
 
-// ─── Snapshot / settlement ──────────────────────────────────────────────
+// ─── 快照与结算 ──────────────────────────────────────────────
 
 v2::realtime::Snapshot
 BattleInstancePlugin::build_snapshot(v2::realtime::InstanceContext& instance_ctx,
@@ -339,12 +339,12 @@ std::string BattleInstancePlugin::build_settlement(
     }
 }
 
-v2::realtime::Snapshot BattleInstancePlugin::build_resume_snapshot(
-    v2::realtime::InstanceContext& instance_ctx,
-    const v2::realtime::PlayerContext& /*player*/) noexcept {
-    // For a resume snapshot, delegate to build_snapshot with is_resume=true.
-    // The full snapshot includes all participants; the reconnecting client
-    // is responsible for filtering its own player state.
+v2::realtime::Snapshot
+BattleInstancePlugin::build_resume_snapshot(v2::realtime::InstanceContext& instance_ctx,
+                                            const v2::realtime::PlayerContext& /*玩家*/) noexcept {
+    // 生成重连快照时，以 is_resume = true 调用 build_snapshot。
+    // 恢复时返回完整状态快照。客户端负责
+    // 从中筛选自己玩家的状态。
     return build_snapshot(instance_ctx, true);
 }
 

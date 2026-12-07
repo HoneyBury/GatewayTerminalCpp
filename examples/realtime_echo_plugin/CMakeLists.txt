@@ -1,10 +1,10 @@
 # 用 Echo 实例验证插件接口，便于观察挂载和输入回调的顺序。
-# EchoRealtimePlugin Demo
+# EchoRealtimePlugin演示
 #
-# A minimal demo that verifies the InstancePlugin SPI contract.
-# Built only when explicitly enabled (not part of default build).
+# 验证InstancePlugin SPI合同的最小演示。
+# 只有明确启用时构建 (不是默认构建的一部分).
 #
-# Enable with:
+# 启用：
 #   cmake -DBOOST_BUILD_ECHO_PLUGIN_DEMO=ON
 
 add_executable(realtime_echo_plugin

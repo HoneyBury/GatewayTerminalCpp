@@ -14,7 +14,7 @@
 #include "v2/gateway/gateway_runtime.h"
 namespace fs = std::filesystem;
 
-// ─── Replay Format: Encode/Decode Round-Trip ──────────────────
+// ─── 复制格式：Encode/Decode 回程 ──────────────────
 
 TEST(V2DataLayerTest, EncodeDecodeReplayRoundTrip) {
     const std::string payload = R"({"battle_id":"b001","frames":[]})";
@@ -46,7 +46,7 @@ TEST(V2DataLayerTest, EncodeDecodeSnapshotRoundTrip) {
     EXPECT_EQ(*decoded, payload);
 }
 
-// ─── Replay Format: Validation ─────────────────────────────────
+// ─── 回放格式：验证 ─────────────────────────────────
 
 TEST(V2DataLayerTest, DecodeReplayRejectsBadMagic) {
     std::string bad(11, 'X');
@@ -59,14 +59,14 @@ TEST(V2DataLayerTest, DecodeResultRejectsBadMagic) {
 }
 
 TEST(V2DataLayerTest, DecodeReplayRejectsTruncatedHeader) {
-    std::string truncated("V2RP", 4); // only magic, no version/length
+    std::string truncated("V2RP", 4); // 只有魔法，没有版本/长度
     EXPECT_FALSE(v2::data::decode_replay(truncated).has_value());
 }
 
 TEST(V2DataLayerTest, DecodeReplayRejectsTruncatedPayload) {
     const std::string payload = "hello world";
     const auto encoded = v2::data::encode_replay(payload);
-    // Cut off last byte
+    // 切除最后一个字节
     const std::string truncated(encoded.begin(), encoded.end() - 1);
     EXPECT_FALSE(v2::data::decode_replay(truncated).has_value());
 }
@@ -74,9 +74,9 @@ TEST(V2DataLayerTest, DecodeReplayRejectsTruncatedPayload) {
 TEST(V2DataLayerTest, ValidateHeaderRejectsWrongMagic) {
     const std::string payload = "{}";
     const auto encoded = v2::data::encode_replay(payload);
-    // Check with wrong magic
+    // 检查错误的魔术
     EXPECT_FALSE(v2::data::validate_header(encoded, v2::data::kResultMagic));
-    // Check with correct magic
+    // 用正确的魔术来检查
     EXPECT_TRUE(v2::data::validate_header(encoded, v2::data::kReplayMagic));
 }
 
@@ -95,7 +95,7 @@ TEST(V2DataLayerTest, DecodeHeaderRejectsTruncated) {
     EXPECT_FALSE(v2::data::decode_header("XYZ").has_value());
 }
 
-// ─── Data Store: Replay ────────────────────────────────────────
+// ─── 数据存储：回放 ────────────────────────────────────────
 
 class V2DataStoreTest : public ::testing::Test {
   protected:
@@ -173,7 +173,7 @@ TEST_F(V2DataStoreTest, PersistWritesAllArtifacts) {
 
     ASSERT_TRUE(store_->persist(archive));
 
-    // All artifacts should be loadable
+    // 所有文物都应该可装载
     const auto result = store_->load_result("b_100");
     ASSERT_TRUE(result.has_value());
     auto result_doc = nlohmann::json::parse(*result);
@@ -185,7 +185,7 @@ TEST_F(V2DataStoreTest, PersistWritesAllArtifacts) {
     EXPECT_NE(replay->find("b_100"), std::string::npos);
 }
 
-// ─── Data Store: Backward Compatibility ────────────────────────
+// ─── 数据存储：后期兼容性 ────────────────────────
 
 TEST_F(V2DataStoreTest, LoadReplayReadsRawJsonWithoutVersionEnvelope) {
     const std::string raw_json = R"({"battle_id":"old_format","frames":[]})";
@@ -223,12 +223,12 @@ TEST_F(V2DataStoreTest, LoadSnapshotReadsRawJsonWithoutVersionEnvelope) {
     EXPECT_EQ(*loaded, raw_json);
 }
 
-// ─── World Snapshot ────────────────────────────────────────────
+// ─── 世界快照 ────────────────────────────────────────────
 
 TEST(V2DataLayerTest, WorldSnapshotToJsonRoundTrip) {
     auto world = v2::battle::create_battle_world("battle_snap", "room_snap", {"alice", "bob"}, 50);
 
-    // Apply some state changes
+    // 应用一些状态变化
     (void)v2::battle::battle_world_process_input(*world, "alice", "move_a", 10, 1);
     (void)v2::battle::battle_world_process_input(*world, "bob", "move_b", 5, 1);
     (void)v2::battle::battle_world_advance_frame(*world, 1, "tick");
@@ -237,19 +237,19 @@ TEST(V2DataLayerTest, WorldSnapshotToJsonRoundTrip) {
     const auto snapshot_json = v2::battle::battle_world_snapshot_to_json(*world);
     ASSERT_FALSE(snapshot_json.empty());
 
-    // Verify the snapshot contains expected keys
+    // 检查即时快照包含预期密钥
     auto doc = nlohmann::json::parse(snapshot_json);
     EXPECT_TRUE(doc.contains("clock"));
     EXPECT_TRUE(doc.contains("metadata"));
     EXPECT_TRUE(doc.contains("participants"));
     EXPECT_TRUE(doc.contains("replay_inputs"));
 
-    // Restore into a fresh world
+    // 恢复到一个新的世界
     auto restored =
         v2::battle::create_battle_world("battle_snap", "room_snap", {"alice", "bob"}, 50);
     ASSERT_TRUE(v2::battle::battle_world_restore_from_json(*restored, snapshot_json));
 
-    // Verify restored state
+    // 检查恢复状态
     const auto restored_state = v2::battle::battle_world_runtime_state(*restored);
     EXPECT_EQ(restored_state.battle_id, "battle_snap");
     EXPECT_EQ(restored_state.room_id, "room_snap");
@@ -266,23 +266,23 @@ TEST(V2DataLayerTest, WorldSnapshotJsonFieldsAreComplete) {
     const auto json_str = v2::battle::battle_world_snapshot_to_json(*world);
     auto doc = nlohmann::json::parse(json_str);
 
-    // Clock
+    // 时钟
     EXPECT_EQ(doc["clock"].value("frame_number", 0U), 1U);
     EXPECT_EQ(doc["clock"].value("last_trigger", ""), "scheduler");
 
-    // Metadata
+    // 超级数据
     EXPECT_EQ(doc["metadata"].value("battle_id", ""), "b_full");
     EXPECT_EQ(doc["metadata"].value("room_id", ""), "r_full");
     EXPECT_EQ(doc["metadata"].value("max_frames", 0U), 100U);
     EXPECT_GT(doc["metadata"].value("next_input_seq", 0ULL), 1ULL);
 
-    // Participants
+    // 参与者
     ASSERT_EQ(doc["participants"].size(), 1U);
     EXPECT_EQ(doc["participants"][0].value("user_id", ""), "alice");
     EXPECT_EQ(doc["participants"][0].value("score", 0), 42);
     EXPECT_EQ(doc["participants"][0].value("online", false), true);
 
-    // Replay inputs
+    // 再播放输入
     ASSERT_EQ(doc["replay_inputs"].size(), 1U);
     EXPECT_EQ(doc["replay_inputs"][0].value("user_id", ""), "alice");
     EXPECT_EQ(doc["replay_inputs"][0].value("score", 0), 42);
@@ -302,7 +302,7 @@ TEST(V2DataLayerTest, WorldSnapshotRestoreMissingKeysFails) {
 TEST(V2DataLayerTest, WorldSnapshotRestoreMismatchedParticipantCountFails) {
     auto world = v2::battle::create_battle_world("b", "r", {"alice"}, 10);
 
-    // Snapshot with 2 participants but world only has 1
+    // 有两个参与者，但世界只有一个。
     nlohmann::json bad_snapshot{
         {"clock", {{"frame_number", 0}, {"last_trigger", ""}}},
         {"metadata",

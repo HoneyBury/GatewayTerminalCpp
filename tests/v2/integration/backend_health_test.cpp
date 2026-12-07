@@ -92,7 +92,7 @@ TEST(V2BackendHealthTest, BackendMetricsLatencyBucketsExposePercentiles) {
 TEST(V2BackendHealthTest, MetricsCountersAfterUnavailable) {
     auto metrics = std::make_shared<v2::gateway::BackendMetrics>();
 
-    // Bridge with no backend configured — route should fail with unavailable
+    // 没有后端配置的桥 — 路线应该失败
     v2::gateway::GatewayServiceBridge bridge(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
                                              std::nullopt, metrics);
 
@@ -114,7 +114,7 @@ TEST(V2BackendHealthTest, DiagnosticsJsonIncludesBackendMetrics) {
 
     registry->register_instance(v2::service::ServiceId::kLogin, "127.0.0.1", backend->port);
 
-    // Record some metrics manually
+    // 手动记录一些指标
     metrics->record_request(v2::service::ServiceId::kLogin);
     metrics->record_success(v2::service::ServiceId::kLogin);
     metrics->record_timeout(v2::service::ServiceId::kRoom);

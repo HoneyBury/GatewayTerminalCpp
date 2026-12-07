@@ -9,7 +9,7 @@
 
 namespace tank {
 
-// ─── Constants ──────────────────────────────────────────────────────
+// ─── 常数 ──────────────────────────────────────────────────────
 
 inline constexpr int kMapWidth = 20;
 inline constexpr int kMapHeight = 15;
@@ -22,7 +22,7 @@ inline constexpr int kDamageScorePerHp = 1;
 inline constexpr int kSurvivalBonus = 50;
 inline constexpr int kWinBonus = 200;
 
-// ─── Direction ──────────────────────────────────────────────────────
+// ─── 方向 ──────────────────────────────────────────────────────
 
 enum class Direction : std::uint16_t {
     kUp = 0,
@@ -54,7 +54,7 @@ inline void direction_to_delta(Direction dir, int& dx, int& dy) {
     }
 }
 
-// ─── Position ───────────────────────────────────────────────────────
+// ─── 位置 ───────────────────────────────────────────────────────
 
 struct Position {
     int x = 0;
@@ -68,7 +68,7 @@ struct Position {
     }
 };
 
-// ─── Action types ───────────────────────────────────────────────────
+// ─── 行动类型 ───────────────────────────────────────────────────
 
 enum class ActionType : std::uint8_t {
     kMove = 0,
@@ -76,7 +76,7 @@ enum class ActionType : std::uint8_t {
     kStop = 2,
 };
 
-// ─── Tank state ─────────────────────────────────────────────────────
+// ─── 坦克状态 ─────────────────────────────────────────────────────
 
 struct TankState {
     std::string user_id;
@@ -91,7 +91,7 @@ struct TankState {
     int score = 0;
 };
 
-// ─── Bullet state ───────────────────────────────────────────────────
+// ─── 弹头状态 ───────────────────────────────────────────────────
 
 struct BulletState {
     std::uint64_t id = 0;
@@ -102,17 +102,17 @@ struct BulletState {
     bool active = true;
 };
 
-// ─── World event (for snapshot) ─────────────────────────────────────
+// ─── 世界事件 (即时拍照) ─────────────────────────────────────
 
 struct WorldEvent {
     std::string type;   // "bullet_hit", "tank_destroyed", "tick"
-    std::string actor;  // user_id or bullet_id
+    std::string actor;  // user_id或bullet_id
     std::string target; // user_id
     int damage = 0;
     int frame = 0;
 };
 
-// ─── World snapshot ─────────────────────────────────────────────────
+// ─── 世界快照 ─────────────────────────────────────────────────
 
 struct WorldSnapshot {
     int frame = 0;
@@ -126,13 +126,13 @@ struct WorldSnapshot {
     nlohmann::json to_json() const;
 };
 
-// ─── Input action (from player) ─────────────────────────────────────
+// ─── 输入操作 (从播放器) ─────────────────────────────────────
 
 struct InputAction {
     ActionType type;
-    int dx = 0; // for move
+    int dx = 0; // 移动
     int dy = 0;
-    int direction = 0; // for fire (0/90/180/270)
+    int direction = 0; // 对火灾 (0/90/180/270)
 };
 
 struct PlayerInput {
@@ -141,43 +141,43 @@ struct PlayerInput {
     std::vector<InputAction> actions;
 };
 
-// ─── Spawn point ────────────────────────────────────────────────────
+// ─── 发育点 ────────────────────────────────────────────────────
 
 struct SpawnPoint {
     int x;
     int y;
 };
 
-// ─── Deterministic Tank World ───────────────────────────────────────
+// ─── 决心主义的坦克世界 ───────────────────────────────────────
 //
-// Pure simulation logic with no external dependencies.
-// Same sequence of PlayerInputs produces identical WorldSnapshots.
+// 没有外部的依赖性。
+// 同一个 PlayerInputs 的序列产生相同的 WorldSnapshots.
 
 class TankWorld {
   public:
     TankWorld();
 
-    // Initialise the world with players and optional map/wall layout.
+    // 用玩家和可选地图/墙壁布局来启动世界。
     void init(const std::vector<std::string>& player_ids, int max_frames = 0,
               int map_width = kMapWidth, int map_height = kMapHeight);
 
-    // Process a batch of player inputs and advance one tick.
-    // Returns true if the world is still running, false if finished.
+    // 处理一批玩家输入，然后提前一个点击。
+    // 返回true如果世界还在运行，false如果完成。
     bool tick(const std::vector<PlayerInput>& inputs);
 
-    // Process a single player's input (called by tick).
-    // Returns false if the action is rejected (anti-cheat).
+    // 处理单个玩家的输入 (称为点击).
+    // 如果该行动被拒绝，返回false (反作弊).
     bool apply_action(const std::string& user_id, const InputAction& action);
 
-    // ─── Anti-cheat ──────────────────────────────────────────────
+    // ─── 防欺诈 ──────────────────────────────────────────────
 
-    // Validate a move action before applying
+    // 在申请之前验证移动行动
     bool validate_move(const TankState& tank, int dx, int dy) const;
 
-    // Validate a fire action before applying
+    // 在应用之前验证消防行动
     bool validate_fire(const TankState& tank) const;
 
-    // ─── Queries ─────────────────────────────────────────────────
+    // ─── 问题 ─────────────────────────────────────────────────
 
     [[nodiscard]] const WorldSnapshot& snapshot() const {
         return snapshot_;
@@ -195,11 +195,11 @@ class TankWorld {
         return bullets_;
     }
 
-    // Find a tank by user_id (for anti-cheat / plugin queries)
+    // 在 user_id 中找到一个库 (用于反作弊/插件查询)
     TankState* find_tank(const std::string& user_id);
     [[nodiscard]] const TankState* find_tank(const std::string& user_id) const;
 
-    // Get a JSON settlement payload
+    // 得到一个 JSON结算负载
     [[nodiscard]] nlohmann::json build_settlement() const;
 
   private:
@@ -216,7 +216,7 @@ class TankWorld {
     std::vector<SpawnPoint> spawn_points_;
     std::vector<Position> walls_;
 
-    // Internal methods
+    // 内部方法
     void generate_walls();
     void assign_spawn_points(const std::vector<std::string>& player_ids);
     void move_bullets();

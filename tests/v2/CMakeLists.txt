@@ -89,7 +89,7 @@ target_compile_definitions(project_v2_unit_tests
 )
 apply_project_warnings(project_v2_unit_tests)
 
-# ─── gRPC test dependencies (optional) ──────────────────────────────
+# ─── 可选的 gRPC 测试依赖 ───────────────────────────────────────────
 if(BOOST_BUILD_GRPC)
     target_include_directories(project_v2_unit_tests
         PRIVATE

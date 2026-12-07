@@ -1,8 +1,8 @@
 // 跨路由边界检查服务信封、关联 ID、错误、超时和重试的传递。
-// v2.2.0: Service split data flow connectivity + internal bus integrity tests.
-// Verifies the full data flow chain through the 4-service bridge:
-//   gateway → login/room/battle backends, BackendEnvelope consistency,
-//   correlation_id matching, error propagation, trace context propagation.
+// 2.2.0:服务分类数据流连接性+内部巴士完整性测试。
+// 通过4 服务桥查看整个数据流连锁：
+//   网关 →登录/房间/战斗后台，BackendEnvelope一致性，
+//   correlation_id匹配，错误传播，跟踪文本传播。
 
 #include "app/logging.h"
 #include "net/client_protocol_ids.h"
@@ -116,7 +116,7 @@ KNBUknNXreFOv+Z/jCzk4nFNu+PNa25a2M+qdV6mOLElHs7DHcWFsQQ9+Xp8B8xR
 WwIDAQAB
 -----END PUBLIC KEY-----)";
 
-// ── Helpers ────────────────────────────────────────────────────────────
+// ── 助手 ────────────────────────────────────────────────────────────
 
 v2::service::BackendEnvelope payload_envelope(const std::string& payload) {
     v2::service::BackendEnvelope env;
@@ -130,7 +130,7 @@ std::shared_ptr<v2::service::ServiceRegistry> make_registry() {
     return std::make_shared<v2::service::ServiceRegistry>();
 }
 
-// ─── BackendEnvelope format integrity ──────────────────────────────────
+// ─── BackendEnvelope格式完整性 ──────────────────────────────────
 
 TEST(ServiceBusIntegrity, EnvelopeToJsonRoundTripsCorrectly) {
     v2::service::BackendEnvelope original;
@@ -165,7 +165,7 @@ TEST(ServiceBusIntegrity, EnvelopeIsValidRejectsInvalid) {
     EXPECT_TRUE(v2::service::is_valid(valid));
 
     v2::service::BackendEnvelope invalid;
-    invalid.correlation_id = 0; // zero correlation_id
+    invalid.correlation_id = 0; // 零 correlation_id
     EXPECT_FALSE(v2::service::is_valid(invalid));
 }
 
@@ -191,10 +191,10 @@ TEST(ServiceBusIntegrity, ErrorEnvelopePreservesErrorCode) {
     EXPECT_EQ(parsed->kind, v2::service::MessageKind::kError);
 }
 
-// ─── Login backend connectivity ─────────────────────────────────────────
+// ─── 登录后端连接 ─────────────────────────────────────────
 
 TEST(ServiceBusIntegrity, LoginBackendRoundTrip) {
-    // Create login backend
+    // 创建登录后端
     v2::service::BackendServer::HandlerMap handlers;
     handlers["login_request"] = [](const v2::service::BackendEnvelope& req) {
         auto doc = nlohmann::json::parse(req.payload, nullptr, false);
@@ -215,7 +215,7 @@ TEST(ServiceBusIntegrity, LoginBackendRoundTrip) {
     server.start();
     auto port = server.local_port();
 
-    // Connect and send request
+    // 连接和发送请求
     v2::service::BackendConnection conn(
         v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = port});
     ASSERT_TRUE(conn.connect());
@@ -428,7 +428,7 @@ TEST(ServiceBusIntegrity, LoginBackendErrorPropagation) {
     req.message_type = "login_request";
     auto resp = conn.send_request(req);
     EXPECT_TRUE(resp.has_value());
-    // Backend should return error (kind=kError or specific error_code)
+    // 后端应返回错误 (类型= kError或特定error_code)
     EXPECT_TRUE(resp->kind == v2::service::MessageKind::kError || resp->error_code != 0);
 
     server.stop();
@@ -612,7 +612,7 @@ TEST(ServiceBusIntegrity, LoginBackendProductionModeIsExternalJwtOnly) {
     service.stop();
 }
 
-// ─── Room backend data chain ────────────────────────────────────────────
+// ─── 房间后端数据链 ────────────────────────────────────────────
 
 TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
     v2::service::BackendServer::HandlerMap handlers;
@@ -675,7 +675,7 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
         v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = port});
     ASSERT_TRUE(conn.connect());
 
-    // Create room
+    // 创造空间
     {
         auto req = payload_envelope(R"({"user_id":"alice","room_id":"room_001"})");
         req.message_type = "room_create";
@@ -683,7 +683,7 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
         ASSERT_TRUE(resp.has_value());
         EXPECT_EQ(resp->kind, v2::service::MessageKind::kResponse);
     }
-    // Join room
+    // 加入房间
     {
         auto req = payload_envelope(R"({"user_id":"bob","room_id":"room_001"})");
         req.message_type = "room_join";
@@ -691,7 +691,7 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
         ASSERT_TRUE(resp.has_value());
         EXPECT_EQ(resp->kind, v2::service::MessageKind::kResponse);
     }
-    // Ready
+    // 准备好
     {
         auto req = payload_envelope(R"({"user_id":"alice","room_id":"room_001","ready":true})");
         req.message_type = "room_ready";
@@ -699,7 +699,7 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
         ASSERT_TRUE(resp.has_value());
         EXPECT_EQ(resp->kind, v2::service::MessageKind::kResponse);
     }
-    // Verify internal state consistency
+    // 检查内部状态一致性
     {
         std::lock_guard lock(room_mutex);
         ASSERT_TRUE(rooms.count("room_001"));
@@ -710,7 +710,7 @@ TEST(ServiceBusIntegrity, RoomCreateJoinReadyDataChain) {
     server.stop();
 }
 
-// ─── Service Registry health ────────────────────────────────────────────
+// ─── 服务登记处健康 ────────────────────────────────────────────
 
 TEST(ServiceBusIntegrity, ServiceRegistryHealthTracking) {
     auto registry = make_registry();
@@ -741,10 +741,10 @@ TEST(ServiceBusIntegrity, ServiceRegistryPurgeExpired) {
     EXPECT_GE(registry->instance_count(), 1U);
 
     [[maybe_unused]] auto purged = registry->purge_expired();
-    EXPECT_GE(registry->instance_count(), 0U); // purge removes expired entries
+    EXPECT_GE(registry->instance_count(), 0U); // 清除已过期的条目
 }
 
-// ─── Circuit breaker integrity ──────────────────────────────────────────
+// ─── 电路打断器的完整性 ──────────────────────────────────────────
 
 TEST(ServiceBusIntegrity, CircuitBreakerTriState) {
     v2::service::CircuitBreaker breaker(v2::service::CircuitBreakerOptions{
@@ -753,40 +753,40 @@ TEST(ServiceBusIntegrity, CircuitBreakerTriState) {
         .half_open_max_requests = 1,
     });
 
-    // Initially closed — allows requests
+    // 最初关闭 — 允许请求
     EXPECT_TRUE(breaker.allow_request());
 
-    // Two failures trip the breaker
+    // 两次失败都绊倒了
     breaker.on_failure();
     breaker.on_failure();
-    EXPECT_FALSE(breaker.allow_request()); // Open
+    EXPECT_FALSE(breaker.allow_request()); // 开放
 
-    // Wait for timeout → transitions to half-open
+    // 等待时间停止 → 过渡到半开放
     std::this_thread::sleep_for(std::chrono::milliseconds(150));
-    EXPECT_TRUE(breaker.allow_request()); // Half-open, allows probe
+    EXPECT_TRUE(breaker.allow_request()); // 半开放，允许探测器
 
-    // Success resets
+    // 成功重新设置
     breaker.on_success();
-    EXPECT_TRUE(breaker.allow_request()); // Closed again
+    EXPECT_TRUE(breaker.allow_request()); // 再一次关闭
 }
 
-// ─── Trace context propagation ──────────────────────────────────────────
+// ─── 痕迹文本传播 ──────────────────────────────────────────
 
 TEST(ServiceBusIntegrity, TraceContextPropagationAcrossEnvelope) {
     auto ctx = v2::tracing::TraceContext::create_root();
     EXPECT_NE(ctx.trace_id, 0U);
     EXPECT_NE(ctx.current_span_id, 0U);
 
-    // W3C traceparent format
+    // W3C追踪方式
     auto tp = ctx.to_w3c_traceparent();
     EXPECT_GE(tp.size(), 55U);
     EXPECT_EQ(tp.substr(0, 3), "00-");
 
-    // Round-trip through W3C format
+    // 通过 W3C格式的回路
     auto restored = v2::tracing::TraceContext::from_w3c_traceparent(tp);
     EXPECT_EQ(restored.trace_id, ctx.trace_id);
 
-    // Verify trace_id is carried through BackendEnvelope
+    // 验证trace_id通过 BackendEnvelope进行
     v2::service::BackendEnvelope env;
     env.correlation_id = 1;
     env.payload = "test";
@@ -800,7 +800,7 @@ TEST(ServiceBusIntegrity, TraceContextPropagationAcrossEnvelope) {
     EXPECT_EQ(parsed->span_id, ctx.current_span_id);
 }
 
-// ─── Service error code consistency ─────────────────────────────────────
+// ─── 服务错误代码一致性 ─────────────────────────────────────
 
 TEST(ServiceBusIntegrity, GatewayBridgeRoutePropagatesTraceAndErrorCode) {
     constexpr std::uint64_t kTraceId = 0x12345678ABCDEF00ULL;
@@ -1234,7 +1234,7 @@ TEST(ServiceBusIntegrity, BattleBusinessRejectDoesNotOpenCircuit) {
 
 TEST(ServiceBusIntegrity, ServiceErrorCodeClientMapping) {
     using v2::service::ServiceErrorCode;
-    // Verify all service error codes have defined to_client_error mappings
+    // 检查所有服务错误代码已定义to_client_error映射
     auto mapped = v2::service::to_client_error(ServiceErrorCode::kOk);
     EXPECT_EQ(mapped, 0);
 
@@ -1254,10 +1254,10 @@ TEST(ServiceBusIntegrity, ServiceErrorCodeClientMapping) {
     EXPECT_NE(v2::service::to_string(ServiceErrorCode::kUnavailable), nullptr);
 }
 
-// ─── Push/forward cascade consistency ───────────────────────────────────
+// ─── 推送与级联转发的一致性 ─────────────────────────────────
 
 TEST(ServiceBusIntegrity, ForwardCascadePreservesPayload) {
-    // Simulate room→battle cascade: room_start_battle → forward to battle_create
+    // 模拟室/战斗级联：room_start_battle – 前进至battle_create
     v2::service::BackendEnvelope forward_req;
     forward_req.correlation_id = 100;
     forward_req.kind = v2::service::MessageKind::kRequest;
@@ -1270,7 +1270,7 @@ TEST(ServiceBusIntegrity, ForwardCascadePreservesPayload) {
     auto parsed = v2::service::from_json(json);
     ASSERT_TRUE(parsed.has_value());
 
-    // Verify the payload and trace are preserved intact
+    // 检查负载和痕迹保持完整
     EXPECT_EQ(parsed->message_type, "room_start_battle");
     EXPECT_EQ(parsed->trace_id, 42U);
     auto doc = nlohmann::json::parse(parsed->payload, nullptr, false);
@@ -1895,8 +1895,8 @@ TEST(ServiceBusIntegrity, BattleBackendReapsInputFinishedResourcesAndBoundsRepla
         v2::service::BackendConnectionOptions{.host = "127.0.0.1", .port = service.local_port()});
     ASSERT_TRUE(conn.connect());
 
-    // More than one day of minute-aligned canary battles must leave only the
-    // fixed completed-replay fallback, never per-battle active state.
+    // 超过一天的分钟阵列卡纳里战
+    // 斗只能留下固定完成回放后退，
     constexpr int kBattleCount = 2048;
     for (int i = 0; i < kBattleCount; ++i) {
         const auto battle_id = "reap_battle_" + std::to_string(i);

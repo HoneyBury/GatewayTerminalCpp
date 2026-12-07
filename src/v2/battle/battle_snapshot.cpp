@@ -27,7 +27,7 @@ std::string battle_world_snapshot_to_json(v2::ecs::World& world) {
 
     nlohmann::json doc;
 
-    // Clock
+    // 时钟
     simple_world->for_each<BattleClockComponent>(
         [&](v2::ecs::EntityHandle, BattleClockComponent& clock) {
             doc["clock"] = {
@@ -36,7 +36,7 @@ std::string battle_world_snapshot_to_json(v2::ecs::World& world) {
             };
         });
 
-    // Metadata
+    // 超级数据
     simple_world->for_each<BattleMetadataComponent>(
         [&](v2::ecs::EntityHandle, BattleMetadataComponent& metadata) {
             doc["metadata"] = {
@@ -49,7 +49,7 @@ std::string battle_world_snapshot_to_json(v2::ecs::World& world) {
             };
         });
 
-    // Participants
+    // 参与者
     nlohmann::json participants = nlohmann::json::array();
     simple_world->for_each<BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle, BattleParticipantComponent& participant) {
@@ -63,7 +63,7 @@ std::string battle_world_snapshot_to_json(v2::ecs::World& world) {
         });
     doc["participants"] = std::move(participants);
 
-    // Replay inputs
+    // 再播放输入
     nlohmann::json replay_inputs = nlohmann::json::array();
     simple_world->for_each<BattleReplayLogComponent>(
         [&](v2::ecs::EntityHandle, BattleReplayLogComponent& replay_log) {
@@ -99,7 +99,7 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
         return false;
     }
 
-    // Restore clock
+    // 恢复时钟
     const auto& clock_json = doc["clock"];
     simple_world->for_each<BattleClockComponent>(
         [&](v2::ecs::EntityHandle, BattleClockComponent& clock) {
@@ -107,7 +107,7 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
             clock.last_trigger = clock_json.value("last_trigger", "");
         });
 
-    // Restore metadata
+    // 恢复元数据
     const auto& metadata_json = doc["metadata"];
     simple_world->for_each<BattleMetadataComponent>([&](v2::ecs::EntityHandle,
                                                         BattleMetadataComponent& metadata) {
@@ -119,7 +119,7 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
         metadata.next_input_seq = metadata_json.value("next_input_seq", 1ULL);
     });
 
-    // Restore participants
+    // 恢复参与者
     const auto& participants_json = doc["participants"];
     std::vector<BattleParticipantComponent*> participants;
     simple_world->for_each<BattleParticipantComponent>(
@@ -141,7 +141,7 @@ bool battle_world_restore_from_json(v2::ecs::World& world, std::string_view json
         comp->last_acked_frame = p.value("last_acked_frame", 0U);
     }
 
-    // Restore replay log
+    // 恢复回放日志
     const auto& replay_json = doc["replay_inputs"];
     simple_world->for_each<BattleReplayLogComponent>(
         [&](v2::ecs::EntityHandle, BattleReplayLogComponent& replay_log) {

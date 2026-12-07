@@ -37,8 +37,8 @@ class MessageDispatcher {
     explicit MessageDispatcher(boost::asio::thread_pool& business_pool)
         : business_pool_(business_pool) {}
 
-    // Register a dedicated thread pool for a message ID range [min, max].
-    // Handlers in this range are dispatched to the dedicated pool instead of the default.
+    // 注册一个专用的线程池，为消息范围 ID 范围内 [min,max].
+    // 在此范围内的处理器被派往专用池中，而不是默认。
     void set_thread_pool(std::uint16_t min_id, std::uint16_t max_id,
                          boost::asio::thread_pool& pool) {
         std::unique_lock lock(mutex_);
@@ -65,18 +65,18 @@ class MessageDispatcher {
         return handlers_.size();
     }
 
-    /// Runs on the caller thread **before** the message is posted to `business_pool`.
-    /// Intended for gateway ingress policies (auth whitelist, per-connection rate limiting).
-    /// When `dispatch()` is invoked with `session == nullptr` (for example experimental
-    /// `InternalBus` backends), ingress middleware is **skipped** — client-session rules
-    /// must not apply to internal dispatches. See docs/development-optimization.md §8.4 (T05).
+    /// 在消息发布到 `business_pool`之前，在调用方线程**上运行。
+    /// 用于网关入口政策 (作者白名单，每连接率限制).
+    /// 如果`dispatch()`被 `session == nullptr`调用时 (例如实验性)
+    /// `InternalBus`后端),进入中间件是 **跳过** — 客户端会议规则
+    /// 不应适用于内部发送。 optimization.md §8.4 (T05).
     void register_ingress_middleware(std::string name, Middleware middleware) {
         std::unique_lock lock(mutex_);
         ingress_middlewares_.push_back({std::move(name), std::move(middleware)});
     }
 
-    /// Runs **after** `asio::post` to the selected thread pool (legacy chain; prefer ingress
-    /// for client-facing guards). Kept for compatibility and incremental migration.
+    /// 运行 **后** `asio::post`到所选的线程池 (遗产链;更
+    /// 喜欢客户端面向保护者进入).保持兼容性和渐进迁移。
     void register_middleware(std::string name, Middleware middleware) {
         std::unique_lock lock(mutex_);
         middlewares_.push_back({std::move(name), std::move(middleware)});
@@ -126,7 +126,7 @@ class MessageDispatcher {
             .body = std::move(body),
         };
 
-        // Route to dedicated pool if message falls in a registered range
+        // 如果消息落入注册范围，前往专用池
         auto* target_pool = &business_pool_;
         {
             std::shared_lock lock(mutex_);
@@ -138,8 +138,8 @@ class MessageDispatcher {
             }
         }
 
-        // Client ingress: run synchronously on the Session strand (or any caller) before
-        // consuming a business-thread slot for blocked unauthenticated/rate-limited packets.
+        // 客户端输入：在封锁的未认证/限速包中使用商业线条插槽之前，
+        // 同步运行到会议字符串 (或任何调用者).
         if (session) {
             for (const auto& middleware_entry : inbound_middlewares) {
                 if (!middleware_entry.middleware(context)) {

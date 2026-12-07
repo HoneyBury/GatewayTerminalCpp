@@ -9,7 +9,7 @@
 namespace v2::persistence {
 
 // -----------------------------------------------------------------------
-// Construction / Destruction
+// 建设/破坏
 // -----------------------------------------------------------------------
 
 WriteBehindEngine::WriteBehindEngine(Options opts) : opts_(std::move(opts)) {
@@ -19,7 +19,7 @@ WriteBehindEngine::WriteBehindEngine(Options opts) : opts_(std::move(opts)) {
 WriteBehindEngine::WriteBehindEngine() : WriteBehindEngine(Options{}) {}
 
 WriteBehindEngine::~WriteBehindEngine() {
-    // Try to drain remaining work with a generous timeout.
+    // 尽量把剩下的工作耗尽以慷慨的超时。
     drain(std::chrono::seconds(5));
     running_ = false;
     cv_.notify_all();
@@ -29,7 +29,7 @@ WriteBehindEngine::~WriteBehindEngine() {
 }
 
 // -----------------------------------------------------------------------
-// Push
+// 推进
 // -----------------------------------------------------------------------
 
 bool WriteBehindEngine::try_push(std::function<bool()> task) {
@@ -38,7 +38,7 @@ bool WriteBehindEngine::try_push(std::function<bool()> task) {
 
     std::lock_guard lock(mutex_);
     if (queue_.size() >= opts_.max_queue_size) {
-        return false; // backpressure
+        return false; // 逆压力
     }
 
     const auto now = std::chrono::steady_clock::now();
@@ -53,15 +53,15 @@ bool WriteBehindEngine::try_push(std::function<bool()> task) {
 }
 
 void WriteBehindEngine::push(std::function<bool()> task) {
-    // Spinning try-push with a short yield — this keeps the API simple
-    // without pulling in external synchronization primitives.
+    // 旋转的试帧推进 率很短，这使得API保持简单
+    // 在没有引入外部同步原始的。
     while (!try_push(std::move(task))) {
         std::this_thread::yield();
     }
 }
 
 // -----------------------------------------------------------------------
-// Lifecycle
+// 生命周期
 // -----------------------------------------------------------------------
 
 void WriteBehindEngine::flush() {
@@ -74,10 +74,10 @@ std::uint64_t WriteBehindEngine::drain(std::chrono::milliseconds timeout) {
     auto deadline = std::chrono::steady_clock::now() + timeout;
     std::unique_lock lock(mutex_);
 
-    // Wait for the worker to finish whatever it is doing, up to the deadline.
+    // 等待工人完成任何工作，直到最后期限。
     cv_.wait_until(lock, deadline, [this] { return queue_.empty() && worker_idle_; });
 
-    // Discard whatever is left.
+    // 扔掉剩下的东西。
     const std::uint64_t dropped = queue_.size();
     if (dropped > 0) {
         dropped_count_ += dropped;
@@ -88,7 +88,7 @@ std::uint64_t WriteBehindEngine::drain(std::chrono::milliseconds timeout) {
 }
 
 // -----------------------------------------------------------------------
-// Introspection
+// 内部观察
 // -----------------------------------------------------------------------
 
 WriteBehindMetrics WriteBehindEngine::get_metrics() const {
@@ -108,11 +108,11 @@ WriteBehindMetrics WriteBehindEngine::get_metrics() const {
 }
 
 // -----------------------------------------------------------------------
-// Worker
+// 工人
 // -----------------------------------------------------------------------
 
 std::chrono::milliseconds WriteBehindEngine::retry_delay(int attempt) const {
-    // Exponential: base * 2^attempt, capped at max_retry_delay.
+    // 指数值：基 * 2^尝试，限于 max_retry_delay.
     auto d = opts_.base_retry_delay;
     for (int i = 0; i < attempt; ++i) {
         d *= 2;
@@ -128,7 +128,7 @@ void WriteBehindEngine::worker_loop() {
         {
             std::unique_lock lock(mutex_);
 
-            // Wait until there is a task that is ready to process.
+            // 等到有准备完成任务。
             cv_.wait(lock, [this] {
                 if (!running_)
                     return true;
@@ -141,14 +141,14 @@ void WriteBehindEngine::worker_loop() {
                 return;
             }
             if (queue_.empty()) {
-                continue; // spurious wake
+                continue; // 虚假的唤醒
             }
 
-            // Check if the front task is actually ready (it should be, but
-            // clock rounding can cause edge cases).
+            // 检查前面的任务是否实际上准备好 (应该是，
+            // 但时钟取整可能产生边界情况）。
             const auto now = std::chrono::steady_clock::now();
             if (queue_.front().ready_at > now) {
-                // Sleep until the task is ready, then retry.
+                // 在完成任务之前睡觉，然后再尝试。
                 cv_.wait_for(lock, queue_.front().ready_at - now);
                 continue;
             }
@@ -158,7 +158,7 @@ void WriteBehindEngine::worker_loop() {
             queue_.pop_front();
         }
 
-        // --- Execute (outside the lock) ------------------------------------
+        // --- 执行 (锁外) ------------------------------------
         const auto exec_start = std::chrono::steady_clock::now();
         const bool ok = entry.task ? entry.task() : false;
         const auto exec_elapsed = std::chrono::steady_clock::now() - exec_start;
@@ -171,7 +171,7 @@ void WriteBehindEngine::worker_loop() {
                 total_latency_ += exec_elapsed;
                 ++latency_samples_;
             } else if (entry.retries_left > 0) {
-                // Schedule a retry with exponential backoff.
+                // 设定一个重复试验。
                 const int attempt = opts_.max_retries - entry.retries_left;
                 const auto delay = retry_delay(attempt);
                 const auto ready_at = std::chrono::steady_clock::now() + delay;
@@ -186,7 +186,7 @@ void WriteBehindEngine::worker_loop() {
                 spdlog::warn("[WriteBehindEngine] task failed, retry {}/{} in {}ms", attempt + 1,
                              opts_.max_retries, delay.count());
             } else {
-                // No retries left -- drop the task and enter degraded mode.
+                // 没有再尝试，放弃任务并进入降级模式。
                 ++dropped_count_;
                 degraded_ = true;
                 spdlog::error("[WriteBehindEngine] task dropped after {} retries -- "
@@ -196,7 +196,7 @@ void WriteBehindEngine::worker_loop() {
 
             worker_idle_ = true;
 
-            // Exit degraded mode when the queue has drained enough.
+            // 排队已经耗尽了足够的时，退出降级模式。
             if (degraded_ && queue_.size() < opts_.degradation_threshold) {
                 degraded_ = false;
                 spdlog::info("[WriteBehindEngine] queue drained, exiting degraded mode");

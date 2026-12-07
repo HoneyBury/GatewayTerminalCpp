@@ -1,8 +1,8 @@
 // 可选 gRPC 客户端使用生成的存根，可配置单独的 TLS 选项。
 #pragma once
 
-// Experimental generated gRPC SDK transport. This does not replace the
-// default TCP SdkClient transport.
+// 试验生成的 gRPC SDK运输.
+// 这不取代默认的 TCP SdkClient运输。
 
 #include "boost_gateway/sdk/sdk_client_types.h"
 
@@ -77,9 +77,9 @@ class GrpcClient {
     BattleStateStreamResult
     stream_battle_state(const std::string& battle_id, std::size_t update_count,
                         std::chrono::milliseconds timeout = std::chrono::seconds(5));
-    /// Subscribe until the callback returns false or the RPC deadline expires.
-    /// Returning false is treated as a successful local cancellation when at
-    /// least one update was received.
+    /// 在回调返回 false 或 RPC 截止日期结束之前签订。
+    /// 如果收到至少一个更新，
+    /// 返回false将被视为成功的本地取消。
     BattleStateStreamResult subscribe_battle_state(
         const std::string& battle_id, BattleStateUpdateCallback on_update,
         std::chrono::milliseconds update_interval = std::chrono::milliseconds(250),

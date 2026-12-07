@@ -1,5 +1,5 @@
 // 在 ABI 边界转换参数和返回结果，C++ 异常由本层转成错误码。
-// SDK v4.2.1: C API wrapper around SdkClient for cross-language binding.
+// SDK v4.2.1:C API包装在SdkClient周围，用于跨语言结合。
 #include "boost_gateway/sdk/c_api.h"
 #include "boost_gateway/sdk/sdk_client.h"
 #include "boost_gateway/sdk/version.h"
@@ -436,4 +436,4 @@ gsdk_echo_result_t gsdk_echo(gsdk_client_t* c, const char* body, int32_t ms) {
     return out;
 }
 
-} // extern "C"
+} // 外部 "C"
