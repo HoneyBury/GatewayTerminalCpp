@@ -15,7 +15,7 @@ TankPlugin::~TankPlugin() = default;
 void TankPlugin::on_instance_created(v2::realtime::InstanceContext& ctx) {
     AUDIT_LOG("tank_instance_created", "instance_id=" + ctx.instance_id);
 
-    // Initialise world immediately so inputs can arrive before first tick
+    // 立即启动世界，以便输入可以在第一次点击之前到达
     std::vector<std::string> player_ids;
     for (const auto& p : ctx.players) {
         player_ids.push_back(p.user_id);
@@ -37,13 +37,13 @@ void TankPlugin::on_player_leave(v2::realtime::InstanceContext& ctx,
 v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ctx,
                                                const v2::realtime::InputEnvelope& input) {
 
-    // Parse the tank input payload
+    // 分析油箱输入负载
     auto doc = nlohmann::json::parse(input.payload, nullptr, false);
     if (doc.is_discarded() || !doc.is_object()) {
         return {false, "invalid_json", 0};
     }
 
-    // Check seq ordering
+    // 检查下列订单
     auto& last_seq = last_seqs_[input.user_id];
     std::uint64_t in_seq = doc.value("seq", 0);
     if (in_seq > 0 && in_seq <= last_seq) {
@@ -51,7 +51,7 @@ v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ct
     }
     last_seq = in_seq;
 
-    // Parse actions
+    // 分析行动
     if (!doc.contains("actions") || !doc["actions"].is_array()) {
         return {false, "missing_actions", 0};
     }
@@ -65,7 +65,7 @@ v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ct
             action.dx = action_json.value("dx", 0);
             action.dy = action_json.value("dy", 0);
 
-            // Anti-cheat: validate move deltas
+            // 反欺骗：验证移动地带
             auto* tank = world_.find_tank(input.user_id);
             if (tank == nullptr) {
                 AUDIT_LOG("tank_error", "user_id=" + input.user_id + " not_found");
@@ -75,13 +75,13 @@ v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ct
                 AUDIT_LOG("tank_cheat_move", "user_id=" + input.user_id +
                                                  " dx=" + std::to_string(action.dx) +
                                                  " dy=" + std::to_string(action.dy));
-                continue; // Skip invalid move, don't reject entire input
+                continue; // 跳过无效移动，不要拒绝整个输入
             }
         } else if (type_str == "fire") {
             action.type = ActionType::kFire;
             action.direction = action_json.value("direction", 0);
 
-            // Anti-cheat: validate direction
+            // 反欺骗：验证方向
             if (!is_valid_direction(action.direction)) {
                 AUDIT_LOG("tank_cheat_fire_direction", "user_id=" + input.user_id + " direction=" +
                                                            std::to_string(action.direction));
@@ -90,18 +90,18 @@ v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ct
         } else if (type_str == "stop") {
             action.type = ActionType::kStop;
         } else {
-            continue; // Unknown action type
+            continue; // 未知行动类型
         }
         actions.push_back(std::move(action));
     }
 
-    // Apply actions to the world immediately (tick will advance)
+    // 立即将行动应用于世界 (tick 会推进)
     PlayerInput player_input;
     player_input.user_id = input.user_id;
     player_input.seq = in_seq;
     player_input.actions = std::move(actions);
 
-    // We apply to the world here, but the world only advances on tick
+    // 我们向世界申请，但世界只会随着帧推进 而进步。
     for (const auto& action : player_input.actions) {
         world_.apply_action(input.user_id, action);
     }
@@ -112,13 +112,13 @@ v2::realtime::InputResult TankPlugin::on_input(v2::realtime::InstanceContext& ct
 v2::realtime::TickStats TankPlugin::on_tick(v2::realtime::InstanceContext& ctx,
                                             const v2::realtime::FrameContext& frame_ctx) noexcept {
 
-    // Advance the world simulation by one tick
-    // Inputs have already been applied via on_input, so we pass empty
+    // 提升世界模拟一点点
+    // 输入已经通过 on_input应用，所以我们通过空
     world_.tick({});
 
     v2::realtime::TickStats stats;
     stats.frame_number = world_.frame();
-    stats.tick_duration_ms = 0.5; // rough estimate
+    stats.tick_duration_ms = 0.5; // 粗略估计
 
     if (world_.is_finished()) {
         stats.should_finish = true;

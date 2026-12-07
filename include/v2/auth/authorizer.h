@@ -1,6 +1,6 @@
 // 网关在消息分派时按角色判断操作权限，授权决策使用客户端协议消息号。
 #pragma once
-// v2.2.0 Message-level RBAC Authorizer
+// RBAC 信息级授权器
 
 #include <cstdint>
 #include <string>
@@ -19,7 +19,7 @@ inline auto role_from_string(const std::string& s) -> Role {
         return Role::kAdmin;
     if (s == "observer")
         return Role::kObserver;
-    return Role::kPlayer; // default
+    return Role::kPlayer; // 默认
 }
 
 inline auto to_string(Role role) -> const char* {
@@ -34,7 +34,7 @@ inline auto to_string(Role role) -> const char* {
     return "player";
 }
 
-// ── Authorizer ───────────────────────────────────────────────────────────
+// ── 授权者 ───────────────────────────────────────────────────────────
 
 class Authorizer {
   public:
@@ -42,15 +42,15 @@ class Authorizer {
         init_defaults();
     }
 
-    /// Check if a role is allowed to send a specific protocol message.
+    /// 检查一个角色是否允许发送特定的协议信息。
     [[nodiscard]] bool is_allowed(Role role, std::uint16_t protocol_message_id) const;
 
-    /// Grant a specific message to a role.
+    /// 给角色一个具体的信息。
     void allow(Role role, std::uint16_t msg_id) {
         rules_[static_cast<int>(role)].insert(msg_id);
     }
 
-    /// Revoke a specific message from a role.
+    /// 撤销一个特定的信息。
     void deny(Role role, std::uint16_t msg_id) {
         rules_[static_cast<int>(role)].erase(msg_id);
     }
@@ -63,16 +63,16 @@ class Authorizer {
   private:
     void init_defaults();
 
-    // One set per role: allowed protocol message IDs
-    std::unordered_set<std::uint16_t> rules_[3]; // player, admin, observer
+    // 每个角色的一组：允许协议消息 IDs
+    std::unordered_set<std::uint16_t> rules_[3]; // 玩家，管理员，观察者
 };
 
-// ── Default rules ────────────────────────────────────────────────────────
-// Admin messages (5001-5005) are admin-only.
-// All standard game messages are allowed for players.
-// Observers can only send heartbeat and echo.
+// ── 默认规则 ────────────────────────────────────────────────────────
+// 管理员信息 (5001-5005) 只适用于管理员。
+// 所有标准游戏信息都允许玩家使用。
+// 观察者只能发送心跳和回声。
 inline void Authorizer::init_defaults() {
-    // Player: all game messages
+    // 玩家：所有游戏消息
     auto& p = rules_[static_cast<int>(Role::kPlayer)];
     p = {
         1,    // kHeartbeatRequest
@@ -99,14 +99,14 @@ inline void Authorizer::init_defaults() {
         7005, // kLeaderboardRankRequest
     };
 
-    // Admin: all messages + admin commands
+    // 管理员：所有消息 + 管理员命令
     auto& a = rules_[static_cast<int>(Role::kAdmin)];
     a = p;
-    a.insert({5001, 5002, 5003, 5004}); // admin commands
+    a.insert({5001, 5002, 5003, 5004}); // 管理器命令
 
-    // Observer: read-only
+    // 观察员：仅可阅读
     auto& o = rules_[static_cast<int>(Role::kObserver)];
-    o = {1, 1001, 2001}; // heartbeat, echo, login only
+    o = {1, 1001, 2001}; // 只有心跳，回声，登录
 }
 
 inline bool Authorizer::is_allowed(Role role, std::uint16_t protocol_message_id) const {

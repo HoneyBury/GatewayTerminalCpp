@@ -8,7 +8,7 @@
 
 namespace v2::realtime {
 
-// ─── Instance lifecycle state ───────────────────────────────────────
+// ─── 实例生命周期状态 ───────────────────────────────────────
 
 enum class InstanceState : std::uint8_t {
     kCreating = 0,
@@ -37,7 +37,7 @@ inline const char* to_string(InstanceState s) {
     return "creating";
 }
 
-// ─── Finish reasons ─────────────────────────────────────────────────
+// ─── 结束原因 ─────────────────────────────────────────────────
 
 enum class FinishReason : std::uint8_t {
     kNormal = 0,
@@ -69,14 +69,14 @@ inline const char* to_string(FinishReason r) {
     return "normal";
 }
 
-// ─── Input envelope ─────────────────────────────────────────────────
+// ─── 输入包裹 ─────────────────────────────────────────────────
 
 struct InputEnvelope {
     std::string instance_id;
     std::string user_id;
     std::uint64_t seq = 0;
-    std::string payload_type; // e.g. "tank.input"
-    std::string payload;      // opaque business payload
+    std::string payload_type; // 例如 "tank.input"
+    std::string payload;      // 不透明的业务负载
     std::int64_t client_time_ms = 0;
     std::int64_t score = 0;
     std::uint32_t submitted_frame = 0;
@@ -88,7 +88,7 @@ struct InputResult {
     std::uint64_t ack_seq = 0;
 };
 
-// ─── Player context ─────────────────────────────────────────────────
+// ─── 玩家背景 ─────────────────────────────────────────────────
 
 struct PlayerContext {
     std::string user_id;
@@ -101,21 +101,21 @@ struct PlayerLifecycleResult {
     std::string reject_reason{};
 };
 
-// ─── Instance context ───────────────────────────────────────────────
+// ─── 实例背景 ───────────────────────────────────────────────
 
 struct InstanceContext {
     std::string instance_id;
     std::string room_id;
-    std::string instance_type; // e.g. "tank_battle", "echo"
+    std::string instance_type; // 例如 "tank_battle", "echo"
     std::vector<PlayerContext> players;
-    std::uint32_t tick_interval_ms = 33; // ~30 Hz default
-    std::uint32_t max_frames = 0;        // 0 = unlimited
+    std::uint32_t tick_interval_ms = 33; // ~ 30 Hz 默认
+    std::uint32_t max_frames = 0;        // 0 =无限
     std::uint32_t input_queue_limit = 64;
-    std::uint32_t resume_window_ms = 30000; // 30 seconds
+    std::uint32_t resume_window_ms = 30000; // 30 秒钟
     std::int64_t created_at_ms = 0;
-    void* plugin_state = nullptr; // opaque business state
+    void* plugin_state = nullptr; // 业务状况不透明
 
-    // Find a player by user_id
+    // 在 user_id 找一个玩家
     PlayerContext* find_player(const std::string& user_id) {
         for (auto& p : players) {
             if (p.user_id == user_id)
@@ -125,7 +125,7 @@ struct InstanceContext {
     }
 };
 
-// ─── Frame context ──────────────────────────────────────────────────
+// ─── 框架背景 ──────────────────────────────────────────────────
 
 struct FrameContext {
     std::uint32_t frame_number = 0;
@@ -133,27 +133,27 @@ struct FrameContext {
     std::vector<InputEnvelope> inputs_this_tick;
 };
 
-// ─── Snapshot ───────────────────────────────────────────────────────
+// ─── 快照 ───────────────────────────────────────────────────────
 
 struct Snapshot {
     std::uint32_t frame_number = 0;
-    std::string payload_type{}; // e.g. "tank.snapshot"
-    std::string payload;        // opaque business payload
-    bool is_full = true;        // false for delta snapshots
-    bool is_resume = false;     // true for resume-after-reconnect
+    std::string payload_type{}; // 例如 "tank.snapshot"
+    std::string payload;        // 不透明的业务负载
+    bool is_full = true;        // false用于三角洲快照
+    bool is_resume = false;     // true恢复后连接
 };
 
-// ─── Settlement ─────────────────────────────────────────────────────
+// ─── 结算 ─────────────────────────────────────────────────────
 
 struct SettlementContext {
     std::string instance_id;
     std::string room_id;
     FinishReason reason = FinishReason::kNormal;
     std::uint32_t total_frames = 0;
-    std::string result_payload; // opaque business settlement
+    std::string result_payload; // 不透明的业务结算
 };
 
-// ─── Instance state snapshot (for diagnostics) ──────────────────────
+// ─── 实例状态快照 (用于诊断) ──────────────────────
 
 struct InstanceSnapshot {
     std::string instance_id;
@@ -166,7 +166,7 @@ struct InstanceSnapshot {
     std::int64_t running_since_ms = 0;
 };
 
-// ─── Tick statistics ────────────────────────────────────────────────
+// ─── 标签统计 ────────────────────────────────────────────────
 
 struct TickStats {
     std::uint32_t frame_number = 0;

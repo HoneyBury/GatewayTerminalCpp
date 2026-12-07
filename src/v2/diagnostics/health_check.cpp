@@ -8,7 +8,7 @@ namespace v2::diagnostics {
 
 namespace {
 
-// Minimal JSON string escaping for safe field values.
+// 最小的 JSON字符串逃离安全场值。
 std::string json_escape(const std::string& s) {
     std::string out;
     out.reserve(s.size() + 2);
@@ -51,7 +51,7 @@ std::string json_escape(const std::string& s) {
 
 } // anonymous namespace
 
-// ── Construction / destruction ────────────────────────────
+// ── 建筑/破坏 ────────────────────────────
 
 HealthCheck::HealthCheck() : HealthCheck(HealthCheckConfig{}) {}
 
@@ -59,7 +59,7 @@ HealthCheck::HealthCheck(HealthCheckConfig config) : config_(std::move(config)) 
 
 HealthCheck::~HealthCheck() = default;
 
-// ── Data source setters ───────────────────────────────────
+// ── 数据源设置器 ───────────────────────────────────
 
 void HealthCheck::set_backend_metrics(std::shared_ptr<v2::gateway::BackendMetrics> metrics) {
     backend_metrics_ = std::move(metrics);
@@ -69,7 +69,7 @@ void HealthCheck::set_service_registry(std::shared_ptr<v2::service::ServiceRegis
     service_registry_ = std::move(registry);
 }
 
-// ── Per-backend check ─────────────────────────────────────
+// ── 每个后端的检查 ─────────────────────────────────────
 
 HealthCheckItem HealthCheck::check_backend(v2::service::ServiceId id,
                                            const std::string& name) const {
@@ -85,7 +85,7 @@ HealthCheckItem HealthCheck::check_backend(v2::service::ServiceId id,
         unhealthy = service_registry_->unhealthy_instances(id).size();
     }
 
-    // Determine base status from instance health
+    // 从实例健康来确定基层状态
     const std::size_t required = (config_.min_healthy_backends_per_service == 0)
                                      ? 1
                                      : config_.min_healthy_backends_per_service;
@@ -101,7 +101,7 @@ HealthCheckItem HealthCheck::check_backend(v2::service::ServiceId id,
         item.message = "No backends registered";
     }
 
-    // Check error rate when the backend is nominally healthy
+    // 检查后端名义上健康时的错误率
     if (config_.check_backend_error_rate && backend_metrics_ && item.status == "pass") {
         auto snap = backend_metrics_->snapshot(id);
         if (snap.total_requests > 0) {
@@ -120,7 +120,7 @@ HealthCheckItem HealthCheck::check_backend(v2::service::ServiceId id,
     return item;
 }
 
-// ── Registry check ────────────────────────────────────────
+// ── 登记检查 ────────────────────────────────────────
 
 HealthCheckItem HealthCheck::check_registry() const {
     HealthCheckItem item;
@@ -144,7 +144,7 @@ HealthCheckItem HealthCheck::check_registry() const {
     return item;
 }
 
-// ── Aggregate check ───────────────────────────────────────
+// ── 综合检查 ───────────────────────────────────────
 
 HealthStatus HealthCheck::check() const {
     HealthStatus result;
@@ -157,7 +157,7 @@ HealthStatus HealthCheck::check() const {
     result.checks.push_back(check_backend(v2::service::ServiceId::kLeaderboard, "leaderboard"));
     result.checks.push_back(check_registry());
 
-    // Aggregate status: fail > warn > pass
+    // 综合状态：失败 >警告 >通过
     bool has_warn = false;
     for (const auto& chk : result.checks) {
         if (chk.status == "fail") {
@@ -173,7 +173,7 @@ HealthStatus HealthCheck::check() const {
     return result;
 }
 
-// ── JSON serialization (RFC health check response) ────────
+// ── JSON序列化 (RFC健康检查反应) ────────
 
 std::string HealthCheck::to_json(const HealthStatus& status) {
     std::string json;

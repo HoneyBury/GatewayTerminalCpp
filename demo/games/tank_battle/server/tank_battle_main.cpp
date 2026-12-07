@@ -1,21 +1,21 @@
 // 演示入口装配 Gateway 与坦克对局服务，仿真由独立插件实现。
-// Tank Battle Demo Server
+// 坦克战斗演示服务器
 //
-// Production-grade standalone demo server that starts the realtime
-// instance runtime, room backend service, and leaderboard backend
-// service together in a single process.
+// 在一个过程中启动实时实
+// 例运行时间，
+// 室内后端服务和排名板后端服务。
 //
-// Usage:
+// 用法：
 //   tank_battle_demo [--port=9301] [--room-port=9302] [--leaderboard-port=9305]
 //
-// Architecture:
-//   Port A (--port):         tank_create handler + demo command server
-//   Port B (--room-port):    RoomBackendService (room/lobby management)
-//   Port C (--leaderboard-port): LeaderboardService (score submission & ranking)
+// 架构：
+//   端口 A (--port): tank_create处理器+演示命令服务器
+//   端口 B (--room-port): RoomBackendService (房间/大厅管理)
+//   端口 C (--leaderboard-port): LeaderboardService (评分提交和排名)
 //
-// When a battle finishes, the demo server automatically submits each
-// player's score to the leaderboard using the idempotency key
-// "tank_battle:<battle_id>:<user_id>".
+// 当战斗结束时，演示服务器自
+// 动将每个玩家的分数提交到排名表上，
+// 使用 idempotency 键 "tank_battle:<battle_id>:<user_id>".
 
 #include "tank_plugin/tank_simulation_plugin.h"
 #include "v2/leaderboard/leaderboard_service.h"
@@ -58,16 +58,16 @@ std::uint16_t g_leaderboard_port = 9305;
 v2::grpc::GrpcGatewayAdapter* g_grpc_adapter = nullptr;
 #endif
 
-// ─── Signal handler ─────────────────────────────────────────────────────
+// ─── 信号处理函数 ─────────────────────────────────────────────────────
 
 void handle_signal(int) {
     if (!g_running.exchange(false)) {
-        return; // already stopping
+        return; // 已经停止了
     }
     std::cout << "\n=== tank_battle_demo: shutting down... ===" << std::endl;
 }
 
-// ─── CLI argument parsing ───────────────────────────────────────────────
+// ─── 命令行参数解析 ───────────────────────────────────────────────
 
 struct DemoArgs {
     std::uint16_t port = 9301;
@@ -106,13 +106,13 @@ DemoArgs parse_args(int argc, char* argv[]) {
     return args;
 }
 
-// ─── Plugin factory ─────────────────────────────────────────────────────
+// ─── 插件工厂 ─────────────────────────────────────────────────────
 
 std::unique_ptr<v2::realtime::InstancePlugin> create_tank_plugin() {
     return std::make_unique<tank::TankPlugin>();
 }
 
-// ─── tank_create handler ────────────────────────────────────────────────
+// ─── tank_create处理器 ────────────────────────────────────────────────
 
 v2::service::BackendEnvelope handle_tank_create(v2::realtime::InstanceRuntime& runtime,
                                                 const v2::service::BackendEnvelope& request) {
@@ -163,10 +163,10 @@ v2::service::BackendEnvelope handle_tank_create(v2::realtime::InstanceRuntime& r
     return resp;
 }
 
-// ─── Leaderboard submit helper ──────────────────────────────────────────
+// ─── 排行榜提交辅助函数 ──────────────────────────────────────────
 //
-// Called when a battle finishes. Submits each player's score to the
-// leaderboard with an idempotency key to prevent double-counting.
+// 在战斗结束时调用，
+// 将每个球员的分数提交到排名榜上。
 
 void submit_battle_to_leaderboard(const std::string& instance_id, const std::string& room_id,
                                   const std::string& settlement_json) {
@@ -199,7 +199,7 @@ void submit_battle_to_leaderboard(const std::string& instance_id, const std::str
         std::string display_name = player.value("display_name", user_id);
         bool win = player.value("win", false);
 
-        // Build idempotency key: tank_battle:<battle_id>:<user_id>
+        // 构建幂等键：tank_battle:< battle_id >:< user_id >
         std::string idempotency_key = "tank_battle:" + instance_id + ":" + user_id;
 
         nlohmann::json submit_body{
@@ -237,7 +237,7 @@ void submit_battle_to_leaderboard(const std::string& instance_id, const std::str
 
 } // namespace
 
-// ─── Main ───────────────────────────────────────────────────────────────
+// ─── 程序入口 ───────────────────────────────────────────────────────────────
 
 int main(int argc, char* argv[]) {
     app::logging::init("tank_battle_demo");
@@ -255,13 +255,13 @@ int main(int argc, char* argv[]) {
     std::cout << std::endl;
 
     try {
-        // ── 1. Realtime instance runtime ──────────────────────────────
+        // ── 1.实时实例运行时间 ──────────────────────────────
         v2::realtime::InstanceRuntime runtime;
         g_runtime = &runtime;
 
         runtime.register_plugin("tank_battle", &create_tank_plugin);
 
-        // Set up event callback with settlement → leaderboard bridge
+        // 注册事件回调，将对局结算转交排行榜服务
         (void)runtime.set_event_callback([&runtime](const v2::realtime::InstanceEvent& event) {
             switch (event.type) {
             case v2::realtime::InstanceEvent::Type::kInstanceCreated:
@@ -271,7 +271,7 @@ int main(int argc, char* argv[]) {
             case v2::realtime::InstanceEvent::Type::kInstanceFinished: {
                 std::cout << "[runtime] instance finished: " << event.instance_id << std::endl;
 
-                // ── Task 2: Settlement → Leaderboard auto-submit ──
+                // ── 任务2:结算 →排名表自动提交 ──
                 if (!event.settlement.result_payload.empty()) {
                     submit_battle_to_leaderboard(event.settlement.instance_id,
                                                  event.settlement.room_id,
@@ -295,20 +295,20 @@ int main(int argc, char* argv[]) {
             }
         });
 
-        // ── 2. Room backend service ──────────────────────────────────
+        // ── 2.房间后端服务 ──────────────────────────────────
         v2::room::RoomBackendService room_service(args.room_port, 0, 300000, 60000);
         g_room = &room_service;
         room_service.start();
         std::cout << "[room] listening on port " << room_service.local_port() << std::endl;
 
-        // ── 3. Leaderboard backend service ───────────────────────────
+        // ── 3. 排名板后端服务 ───────────────────────────
         v2::leaderboard::LeaderboardService leaderboard_service(args.leaderboard_port);
         g_leaderboard = &leaderboard_service;
         leaderboard_service.start();
         std::cout << "[leaderboard] listening on port " << leaderboard_service.local_port()
                   << std::endl;
 
-        // ── 4. Tank command server ───────────────────────────────────
+        // ── 4.坦克指挥服务器 ───────────────────────────────────
         v2::service::BackendServer::HandlerMap handlers;
         handlers["tank_create"] = [&runtime](const auto& req) {
             return handle_tank_create(runtime, req);
@@ -326,7 +326,7 @@ int main(int argc, char* argv[]) {
         server.start();
 
 #ifdef BOOST_BUILD_GRPC
-        // ── 4b. gRPC Gateway (optional, when --grpc flag is set) ──────
+        // ── 4b. 可选 gRPC 网关（由 --grpc 启用） ───────────────────
         v2::grpc::GrpcGatewayAdapter grpc_adapter(args.grpc_port);
         if (args.grpc_mode) {
             if (grpc_adapter.start()) {
@@ -356,7 +356,7 @@ int main(int argc, char* argv[]) {
 #endif
         std::cout << "=== Running (Ctrl+C to stop) ===" << std::endl;
 
-        // ── 5. Main tick loop ────────────────────────────────────────
+        // ── 5. 主循环与帧推进 ───────────────────────────────────────
         constexpr auto tick_interval = std::chrono::milliseconds(33);
         auto next_tick = std::chrono::steady_clock::now();
 
@@ -372,7 +372,7 @@ int main(int argc, char* argv[]) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
 
-        // ── 6. Graceful shutdown ─────────────────────────────────────
+        // ── 6. 可爱的关闭 ─────────────────────────────────────
         std::cout << "\n=== Shutting down services... ===" << std::endl;
 
         server.stop();

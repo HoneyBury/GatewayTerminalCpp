@@ -16,11 +16,11 @@
 
 namespace v2::persistence {
 
-/// Thread-safe SQLite connection pool with health checks, slow-query
-/// detection, and configurable WAL mode.
+/// 无线连接池 SQLite 有健康检查，
+/// 缓慢查询检测和可配置的WAL模式。
 ///
-/// Connections are checked out via the RAII Handle class and
-/// automatically returned on destruction.
+/// 连接通过RAII手柄类进行检查，
+/// 并在破坏时自动返回。
 class StorageEngineSQLite {
   public:
     struct Options {
@@ -31,8 +31,8 @@ class StorageEngineSQLite {
         std::chrono::milliseconds slow_query_threshold{500};
     };
 
-    /// RAII handle that returns the sqlite3 connection to the pool on
-    /// destruction.
+    /// RAII 处理器将 Sqlite3
+    /// 连接到水池的破坏。
     class Handle {
       public:
         Handle() = default;
@@ -62,16 +62,16 @@ class StorageEngineSQLite {
     explicit StorageEngineSQLite(Options opts);
     ~StorageEngineSQLite();
 
-    /// Acquire a connection from the pool (blocks until one is available).
+    /// 在游泳池中获取连接 (直到一个可用).
     Handle acquire();
 
-    /// Check that all pooled connections are healthy by executing SELECT 1.
+    /// 通过执行 SELECT 1 来检查所有合并连接是否健康。
     bool health_check();
 
-    /// Execute a query using an acquired connection.
-    /// @param sql        SQL text
-    /// @param bind_fn    Optional binder (receives sqlite3_stmt*)
-    /// @param row_fn     Optional row handler; return false to stop iteration.
+    /// 使用已获得的连接执行查询。
+    /// @param sql        SQL文本
+    /// @param bind_fn    选择性结合剂 (接收sqlite3_stmt *)
+    /// @param row_fn     可选的行处理函数，返回 false 停止迭代。
     bool execute(const std::string& sql, std::function<void(sqlite3_stmt*)> bind_fn = nullptr,
                  std::function<bool(sqlite3_stmt*)> row_fn = nullptr);
 
@@ -91,4 +91,4 @@ class StorageEngineSQLite {
 
 } // namespace v2::persistence
 
-#endif // HAS_SQLITE
+#endif // 相关配置（HAS_SQLITE）

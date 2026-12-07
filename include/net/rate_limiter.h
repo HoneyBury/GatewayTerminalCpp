@@ -11,20 +11,20 @@
 namespace net {
 
 struct RateLimitConfig {
-    std::size_t max_per_second = 32;             // normal rate limit
-    std::size_t warmup_max_per_second = 8;       // reduced limit during warmup
-    std::chrono::seconds warmup_duration{10};    // ramp-up period
-    std::size_t login_max_attempts = 5;          // max failed logins before block
-    std::chrono::seconds login_block_window{60}; // block duration after excess failures
-    std::size_t guest_max_per_second = 16;       // guest rate limit
+    std::size_t max_per_second = 32;             // 通常的限流
+    std::size_t warmup_max_per_second = 8;       // 在加热过程中降低限量
+    std::chrono::seconds warmup_duration{10};    // 升级期
+    std::size_t login_max_attempts = 5;          // 在封锁之前最大的登录失败
+    std::chrono::seconds login_block_window{60}; // 过度故障后的区块持续时间
+    std::size_t guest_max_per_second = 16;       // 客人价格限制
 };
 
 class RateLimiter {
   public:
     explicit RateLimiter(RateLimitConfig config = {}) : config_(config) {}
 
-    // Check if a connection is allowed to send a message.
-    // Returns true if within limit, false if rate-limited.
+    // 检查连接是否允许发送消息。
+    // 返回true如果在限度范围内，false如果有限流。
     bool check_connection(std::uint64_t session_id, std::chrono::steady_clock::duration age,
                           bool is_guest = false) {
         const auto now = std::chrono::steady_clock::now();
@@ -34,18 +34,18 @@ class RateLimiter {
         const auto elapsed =
             std::chrono::duration_cast<std::chrono::seconds>(now - state.window_start);
 
-        // Reset window if expired
+        // 如果过期，重新设置窗口
         if (elapsed >= std::chrono::seconds(1)) {
             state.window_start = now;
             state.count = 0;
         }
 
-        // Compute effective limit based on warmup and guest status
+        // 根据热身和客户身份计算有效限额
         std::size_t limit = config_.max_per_second;
         if (is_guest) {
             limit = config_.guest_max_per_second;
         } else if (age < config_.warmup_duration) {
-            // Linear ramp from warmup_max to max over warmup_duration
+            // 从 warmup_max到高于 warmup_duration的线性坡道
             const auto age_sec = std::chrono::duration_cast<std::chrono::seconds>(age).count();
             const auto warmup_sec = config_.warmup_duration.count();
             limit = config_.warmup_max_per_second +
@@ -58,7 +58,7 @@ class RateLimiter {
         return true;
     }
 
-    // Check per-user rate (shared across all connections of same user)
+    // 每用户检查率 (共享所有相同用户的连接)
     bool check_user(const std::string& user_id) {
         const auto now = std::chrono::steady_clock::now();
         std::scoped_lock lock(mutex_);
@@ -72,7 +72,7 @@ class RateLimiter {
             state.count = 0;
         }
 
-        // Per-user limit is 2x the per-connection limit (multiple tabs etc)
+        // 每个用户的限制是每连接的限度 (多个标签等)
         const std::size_t limit = config_.max_per_second * 2;
         if (state.count >= limit)
             return false;
@@ -80,12 +80,12 @@ class RateLimiter {
         return true;
     }
 
-    // Track login attempt. Returns true if allowed, false if blocked.
+    // 追踪登录尝试。 true 如果允许， false 如果被封锁。
     bool check_login_attempt(const std::string& ip, const std::string& user_id) {
         const auto now = std::chrono::steady_clock::now();
         std::scoped_lock lock(mutex_);
 
-        // Check IP block
+        // 检查IP区块
         auto& ip_state = login_ip_states_[ip];
         if (ip_state.blocked_until > now)
             return false;
@@ -95,7 +95,7 @@ class RateLimiter {
             ip_state.failures = 0;
         }
 
-        // Check per-user block
+        // 每个用户的区块检查
         auto& user_state = login_user_states_[user_id];
         if (user_state.blocked_until > now)
             return false;
@@ -108,7 +108,7 @@ class RateLimiter {
         return true;
     }
 
-    // Record failed login attempt
+    // 记录未能登录尝试
     void record_login_failure(const std::string& ip, const std::string& user_id) {
         const auto now = std::chrono::steady_clock::now();
         std::scoped_lock lock(mutex_);
@@ -143,10 +143,10 @@ class RateLimiter {
         std::size_t failures = 0;
     };
 
-    // Check per-message-type rate limit. Returns true if allowed.
+    // 检查每条消息类型的限流. 如果允许，返回true.
     bool check_message_type(std::uint64_t session_id, std::uint16_t message_id,
                             std::chrono::steady_clock::duration age) {
-        // System messages (kicks, errors) bypass rate limit
+        // 系统消息(kicks, 错误) 绕行限流
         if (is_system_message(message_id))
             return true;
 
@@ -161,7 +161,7 @@ class RateLimiter {
 
   private:
     static bool is_system_message(std::uint16_t msg_id) {
-        return msg_id >= 1003 && msg_id <= 1004; // kSessionKickedPush, kSessionResumedPush
+        return msg_id >= 1003 && msg_id <= 1004; // 示例：kSessionKickedPush, kSessionResumedPush
     }
 
     static bool is_login_message(std::uint16_t msg_id) {

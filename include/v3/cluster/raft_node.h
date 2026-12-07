@@ -1,8 +1,8 @@
 // 节点维护任期、复制进度和已提交日志，状态机通过应用回调接收命令。
 #pragma once
-// v3.0.0 D4: Simplified Raft consensus for leader election.
-// v3.2.0: Real inter-node RPC with a versioned compatibility codec.
-// v3.4.0: In-memory log replication for singleton services.
+// 3.0.0 版本 D4 : 简单化 Raft 领导人选举的共识。
+// 3.2.0:与版本兼容性编程符号的真实中节点 RPC.
+// 3.4.0:用于单元服务的内存日志复制。
 
 #include <atomic>
 #include <chrono>

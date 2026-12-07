@@ -4,17 +4,17 @@
 #include "v2/login/login_backend_service.h"
 #include "v2/service/backend_service_error_codes.h"
 
-// ─── Unit tests for identity register_account ───────────────────────
+// ─── 单位身份测试 register_account ───────────────────────
 
 TEST(IdentityRegisterTest, RegisterNewAccount) {
-    // LoginBackendService uses BackendServer internally.
-    // We test the handler logic directly by starting a real service.
-    // For a true unit test of the handler we would need to refactor,
-    // so this is an integration-level test for now.
+    // LoginBackendService内部使用BackendServer.
+    // 我们直接通过启动真正的服务来测试操作逻辑。
+    // 对于处理器的true单元测试，我们需要重构，
+    // 所以现在这是一个集成级别的测试。
     //
-    // P1 scope: verify the service can start and accept register requests.
+    // P1范围：验证服务可启动和接受注册请求。
     v2::login::LoginBackendOptions options;
-    options.port = 0; // bind to random port
+    options.port = 0; // 连接到随机端口
     options.production_auth_required = false;
 
     v2::login::LoginBackendService service(std::move(options));
@@ -25,10 +25,10 @@ TEST(IdentityRegisterTest, RegisterNewAccount) {
     service.stop();
 }
 
-// Verify that validation helpers work correctly
+// 检查验证辅助器是否正常工作
 TEST(IdentityRegisterTest, UsernameValidation) {
-    // Directly test the validation logic that the handler uses.
-    // Valid usernames: alphanumeric, underscore, hyphen, 1-64 chars
+    // 直接测试处理器使用的验证逻辑。
+    // 有效的用户名：字母，重点，字符串，1-64 个字符号
     auto test_valid = [](const std::string& name, bool expected) {
         bool valid = !name.empty() && name.size() <= 64;
         for (char c : name) {
@@ -45,16 +45,16 @@ TEST(IdentityRegisterTest, UsernameValidation) {
     test_valid("test-user", true);
     test_valid("a", true);
     test_valid("", false);
-    test_valid("user name", false); // space not allowed
-    test_valid("user.name", false); // dot not allowed
+    test_valid("user name", false); // 空间不允许
+    test_valid("user.name", false); // 不允许点
 }
 
 TEST(IdentityRegisterTest, CredentialValidation) {
-    // Dev mode: non-empty
+    // 开发模式：不空
     EXPECT_TRUE(!std::string("secret").empty());
     EXPECT_TRUE(std::string().empty());
 
-    // Production mode: >= 6 chars
+    // 生产方式：>=6 个车
     auto prod_ok = [](const std::string& cred) { return !cred.empty() && cred.size() >= 6; };
     EXPECT_FALSE(prod_ok(""));
     EXPECT_FALSE(prod_ok("ab"));
@@ -63,7 +63,7 @@ TEST(IdentityRegisterTest, CredentialValidation) {
     EXPECT_TRUE(prod_ok("longer_secret_key_123"));
 }
 
-// Verify that the error codes match expectations
+// 检查错误代码是否符合预期
 TEST(IdentityRegisterTest, ErrorCodeValues) {
     EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kUserAlreadyExists), -1100);
     EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kIllegalUsername), -1101);

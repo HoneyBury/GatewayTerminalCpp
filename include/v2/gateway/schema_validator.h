@@ -1,8 +1,8 @@
 // 传入 JSON 在服务调用前核对必填项、类型和值范围。
 #pragma once
-// v2.3.0: Lightweight message schema validation using nlohmann_json.
-// Validates JSON payloads against simple schema definitions
-// (required fields, types, value ranges) without external dependencies.
+// 2.3.0:使用nlohmann_json进行轻量化消息方案验证。
+// 验证JSON负载与简单的方案定义 (要求字段，
+// 类型，值范围) 而没有外部依赖性。
 
 #include <nlohmann/json.hpp>
 
@@ -32,7 +32,7 @@ struct SchemaValidationResult {
     std::string error;
 };
 
-// ── Schema Validator ─────────────────────────────────────────────────────
+// ── 方案验证器 ─────────────────────────────────────────────────────
 
 class SchemaValidator {
   public:
@@ -40,16 +40,16 @@ class SchemaValidator {
         register_defaults();
     }
 
-    /// Register a schema for a message type.
+    /// 记录一个信息类型的方案。
     void register_schema(MessageSchema schema) {
         schemas_[schema.message_type] = std::move(schema);
     }
 
-    /// Validate a JSON payload against the schema for a message type.
+    /// 验证JSON负载与消息类型的方案。
     [[nodiscard]] SchemaValidationResult validate(std::string_view message_type,
                                                   std::string_view json_payload) const;
 
-    /// Quick check: does a message type have a registered schema?
+    /// 快速检查：消息类型是否有注册的方案?
     [[nodiscard]] bool has_schema(std::string_view message_type) const {
         return schemas_.count(std::string(message_type)) > 0;
     }
@@ -59,7 +59,7 @@ class SchemaValidator {
     std::unordered_map<std::string, MessageSchema> schemas_;
 };
 
-// ── Default schemas ──────────────────────────────────────────────────────
+// ── 默认方案 ──────────────────────────────────────────────────────
 
 inline void SchemaValidator::register_defaults() {
     register_schema(MessageSchema{
@@ -119,7 +119,7 @@ inline void SchemaValidator::register_defaults() {
     });
 }
 
-// ── Validation logic ─────────────────────────────────────────────────────
+// ── 验证逻辑 ─────────────────────────────────────────────────────
 
 inline SchemaValidationResult SchemaValidator::validate(std::string_view message_type,
                                                         std::string_view json_payload) const {
@@ -148,7 +148,7 @@ inline SchemaValidationResult SchemaValidator::validate(std::string_view message
 
         const auto& value = doc[field.name];
 
-        // Type checking
+        // 类型检查
         if (field.type == "string" && !value.is_string()) {
             return {false, "type_mismatch:" + field.name + ":expected_string"};
         }
@@ -162,7 +162,7 @@ inline SchemaValidationResult SchemaValidator::validate(std::string_view message
             return {false, "type_mismatch:" + field.name + ":expected_array"};
         }
 
-        // Value range checking (integers only)
+        // 值范围检查 (仅是整数)
         if (field.type == "integer" && value.is_number_integer()) {
             auto v = value.get<std::int64_t>();
             if (field.min_value.has_value() && v < *field.min_value) {
@@ -173,7 +173,7 @@ inline SchemaValidationResult SchemaValidator::validate(std::string_view message
             }
         }
 
-        // Non-empty string check
+        // 无空字符串检查
         if (field.type == "string" && field.required && value.is_string()) {
             if (value.get<std::string>().empty()) {
                 return {false, "empty_field:" + field.name};

@@ -1,5 +1,5 @@
 // 检查匹配模式、入队离队、评分和服务生命周期的约定。
-// v2.3.0 G1: Matchmaking unit tests
+// 2.3.0 G1:匹配单位测试
 
 #include <gtest/gtest.h>
 
@@ -24,7 +24,7 @@ TEST(MatchmakingTest, ModeToString) {
 }
 
 TEST(MatchmakingTest, ServiceStartStop) {
-    v2::match::MatchmakingService service(0); // port 0 = ephemeral
+    v2::match::MatchmakingService service(0); // 机关 0 = 暂时
     service.start();
     auto port = service.local_port();
     EXPECT_GT(port, 0U);
@@ -35,9 +35,9 @@ TEST(MatchmakingTest, QueueAndLeave) {
     v2::match::MatchmakingService service(0);
     service.start();
 
-    // Connect and send match_join
-    // Note: full integration test would use BackendConnection
-    // Unit test: verify service starts/stops cleanly with default config
+    // 连接并发送 match_join
+    // 注意：完整集成测试将使用BackendConnection
+    // 单元测试：通过默认配置清洁地验证服务启动/停止
 
     service.stop();
     SUCCEED();

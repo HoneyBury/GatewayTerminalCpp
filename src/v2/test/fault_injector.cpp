@@ -137,7 +137,7 @@ struct NetworkPartitionSimulator::Impl {
                 break;
             }
 
-            // Resolve the upstream target.
+            // 解决上游目标。
             auto upstream = std::make_shared<tcp::socket>(io_);
             tcp::resolver resolver(io_);
             auto endpoints = resolver.resolve(target_host_, std::to_string(target_port_), ec);
@@ -172,9 +172,9 @@ struct NetworkPartitionSimulator::Impl {
             register_socket(client);
             register_socket(upstream);
 
-            // Spawn two relay threads — one for each direction.
-            // Each holds a shared_ptr to both sockets so that both sockets
-            // remain alive until both relay threads have exited.
+            // — 两条继电线，每方向一个。
+            // 每个套接字都将一个 shared_ptr 放在两个套接字上，
+            // 使两个插座保持活跃，直到两条继电线都离开了。
             auto client_holder = client;
             auto upstream_holder = upstream;
 
@@ -213,22 +213,22 @@ struct NetworkPartitionSimulator::Impl {
                 break;
             }
 
-            // Check the drop-after-bytes threshold. Only track total bytes
-            // when the threshold is actually configured (not max).
+            // 检查下降后字节阈值.只有在实际设置门
+            // 仅在配置了有效的字节阈值时累计字节数。
             auto threshold = drop_after_bytes_.load();
             if (threshold != std::numeric_limits<std::size_t>::max()) {
                 auto prior = total_bytes_.fetch_add(len);
                 if (prior >= threshold) {
-                    continue; // Exceeded threshold — drop this chunk.
+                    continue; // 超过阈值,将这个部分放下。
                 }
             }
 
-            // Check random drop rate.
+            // 检查随机下降率。
             auto rate = drop_rate_.load();
             if (rate > 0.0) {
                 std::lock_guard<std::mutex> lock(drop_mutex_);
                 if (drop_dist_(rng_) < rate) {
-                    continue; // Randomly dropped.
+                    continue; // 随机掉下来。
                 }
             }
 
@@ -251,8 +251,8 @@ struct NetworkPartitionSimulator::Impl {
             }
         }
 
-        // Close both sockets so the relay thread running in the opposite
-        // direction also exits.
+        // 关闭两个套接字，
+        // 以便在相反方向运行的继电线也出门。
         close_socket(closer_a);
         close_socket(closer_b);
         unregister_socket(closer_a);
@@ -275,9 +275,9 @@ struct NetworkPartitionSimulator::Impl {
             return;
         }
 
-        // stop() and both relay directions may attempt to tear down the same
-        // socket pair concurrently. Serialize shutdown/close so Boost.Asio
-        // never sees overlapping operations on the same native handle.
+        // 停止 () 和两条继电方向都可能试图同时
+        // 拆除相同的插座对.串联关闭/关闭，
+        // 这样 Boost.Asio 从来不会在同一本土手柄上看到重叠操作。
         std::lock_guard<std::mutex> lock(socket_close_mutex_);
         if (!socket->is_open()) {
             return;
@@ -307,7 +307,7 @@ struct NetworkPartitionSimulator::Impl {
                               active_sockets_.end());
     }
 
-    // I/O objects must be declared before the thread that uses them.
+    // 必须在使用它们的线程之前声明 I/O 对象。
     boost::asio::io_context io_;
     std::unique_ptr<tcp::acceptor> acceptor_;
     std::unique_ptr<std::thread> acceptor_thread_;
@@ -322,7 +322,7 @@ struct NetworkPartitionSimulator::Impl {
 };
 
 // ============================================================================
-// NetworkPartitionSimulator  (public delegation to Impl)
+// NetworkPartitionSimulator (Impl 的公共代表团)
 // ============================================================================
 
 NetworkPartitionSimulator::NetworkPartitionSimulator(uint16_t listen_port,

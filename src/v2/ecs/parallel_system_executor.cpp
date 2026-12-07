@@ -252,12 +252,12 @@ std::size_t ParallelSystemExecutor::execute_all(World& world, const FrameContext
     return executed;
 }
 
-// ── Topological sort ───────────────────────────────────────────────────
+// ── 拓扑排序 ─────────────────────────────────────────────────
 //
-// Kahn's algorithm: compute in-degree for each node, repeatedly emit nodes
-// with in-degree zero, removing their outgoing edges.  Each pass of the
-// outer loop yields one "stage" (a set of nodes with no dependencies on
-// each other).
+// 卡恩的算法：为每个节点计算在等级中，
+// 重复发射零度中的节点，
+// 取消其出口边缘.外部循环的每次通过都会
+// 产生一个"stage" (无相互依赖的节点集合).
 
 void ParallelSystemExecutor::build_stages() {
     stages_.clear();
@@ -266,7 +266,7 @@ void ParallelSystemExecutor::build_stages() {
     if (n == 0)
         return;
 
-    // Map system_id -> index.
+    // 图 system_id -> 指数。
     std::unordered_map<std::string, std::size_t> id_to_idx;
     id_to_idx.reserve(n);
     for (std::size_t i = 0; i < n; ++i) {
@@ -276,7 +276,7 @@ void ParallelSystemExecutor::build_stages() {
         }
     }
 
-    // Build adjacency list (dependency -> dependent) and in-degree count.
+    // 构建相邻性列表 (依赖性 ->依赖性) 和分数。
     std::vector<std::vector<std::size_t>> dependents(n);
     std::vector<std::size_t> in_degree(n, 0);
 
@@ -291,7 +291,7 @@ void ParallelSystemExecutor::build_stages() {
         }
     }
 
-    // Kahn's algorithm.
+    // 卡恩的算法。
     std::deque<std::size_t> ready;
     for (std::size_t i = 0; i < n; ++i) {
         if (in_degree[i] == 0) {
@@ -305,7 +305,7 @@ void ParallelSystemExecutor::build_stages() {
         std::vector<std::size_t> stage;
         stage.reserve(ready.size());
 
-        // Drain all currently-ready nodes into a stage.
+        // 将所有现已准备的节点排入一个阶段。
         std::deque<std::size_t> next_ready;
         while (!ready.empty()) {
             auto idx = ready.front();
@@ -325,8 +325,8 @@ void ParallelSystemExecutor::build_stages() {
     }
 
     if (visited != n) {
-        // Cycle detected — fall back to sequential execution for the
-        // remaining (unvisited) systems to avoid deadlock.
+        // 循环检测 — 回归顺序执行
+        // 剩余的 (未访问) 系统以避免 局。
         SPDLOG_WARN("[ParallelSystemExecutor] Detected cycle in system dependencies "
                     "({} of {} systems visited).  Falling back to sequential for "
                     "remaining systems.",

@@ -1,5 +1,5 @@
 // 客户端按请求 ID 匹配响应，收到异步推送时交给对应回调。
-// SDK v4.2.1: Standalone client — zero server dependencies.
+// SDK v4.2.1：可独立构建的客户端，无服务端依赖。
 #include "boost_gateway/sdk/sdk_client.h"
 #include "boost_gateway/sdk/protocol/packet_codec.h"
 #include "boost_gateway/sdk/protocol/wire_message_ids.h"
@@ -799,7 +799,7 @@ void SdkClient::stop_heartbeat() {
     impl->stop_heartbeat();
 }
 
-// ── Async API ──────────────────────────────────────────────────────────
+// ── 异步接口 ───────────────────────────────────────────────────────
 
 void SdkClient::async_connect(const std::string& host, std::uint16_t port,
                               std::function<void(bool)> callback,

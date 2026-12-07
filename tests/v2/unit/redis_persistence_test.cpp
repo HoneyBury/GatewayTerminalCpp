@@ -1,10 +1,10 @@
 // 验证 Redis 客户端、连接池、事件和排行接口的连接与数据操作。
-// v3.2.0: Comprehensive unit tests for Redis persistence classes:
+// Redis持久性类的综合单位测试：
 //   RedisClient, RedisConnectionPool, RedisEventStore, RedisLeaderboard.
 //
-// When Redis is unavailable at 127.0.0.1:6379, live-connection tests are
-// skipped with GTEST_SKIP. Graceful-degradation tests exercise the no-Redis
-// code paths unconditionally.
+// 当Redis在127.0.0.1:6379 号时，
+// 直播连接测试被跳过 GTEST_SKIP.
+// 优雅降级测试无条件地执行没有Redis代码路径。
 
 #include "v3/persistence/redis_client.h"
 #include "v3/persistence/redis_connection_pool.h"
@@ -18,7 +18,7 @@
 
 using namespace v3::persistence;
 
-// ── Redis availability gate (shared by all test suites) ──────────────────
+// ── Redis可用性门 (所有测试套件共享) ──────────────────
 
 static bool is_redis_running() {
     RedisClient::Config cfg;
@@ -29,7 +29,7 @@ static bool is_redis_running() {
 
 static bool redis_available = is_redis_running();
 
-// Unique key prefix per test run to avoid collisions.
+// 每次测试运行以避免碰撞的单独密钥前标。
 static std::string unique_prefix(const std::string& label) {
     static int counter = 0;
     static const auto run_id =
@@ -37,7 +37,7 @@ static std::string unique_prefix(const std::string& label) {
     return "test:" + label + ":" + run_id + ":" + std::to_string(++counter);
 }
 
-// ── Helper: make a connected client for live tests ───────────────────────
+// ── 助手：为现场测试建立连接客户端 ───────────────────────
 
 static RedisClient make_connected_client() {
     RedisClient::Config cfg;
@@ -48,15 +48,15 @@ static RedisClient make_connected_client() {
 }
 
 // ========================================================================
-// RedisClient tests
+// RedisClient测试
 // ========================================================================
 
-// ── Graceful-degradation (no Redis needed) ───────────────────────────────
+// ── 优雅降解 (不需要Redis) ───────────────────────────────
 
 TEST(RedisClientTest, ConnectFailsGracefully) {
     RedisClient::Config cfg;
     cfg.host = "127.0.0.1";
-    cfg.port = 1; // unreachable
+    cfg.port = 1; // 无法达到
     cfg.timeout = std::chrono::milliseconds(200);
     RedisClient client(cfg);
     EXPECT_FALSE(client.reconnect());
@@ -89,7 +89,7 @@ TEST(RedisClientTest, DisconnectedOperationsReturnEmpty) {
     EXPECT_EQ(client.zcard("z"), -1);
 }
 
-// ── String operations ────────────────────────────────────────────────────
+// ── 字符串操作 ────────────────────────────────────────────────────
 
 TEST(RedisClientTest, SetAndGet) {
     if (!redis_available)
@@ -148,7 +148,7 @@ TEST(RedisClientTest, DelNonExistentReturnsTrue) {
     auto client = make_connected_client();
     auto key = unique_prefix("delne");
 
-    // DEL of a non-existent key still returns OK (integer 0 -> bool true)
+    // 不存在关键的DEL仍然返回 OK (整数 0 -> bool true)
     EXPECT_TRUE(client.del(key));
 }
 
@@ -196,7 +196,7 @@ TEST(RedisClientTest, IncrNewKeyStartsAtOne) {
     client.del(key);
 }
 
-// ── List operations ──────────────────────────────────────────────────────
+// ── 列表操作 ──────────────────────────────────────────────────────
 
 TEST(RedisClientTest, LPushAndLRange) {
     if (!redis_available)
@@ -260,7 +260,7 @@ TEST(RedisClientTest, LLenReturnsCount) {
     client.del(key);
 }
 
-// ── Hash operations ──────────────────────────────────────────────────────
+// ── 哈什操作 ──────────────────────────────────────────────────────
 
 TEST(RedisClientTest, HSetAndHGet) {
     if (!redis_available)
@@ -308,7 +308,7 @@ TEST(RedisClientTest, HSetMultipleFields) {
     client.del(key);
 }
 
-// ── Sorted set operations ────────────────────────────────────────────────
+// ── 排序集中的运算 ────────────────────────────────────────────────
 
 TEST(RedisClientTest, ZAddAndZRangeWithScores) {
     if (!redis_available)
@@ -367,7 +367,7 @@ TEST(RedisClientTest, ZRevRank) {
     client.zadd(key, 100.0, "bob");
     client.zadd(key, 50.0, "carol");
 
-    // bob has highest score so revrank 0
+    // Bob的分数最高，所以排名为0.
     auto rank_bob = client.zrevrank(key, "bob");
     ASSERT_TRUE(rank_bob.has_value());
     EXPECT_EQ(*rank_bob, 0);
@@ -380,7 +380,7 @@ TEST(RedisClientTest, ZRevRank) {
     ASSERT_TRUE(rank_alice.has_value());
     EXPECT_EQ(*rank_alice, 2);
 
-    // Non-existent member
+    // 现不存在的成员
     EXPECT_EQ(client.zrevrank(key, "nobody"), std::nullopt);
 
     client.del(key);
@@ -421,7 +421,7 @@ TEST(RedisClientTest, ZCard) {
     client.del(key);
 }
 
-// ── Reconnect ────────────────────────────────────────────────────────────
+// ── 再连接 ────────────────────────────────────────────────────────────
 
 TEST(RedisClientTest, ReconnectAfterConnected) {
     if (!redis_available)
@@ -430,11 +430,11 @@ TEST(RedisClientTest, ReconnectAfterConnected) {
     auto key = unique_prefix("recon");
 
     EXPECT_TRUE(client.is_connected());
-    // Reconnect while already connected should work
+    // 在已经连接的同时重新连接应运行
     EXPECT_TRUE(client.reconnect());
     EXPECT_TRUE(client.is_connected());
 
-    // Operations should work after reconnect
+    // 经过重新连接后，操作应运行
     EXPECT_TRUE(client.set(key, "after_reconnect"));
     auto val = client.get(key);
     ASSERT_TRUE(val.has_value());
@@ -457,7 +457,7 @@ TEST(RedisClientTest, DoubleReconnect) {
     client.del(key);
 }
 
-// ── Move semantics ───────────────────────────────────────────────────────
+// ── 移动语义 ───────────────────────────────────────────────────────
 
 TEST(RedisClientTest, MoveSemantics) {
     if (!redis_available)
@@ -493,10 +493,10 @@ TEST(RedisClientTest, MoveAssign) {
 }
 
 // ========================================================================
-// RedisConnectionPool tests
+// RedisConnectionPool测试
 // ========================================================================
 
-// ── Graceful degradation (no Redis needed) ───────────────────────────────
+// ── 降级行为（无需 Redis） ───────────────────────────────
 
 TEST(RedisConnectionPoolTest, AcquireWhenRedisDownReturnsEmpty) {
     RedisConnectionPool::Config cfg;
@@ -512,7 +512,7 @@ TEST(RedisConnectionPoolTest, AcquireWhenRedisDownReturnsEmpty) {
     EXPECT_EQ(pool.idle_count(), 0U);
 }
 
-// ── Live redis needed ────────────────────────────────────────────────────
+// ── 需要运行中的 Redis 实例 ────────────────────────────────────────────────────
 
 TEST(RedisConnectionPoolTest, AcquireReturnsValidConnection) {
     if (!redis_available)
@@ -563,7 +563,7 @@ TEST(RedisConnectionPoolTest, AcquireAfterReleaseReusesConnection) {
 
     auto c2 = pool.acquire();
     ASSERT_TRUE(c2);
-    EXPECT_EQ(pool.size(), 1U); // reused, not created
+    EXPECT_EQ(pool.size(), 1U); // 再利用，未创建
     auto val = c2->get(key);
     ASSERT_TRUE(val.has_value());
     EXPECT_EQ(*val, "reused_value");
@@ -583,7 +583,7 @@ TEST(RedisConnectionPoolTest, MaxSizeEnforced) {
     ASSERT_TRUE(c1);
 
     auto c2 = pool.acquire();
-    EXPECT_FALSE(c2); // timeout — pool exhausted
+    EXPECT_FALSE(c2); // 时间 — 游泳池已耗尽
 }
 
 TEST(RedisConnectionPoolTest, MultipleConnections) {
@@ -615,7 +615,7 @@ TEST(RedisConnectionPoolTest, MoveSemantics) {
     c1->set(key, "moved_val");
 
     auto c2 = std::move(c1);
-    EXPECT_FALSE(c1); // moved-from is empty
+    EXPECT_FALSE(c1); // 从移动是空的
     ASSERT_TRUE(c2);
     auto val = c2->get(key);
     ASSERT_TRUE(val.has_value());
@@ -635,7 +635,7 @@ TEST(RedisConnectionPoolTest, ReleaseViaMoveAssignment) {
     ASSERT_TRUE(c1);
     EXPECT_EQ(pool.size(), 1U);
 
-    // Move-assign from a default (empty) PooledConnection — c1 releases
+    // 从默认 (空) PooledConnection — c1 版本中移动分配
     c1 = PooledConnection{};
     EXPECT_FALSE(c1);
     EXPECT_EQ(pool.idle_count(), 1U);
@@ -653,7 +653,7 @@ TEST(RedisConnectionPoolTest, DeadConnectionRevivedOnAcquire) {
     {
         auto c = pool.acquire();
         ASSERT_TRUE(c);
-        // Connection goes out of scope — returned to pool.
+        // 连接失控，返回池 — .
     }
 
     auto c2 = pool.acquire();
@@ -667,10 +667,10 @@ TEST(RedisConnectionPoolTest, DeadConnectionRevivedOnAcquire) {
 }
 
 // ========================================================================
-// RedisEventStore tests
+// RedisEventStore测试
 // ========================================================================
 
-// ── Graceful degradation (no Redis needed) ───────────────────────────────
+// ── 降级行为（无需 Redis） ───────────────────────────────
 
 TEST(RedisEventStoreTest, NoRedisAppendReturnsFalse) {
     RedisEventStore::Config cfg;
@@ -703,7 +703,7 @@ TEST(RedisEventStoreTest, NoRedisReadReturnsEmpty) {
     EXPECT_EQ(store.total_events(), 0U);
 }
 
-// ── Live redis needed ────────────────────────────────────────────────────
+// ── 需要运行中的 Redis 实例 ────────────────────────────────────────────────────
 
 TEST(RedisEventStoreTest, AppendAndRead) {
     if (!redis_available)
@@ -901,7 +901,7 @@ TEST(RedisEventStoreTest, TimestampAutoFill) {
     e.event_type = "auto_ts";
     e.aggregate_id = "ts_agg";
     e.payload = "{}";
-    e.timestamp_ms = 0; // should be auto-filled
+    e.timestamp_ms = 0; // 应自动填充
     EXPECT_TRUE(store.append(e));
 
     auto events = store.read("ts_agg");
@@ -910,10 +910,10 @@ TEST(RedisEventStoreTest, TimestampAutoFill) {
 }
 
 // ========================================================================
-// RedisLeaderboard tests
+// RedisLeaderboard测试
 // ========================================================================
 
-// ── Graceful degradation (no Redis needed) ───────────────────────────────
+// ── 降级行为（无需 Redis） ───────────────────────────────
 
 TEST(RedisLeaderboardTest, NoRedisSubmitReturnsNullopt) {
     RedisLeaderboard::Config cfg;
@@ -960,7 +960,7 @@ TEST(RedisLeaderboardTest, NoRedisSizeReturnsZero) {
     EXPECT_EQ(lb.size(), 0U);
 }
 
-// ── Live redis needed ────────────────────────────────────────────────────
+// ── 需要运行中的 Redis 实例 ────────────────────────────────────────────────────
 
 TEST(RedisLeaderboardTest, SubmitReturnsRank) {
     if (!redis_available)
@@ -973,13 +973,13 @@ TEST(RedisLeaderboardTest, SubmitReturnsRank) {
 
     auto rank1 = lb.submit("player1", "Player One", 100);
     ASSERT_TRUE(rank1.has_value());
-    EXPECT_EQ(*rank1, 1); // first entry, rank 1
+    EXPECT_EQ(*rank1, 1); // 第一个入口，排名1
 
     auto rank2 = lb.submit("player2", "Player Two", 200);
     ASSERT_TRUE(rank2.has_value());
-    EXPECT_EQ(*rank2, 1); // higher score, rank 1
+    EXPECT_EQ(*rank2, 1); // 高分，排名1
 
-    // player1 is now rank 2
+    // 的玩家现在排名2
     auto rp = lb.rank_of("player1");
     ASSERT_TRUE(rp.has_value());
     EXPECT_EQ(rp->rank, 2);
@@ -1000,10 +1000,10 @@ TEST(RedisLeaderboardTest, TopK) {
 
     auto top = lb.top_k(2);
     ASSERT_EQ(top.size(), 2U);
-    EXPECT_EQ(top[0].user_id, "b"); // Bob rank 1
+    EXPECT_EQ(top[0].user_id, "b"); // Bob排名1
     EXPECT_EQ(top[0].score, 200);
     EXPECT_EQ(top[0].rank, 1);
-    EXPECT_EQ(top[1].user_id, "c"); // Carol rank 2
+    EXPECT_EQ(top[1].user_id, "c"); // 卡罗尔排名2
     EXPECT_EQ(top[1].score, 100);
     EXPECT_EQ(top[1].rank, 2);
 }
@@ -1090,10 +1090,10 @@ TEST(RedisLeaderboardTest, ScoreUpdateReorders) {
     lb.submit("player_a", "A", 100);
     lb.submit("player_b", "B", 200);
 
-    // Update player_a to have a higher score than player_b
+    // 更新player_a以获得比 player_b更高的分数
     auto new_rank = lb.submit("player_a", "A", 300);
     ASSERT_TRUE(new_rank.has_value());
-    EXPECT_EQ(*new_rank, 1); // now rank 1
+    EXPECT_EQ(*new_rank, 1); // 现在排名1
 
     auto r = lb.rank_of("player_a");
     ASSERT_TRUE(r.has_value());

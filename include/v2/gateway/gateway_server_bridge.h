@@ -78,7 +78,7 @@ class GatewayServerShadowBridge final : public PacketBridge, public DownstreamSe
         adapter_.bind_gateway(gateway_actor_);
     }
 
-    // v2 PacketBridge overrides — called from v2 pipeline
+    // 其他类型 PacketBridge — 从 v2 管道调用
     void on_packet(SessionHandle session, const net::Session::PacketMessage& message) override;
     void on_close(SessionHandle session) override;
 

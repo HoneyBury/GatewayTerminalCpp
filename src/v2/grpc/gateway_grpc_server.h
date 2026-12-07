@@ -1,13 +1,13 @@
 // 异步 RPC 处理共享完成队列，服务实现在回调中调用网关业务边界。
 #pragma once
 
-// gateway_grpc_server.h — Gateway gRPC service implementation.
+// 网关 gRPC 服务实现。
 //
-// Implements the Gateway::AsyncService with RequestLogin and RequestLogout
-// RPCs. Delegates business logic to the existing gateway command parser and
-// validation layer from v2/gateway/gateway_command_parser.h.
+// 使用 RequestLogin 和 RequestLogout RPC 实现 Gateway::AsyncService。
+// 业务逻辑复用 v2/gateway/gateway_command_parser.h 中
+// 已有的网关命令解析与校验。
 //
-// Conditionally compiled only when BOOST_BUILD_GRPC is defined.
+// 仅定义 BOOST_BUILD_GRPC 时编译。
 
 #ifdef BOOST_BUILD_GRPC
 
@@ -24,7 +24,7 @@
 #include "v2/auth/authorizer.h"
 #include "v2/grpc/grpc_server_base.h"
 
-// Generated protobuf/gRPC headers — resolved via project_proto include path
+// 通过 project_proto解决的生成protobuf / gRPC标题包括路径
 #include <gateway.grpc.pb.h>
 #include <gateway.pb.h>
 
@@ -50,19 +50,19 @@ class BattleStateStreamCallData;
 class BattleFinishCallData;
 
 // -------------------------------------------------------------------
-// GatewayGrpcServer: implements the Gateway gRPC service.
+// GatewayGrpcServer 实现网关 gRPC 服务。
 //
-// Lifecycle:
-//   1. Construct with a port and optional callback.
-//   2. Call start() to begin serving.
-//   3. Call shutdown() for graceful stop.
+// 生命周期
+//   1. 用端口和可选回调构造服务。
+//   2. 调用 start() 开始提供服务。
+//   3. 调用 shutdown() 优雅停机。
 //
-// The async gRPC API uses per-RPC CallData objects. Each CallData
-// registers itself with the AsyncService to receive the next incoming
-// request of its type. When a request arrives and is processed, the
-// CallData spawns a replacement to handle the next request.
+// 异步 gRPC 接口为每种 RPC 使用对应的 CallData 对象。
+// 每个 CallData 向 AsyncService 注册，以接收下一条同类请求。
+// 请求到达并处理后，CallData 创建新对象
+// 来接收后续请求。
 //
-// External code drives the completion queue via:
+// 外部代码可按以下方式驱动完成队列。
 //   auto* cq = server.completion_queue();
 //   void* tag; bool ok;
 //   while (cq->Next(&tag, &ok)) {
@@ -94,30 +94,30 @@ class GatewayGrpcServer final : public GrpcServer {
         std::uint64_t cancelled = 0;
     };
 
-    /// Abstract base for every completion-queue tag. Streaming RPCs use
-    /// dedicated tags for writes, timers, and client cancellation so those
-    /// events cannot be confused with the request-accept tag.
+    /// 总结每个完成队列标签的基础. 流式传输 RPCs
+    /// 使用专用标签用于写作，定时器和客户端取消，
+    /// 因此这些事件可与接收新请求的标签区分。
     class CompletionTag {
       public:
         virtual ~CompletionTag() = default;
         virtual void proceed(bool ok) = 0;
     };
 
-    /// Abstract base for per-RPC state machines.
+    /// 对于每- RPC状态机的抽象基础。
     class CallData : public CompletionTag {
       public:
         virtual ~CallData() = default;
-        /// Drive the state machine (called by the CQ polling loop).
+        /// 驱动国家机器 (称为 CQ投票循环).
         virtual void proceed(bool ok) = 0;
     };
 
-    /// Callback invoked on successful login. Returns true if the login
-    /// should proceed, false to reject. When set, the callback runs before
-    /// the default validation logic.
+    /// 在成功登录时调用回复. 如果登录继续，
+    /// 则返回 true,拒绝false.设置后，
+    /// 回复在默认验证逻辑之前运行。
     using LoginAuthCallback = std::function<bool(const std::string& user_id,
                                                  const std::string& token, std::string& out_error)>;
 
-    /// Callback invoked on logout.
+    /// 在登录时调用回报。
     using LogoutCallback =
         std::function<void(const std::string& user_id, const std::string& session_id)>;
 
@@ -195,28 +195,28 @@ class GatewayGrpcServer final : public GrpcServer {
 
     ~GatewayGrpcServer() override;
 
-    // Non-copyable, non-movable.
+    // 禁止复制和移动。
     GatewayGrpcServer(const GatewayGrpcServer&) = delete;
     GatewayGrpcServer& operator=(const GatewayGrpcServer&) = delete;
 
-    /// Number of currently active (authenticated) sessions tracked by this
-    /// server. Used for the health check response.
+    /// 该服务器追踪的目前活跃 (认证)
+    /// 会议数量.用于健康检查响应。
     std::uint32_t active_sessions() const noexcept {
         return active_sessions_;
     }
 
-    /// Access the completion queue for external polling.
+    /// 访问外部投票的完成队列。
     ::grpc::ServerCompletionQueue* completion_queue() noexcept {
         return cq_.get();
     }
 
-    /// Access the async service (for seeding initial CallData objects).
+    /// 访问异步服务 (用于种植初始CallData对象).
     boost::gateway::v3::Gateway::AsyncService& async_service() noexcept {
         return service_;
     }
 
-    /// Seed the completion queue with initial CallData instances for each
-    /// RPC type. Must be called after start() and before the CQ poll loop.
+    /// 为每个 RPC 类型的初始CallData实例种植完成队列.必须在启动
+    /// (start) 之后和在 CQ 投票循环之前调用。
     void seed_completion_queue();
 
     [[nodiscard]] BattleStateStreamMetricsSnapshot battle_state_stream_metrics() const noexcept {
@@ -278,7 +278,7 @@ class GatewayGrpcServer final : public GrpcServer {
             .fetch_add(1, std::memory_order_relaxed);
     }
 
-    // GrpcServer interface
+    // GrpcServer接口
     void register_services(::grpc::ServerBuilder& builder) override;
 
     boost::gateway::v3::Gateway::AsyncService service_;
@@ -311,4 +311,4 @@ class GatewayGrpcServer final : public GrpcServer {
 
 } // namespace v2::grpc
 
-#endif // BOOST_BUILD_GRPC
+#endif // BOOST_BUILD_GRPC 条件编译结束

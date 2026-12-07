@@ -6,7 +6,7 @@
 
 namespace v2::aoi {
 
-// ── Hot path: broadcast ────────────────────────────────────────────────
+// ── 热路：广播 ────────────────────────────────────────────────
 
 BOOST_HOT_PATH
 void AoiGrid::broadcast(const v2::actor::Message& message) const {
@@ -18,12 +18,12 @@ void AoiGrid::broadcast(const v2::actor::Message& message) const {
     }
 }
 
-// ── Writer path helpers ────────────────────────────────────────────────
+// ── 作者路径辅助员 ────────────────────────────────────────────────
 
 namespace {
 
-// Determine whether the given elapsed time and modify count exceed the
-// coalescing thresholds.
+// 根据已用时间和变动数量，
+// 判断是否达到合并阈值。
 inline bool should_enter_batch_mode(std::uint32_t elapsed_ms, std::uint32_t modify_count,
                                     std::uint32_t batch_window_ms, std::uint32_t batch_threshold) {
     return elapsed_ms < batch_window_ms && modify_count >= batch_threshold;
@@ -36,13 +36,13 @@ inline bool should_enter_batch_mode(std::uint32_t elapsed_ms, std::uint32_t modi
 void AoiGrid::add_watch(v2::actor::ActorRef observer) {
     std::unique_lock lock(write_mutex_);
 
-    // Write coalescing logic.
+    // 写一个合并逻辑。
     auto now = std::chrono::steady_clock::now();
     auto elapsed_ms = static_cast<std::uint32_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(now - last_modify_time_).count());
 
     if (elapsed_ms >= batch_window_ms_) {
-        // Window expired — reset.
+        // 窗口过期 — 重置。
         batch_mode_ = false;
         modify_count_ = 0;
     }
@@ -55,7 +55,7 @@ void AoiGrid::add_watch(v2::actor::ActorRef observer) {
         batch_mode_ = true;
     }
 
-    // RCU: copy current list, append, publish.
+    // RCU:复制当前列表，添加，发布。
     auto old_list = std::atomic_load_explicit(&observers_, std::memory_order_relaxed);
     auto new_list = std::make_shared<std::vector<v2::actor::ActorRef>>(*old_list);
     new_list->push_back(std::move(observer));
@@ -86,7 +86,7 @@ void AoiGrid::remove_watch(const v2::actor::ActorRef& observer) {
         std::memory_order_release);
 }
 
-// ── Queries ────────────────────────────────────────────────────────────
+// ── 问题 ────────────────────────────────────────────────────────────
 
 ActorRefList AoiGrid::snapshot() const {
     return std::atomic_load_explicit(&observers_, std::memory_order_acquire);

@@ -11,7 +11,7 @@
 namespace net {
 
 // L2 HTTP 管理面（/health、/metrics*）；与 ingress / 二进制 admin 的分层见
-// docs/v1-governance-layers.md。
+// 报告/v1 治理- layers.md
 
 struct HttpMetricsSnapshot {
     std::string prometheus_text;
@@ -20,7 +20,7 @@ struct HttpMetricsSnapshot {
     std::string diagnostics_json_text;
 };
 
-// v3.4.0: Custom route request/response types
+// 3.4.0:定制路线请求/响应类型
 struct HttpRequest {
     std::string target;
     std::string method;
@@ -53,7 +53,7 @@ class HttpManager {
     void stop();
     [[nodiscard]] std::uint16_t local_port() const;
 
-    // v3.4.0: Custom route registration
+    // 3.4.0:定制路线登记
     void register_route(const std::string& path, RouteHandler handler);
 
   private:
@@ -64,7 +64,7 @@ class HttpManager {
     HealthProvider health_provider_;
     ReadyProvider ready_provider_;
 
-    // v3.4.0: Custom HTTP routes
+    // 3.4.0:定制 HTTP路线
     std::unordered_map<std::string, RouteHandler> custom_routes_;
 };
 

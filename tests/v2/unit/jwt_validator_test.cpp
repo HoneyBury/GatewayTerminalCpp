@@ -119,7 +119,7 @@ TEST(JwtValidatorTest, InvalidSignatureRejected) {
     v2::auth::JwtValidator::Config config{.secret = "correct-secret"};
     v2::auth::JwtValidator validator(config);
 
-    // Generate with wrong secret
+    // 用错误的秘密生成
     v2::auth::JwtValidator::Config wrong_config{.secret = "wrong-secret"};
     v2::auth::JwtValidator wrong_validator(wrong_config);
     v2::auth::JwtPayload payload{.sub = "alice", .role = "player"};
@@ -141,8 +141,8 @@ TEST(JwtValidatorTest, ExpiredTokenRejected) {
     v2::auth::JwtPayload payload;
     payload.sub = "alice";
     payload.role = "player";
-    payload.iat = static_cast<std::uint64_t>(now) - 7200; // 2 hours ago
-    payload.exp = static_cast<std::uint64_t>(now) - 3600; // expired 1 hour ago
+    payload.iat = static_cast<std::uint64_t>(now) - 7200; // 两个小时前
+    payload.exp = static_cast<std::uint64_t>(now) - 3600; // 截止时间1 小时前
 
     auto token = validator.generate(payload);
     auto result = validator.validate(token);
@@ -158,7 +158,7 @@ TEST(JwtValidatorTest, MalformedTokenRejected) {
     EXPECT_FALSE(result.valid);
     EXPECT_EQ(result.error, "malformed_token");
 
-    result = validator.validate("header.payload"); // missing signature
+    result = validator.validate("header.payload"); // 缺失的签名
     EXPECT_FALSE(result.valid);
 }
 
@@ -370,42 +370,42 @@ TEST(JwtValidatorTest, ExpirationBoundaryAndMalformedClaimTypesFailClosed) {
     EXPECT_EQ(signer.validate(token).error, "invalid_payload_json");
 }
 
-// ── Authorizer ──────────────────────────────────────────────────────────
+// ── 授权者 ──────────────────────────────────────────────────────────
 
 TEST(AuthorizerTest, PlayerCanSendGameMessages) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 2001)); // login
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 3001)); // room create
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 4003)); // battle input
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 2001)); // 登录
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 3001)); // 创建房间
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kPlayer, 4003)); // 战斗输入
 }
 
 TEST(AuthorizerTest, PlayerCannotSendAdminCommands) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5001)); // admin kick
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5004)); // admin reload
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5001)); // 自动踢球
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kPlayer, 5004)); // 管理员重新加载
 }
 
 TEST(AuthorizerTest, AdminCanSendEverything) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 2001)); // login
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 3001)); // room create
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5001)); // admin kick
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5004)); // admin reload
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 2001)); // 登录
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 3001)); // 创建房间
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5001)); // 自动踢球
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kAdmin, 5004)); // 管理员重新加载
 }
 
 TEST(AuthorizerTest, ObserverReadOnly) {
     auto& auth = v2::auth::Authorizer::instance();
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 1));     // heartbeat
-    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 2001));  // login
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 3001)); // room create
-    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 4003)); // battle input
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 1));     // 心跳
+    EXPECT_TRUE(auth.is_allowed(v2::auth::Role::kObserver, 2001));  // 登录
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 3001)); // 创建房间
+    EXPECT_FALSE(auth.is_allowed(v2::auth::Role::kObserver, 4003)); // 战斗输入
 }
 
 TEST(AuthorizerTest, RoleFromString) {
     EXPECT_EQ(v2::auth::role_from_string("admin"), v2::auth::Role::kAdmin);
     EXPECT_EQ(v2::auth::role_from_string("observer"), v2::auth::Role::kObserver);
     EXPECT_EQ(v2::auth::role_from_string("player"), v2::auth::Role::kPlayer);
-    EXPECT_EQ(v2::auth::role_from_string("unknown"), v2::auth::Role::kPlayer); // default
+    EXPECT_EQ(v2::auth::role_from_string("unknown"), v2::auth::Role::kPlayer); // 默认
 }
 
 TEST(AuthorizerTest, GrantAndDenyModifyRules) {

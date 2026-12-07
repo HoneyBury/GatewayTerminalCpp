@@ -9,7 +9,7 @@
 
 namespace v2::battle {
 
-struct ProjectileComponent; // forward declaration
+struct ProjectileComponent; // 转账声明
 
 class MovementSystem final : public v2::ecs::System {
   public:
@@ -21,13 +21,13 @@ class CombatSystem final : public v2::ecs::System {
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 };
 
-// v3.4.0: Projectile/AoE system with travel time and damage-over-time
+// 3.4.0:投射器/AoE 系统，航行时间和超时损坏
 class ProjectileSystem final : public v2::ecs::System {
   public:
     void run(v2::ecs::World& world, const v2::ecs::FrameContext& ctx) override;
 
-    // Helper: spawn a projectile and add it to the world
-    // Returns the ProjectileComponent reference so the caller can modify if needed
+    // 助手：生成一个抛射物，并将其添加到世界
+    // 返回 ProjectileComponent 指标，以便调用方在必要时进行修改
     static ProjectileComponent&
     spawn_projectile(v2::ecs::World& world, v2::ecs::EntityHandle source_entity,
                      const std::string& projectile_id, const std::string& owner_user_id,

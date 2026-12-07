@@ -23,14 +23,14 @@ struct LoginBackendResourceStats {
 
 struct LoginBackendOptions {
     std::uint16_t port = 9202;
-    // Production mode is an external-identity boundary: it accepts only RS256
-    // JWTs verified with a configured public key and does not issue credentials.
+    // 生产模式是一个外部身份界限：
+    // 它只接受RS256 JWTs通过配置的公钥验证，并且不会发行凭证。
     bool production_auth_required = false;
-    // JWT config:
-    // - development mode accepts an HMAC secret or RS256 public key
-    // - production mode requires jwt_public_key_pem and rejects symmetric keys
-    // - if neither is set, falls back to dev-mode "token:user_id" format
-    //   only when production_auth_required is false
+    // JWT配置：
+    // - 开发模式接受HMAC秘密或RS256公钥
+    // - 生产模式需要 jwt_public_key_pem 并拒绝对称键
+    // - 如果没有设置，只有当 production_auth_required
+    //   是 false 时返回 dev-mode "token:user_id" 格式
     std::string jwt_secret{};
     std::string jwt_public_key_pem{};
     std::string jwt_private_key_pem{};

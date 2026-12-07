@@ -10,7 +10,7 @@
 
 namespace {
 
-// ─── Helpers ────────────────────────────────────────────────────────
+// ─── 助手 ────────────────────────────────────────────────────────
 
 tank::InputAction make_move(int dx, int dy) {
     return {tank::ActionType::kMove, dx, dy, 0};
@@ -27,7 +27,7 @@ tank::PlayerInput player_input(const std::string& user_id, std::uint64_t seq,
 
 } // namespace
 
-// ─── World Initialisation ─────────────────────────────────────────--
+// ─── 世界初始化 ─────────────────────────────────────────--
 
 TEST(TankWorldTest, InitCreatesCorrectPlayers) {
     tank::TankWorld world;
@@ -46,7 +46,7 @@ TEST(TankWorldTest, InitWithMaxFrames) {
     EXPECT_FALSE(world.is_finished());
 }
 
-// ─── Movement ───────────────────────────────────────────────────────
+// ─── 运动 ───────────────────────────────────────────────────────
 
 TEST(TankWorldTest, TankCanMove) {
     tank::TankWorld world;
@@ -65,13 +65,13 @@ TEST(TankWorldTest, TankCantMoveIntoWall) {
     tank::TankWorld world;
     world.init({"alice", "bob"});
 
-    // Move the tank to be next to a wall, then try to move into it
-    // Position (2,2) - try moving up (-1) to wall at y=0
+    // 移动坦克到墙旁边，然后试着进入它
+    // 位置 (2,2) -试图在 y=0 上升 (-1) 到墙上
     for (int i = 0; i < 3; i++) {
         world.tick({player_input("alice", i + 1, {make_move(0, -1)})});
     }
 
-    // Tank should be at y=1 (blocked by top wall at y=0)
+    // 坦克应处于 y=1 (在 y=0 处被顶墙封锁)
     EXPECT_GE(world.tanks()[0].pos.y, 1);
 }
 
@@ -79,7 +79,7 @@ TEST(TankWorldTest, TankCantMoveOutOfBounds) {
     tank::TankWorld world;
     world.init({"alice", "bob"}, 0, 20, 15);
 
-    // Try to move way out of bounds in one tick
+    // 试着在一个 帧里超越边界。
     auto result = world.apply_action("alice", make_move(100, 0));
     EXPECT_FALSE(result);
 }
@@ -88,44 +88,44 @@ TEST(TankWorldTest, TankCantMoveThroughAnotherTank) {
     tank::TankWorld world;
     world.init({"alice", "bob"});
 
-    // Verify spawn positions are different
+    // 检查生成位置是不同的
     const auto& tanks = world.tanks();
     ASSERT_GE(tanks.size(), 2);
     EXPECT_NE(tanks[0].pos, tanks[1].pos) << "tanks spawned at same position";
 
-    // Alice at (2,2), Bob at (17,2) on a 20x15 map.
-    // Move Alice right toward Bob until she's adjacent.
+    // 在20x15 地图上，Alice在 (2,2), Bob在 (17,2).
+    // 移动Alice直向 Bob，直到她邻近。
     auto alice = world.tanks()[0];
     auto bob = world.tanks()[1];
 
-    // Number of steps needed: (bob.x - alice.x - 1) = 14
+    // 需要的步骤数：(bob.x - alice.x - 1) = 14
     int steps = bob.pos.x - alice.pos.x - 1;
     for (int i = 0; i < steps; i++) {
         world.apply_action("alice", make_move(1, 0));
         world.tick({});
     }
 
-    // Alice should now be at (bob.x - 1, bob.y)
+    // 阿丽丝现在应该在 (bob.x - 1, bob.y)
     EXPECT_EQ(world.tanks()[0].pos.x, bob.pos.x - 1);
     EXPECT_EQ(world.tanks()[0].pos.y, bob.pos.y);
 
-    // Moving right into Bob's position should be rejected
+    // 转向 Bob 的位置应该被拒绝
     EXPECT_FALSE(world.validate_move(world.tanks()[0], 1, 0));
 }
 
-// ─── Combat ─────────────────────────────────────────────────────────
+// ─── 战斗 ─────────────────────────────────────────────────────────
 
 TEST(TankWorldTest, FireCreatesBullet) {
     tank::TankWorld world;
     world.init({"alice", "bob"});
 
-    // Set direction to right and fire
+    // 设定方向向右和火
     world.apply_action("alice", make_fire(90));
 
-    // Advance tick to process bullets
+    // 提前点击处理子弹
     world.tick({});
 
-    // There should be a bullet
+    // 应该有一个子弹。
     bool found = false;
     for (const auto& b : world.bullets()) {
         if (b.owner_user_id == "alice" && b.active) {
@@ -140,18 +140,18 @@ TEST(TankWorldTest, FireCooldown) {
     tank::TankWorld world;
     world.init({"alice", "bob"});
 
-    // First fire should succeed
+    // 第一个火灾应该成功。
     EXPECT_TRUE(world.apply_action("alice", make_fire(90)));
 
-    // Second fire should fail (cooldown)
+    // 第二次火灾应该失败 (冷却)
     EXPECT_FALSE(world.apply_action("alice", make_fire(90)));
 
-    // Advance 3 ticks to reset cooldown
+    // 提前3 个 帧重新设置冷却
     for (int i = 0; i < 4; i++) {
         world.tick({});
     }
 
-    // Should be able to fire again
+    // 应该能够再次射击
     EXPECT_TRUE(world.apply_action("alice", make_fire(90)));
 }
 
@@ -159,32 +159,32 @@ TEST(TankWorldTest, BulletHitsTank) {
     tank::TankWorld world;
     world.init({"alice", "bob"});
 
-    // Teleport alice next to bob (we know initial positions for 2 players)
-    // Spawn 1: (2,2), Spawn 2: (17,2)
-    // Move alice toward bob
+    // 在 Bob旁边的Alice (我们知道2 名玩家的位置)
+    // 帧1: (2,2), 帧2: (17,2)
+    // 移动Alice到 Bob
     for (int i = 0; i < 14; i++) {
         world.tick({player_input("alice", i + 1, {make_move(1, 0)})});
     }
 
-    // Alice should now be next to bob, fire right
+    // Alice现在应该在 Bob旁边，射击右
     world.apply_action("alice", make_fire(90));
 
-    // Tick to process bullet
+    // 标记处理子弹
     world.tick({});
 
-    // Bob should have taken damage
-    // We verify the snapshot has events
+    // Bob应该受到伤害
+    // 我们验证快照有事件
     for (const auto& e : world.snapshot().events) {
         if (e.type == "bullet_hit") {
             EXPECT_EQ(e.damage, tank::kBulletDamage);
             break;
         }
     }
-    // Might not have hit due to spawn distance, but we verify the system processes
-    // This test depends on map layout
+    // 由于生殖距离，可能没有撞击，但我们验证了系统过程
+    // 这个测试取决于地图布局
 }
 
-// ─── Anti-Cheat ─────────────────────────────────────────────────────
+// ─── 防欺诈 ─────────────────────────────────────────────────────
 
 TEST(TankWorldTest, RejectsDiagonalMove) {
     tank::TankWorld world;
@@ -202,13 +202,13 @@ TEST(TankWorldTest, RejectsInvalidDirection) {
     EXPECT_TRUE(tank::is_valid_direction(270));
 }
 
-// ─── Settlement ─────────────────────────────────────────────────────
+// ─── 结算 ─────────────────────────────────────────────────────
 
 TEST(TankWorldTest, SettlementJsonStructure) {
     tank::TankWorld world;
     world.init({"alice", "bob"});
 
-    // Run a few ticks then build settlement
+    // 运行一些 帧，然后建立一个结算。
     world.tick({});
     world.tick({});
 
@@ -221,10 +221,10 @@ TEST(TankWorldTest, SettlementJsonStructure) {
     EXPECT_TRUE(settlement["players"][0].contains("score"));
 }
 
-// ─── Determinism ────────────────────────────────────────────────────
+// ─── 决定主义 ────────────────────────────────────────────────────
 
 TEST(TankWorldTest, DeterministicWithSameInputs) {
-    // Two worlds with same inputs should produce identical snapshots
+    // 两个具有相同输入的世界应该产生相同的快照
     auto run_world = []() -> std::string {
         tank::TankWorld world;
         world.init({"alice", "bob"});
@@ -241,7 +241,7 @@ TEST(TankWorldTest, DeterministicWithSameInputs) {
     EXPECT_EQ(r1, r2);
 }
 
-// ─── Snapshot JSON ──────────────────────────────────────────────────
+// ─── 快照 JSON ──────────────────────────────────────────────────
 
 TEST(TankWorldTest, SnapshotJsonFields) {
     tank::TankWorld world;

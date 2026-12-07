@@ -24,12 +24,12 @@ class Snapshotable {
   public:
     virtual ~Snapshotable() = default;
 
-    // Returns JSON string representing current state.
-    // Returns empty string if snapshot is not supported or fails.
+    // 返回表示当前状态的 string JSON.
+    // 如果没有支持快照或失败，返回空串。
     [[nodiscard]] virtual std::string take_snapshot() const = 0;
 
-    // Restore state from a JSON snapshot string.
-    // Returns true on success.
+    // 从 JSON快照字符串恢复状态。
+    // 成功时返回 true。
     virtual bool restore_from_snapshot(const std::string& snapshot_data) = 0;
 };
 
@@ -51,7 +51,7 @@ class Actor : public Snapshotable {
         return parent_;
     }
 
-    // Default snapshot implementations (no-op for actors that don't need it)
+    // 默认快照实现 (对于不需要的Actor无需)
     [[nodiscard]] std::string take_snapshot() const override {
         return {};
     }

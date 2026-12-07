@@ -130,7 +130,7 @@ class LatencyHistogram {
                 return i;
             }
         }
-        return kLatencyBucketBoundariesMs.size(); // overflow bucket
+        return kLatencyBucketBoundariesMs.size(); // 溢出桶
     }
 
     static double bucket_upper_bound(std::size_t idx) noexcept {

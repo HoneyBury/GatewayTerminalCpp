@@ -335,7 +335,7 @@ std::optional<std::uint32_t> AsioIoEngine::current_core_id() const noexcept {
 std::uint32_t AsioIoEngine::pick_core_for_listen(const IoListenOptions& options) noexcept {
     const auto n_cores = static_cast<std::uint32_t>(cores_.size());
 
-    // If fixed_core_id is provided, honor it as kFixed regardless of explicit policy.
+    // 如果提供fixed_core_id,不管明确的政策，请将其视为 kFixed.
     if (options.fixed_core_id.has_value()) {
         return *options.fixed_core_id % n_cores;
     }
@@ -353,7 +353,7 @@ std::uint32_t AsioIoEngine::pick_core_for_listen(const IoListenOptions& options)
         return best_core;
     }
 
-    // kRoundRobin and kFixed without core_id.
+    // kRoundRobin和kFixed没有core_id.
     return static_cast<std::uint32_t>(next_listen_core_.fetch_add(1, std::memory_order_relaxed) %
                                       n_cores);
 }
@@ -370,7 +370,7 @@ std::unique_ptr<IoAcceptor> AsioIoEngine::listen(const char* address, std::uint1
             acceptors.push_back(std::make_unique<AsioIoAcceptor>(
                 cores_[i]->io_context, static_cast<std::uint32_t>(i), addr_str, port,
                 session_options, options.accept_policy, this,
-                /*reuse_port=*/true));
+                /*复用端口=*/true));
         }
         return std::make_unique<MultiIoAcceptor>(std::move(acceptors), this);
     }
@@ -433,7 +433,7 @@ void AsioIoEngine::unregister_session(std::uint32_t core_id) {
     auto& count = session_counts_[core_id];
     std::uint32_t prev = count.load(std::memory_order_relaxed);
     while (prev > 0 && !count.compare_exchange_weak(prev, prev - 1, std::memory_order_relaxed)) {
-        // Retry.
+        // 再试一次。
     }
 }
 

@@ -1,18 +1,18 @@
 // 服务信封统一携带路由、关联 ID 和业务负载类型，便于转发时识别请求和响应。
-// v3.0.0: Common message types shared across all services.
+// v3.0.0 各服务共用的消息类型。
 syntax = "proto3";
 package boost.gateway.v3;
 
-// Envelope for inter-service routing
+// 服务间路由使用的信封
 message ServiceEnvelope {
   uint64 correlation_id = 1;
-  string source_service = 2;   // "gateway", "login", "room", "battle", "match", "leaderboard"
+  string source_service = 2;   // 服务名示例："gateway"、"login"、"room"、"battle"、"match"、"leaderboard"。
   string target_service = 3;
   uint32 timeout_ms = 4;
   int32 error_code = 5;
-  uint64 trace_id = 6;         // W3C trace context
+  uint64 trace_id = 6;         // W3C 追踪上下文
   uint64 span_id = 7;
-  // Payload type determines which field to use
+  // 负载类型决定使用哪个字段。
   oneof payload {
     LoginPayload login = 20;
     RoomPayload room = 21;

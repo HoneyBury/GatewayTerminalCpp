@@ -1,13 +1,13 @@
 // 最小插件将最近的输入写入快照，用于展示实例回调顺序。
-// EchoRealtimePlugin — a minimal InstancePlugin demo
+// EchoRealtimePlugin — 一个最小的 InstancePlugin演示
 //
-// This plugin echoes every received input payload back in the next
-// snapshot. It demonstrates the InstancePlugin SPI contract:
-//   - on_instance_created: initialises state
-//   - on_input: stores the latest input payload
-//   - on_tick: advances internal frame counter (no simulation)
-//   - build_snapshot: returns stored input payload as snapshot
-//   - build_settlement: returns JSON with total frame count
+// 这种插件在下一个快照中回复了每次
+// 接收的输入负载.它显示InstancePlugin SPI合同：
+//   - on_instance_created:初始化状态
+//   - on_input:存储最新的输入负载
+//   - on_tick:进步内部帧计数器 (无模拟)
+//   - build_snapshot:作为快照返回存储的输入负载
+//   - build_settlement：以 JSON 返回总帧数。
 //
 // SPDX-License-Identifier: MIT
 
@@ -21,8 +21,8 @@ namespace echo_plugin {
 
 // ─── EchoPlugin ─────────────────────────────────────────────────────
 //
-// Stores the most recent input payload per user and echoes it back
-// in the next snapshot.
+// 存储每个用户的最新输入负载，
+// 并在下一个快照中回复。
 
 class EchoPlugin : public v2::realtime::InstancePlugin {
   public:
@@ -49,7 +49,7 @@ class EchoPlugin : public v2::realtime::InstancePlugin {
     std::string latest_input_payload_;
 };
 
-// Factory function for registration with InstanceRuntime
+// 在 InstanceRuntime 中注册的工厂功能
 std::unique_ptr<v2::realtime::InstancePlugin> create_echo_plugin();
 
 } // namespace echo_plugin

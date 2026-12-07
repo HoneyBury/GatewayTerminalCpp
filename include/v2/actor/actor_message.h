@@ -1,19 +1,19 @@
 // 内部消息使用统一信封和负载变体，头部记录投递所用的 Actor 与调度信息。
-// v2 Inter-Actor Message Catalog — Frozen 2026-05-09
+// v2 Actor 间消息目录，冻结于 2026-05-09。
 // =====================================================
 //
-// This file defines the complete typed message interface for v2 M1 actor runtime.
-// All inter-actor communication uses MessagePayload (std::variant of typed structs).
-// String-based parsing exists ONLY at gateway boundaries (wire protocol → typed structs).
+// 此文件定义 v2 M1 Actor 运行时的类型化消息接口。
+// Actor 之间通过 MessagePayload 通信，其类型为结构体的 std::variant。
+// 字符串只在网关边界解析，进入业务层前转换为结构体。
 //
-// Message Flow Graph:
+// 消息流向
 //
-//   Client ──ClientEnvelope──▶ GatewayActor
+//   客户端 ──ClientEnvelope──▶ GatewayActor
 //                                  │
 //                    GatewayCommandSink::handle()
 //                                  │
 //                                  ▼
-//   Runtime ─────────────────────────────────────────────────────────────
+//   运行时 ──────────────────────────────────────────────────────────────
 //     │                                                                 │
 //     ├─▶ PlayerActor:  BindSessionMsg, LoginRequestMsg,                │
 //     │                 RoomAssignedMsg, BattleAssignedMsg,              │
@@ -28,19 +28,19 @@
 //                       TickBattleMsg, EndBattleMsg,                    │
 //                       PlayerDisconnectedMsg                           │
 //                                                                       │
-//   PlayerActor ──PlayerEvent──▶ Runtime                                │
+//   PlayerActor ──PlayerEvent──▶ 运行时
 //     LoginAcceptedMsg, SessionKickPushMsg, SessionResumePushMsg,       │
 //     BattleSettlementAppliedMsg                                        │
 //                                                                       │
-//   RoomActor ──RoomEvent──▶ Runtime                                    │
+//   RoomActor ──RoomEvent──▶ 运行时
 //     BattleStartRequestedMsg, BattleStartRejectedMsg,                  │
 //     BattleSettlementAppliedMsg                                        │
 //                                                                       │
-//   BattleActor ──BattleEvent──▶ Runtime                                │
+//   BattleActor ──BattleEvent──▶ 运行时
 //     BattleCreatedMsg, BattleInputAcceptedMsg, BattleFrameAdvancedMsg, │
 //     BattleSettlementPreparedMsg, BattleFinishedMsg                    │
 //
-// Every MessagePayload alternative has a handler in at least one actor:
+// 每种 MessagePayload 类型至少由一个 Actor 处理。
 //   GatewayActor:     ClientEnvelope
 //   PlayerActor:      BindSessionMsg, LoginRequestMsg, RoomAssignedMsg,
 //                     BattleAssignedMsg, BattleSettlementMsg,
@@ -51,7 +51,7 @@
 //   BattleActor:      CreateBattleMsg, SubmitBattleInputMsg,
 //                     TickBattleMsg, EndBattleMsg, PlayerDisconnectedMsg
 //
-// std::string is a bootstrap/test payload only — not for production routing.
+// std::string 负载仅供启动和测试使用，生产路径使用类型化消息。
 
 #pragma once
 
@@ -77,7 +77,7 @@ enum class MessageKind : std::uint16_t {
 
 using MessagePayload = std::variant<
     std::monostate,
-    std::string, // bootstrap/test payload only — see catalog above
+    std::string, // 供启动和测试使用，参见上方消息目录。
     v2::gateway::ClientEnvelope, v2::player::LoginRequestMsg, v2::player::BindSessionMsg,
     v2::player::RoomAssignedMsg, v2::player::BattleAssignedMsg, v2::player::BattleSettlementMsg,
     v2::player::BattleEndedMsg, v2::player::SessionClosedMsg, v2::player::ReconnectTimerExpiredMsg,

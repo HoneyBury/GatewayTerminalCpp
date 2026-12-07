@@ -27,8 +27,8 @@ read_frame(boost::asio::ip::tcp::socket& socket,
            std::chrono::milliseconds timeout = std::chrono::milliseconds(5000),
            FrameOperationCancelled cancelled = {});
 
-// Plain and TLS operations use bounded non-blocking loops so the owning
-// session thread can observe server cancellation without cross-thread close.
+// 简单和TLS操作使用有限的非封锁循环，
+// 以便拥有会议线可以观察服务器取消而不关闭跨线程。
 [[nodiscard]] std::optional<BackendEnvelope>
 read_frame(boost::asio::ssl::stream<boost::asio::ip::tcp::socket&>& stream,
            std::chrono::milliseconds timeout = std::chrono::milliseconds(5000),
@@ -38,7 +38,7 @@ bool write_frame(boost::asio::ip::tcp::socket& socket, const BackendEnvelope& en
                  std::chrono::milliseconds timeout = std::chrono::milliseconds(5000),
                  FrameOperationCancelled cancelled = {});
 
-// v3.0.0: Write a frame through an SSL stream.
+// 3.0.0:通过 SSL 流写一个框架。
 bool write_frame(boost::asio::ssl::stream<boost::asio::ip::tcp::socket&>& stream,
                  const BackendEnvelope& envelope,
                  std::chrono::milliseconds timeout = std::chrono::milliseconds(5000),

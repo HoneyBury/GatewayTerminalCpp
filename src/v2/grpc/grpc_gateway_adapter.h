@@ -1,20 +1,20 @@
 // 适配器为可选 gRPC 监听器提供与演示程序一致的启动和关闭方式。
 #pragma once
 
-// grpc_gateway_adapter.h — GrpcGatewayAdapter: dual-stack adapter that wraps
-// GatewayGrpcServer into the same lifecycle conventions used by existing
-// TCP-based services (room_backend_service, leaderboard_service, etc.).
+// GrpcGatewayAdapter 封装 GatewayGrpcServer，提供 TCP 与 gRPC 双协议入口。
+// 生命周期与现有 TCP 服务一致，
+// 例如 room_backend_service 和 leaderboard_service。
 //
-// The adapter lets the demo main function choose between TCP and gRPC at
-// startup via a --grpc flag, without modifying any existing TCP code path.
+// 演示程序可以通过 --grpc 在启动时选择 TCP 或 gRPC，
+// 现有 TCP 路径无需调整。
 //
-// Usage:
+// 用法示例
 //   v2::grpc::GrpcGatewayAdapter adapter(50051);
 //   adapter.start();
-//   // ... main loop ...
+//   // ……主循环……
 //   adapter.stop();
 //
-// Conditionally compiled only when BOOST_BUILD_GRPC is defined.
+// 仅定义 BOOST_BUILD_GRPC 时编译。
 
 #ifdef BOOST_BUILD_GRPC
 
@@ -42,12 +42,12 @@ bridge_failure(const v2::gateway::GatewayServiceBridge::BackendRoutingResult& re
 }
 
 // -------------------------------------------------------------------
-// GrpcGatewayAdapter: adapter between existing v2 service conventions
-// and the gRPC server lifecycle.
+// GrpcGatewayAdapter 将现有 v2 服务约定
+// 与 gRPC 服务端生命周期衔接起来。
 //
-// The adapter owns a GatewayGrpcServer and a dedicated thread for
-// polling the gRPC completion queue. This mirrors the pattern used
-// by BackendServer and other TCP-based services.
+// 适配器持有 GatewayGrpcServer，并用专用线程
+// 轮询 gRPC 完成队列，遵循 BackendServer
+// 和其他 TCP 服务采用的模式。
 // -------------------------------------------------------------------
 class GrpcGatewayAdapter {
   public:
@@ -68,8 +68,8 @@ class GrpcGatewayAdapter {
         std::chrono::milliseconds export_interval{5000};
     };
 
-    /// Construct a gRPC gateway adapter.
-    /// @param port  gRPC server port (default 50051).
+    /// 构建一个 gRPC 网关适配器。
+    /// @param port  gRPC服务器端口 (默认50051).
     explicit GrpcGatewayAdapter(std::uint16_t port = 50051, BackendOptions backend_options = {},
                                 SecurityOptions security_options = {})
         : GrpcGatewayAdapter(port, std::move(backend_options), std::move(security_options),
@@ -86,11 +86,11 @@ class GrpcGatewayAdapter {
         stop();
     }
 
-    // Non-copyable, non-movable.
+    // 禁止复制和移动。
     GrpcGatewayAdapter(const GrpcGatewayAdapter&) = delete;
     GrpcGatewayAdapter& operator=(const GrpcGatewayAdapter&) = delete;
 
-    /// Start the gRPC server and a background polling thread.
+    /// 启动 gRPC服务器和后台轮询线程。
     bool start() {
         if (running_.load(std::memory_order_relaxed)) {
             SPDLOG_WARN("GrpcGatewayAdapter: already running");
@@ -117,7 +117,7 @@ class GrpcGatewayAdapter {
                         observability_options_.otlp_export_endpoint);
         }
 
-        // Create and start the server
+        // 创建和启动服务器
         grpc_server_ = std::make_unique<GatewayGrpcServer>(
             configured_port_,
             [this](const std::string& user_id, const std::string& token,
@@ -141,7 +141,7 @@ class GrpcGatewayAdapter {
                 }
                 return true;
             },
-            [this](const std::string& user_id, const std::string& /*session_id*/) {
+            [this](const std::string& user_id, const std::string& /*会话标识*/) {
                 if (!bridge_) {
                     return;
                 }
@@ -452,12 +452,12 @@ class GrpcGatewayAdapter {
         }
         port_ = grpc_server_->port();
 
-        // Seed the completion queue with initial CallData instances
+        // 完成队列的种子与初始 CallData实例
         grpc_server_->seed_completion_queue();
 
         running_.store(true, std::memory_order_release);
 
-        // Start background polling thread for the completion queue.
+        // 开始完成队列的后台轮询线程。
         poll_thread_ = std::thread([this]() {
             SPDLOG_DEBUG("GrpcGatewayAdapter: poll thread started");
             auto* cq = grpc_server_->completion_queue();
@@ -481,7 +481,7 @@ class GrpcGatewayAdapter {
         return true;
     }
 
-    /// Gracefully stop the gRPC server.
+    /// 优雅停机，关闭 gRPC 服务器。
     void stop() {
         if (!running_.exchange(false, std::memory_order_acq_rel)) {
             return;
@@ -514,17 +514,17 @@ class GrpcGatewayAdapter {
         SPDLOG_INFO("GrpcGatewayAdapter: gRPC gateway stopped");
     }
 
-    /// Get the local port.
+    /// 获取本地端口。
     std::uint16_t port() const noexcept {
         return port_;
     }
 
-    /// Whether the adapter is currently running.
+    /// 检查适配器是否正在运行。
     bool is_running() const noexcept {
         return running_.load(std::memory_order_relaxed);
     }
 
-    /// Number of active sessions tracked by the gRPC server.
+    /// gRPC服务器追踪的活动会话数量。
     std::uint32_t active_sessions() const noexcept {
         return grpc_server_ ? grpc_server_->active_sessions() : 0;
     }
@@ -556,4 +556,4 @@ class GrpcGatewayAdapter {
 
 } // namespace v2::grpc
 
-#endif // BOOST_BUILD_GRPC
+#endif // BOOST_BUILD_GRPC 条件编译结束

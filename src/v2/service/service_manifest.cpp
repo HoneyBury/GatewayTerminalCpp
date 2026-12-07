@@ -73,8 +73,8 @@ ServiceId owner_of(const std::string& state_name) {
 }
 
 ServiceId handler_of(const std::string& message_type) {
-    // Check backends first so they take priority over gateway (which also lists
-    // these messages as handled, but only as a forward/proxy).
+    // 首先检查后端，以便它们优先于网关 (这也列出了
+    // 这些消息作为处理的信息，但仅作为前进/代理).
     const auto& manifests = all_manifests();
     for (auto it = manifests.rbegin(); it != manifests.rend(); ++it) {
         for (const auto& handled : it->handled_messages) {

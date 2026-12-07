@@ -25,11 +25,12 @@ using BackendHandler = std::function<BackendEnvelope(const BackendEnvelope& requ
 
 struct BackendServerOptions {
     std::uint16_t port = 0;
-    bool tls_enabled = true; // Batch B: TLS default on, set BOOST_DISABLE_TLS=1 to disable
+    bool tls_enabled = true; // 批次 B: TLS默认启动，设置BOOST_DISABLE_TLS =1 被禁用
     std::optional<v3::cluster::TlsSessionConfig> tls_config{};
-    // The default gateway pool has eight round-robin connections. Keep the
-    // server idle window above an eight-minute one-request-per-minute cycle so
-    // low-volume routes do not select sockets the peer has already closed.
+    // 默认的网关池有8 个圆形 robin 连接。 服务器闲置窗口保持在每分钟8 分钟1
+    // 个请求的周期之上，因此低容量路径不会选择端点已经关闭的套接字。
+    // 务器空置窗口在每分钟一次请求周期的八分钟以上，
+    // 以免低量路线选择已经关闭的插座。
     std::chrono::milliseconds session_idle_timeout = std::chrono::minutes(10);
 };
 

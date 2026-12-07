@@ -31,7 +31,7 @@ namespace v2_test {
 namespace asio = boost::asio;
 using tcp = asio::ip::tcp;
 
-// ─── ProcessGuard internals (native OS processes, no boost::process) ──
+// ─── ProcessGuard内部 (本土OS过程，没有boost::process) ──
 
 struct ProcessGuard::ChildHandle {
     pid_t pid = -1;
@@ -63,8 +63,8 @@ ProcessGuard::ProcessGuard() = default;
 ProcessGuard::ProcessGuard(const std::string& binary, const std::vector<std::string>& args) {
     child_ = std::make_unique<ChildHandle>();
 
-    // Use fork+exec instead of posix_spawnp because on macOS 14+,
-    // posix_spawnp returns EBADF when closing kernel-managed fds.
+    // 使用 fork+exec 而不是 posix_spawnp,因为在 macOS
+    // 14+,关闭内核管理的 fds 时，posix_spawnp返回EBADF.
     std::vector<const char*> argv;
     argv.push_back(binary.c_str());
     for (const auto& arg : args) {
@@ -74,7 +74,7 @@ ProcessGuard::ProcessGuard(const std::string& binary, const std::vector<std::str
 
     pid_t pid = fork();
     if (pid == 0) {
-        // Child: set own process group, close all non-stdio fds, then exec
+        // 孩子：设置自己的过程组，关闭所有非工作室的 Fds,然后执行
         setpgid(0, 0);
         for (int fd = 3; fd < 1024; ++fd) {
             ::close(fd);
@@ -119,10 +119,10 @@ void ProcessGuard::terminate() {
     if (!is_running())
         return;
 
-    // 1. Graceful signal
+    // 1. 优雅的信号
     ::kill(child_->pid, SIGTERM);
 
-    // 2. Wait up to 5 seconds
+    // 2. 等到5 秒
     for (int i = 0; i < 50; ++i) {
         if (!is_running()) {
             return;
@@ -130,7 +130,7 @@ void ProcessGuard::terminate() {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    // 3. Force kill
+    // 3. 强迫杀戮
     kill();
 }
 
@@ -232,10 +232,10 @@ void signal_and_join(std::thread& timeout_thread, std::condition_variable& cv, s
 } // namespace
 
 net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
-    // Enforce a total deadline across both header and body reads.
-    // We use a helper thread with a condition_variable because
-    // asio::steady_timer::async_wait posts its handler to io_context_,
-    // which is never polled — timer callbacks never fire.
+    // 执行全额截止日期，无论是标题还是体格。
+    // 我们使用condition_variable的辅助线程，
+    // 因为asio::steady_timer::async_wait将其处理器发送到 io_context_,
+    // — 定时器回调永远不会发射。
     std::mutex mtx;
     std::condition_variable cv;
     bool read_completed = false;
@@ -243,7 +243,7 @@ net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
     std::thread timeout_thread([&]() {
         std::unique_lock<std::mutex> lock(mtx);
         if (cv.wait_for(lock, timeout, [&] { return read_completed; })) {
-            return; // read completed before deadline
+            return; // 在截止日期之前完成阅读
         }
         boost::system::error_code ignored;
         socket_.cancel(ignored);
@@ -251,7 +251,7 @@ net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
 
     boost::system::error_code ec;
 
-    // Read the 4-byte length prefix
+    // 阅读4 字节长度前置
     net::packet::LengthHeader length_header{};
     asio::read(socket_, asio::buffer(length_header.data(), length_header.size()), ec);
 
@@ -270,7 +270,7 @@ net::packet::DecodedPacket TestClient::read(std::chrono::milliseconds timeout) {
         throw std::runtime_error("TestClient::read excessive payload length");
     }
 
-    // Read the rest of the packet body (covered by the same deadline).
+    // 阅读包裹的其他部分 (在同一截止日期内).
     std::vector<char> payload(total_length);
     asio::read(socket_, asio::buffer(payload.data(), payload.size()), ec);
 
@@ -454,7 +454,7 @@ bool MultiProcessFixture::start_all(bool with_matchmaking) {
 }
 
 void MultiProcessFixture::stop_all() {
-    // Stop in reverse order
+    // 倒车顺序停止
     stop_service("gateway");
     stop_service("leaderboard");
     stop_service("matchmaking");
@@ -472,7 +472,7 @@ void MultiProcessFixture::stop_service(const std::string& service_id) {
 }
 
 bool MultiProcessFixture::start_service(const std::string& service_id) {
-    // Skip if already running
+    // 如果已经运行，跳转
     auto* existing = find_service(service_id);
     if (existing != nullptr && existing->process.is_running()) {
         return true;
@@ -548,7 +548,7 @@ bool MultiProcessFixture::start_service(const std::string& service_id) {
         return false;
     }
 
-    // Wait for the service to be ready
+    // 等待服务准备好
     if (!wait_for_port(port, kServiceStartTimeout)) {
         startup_error_ = service_id + " port " + std::to_string(port) + " not ready within timeout";
         return false;
@@ -577,8 +577,8 @@ std::unique_ptr<TestClient> MultiProcessFixture::make_client() {
 }
 
 std::uint16_t MultiProcessFixture::reserve_fixture_port() {
-    // A bind-to-zero probe releases its socket before the child process starts.
-    // Reject duplicate assignments so readiness targets the intended child.
+    // 一个结合到零的探测器在孩子过程开始之前释放它的套接字。
+    // 拒绝重复任务，以便准备目标是预期的孩子。
     boost::asio::io_context io;
     constexpr int kMaxAttempts = 100;
     for (int attempt = 0; attempt < kMaxAttempts; ++attempt) {

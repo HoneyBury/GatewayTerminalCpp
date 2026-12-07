@@ -1,10 +1,10 @@
 // 完成队列推动 gRPC 调用状态机，业务操作经适配器进入 Gateway 或各后端。
-// gateway_grpc_server.cpp — Gateway gRPC service implementation.
+// gateway_grpc_server.cpp — Gateway gRPC服务实施。
 //
-// Uses the async gRPC API with a single completion queue. Each incoming RPC
-// spawns a CallData object that manages the per-call state machine:
+// 使用一个单个完成队列的非同步 gRPC API.每一个进来的
+// RPC 产生CallData 对象，它管理了每次调用状态机器：
 //
-//   CREATE -> PROCESS -> FINISH -> (reclaim or re-register)
+//   CREATE -> PROCESS -> FINISH -> (恢复或重新注册)
 
 #ifdef BOOST_BUILD_GRPC
 
@@ -35,7 +35,7 @@ template <typename Response>
 } // namespace
 
 // ===================================================================
-// LoginCallData — handles RequestLogin RPCs
+// LoginCallData — 手柄 RequestLogin RPCs
 // ===================================================================
 class LoginCallData final : public GatewayGrpcServer::CallData {
   public:
@@ -52,14 +52,14 @@ class LoginCallData final : public GatewayGrpcServer::CallData {
             return;
         }
         if (status_ == PROCESS) {
-            // Build response from request fields
+            // 从请求字段构建响应
             response_.set_user_id(request_.user_id());
             response_.set_display_name(request_.display_name());
 
             std::string error_msg;
             std::int32_t error_code = 0;
 
-            // Delegate to the login auth callback if set
+            // 如果设置，将登录作者转移到回调
             if (server_->login_auth_) {
                 const bool allowed =
                     server_->login_auth_(request_.user_id(), request_.token(), error_msg);
@@ -71,7 +71,7 @@ class LoginCallData final : public GatewayGrpcServer::CallData {
                 }
             }
 
-            // Use the existing command parser for validation
+            // 使用现有的命令解析器进行验证
             {
                 const std::string raw_body =
                     request_.user_id() + "|" + request_.token() + "|" + request_.display_name();
@@ -86,7 +86,7 @@ class LoginCallData final : public GatewayGrpcServer::CallData {
                 }
             }
 
-            // Success
+            // 成功
             response_.set_error_code(0);
             response_.set_role("player");
             server_->active_sessions_.fetch_add(1, std::memory_order_relaxed);
@@ -99,7 +99,7 @@ class LoginCallData final : public GatewayGrpcServer::CallData {
             status_ = FINISH;
 
         } else {
-            // FINISH state: this CallData is done; spawn replacement if server lives
+            // FINISH状态：此 CallData完成;如果服务器活着，后产取代
             if (server_->running()) {
                 auto* replacement = new LoginCallData(server_, service_, cq_);
                 (void)replacement;
@@ -124,7 +124,7 @@ class LoginCallData final : public GatewayGrpcServer::CallData {
 };
 
 // ===================================================================
-// LogoutCallData — handles RequestLogout RPCs
+// LogoutCallData — 手柄 RequestLogout RPCs
 // ===================================================================
 class LogoutCallData final : public GatewayGrpcServer::CallData {
   public:
@@ -180,7 +180,7 @@ class LogoutCallData final : public GatewayGrpcServer::CallData {
 };
 
 // ===================================================================
-// HealthCallData — handles Health RPCs
+// HealthCallData — 处理健康 RPCs
 // ===================================================================
 class HealthCallData final : public GatewayGrpcServer::CallData {
   public:
@@ -996,9 +996,9 @@ class BattleStateStreamCallData final : public GatewayGrpcServer::CallData {
                               boost::gateway::v3::Gateway::AsyncService* service,
                               ::grpc::ServerCompletionQueue* cq)
         : server_(server), service_(service), cq_(cq), writer_(&ctx_) {
-        // gRPC requires this notification to be registered before the RPC starts.
-        // If RequestStreamBattleState later completes with ok=false, this tag is
-        // never delivered and is reclaimed by the request-failure branch below.
+        // gRPC要求该通知在RPC开始之前注册。
+        // 如果 RequestStreamBattleState以 ok= false后完成，
+        // 则该标签永远不会被交付并由下面的请求失败分支回收。
         begin_operation(Event::kDone);
         ctx_.AsyncNotifyWhenDone(last_tag_);
         service_->RequestStreamBattleState(&ctx_, &request_, &writer_, cq_, cq_, this);
@@ -1011,7 +1011,7 @@ class BattleStateStreamCallData final : public GatewayGrpcServer::CallData {
             delete this;
             return;
         }
-        // Keep accepting new streaming clients while this call remains active.
+        // 继续接受新的流式传输客户，
         (void)new BattleStateStreamCallData(server_, service_, cq_);
         if (const auto auth = server_->authorize_request(ctx_, 4007); !auth.ok()) {
             finish(auth);
@@ -1056,10 +1056,10 @@ class BattleStateStreamCallData final : public GatewayGrpcServer::CallData {
                 if (timer_pending_) {
                     alarm_.Cancel();
                 }
-                // A cancelled client has already terminated the RPC. Do not issue a
-                // new Finish operation against a possibly shutting-down server; the
-                // outstanding write/timer tags keep this object alive until the CQ
-                // has drained them.
+                // 取消的客户端已经终止了
+                // RPC.不要对可能关闭服务器发出新的完
+                // 成操作;未使用的写/计时标签将这
+                // 个对象保持活跃，直到CQ耗尽它们。
                 abandon();
             }
             return;
@@ -1220,7 +1220,7 @@ class BattleFinishCallData final : public GatewayGrpcServer::CallData {
 };
 
 // ===================================================================
-// GatewayGrpcServer implementation
+// GatewayGrpcServer实施
 // ===================================================================
 
 GatewayGrpcServer::GatewayGrpcServer(
@@ -1260,7 +1260,7 @@ void GatewayGrpcServer::seed_completion_queue() {
         return;
     }
 
-    // Create one CallData per RPC type so the CQ has initial handlers.
+    // 创建一个 CallData 每个 RPC类型，所以CQ有初始处理器。
     auto* login = new LoginCallData(this, &service_, cq_.get());
     auto* logout = new LogoutCallData(this, &service_, cq_.get());
     auto* health = new HealthCallData(this, &service_, cq_.get());
@@ -1280,8 +1280,8 @@ void GatewayGrpcServer::seed_completion_queue() {
     auto* battle_state_stream = new BattleStateStreamCallData(this, &service_, cq_.get());
     auto* battle_finish = new BattleFinishCallData(this, &service_, cq_.get());
 
-    // Suppress unused-variable warnings — the CallData objects register
-    // themselves with the AsyncService in their constructors.
+    // 删除未使用变量警告 — CallData对象登记器
+    // 在他们的建筑物中，他们有AsyncService.
     (void)login;
     (void)logout;
     (void)health;
@@ -1307,4 +1307,4 @@ void GatewayGrpcServer::seed_completion_queue() {
 
 } // namespace v2::grpc
 
-#endif // BOOST_BUILD_GRPC
+#endif // BOOST_BUILD_GRPC 条件编译结束

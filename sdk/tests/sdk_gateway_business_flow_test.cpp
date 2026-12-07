@@ -1,7 +1,7 @@
 // 用真实服务验证登录与房间操作，客户端从公共 C++ 接口发起请求。
-// SDK v2.4.0: Full integration testing with live gateway server.
-// Tests complete business flows: login, reconnect, room lifecycle,
-// battle start/move/finish, service split data consistency.
+// SDK v2.4.0:与现场网关服务器进行完整集成测试。
+// 测试完整业务流程：登录，重新连接，房间生命周期，
+// 战斗开始/移动/结束，服务分类数据一致性。
 
 #include "app/logging.h"
 #include "boost_gateway/sdk/sdk_client.h"
@@ -133,7 +133,7 @@ struct GatewayFixture : public ::testing::Test {
         server_ =
             std::make_unique<v2::gateway::DemoServer>(0, net::SessionOptions{}, std::move(options));
         server_thread_ = std::make_unique<std::thread>([this]() { server_->start(); });
-        // Give the server thread time to set up the acceptor before polling
+        // 在投票之前，给服务器线程设置接受器的时间
         std::this_thread::sleep_for(500ms);
         for (int i = 0; i < 100; ++i) {
             try {
@@ -180,7 +180,7 @@ struct GatewayFixture : public ::testing::Test {
     }
 };
 
-// ─── Login ─────────────────────────────────────────────────────────────
+// ─── 登录 ─────────────────────────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkLoginSuccess) {
     auto client = make_client();
@@ -197,9 +197,9 @@ TEST_F(GatewayFixture, SdkLoginInvalidTokenFails) {
     auto client = make_client();
     ASSERT_TRUE(client.connect("127.0.0.1", port_, 5s));
 
-    // Empty token should fail in local path
+    // 在本地路径中空置代币应该失败
     auto result = client.login("mallory", "", 5s);
-    // Local path may accept it (dev mode), bridge path would reject
+    // 当地路径可能会接受它 (dev 模式),桥梁路径将拒绝
     if (!result.ok) {
         EXPECT_NE(result.error_code, 0);
     }
@@ -207,7 +207,7 @@ TEST_F(GatewayFixture, SdkLoginInvalidTokenFails) {
     client.disconnect();
 }
 
-// ─── Room lifecycle ────────────────────────────────────────────────────
+// ─── 房间生命周期 ────────────────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkCreateAndJoinRoom) {
     auto alice = make_client();
@@ -219,12 +219,12 @@ TEST_F(GatewayFixture, SdkCreateAndJoinRoom) {
     EXPECT_TRUE(alice.login("alice", "token:alice", 5s).ok);
     EXPECT_TRUE(bob.login("bob", "token:bob", 5s).ok);
 
-    // Alice creates room
+    // Alice创造了空间
     auto create = alice.create_room("sdk_room", 5s);
     EXPECT_TRUE(create.ok) << create.error_message;
     EXPECT_EQ(create.room_id, "sdk_room");
 
-    // Bob joins
+    // Bob加入了
     auto join = bob.join_room("sdk_room", 5s);
     EXPECT_TRUE(join.ok) << join.error_message;
 
@@ -238,22 +238,22 @@ TEST_F(GatewayFixture, SdkReadyAndLeaveRoom) {
     ASSERT_TRUE(alice.login("alice", "token:alice", 5s).ok);
     ASSERT_TRUE(alice.create_room("ready_room", 5s).ok);
 
-    // Set ready
+    // 准备好
     auto ready = alice.set_ready(true, 5s);
     EXPECT_TRUE(ready.ok);
 
-    // Toggle off
+    // 关闭
     auto unready = alice.set_ready(false, 5s);
     EXPECT_TRUE(unready.ok);
 
-    // Leave room
+    // 放下空间
     auto leave = alice.leave_room("ready_room", 5s);
     EXPECT_TRUE(leave.ok);
 
     alice.disconnect();
 }
 
-// ─── Echo ──────────────────────────────────────────────────────────────
+// ─── 响应 ──────────────────────────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkEchoRoundTrip) {
     auto client = make_client();
@@ -267,7 +267,7 @@ TEST_F(GatewayFixture, SdkEchoRoundTrip) {
     client.disconnect();
 }
 
-// ─── Matchmaking / Leaderboard backends ───────────────────────────────
+// ─── 匹配/排名板后台 ───────────────────────────────
 
 TEST_F(GatewayFixture, SdkMatchmakingRoundTripThroughBackend) {
     auto client = make_client();
@@ -323,21 +323,21 @@ TEST_F(GatewayFixture, SdkLeaderboardRoundTripThroughBackend) {
     bob.disconnect();
 }
 
-// ─── Reconnect / Session Resume ────────────────────────────────────────
+// ─── 重新连接 / 会议简历 ────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkReconnectAfterDisconnect) {
     auto client = make_client();
     ASSERT_TRUE(client.connect("127.0.0.1", port_, 5s));
 
-    // Login and create a room
+    // 登录并创建一个房间
     ASSERT_TRUE(client.login("reconnect_user", "token:reconnect_user", 5s).ok);
     ASSERT_TRUE(client.create_room("reconnect_room", 5s).ok);
 
-    // Simulate disconnect and reconnect
+    // 模拟断开和重新连接
     client.disconnect();
     ASSERT_TRUE(client.connect("127.0.0.1", port_, 5s));
 
-    // Re-login (should resume room state)
+    // 重新登录 (应恢复房间状态)
     auto relogin = client.login("reconnect_user", "token:reconnect_user", 5s);
     EXPECT_TRUE(relogin.ok);
 
@@ -382,7 +382,7 @@ TEST_F(GatewayFixture, SdkDisconnectCallbackFiresAfterHeartbeatFailure) {
     EXPECT_GT(async_disconnects.load(), 0);
 }
 
-// ─── Battle flow ───────────────────────────────────────────────────────
+// ─── 战斗流量 ───────────────────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkFullBattleFlow) {
     auto alice = make_client();
@@ -390,29 +390,29 @@ TEST_F(GatewayFixture, SdkFullBattleFlow) {
     ASSERT_TRUE(alice.connect("127.0.0.1", port_, 5s));
     ASSERT_TRUE(bob.connect("127.0.0.1", port_, 5s));
 
-    // Login both
+    // 两个客户端分别登录
     ASSERT_TRUE(alice.login("alice", "token:alice", 5s).ok);
     ASSERT_TRUE(bob.login("bob", "token:bob", 5s).ok);
 
-    // Room setup
+    // 房间设置
     ASSERT_TRUE(alice.create_room("battle_room", 5s).ok);
     ASSERT_TRUE(bob.join_room("battle_room", 5s).ok);
     ASSERT_TRUE(alice.set_ready(true, 5s).ok);
     ASSERT_TRUE(bob.set_ready(true, 5s).ok);
 
-    // Start battle
+    // 开始战斗
     auto battle = alice.start_battle("battle_room", 5s);
-    // Battle start may succeed or fail depending on backend setup
-    // In local mode (no bridge), battle is handled locally
+    // 战斗启动可能成功或失败，取决于后端设置
+    // 在本地模式下 (没有桥梁),战斗是在本地处理的
     if (battle.ok) {
-        // Send battle input
+        // 发送战斗输入
         auto move = alice.send_battle_input("move:10,20", 5s);
         EXPECT_TRUE(move.ok);
 
         auto attack = bob.send_battle_input("move:30,40", 5s);
         EXPECT_TRUE(attack.ok);
 
-        // Finish battle
+        // 结束战斗
         auto finish = alice.send_battle_input("finish:surrender", 5s);
         EXPECT_TRUE(finish.ok);
     }
@@ -421,7 +421,7 @@ TEST_F(GatewayFixture, SdkFullBattleFlow) {
     bob.disconnect();
 }
 
-// ─── Push callback ─────────────────────────────────────────────────────
+// ─── 推回电话 ─────────────────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkPushCallback) {
     auto client = make_client();
@@ -431,17 +431,17 @@ TEST_F(GatewayFixture, SdkPushCallback) {
     client.on_push([&](const sdk::PushMessage&) { ++push_count; });
     ASSERT_TRUE(client.login("push_user", "token:push_user", 5s).ok);
 
-    // Create room — may trigger room state push
+    // 创建空间 — 可能会触发房间状态推动
     client.create_room("push_room", 5s);
-    // Give time for push to arrive
+    // 给时间推进到达
     std::this_thread::sleep_for(100ms);
-    // Push callback may or may not fire depending on local vs bridge mode
+    // 按回调可能会或不能根据本地与桥梁模式开火
     SUCCEED() << "Push callback registered, push_count=" << push_count;
 
     client.disconnect();
 }
 
-// ─── Concurrent clients ────────────────────────────────────────────────
+// ─── 同期客户 ────────────────────────────────────────────────
 
 TEST_F(GatewayFixture, SdkMultipleConcurrentConnections) {
     constexpr int kClients = 5;
@@ -466,7 +466,7 @@ TEST_F(GatewayFixture, SdkMultipleConcurrentConnections) {
 
 } // namespace
 
-// ── Async API tests (v3.4.0) ────────────────────────────────────────────
+// ── 异步测试API (v3.4.0) ────────────────────────────────────────────
 
 namespace {
 
@@ -479,7 +479,7 @@ TEST(SdkAsyncTest, AsyncConnectCallback) {
 
     client.async_connect("127.0.0.1", 9201, [&promise](bool ok) { promise.set_value(ok); });
 
-    // Timeout after 2 seconds (no server expected in unit test)
+    // 2 秒后的时间停止 (单位测试中没有预期服务器)
     auto status = future.wait_for(std::chrono::seconds(2));
     EXPECT_EQ(status, std::future_status::timeout) << "Expected timeout since no server is running";
 }
@@ -489,7 +489,7 @@ TEST(SdkAsyncTest, AsyncLoginNoServer) {
     std::promise<LoginResult> promise;
     auto future = promise.get_future();
 
-    // Don't connect first - should fail gracefully
+    // 首先不要连接，应该是优雅的失败。
     client.async_login("test_user", "test_token",
                        [&promise](LoginResult result) { promise.set_value(result); });
 
@@ -504,7 +504,7 @@ TEST(SdkAsyncTest, AsyncPushCallbackRegistration) {
 
     client.on_async_push([&callback_called](const std::string&) { callback_called = true; });
 
-    // Just verify registration doesn't crash - actual push needs server
+    // 只要验证注册不会崩溃  - 实际的推需要服务器
     SUCCEED();
 }
 
@@ -521,7 +521,7 @@ TEST(SdkAsyncTest, MultipleAsyncOperations) {
     client.async_connect("127.0.0.1", 9201, cb);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    // At minimum, all callbacks should have been invoked
+    // 至少，所有回调应都应该被召唤
     EXPECT_GT(completed.load(), 0);
 }
 

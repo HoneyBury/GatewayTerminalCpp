@@ -12,13 +12,13 @@
 
 namespace net::packet {
 
-constexpr std::size_t kFragmentThreshold = 8192;   // fragment packets > 8KB
-constexpr std::size_t kFragmentPayloadSize = 4096; // each fragment carries 4KB
+constexpr std::size_t kFragmentThreshold = 8192;   // 碎片包 > 8KB
+constexpr std::size_t kFragmentPayloadSize = 4096; // 每个碎片都载有4KB
 
-// Fragment flags stored in the flags byte upper nibble
+// 在标志 中存储的碎片标志  字节上方 帧
 namespace fragment_flags {
-constexpr std::uint8_t kFragment = 0x10;     // This packet is a fragment
-constexpr std::uint8_t kLastFragment = 0x20; // Last fragment in sequence
+constexpr std::uint8_t kFragment = 0x10;     // 这个包是碎片。
+constexpr std::uint8_t kLastFragment = 0x20; // 最后的碎片
 } // namespace fragment_flags
 
 struct FragmentAssembly {
@@ -34,14 +34,13 @@ class FragmentAssembler {
   public:
     std::optional<DecodedPacket> feed(const DecodedPacket& fragment) {
         if (!(fragment.flags & fragment_flags::kFragment)) {
-            // Not a fragment — pass through
+            // 没有一片碎片 — 穿过
             return fragment;
         }
 
         const bool is_last = (fragment.flags & fragment_flags::kLastFragment) != 0;
-        const auto total_count =
-            (fragment.flags >> 4) & 0x07;              // fragment count in upper nibble bits
-        const auto frag_index = fragment.flags & 0x03; // fragment index in lower bits
+        const auto total_count = (fragment.flags >> 4) & 0x07; // 高半字节存分片数。
+        const auto frag_index = fragment.flags & 0x03;         // 低位存分片索引。
 
         auto& assembly = assemblies_[fragment.request_id];
         if (frag_index == 0) {

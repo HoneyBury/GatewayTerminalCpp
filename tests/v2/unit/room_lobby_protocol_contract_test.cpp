@@ -10,11 +10,11 @@
 
 namespace {
 
-// Simulate the room backend handler logic at the JSON level.
-// We test the contract and error codes, not the transport.
+// 在 JSON 层面模拟房间后端处理器逻辑。
+// 我们测试了合同和错误代码，而不是运输。
 
 struct RoomLobbyTest : ::testing::Test {
-    // These match the error codes defined in ServiceErrorCode
+    // 这些符号与 ServiceErrorCode 中定义的错误代码相匹配
     static constexpr std::int32_t kRoomNotFound = -1200;
     static constexpr std::int32_t kRoomFull = -1201;
     static constexpr std::int32_t kRoomInInstance = -1202;
@@ -25,7 +25,7 @@ struct RoomLobbyTest : ::testing::Test {
 
 } // namespace
 
-// Error code contract tests
+// 错误代码合同测试
 TEST_F(RoomLobbyTest, ErrorCodeValues) {
     EXPECT_EQ(static_cast<std::int32_t>(v2::service::ServiceErrorCode::kRoomNotFound),
               kRoomNotFound);
@@ -39,9 +39,9 @@ TEST_F(RoomLobbyTest, ErrorCodeValues) {
               kNotRoomMember);
 }
 
-// Room metadata JSON structure
+// 房间元数据 JSON结构
 TEST_F(RoomLobbyTest, RoomMetadataContract) {
-    // Verify that a room_create request with metadata is well-formed
+    // 检查一个 room_create请求具有元数据的良好构成
     nlohmann::json create_req = {
         {"user_id", "alice"},
         {"room_id", "room_001"},
@@ -64,7 +64,7 @@ TEST_F(RoomLobbyTest, RoomMetadataContract) {
     EXPECT_EQ(create_req["metadata"]["map_id"], "map_01");
 }
 
-// Room list request JSON structure
+// 房间列表请求 JSON结构
 TEST_F(RoomLobbyTest, RoomListRequestContract) {
     nlohmann::json list_req = {
         {"visibility", "public"},
@@ -78,7 +78,7 @@ TEST_F(RoomLobbyTest, RoomListRequestContract) {
     EXPECT_EQ(list_req["visibility"], "public");
     EXPECT_EQ(list_req["status"], "waiting");
 
-    // Defaults when fields are absent
+    // 缺失字段时的默认问题
     nlohmann::json default_req = nlohmann::json::object();
     std::uint32_t page = default_req.value("page", 1);
     std::uint32_t page_size = default_req.value("page_size", 20);
@@ -86,7 +86,7 @@ TEST_F(RoomLobbyTest, RoomListRequestContract) {
     EXPECT_EQ(page_size, 20);
 }
 
-// Room detail request JSON structure
+// 房间详细要求 JSON结构
 TEST_F(RoomLobbyTest, RoomDetailRequestContract) {
     nlohmann::json detail_req = {
         {"room_id", "room_001"},
@@ -94,7 +94,7 @@ TEST_F(RoomLobbyTest, RoomDetailRequestContract) {
     EXPECT_EQ(detail_req["room_id"], "room_001");
 }
 
-// Room kick request JSON structure
+// 房间踢球请求 JSON 结构
 TEST_F(RoomLobbyTest, RoomKickRequestContract) {
     nlohmann::json kick_req = {
         {"user_id", "alice"},
@@ -106,7 +106,7 @@ TEST_F(RoomLobbyTest, RoomKickRequestContract) {
     EXPECT_EQ(kick_req["target_user_id"], "bob");
 }
 
-// Room transfer request JSON structure
+// 房间转移请求 JSON结构
 TEST_F(RoomLobbyTest, RoomTransferOwnerRequestContract) {
     nlohmann::json transfer_req = {
         {"user_id", "alice"},
@@ -118,7 +118,7 @@ TEST_F(RoomLobbyTest, RoomTransferOwnerRequestContract) {
     EXPECT_EQ(transfer_req["new_owner_id"], "bob");
 }
 
-// Room state JSON structure (simulated response)
+// 房间状态 JSON结构 (模拟反应)
 TEST_F(RoomLobbyTest, RoomStateJsonStructure) {
     nlohmann::json members = nlohmann::json::array();
     members.push_back({{"user_id", "alice"}, {"display_name", "Alice"}, {"ready", false}});
@@ -147,7 +147,7 @@ TEST_F(RoomLobbyTest, RoomStateJsonStructure) {
     EXPECT_EQ(room_json["members"][1]["ready"], true);
 }
 
-// Room list response structure
+// 房间列表响应结构
 TEST_F(RoomLobbyTest, RoomListResponseContract) {
     nlohmann::json rooms = nlohmann::json::array();
     rooms.push_back({{"room_id", "room_001"}, {"member_count", 2}});
@@ -163,7 +163,7 @@ TEST_F(RoomLobbyTest, RoomListResponseContract) {
     EXPECT_EQ(response["rooms"].size(), 1);
     EXPECT_EQ(response["rooms"][0]["room_id"], "room_001");
 
-    // Pagination edge cases
+    // 页面边缘案例
     auto calc_pages = [](std::uint32_t total, std::uint32_t page_size) -> std::uint32_t {
         return (total + page_size - 1) / page_size;
     };

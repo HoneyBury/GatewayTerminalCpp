@@ -37,7 +37,7 @@ inline std::string now_iso() {
     return buf;
 }
 
-// v3.4.0: Audit log rotation support
+// 3.4.0:审计日志转换支持
 inline void set_audit_log_path(const std::string& path) {
     std::scoped_lock lock(audit_mutex());
     audit_log_path() = path;

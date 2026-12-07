@@ -18,17 +18,17 @@
 namespace v2::persistence {
 
 // -----------------------------------------------------------------------
-// PlayerDataStorage::Impl  (SQLite backend + LRU cache)
+// PlayerDataStorage::Impl (SQLite后端+LRU缓存)
 // -----------------------------------------------------------------------
 
 class PlayerDataStorage::Impl {
   public:
     Impl() {
 #ifdef HAS_SQLITE
-        // Use an in-memory database by default; a production deployment would
-        // pass a file path through the constructor.  For testing convenience
-        // the parameter-less constructor keeps everything in memory so there
-        // is no cleanup to manage.
+        // 默认使用内存数据库;一个生产部署将
+        // 通过构造器传递文件路径.为了测试便利性，
+        // 参数不存在的构建器会在内存中保存所有内容，
+        // 因此无法进行清理。
         constexpr const char* kDefaultDb = ":memory:";
         const int rc = sqlite3_open(kDefaultDb, &db_);
         if (rc != SQLITE_OK) {
@@ -84,20 +84,20 @@ class PlayerDataStorage::Impl {
         (void)now_ts;
 #endif
 
-        // Update the LRU cache regardless of the storage backend.
+        // 更新 LRU缓存，无论是存储后端。
         cache_.put(player_id, CachedEntry{data_str, static_cast<std::int64_t>(now_ts)});
         return true;
     }
 
     std::optional<nlohmann::json> load_player(const std::string& player_id) {
-        // 1. Check the LRU cache first.
+        // 1. 首先检查LRU缓存。
         {
             auto cached = cache_.get(player_id);
             if (cached) {
                 try {
                     return nlohmann::json::parse(cached->data, nullptr, false);
                 } catch (...) {
-                    // Corrupt cache entry -- fall through to reload.
+                    // 腐败的缓存输入 - - 掉下来重新加载。
                 }
             }
         }
@@ -106,7 +106,7 @@ class PlayerDataStorage::Impl {
         if (!db_)
             return std::nullopt;
 
-        // 2. Miss -- query the database.
+        // 2,请查询数据库。
         const char* sql = "SELECT data, updated_at FROM player_data WHERE player_id = ?";
         sqlite3_stmt* stmt = nullptr;
         if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
@@ -125,7 +125,7 @@ class PlayerDataStorage::Impl {
                     if (result->is_discarded()) {
                         result.reset();
                     } else {
-                        // Seed the cache.
+                        // 种植缓存。
                         cache_.put(player_id, CachedEntry{std::string(data_ptr), updated_at});
                     }
                 } catch (...) {
@@ -187,12 +187,12 @@ class PlayerDataStorage::Impl {
     sqlite3* db_ = nullptr;
 #endif
 
-    // LRU cache with 1024-entry capacity.
+    // LRU缓存容量为1024 个输入。
     v2::data::LruCache<std::string, CachedEntry> cache_{1024};
 };
 
 // -----------------------------------------------------------------------
-// PlayerDataStorage  (delegating pimpl)
+// PlayerDataStorage(授权拉皮条)
 // -----------------------------------------------------------------------
 
 PlayerDataStorage::PlayerDataStorage() : impl_(std::make_unique<Impl>()) {}

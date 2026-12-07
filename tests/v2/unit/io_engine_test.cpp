@@ -260,7 +260,7 @@ TEST(V2IoEngineTest, MultiplePinnedAcceptorsAcceptOnIndependentCores) {
     }
 }
 
-// ─── Accept Policy Tests ───────────────────────────────────────
+// ─── 接受政策测试 ───────────────────────────────────────
 
 TEST(V2IoEngineTest, AcceptPolicyRoundRobinDistributesAcrossCores) {
     app::logging::init("project_tests");
@@ -290,7 +290,7 @@ TEST(V2IoEngineTest, AcceptPolicyLeastLoadedPicksIdleCore) {
 
     v2::io::AsioIoEngine engine(3);
     try {
-        // Register sessions on cores 0 and 1 — least loaded should pick core 2.
+        // 在0 和1 — 最少负载的核心上进行记录，应该选择核2.
         engine.register_session(0);
         engine.register_session(0);
         engine.register_session(1);
@@ -315,18 +315,18 @@ TEST(V2IoEngineTest, AcceptPolicyLeastLoadedBalancesAcrossCores) {
 
     v2::io::AsioIoEngine engine(3);
     try {
-        // Make core 1 the most loaded.
+        // 让核心1 变得最负载。
         engine.register_session(1);
         engine.register_session(1);
         engine.register_session(1);
-        engine.register_session(0); // core 0 has 1
+        engine.register_session(0); // 核心0 是1
 
         const auto opts = v2::io::IoListenOptions{
             .accept_policy = v2::io::AcceptPolicy::kLeastLoaded,
         };
         auto acceptor = engine.listen("127.0.0.1", 0, {}, opts);
 
-        // core 2 has 0 sessions, core 0 has 1 → pick core 2.
+        // 核心2 有0 次会议，核心0 有1 →选择核心2.
         EXPECT_EQ(acceptor->owning_core_id(), 2U);
 
         engine.stop();
@@ -406,7 +406,7 @@ TEST(V2IoEngineTest, AcceptorExposesAcceptPolicy) {
     }
 }
 
-// ─── Session Counting Tests ────────────────────────────────────
+// ─── 会议计数测试 ────────────────────────────────────
 
 TEST(V2IoEngineTest, SessionRegistrationIncrementsAndDecrementsCount) {
     app::logging::init("project_tests");
@@ -439,7 +439,7 @@ TEST(V2IoEngineTest, UnregisterDoesNotUnderflow) {
     v2::io::AsioIoEngine engine(1);
 
     EXPECT_EQ(engine.session_count(0), 0U);
-    engine.unregister_session(0); // Should not underflow or crash.
+    engine.unregister_session(0); // 不应该下流或崩溃.
     EXPECT_EQ(engine.session_count(0), 0U);
 }
 
@@ -463,7 +463,7 @@ TEST(V2IoEngineTest, IoSessionAutoRegistersSessionOnAccept) {
 
         acceptor->async_accept([&](std::unique_ptr<v2::io::IoSession> session) {
             ASSERT_NE(session, nullptr);
-            // Session should already be registered by the constructor.
+            // 会议应该已经由建筑师注册。
             EXPECT_EQ(engine.session_count(0), 1U);
             session->start();
             session->close();
@@ -479,7 +479,7 @@ TEST(V2IoEngineTest, IoSessionAutoRegistersSessionOnAccept) {
 
         done_future.wait();
 
-        // Give the engine a moment to process the close/destruction.
+        // 让发动机处理关闭/破坏的时刻。
         engine.stop();
     } catch (const std::exception& ex) {
         engine.stop();
@@ -487,7 +487,7 @@ TEST(V2IoEngineTest, IoSessionAutoRegistersSessionOnAccept) {
     }
 }
 
-// ─── SPSC Queue Tests ──────────────────────────────────────────
+// ─── SPSC排队测试 ──────────────────────────────────────────
 
 TEST(V2SpscQueueTest, BasicEnqueueDequeue) {
     v2::io::SpscQueue<int> queue(4);
@@ -519,17 +519,17 @@ TEST(V2SpscQueueTest, DrainEmptiesQueue) {
 }
 
 TEST(V2SpscQueueTest, CapacityBackpressure) {
-    v2::io::SpscQueue<int> queue(4); // capacity rounds up to 4
+    v2::io::SpscQueue<int> queue(4); // 最大4 个容量轮
 
-    // Fill the queue.
+    // 填充排队。
     for (int i = 0; i < 4; ++i) {
         EXPECT_TRUE(queue.try_enqueue(i));
     }
-    // Next enqueue should fail.
+    // 下一个排队可能会失败。
     EXPECT_FALSE(queue.try_enqueue(99));
     EXPECT_EQ(queue.size(), 4U);
 
-    // Dequeue one, then enqueue should succeed again.
+    // 排队一个，然后排队应该再次成功。
     auto item = queue.try_dequeue();
     ASSERT_TRUE(item.has_value());
     EXPECT_EQ(*item, 0);
@@ -576,7 +576,7 @@ TEST(V2SpscQueueTest, SingleProducerSingleConsumerThreadSafety) {
 
     std::thread producer([&]() {
         producer_started.store(true, std::memory_order_release);
-        // Wait for consumer to be ready.
+        // 等消费者准备好。
         while (!consumer_started.load(std::memory_order_acquire)) {
             std::this_thread::yield();
         }
@@ -611,7 +611,7 @@ TEST(V2SpscQueueTest, SingleProducerSingleConsumerThreadSafety) {
     EXPECT_TRUE(queue.empty());
 }
 
-// ─── MPSC Queue Tests ──────────────────────────────────────────
+// ─── MPSC排队测试 ──────────────────────────────────────────
 
 TEST(V2MpscQueueTest, MultiProducerFanInIsExactlyOnceAndPreservesProducerFifo) {
     constexpr std::size_t kProducers = 4;
@@ -732,7 +732,7 @@ TEST(V2MpscQueueTest, CloseWaitsForReservedProducerBeforeReturning) {
     EXPECT_EQ(drained[0].value, 7);
 }
 
-// ─── Cross-Core Mailbox Tests ──────────────────────────────────
+// ─── 跨核心邮箱测试 ──────────────────────────────────
 
 TEST(V2IoEngineTest, PostMailboxDeliversToCorrectCore) {
     app::logging::init("project_tests");
@@ -746,7 +746,7 @@ TEST(V2IoEngineTest, PostMailboxDeliversToCorrectCore) {
     msg.payload = std::string("cross-core-test");
 
     EXPECT_TRUE(engine.post_mailbox(1, std::move(msg)));
-    // Messages posted to core 1 should not appear in core 0's mailbox.
+    // 发送到核心1 的消息不应出现在核心0 的邮箱中。
     const auto core0_drained = engine.drain_mailbox(0);
     EXPECT_TRUE(core0_drained.empty());
 
@@ -775,7 +775,7 @@ TEST(V2IoEngineTest, DrainMailboxReturnsAllPending) {
     for (std::size_t i = 0; i < 5; ++i) {
         EXPECT_EQ(drained[i].header.trace_id, static_cast<std::uint64_t>(i));
     }
-    // Second drain should be empty.
+    // 第二道应该是空的。
     EXPECT_TRUE(engine.drain_mailbox(0).empty());
 
     engine.stop();
@@ -800,7 +800,7 @@ TEST(V2IoEngineTest, MailboxPreservesMessagePayload) {
     v2::io::AsioIoEngine engine(1);
     engine.run();
 
-    // Post a LoginRequestMsg via the variant payload.
+    // 通过变体负载发送LoginRequestMsg.
     v2::actor::Message msg;
     msg.header.kind = v2::actor::MessageKind::kUser;
     msg.header.trace_id = 100;
@@ -850,7 +850,7 @@ TEST(V2IoEngineTest, PostMailboxFromDifferentThread) {
 
     producer_future.wait();
 
-    // Drain on core 0's thread.
+    // 在核心0 的线程上排空。
     std::promise<std::size_t> drained_count_promise;
     auto drained_count = drained_count_promise.get_future();
     engine.dispatch_to_core(0, [&engine, &drained_count_promise]() mutable {
@@ -978,7 +978,7 @@ TEST(V2IoEngineTest, MailboxStopClosesAndPreservesPreviouslyAcceptedMessages) {
     EXPECT_EQ(metrics.rejected_closed, 1U);
 }
 
-// ─── SO_REUSEPORT Tests ─────────────────────────────────────────
+// ─── SO_REUSEPORT测试 ─────────────────────────────────────────
 
 TEST(V2IoEngineTest, MultiAcceptorCreatedWhenReusePortSet) {
     app::logging::init("project_tests");
@@ -1054,7 +1054,7 @@ TEST(V2IoEngineTest, SetActorSystemIsAccessibleForMailboxDrain) {
     engine.post_mailbox(0, std::move(msg));
 
     std::size_t drained = actor_system.drain_mailbox_and_dispatch(0);
-    EXPECT_EQ(drained, 0U); // No actors registered yet.
+    EXPECT_EQ(drained, 0U); // 目前还没有注册的Actor。
 
     engine.stop();
 }
@@ -1066,7 +1066,7 @@ TEST(V2IoEngineTest, ActorAffinityStoredOnCreation) {
     v2::io::AsioIoEngine engine(2);
     actor_system.set_io_engine(&engine);
 
-    // Create a minimal actor with core affinity.
+    // 创建一个具有核心亲密性的最小Actor。
     class TestActor final : public v2::actor::Actor {
       public:
         void on_start() override {}

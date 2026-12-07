@@ -1,5 +1,5 @@
 // 组合集群路由、Actor 定位、Raft 与事件追踪，核对跨模块集成。
-// v3.0.0 Integration: Cross-module tests for all v3 components
+// V3.0.0 集成：对所有 v3 组件进行跨模块测试
 #include "v2/tracing/trace_context.h"
 #include "v3/cluster/cluster_router.h"
 #include "v3/cluster/consistent_hash.h"
@@ -14,13 +14,13 @@ using namespace v3::cluster;
 using namespace v3::tracing;
 using namespace v3::persistence;
 
-// ─── V1.1: Cluster + Hash + Actor ───────────────────────────────────────
+// ─── V1.1:集群+哈希+演员 ───────────────────────────────────────
 
 TEST(V3IntegrationTest, ClusterRouterWithConsistentHashRouting) {
     ClusterRouter router;
     ConsistentHashRing hash;
 
-    // Register 3 room backends
+    // 登记3 个房间的后台
     hash.add_node("room-1");
     hash.add_node("room-2");
     hash.add_node("room-3");
@@ -38,7 +38,7 @@ TEST(V3IntegrationTest, ClusterRouterWithConsistentHashRouting) {
         .service_name = "room",
     });
 
-    // Hash room_id → cluster node → discover should match
+    // 哈希 room_id →集群节点 →发现应该匹配
     auto hashed = hash.lookup("room_alpha");
     EXPECT_FALSE(hashed.empty());
 
@@ -59,7 +59,7 @@ TEST(V3IntegrationTest, ActorLocationRegistryWithCluster) {
     router.register_service(ServiceInstance{.node = n1, .service_name = "gateway"});
     router.register_service(ServiceInstance{.node = n2, .service_name = "login"});
 
-    // Actor 100 is on gw-1 → cluster should discover gateway
+    // Actor100 是 GW-1 →集群应该发现门口
     auto loc = registry.locate(100);
     ASSERT_TRUE(loc.has_value());
     EXPECT_EQ(loc->node_name, "gw-1");
@@ -68,7 +68,7 @@ TEST(V3IntegrationTest, ActorLocationRegistryWithCluster) {
     EXPECT_EQ(registry.actors_on_node(n2), 1U);
 }
 
-// ─── V1.2: Raft + Cluster ──────────────────────────────────────────────
+// ─── V1.2:Raft+集群 ──────────────────────────────────────────────
 
 TEST(V3IntegrationTest, RaftLeaderRegistersInCluster) {
     RaftConfig config{
@@ -100,10 +100,10 @@ TEST(V3IntegrationTest, RaftLeaderRegistersInCluster) {
     EXPECT_EQ(discovered->node.node_name, "match-leader");
 }
 
-// ─── V1.3: OTel + EventStore trace propagation ─────────────────────────
+// ─── V1.3: OTel + EventStore痕迹传播 ─────────────────────────
 
 TEST(V3IntegrationTest, OtelTraceIdPropagatesToEventStore) {
-    // Create a span, get its trace_id, append an event with that trace_id
+    // 创建一个跨度，得到它的 trace_id,添加一个事件与这个 trace_id
     auto span = v2::tracing::Span::root("battle_finish");
     span.finish();
 
@@ -122,7 +122,7 @@ TEST(V3IntegrationTest, OtelTraceIdPropagatesToEventStore) {
     EXPECT_EQ(events[0].trace_id, span.trace_id);
 }
 
-// ─── V1.4: ConsistentHash distribution validation ──────────────────────
+// ─── V1.4:ConsistentHash分布验证 ──────────────────────
 
 TEST(V3IntegrationTest, HashDistributionAcrossNodes) {
     ConsistentHashRing ring(ConsistentHashRing::Config{.virtual_nodes = 150});
@@ -137,7 +137,7 @@ TEST(V3IntegrationTest, HashDistributionAcrossNodes) {
         counts[node]++;
     }
 
-    // Each of 4 nodes should get roughly 25% (1000-4000 with 10000 keys)
+    // 每个4 个节点都应该得到大约25% (1000-4000 与 10000 键)
     for (auto& [node, count] : counts) {
         EXPECT_GT(count, 1000) << node << " under-distributed";
         EXPECT_LT(count, 4000) << node << " over-distributed";

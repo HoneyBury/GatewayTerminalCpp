@@ -8,27 +8,27 @@
 
 namespace v2::memory {
 
-// Standard cache line size on x86-64 and ARM64 (Apple Silicon, Graviton, etc.)
+// 在 x86-64 和 ARM64 (Apple 芯片,Graviton 等) 上标准缓存行大小
 inline constexpr std::size_t kCacheLineSize = 64;
 
-// Empty struct aligned to one cache line. Place between fields in a struct
-// to force the next field onto a separate cache line, preventing false sharing.
+// 在一个缓存行上排列的空格结构. 放置在结构中的字段之间，
+// 将下一个字段强加到单独的缓存线上，防止false共享。
 struct alignas(kCacheLineSize) CacheLinePad {};
 
-// ─── HotCold split ─────────────────────────────────────────────
+// ─── HotCold 分裂 ─────────────────────────────────────────────
 
-// HotCold<Hot, Cold> stores Hot and Cold fields on separate cache lines so that
-// frequent writes to one do not invalidate the other's cache line on other cores.
+// HotCold <Hot, Cold> 将热和冷的字段存储在单独的缓存行上，
+// 以便频繁向一个写信不会使其它核心的缓存线无效。
 template <typename Hot, typename Cold> class HotCold {
   public:
-    // Piecewise construction from forwarded argument tuples.
+    // 从转发的参数 tuples 中构建。
     template <typename... HotArgs, typename... ColdArgs>
     HotCold(std::piecewise_construct_t, std::tuple<HotArgs...> hot_args,
             std::tuple<ColdArgs...> cold_args)
         : hot_(std::make_from_tuple<Hot>(std::move(hot_args))),
           cold_(std::make_from_tuple<Cold>(std::move(cold_args))) {}
 
-    // Default construction requires both types to be default-constructible.
+    // 默认的构建要求两种类型都是默认可构建的。
     HotCold() requires std::is_default_constructible_v<Hot> && std::is_default_constructible_v<Cold>
         : hot_(), cold_() {}
 
@@ -46,8 +46,8 @@ template <typename Hot, typename Cold> class HotCold {
     }
 
   private:
-    // Each field is wrapped in a cache-line-aligned struct. The padding between
-    // them guarantees separation even when the structs are adjacent in memory.
+    // 每个字段都被包裹在一个缓存行对齐的结构中.它们
+    // 之间的填充保证了分离，即使 structs 在内存中相邻。
     struct alignas(kCacheLineSize) HotStorage {
         Hot value;
     };
@@ -60,15 +60,15 @@ template <typename Hot, typename Cold> class HotCold {
     ColdStorage cold_;
 };
 
-// ─── Compile-time verification ─────────────────────────────────
+// ─── 编译时间验证 ─────────────────────────────────
 
 static_assert(sizeof(CacheLinePad) == kCacheLineSize,
               "CacheLinePad must be exactly one cache line");
 static_assert(alignof(CacheLinePad) == kCacheLineSize,
               "CacheLinePad must align to cache line boundary");
 
-// Verify that HotCold places fields on different cache lines.
-// Two cache-line-aligned structs + a padding pad give at least 3 cache lines.
+// 检查HotCold 将字段放置在不同的缓存行上。
+// 两个缓存行上排列的 structs + 一个填充板至少提供3 个缓存行。
 static_assert(sizeof(HotCold<int, int>) >= kCacheLineSize * 2,
               "Hot and Cold fields must be on separate cache lines");
 

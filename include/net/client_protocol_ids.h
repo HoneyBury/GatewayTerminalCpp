@@ -5,14 +5,14 @@
 
 namespace net::protocol {
 
-// Protocol version range supported by this build.
-// Used during connection-level version handshake and packet validation.
+// 协议版本范围由此构建支持。
+// 在连接级版本握手和数据包验证期间使用。
 constexpr std::uint8_t kProtocolVersion = 1;
 constexpr std::uint8_t kProtocolMinVersion = 1;
 constexpr std::uint8_t kProtocolMaxVersion = 1;
 
-// Version negotiation message types (500-599).
-// These are exchanged at connection startup before application messages.
+// 版本谈判信息类型 (500-599).
+// 在应用程序消息之前，这些信息在连接启动时交换。
 constexpr std::uint16_t kVersionRequest = 500;
 constexpr std::uint16_t kVersionResponse = 501;
 
@@ -86,7 +86,7 @@ constexpr std::uint16_t kReplayLoadResponse = 4010;
 
 constexpr std::uint16_t kErrorResponse = 9001;
 
-// Admin/GM commands (5000-5099)
+// 管理员/ GM命令 (5000-5099)
 constexpr std::uint16_t kAdminKickPlayer = 5001;
 constexpr std::uint16_t kAdminBanIp = 5002;
 constexpr std::uint16_t kAdminServerStatus = 5003;

@@ -25,12 +25,12 @@ TEST(V2ServiceRegistryTest, HeartbeatRefreshesTTL) {
 
     registry.register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
 
-    // Sleep past TTL, but heartbeat midway
+    // 过去的睡眠 TTL 但心跳在中途
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     registry.heartbeat(ServiceId::kLogin, "127.0.0.1", 9001);
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
-    // Instance should still exist because heartbeat refreshed TTL
+    // 实例仍然存在，因为心跳升温 TTL
     auto purged = registry.purge_expired();
     EXPECT_EQ(purged, 0U);
     EXPECT_EQ(registry.instance_count(), 1U);
@@ -69,7 +69,7 @@ TEST(V2ServiceRegistryTest, HeartbeatRestoresHealth) {
     registry.register_instance(ServiceId::kRoom, "127.0.0.1", 9002);
     registry.mark_unhealthy(ServiceId::kRoom, "127.0.0.1", 9002);
 
-    // Heartbeat should auto-restore health
+    // 心跳应该自动恢复健康
     registry.heartbeat(ServiceId::kRoom, "127.0.0.1", 9002);
 
     auto healthy = registry.healthy_instances(ServiceId::kRoom);
@@ -81,7 +81,7 @@ TEST(V2ServiceRegistryTest, DuplicateRegistrationOverwrites) {
     ServiceRegistry registry(std::chrono::milliseconds(100));
 
     registry.register_instance(ServiceId::kRoom, "127.0.0.1", 9002);
-    // Second registration with same host:port:service_id
+    // 同一个主机：端口的第二次登记：service_id
     registry.register_instance(ServiceId::kRoom, "127.0.0.1", 9002);
 
     EXPECT_EQ(registry.instance_count(), 1U);

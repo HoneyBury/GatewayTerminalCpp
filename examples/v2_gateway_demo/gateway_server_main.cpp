@@ -169,7 +169,7 @@ int main(int argc, char* argv[]) {
     app::crash::install_crash_handler();
 
     try {
-        // Local scripted run remains useful for quick smoke checks without sockets.
+        // 没有套接字的快速检查烟雾仍然有用。
         if (is_script_mode(argc, argv)) {
             v2::runtime::ActorSystem actor_system;
             v2::gateway::SessionAdapter adapter(actor_system);

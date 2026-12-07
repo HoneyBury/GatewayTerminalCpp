@@ -39,7 +39,7 @@ class V2ConfigWatcherTest : public ::testing::Test {
     std::filesystem::path config_path_;
 };
 
-// ─── Callback fires on file change ──────────────────────────────────
+// ─── 关于文件更改的回调火灾 ──────────────────────────────────
 
 TEST_F(V2ConfigWatcherTest, CallbackFiresOnFileChange) {
     touch_file();
@@ -49,16 +49,16 @@ TEST_F(V2ConfigWatcherTest, CallbackFiresOnFileChange) {
         v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
         watcher.start(std::chrono::milliseconds(50));
 
-        // Wait for initial poll to capture baseline
+        // 等待初步调查以捕获基线
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
-        // Ensure 1s+ has elapsed since initial file creation (APFS 1s timestamp granularity)
+        // 确保1s+自首创文件以来已经过去了 (APFS1s 时间标签细分性)
         std::this_thread::sleep_for(std::chrono::seconds(1));
 
-        // Modify the file
+        // 修改文件
         write_json("{\"value\": 1}");
 
-        // Wait for watcher to detect the change
+        // 等待观察员发现变化
         for (int i = 0; i < 50 && call_count.load() < 1; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
@@ -67,7 +67,7 @@ TEST_F(V2ConfigWatcherTest, CallbackFiresOnFileChange) {
     EXPECT_GE(call_count.load(), 1);
 }
 
-// ─── No callback fires when file is unchanged ───────────────────────
+// ─── 文件未变时，没有回调。 ───────────────────────
 
 TEST_F(V2ConfigWatcherTest, NoCallbackWhenFileUnchanged) {
     touch_file();
@@ -77,14 +77,14 @@ TEST_F(V2ConfigWatcherTest, NoCallbackWhenFileUnchanged) {
         v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
         watcher.start(std::chrono::milliseconds(50));
 
-        // Let a couple of poll cycles pass
+        // 让几个投票周期过去了
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
 
     EXPECT_EQ(call_count.load(), 0);
 }
 
-// ─── Stop prevents further callbacks ────────────────────────────────
+// ─── 停止防止进一步的回调 ────────────────────────────────
 
 TEST_F(V2ConfigWatcherTest, StopPreventsFurtherCallbacks) {
     touch_file();
@@ -103,7 +103,7 @@ TEST_F(V2ConfigWatcherTest, StopPreventsFurtherCallbacks) {
     EXPECT_EQ(call_count.load(), 0);
 }
 
-// ─── Destroying watcher stops it cleanly ────────────────────────────
+// ─── 破坏监视者会干净地阻止它。 ────────────────────────────
 
 TEST_F(V2ConfigWatcherTest, DestroyStopsCleanly) {
     touch_file();
@@ -111,31 +111,31 @@ TEST_F(V2ConfigWatcherTest, DestroyStopsCleanly) {
         v2::config::ConfigWatcher watcher(config_path_, []() {});
         watcher.start();
     }
-    // No crash, no hang — destruction stopped the thread
+    // 没有碰撞，没有挂 — 破坏阻止了线程
     SUCCEED();
 }
 
-// ─── Missing file on start doesn't crash ────────────────────────────
+// ─── 启动时配置文件缺失也能继续运行 ─────────────────────────
 
 TEST_F(V2ConfigWatcherTest, MissingFileDoesNotCrash) {
-    // config_path_ is not created — no touch_file()
+    // 不创建 config_path — 没有touch_file ()
     v2::config::ConfigWatcher watcher(config_path_, []() {});
     watcher.start(std::chrono::milliseconds(50));
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    // Should not crash — callback silently skips when file can't be read
+    // 当文件无法读取时，回调默无声跳转。
     SUCCEED();
 }
 
-// ─── Stop without start is safe no-op ─────────────────────────────────
+// ─── 停止没有启动是安全的。 ─────────────────────────────────
 
 TEST_F(V2ConfigWatcherTest, StopWithoutStartIsSafeNoOp) {
     touch_file();
     v2::config::ConfigWatcher watcher(config_path_, []() {});
-    watcher.stop(); // Should not crash or hang
+    watcher.stop(); // 不应该崩溃 或悬挂
     SUCCEED();
 }
 
-// ─── Double start is safe ─────────────────────────────────────────────
+// ─── 双起点是安全的 ─────────────────────────────────────────────
 
 TEST_F(V2ConfigWatcherTest, DoubleStartIsSafe) {
     touch_file();
@@ -143,7 +143,7 @@ TEST_F(V2ConfigWatcherTest, DoubleStartIsSafe) {
     v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
     watcher.start(std::chrono::milliseconds(50));
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    watcher.start(std::chrono::milliseconds(50)); // Second start
+    watcher.start(std::chrono::milliseconds(50)); // 第二次开始
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     write_json("{\"value\": 3}");
     for (int i = 0; i < 50 && call_count.load() < 1; ++i) {
@@ -152,23 +152,23 @@ TEST_F(V2ConfigWatcherTest, DoubleStartIsSafe) {
     EXPECT_GE(call_count.load(), 1);
 }
 
-// ─── Rapid file changes within single poll interval ───────────────────
+// ─── 在单次投票间隔内发生快速文件变化 ───────────────────
 
 TEST_F(V2ConfigWatcherTest, RapidFileChangesDetected) {
     touch_file();
     std::atomic<int> call_count{0};
 
     v2::config::ConfigWatcher watcher(config_path_, [&]() { ++call_count; });
-    // Use longer poll interval so we can fit multiple writes in one cycle
+    // 使用更长的轮询间隔，以便我们可以在一个周期内合并多个写
     watcher.start(std::chrono::milliseconds(800));
 
-    // First write
+    // 首先写
     write_json("{\"value\": 10}");
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    // Second write before poll fires
+    // 在选举火灾之前，第二次写
     write_json("{\"value\": 20}");
     std::this_thread::sleep_for(std::chrono::milliseconds(900));
 
-    // At least one change should be detected (last_write_time updated)
+    // 必须检测到至少一个变化 (last_write_time更新)
     EXPECT_GE(call_count.load(), 1);
 }

@@ -1,7 +1,7 @@
 // 传输抽象允许替换连接实现，连接池通过工厂获取对应实例。
 #pragma once
-// SDK v4.2.1: Transport abstraction layer.
-// Allows pluggable transports (TCP, WebSocket, mock for testing).
+// SDK v4.2.1:运输抽象层。
+// 允许插电式运输 (TCP, WebSocket,模拟用于测试).
 
 #include <chrono>
 #include <cstdint>
@@ -26,26 +26,26 @@ class ITransport {
     virtual bool is_connected() const = 0;
     virtual bool send(const std::vector<char>& data) = 0;
 
-    /// Blocking receive with timeout. Returns empty vector on timeout.
+    /// 封锁收到时隔，返回时隔空向量。
     virtual std::vector<char> receive(std::chrono::milliseconds timeout) = 0;
 
-    /// Async receive callback (called from transport thread).
+    /// 同步接收回电话 (从运输线程调用).
     virtual void set_receive_callback(ReceiveCallback cb) = 0;
 
-    // ── Async operations ──────────────────────────────────────────────────
+    // ── 异步操作 ──────────────────────────────────────────────────
 
-    /// Async connect with callback
+    /// 同步连接与回调
     virtual void async_connect(const std::string& host, std::uint16_t port,
                                std::function<void(bool)> callback) = 0;
 
-    /// Async send with callback (bytes_sent or error)
+    /// 随着回调 (bytes_sent或错误) 的异步发送
     virtual void async_send(const std::string& data, std::function<void(bool)> callback) = 0;
 
-    /// Set async receive callback (called when data arrives)
+    /// 设置 async 接收回调 (当数据到来时调用)
     virtual void set_async_receive_callback(std::function<void(const std::string&)> callback) = 0;
 };
 
-// ── Connection pool ──────────────────────────────────────────────────
+// ── 连接池 ──────────────────────────────────────────────────
 
 struct PoolConfig {
     std::size_t max_connections = 4;
@@ -64,16 +64,16 @@ class ConnectionPool {
     ConnectionPool(const ConnectionPool&) = delete;
     ConnectionPool& operator=(const ConnectionPool&) = delete;
 
-    /// Get a connected transport (may block until one is available).
+    /// 获取连接的传输连接 (可能会阻塞 到一个可用).
     ITransport* acquire();
 
-    /// Release a transport back to the pool.
+    /// 释放一个运输回游泳池。
     void release(ITransport* transport);
 
-    /// Connect all pooled transports to host:port.
+    /// 连接所有集成运输到主机：端口。
     bool connect_all(const std::string& host, std::uint16_t port);
 
-    /// Disconnect all.
+    /// 切断所有东西。
     void disconnect_all();
 
     [[nodiscard]] std::size_t available() const;
@@ -84,9 +84,9 @@ class ConnectionPool {
     std::unique_ptr<Impl> impl_;
 };
 
-// ── Factory functions ─────────────────────────────────────────────────
+// ── 工厂功能 ─────────────────────────────────────────────────
 
-/// Create a TCP transport backed by Boost.Asio.
+/// 创建一个由 Boost.Asio支持的TCP运输。
 std::unique_ptr<ITransport> make_tcp_transport();
 
 } // namespace transport

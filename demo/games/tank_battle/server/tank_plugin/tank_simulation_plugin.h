@@ -11,15 +11,15 @@ namespace tank {
 
 // ─── TankPlugin ─────────────────────────────────────────────────────
 //
-// Adapts the deterministic TankWorld simulation to the realtime
-// instance runtime SPI.
+// 调整确定性TankWorld模拟到
+// 实时实例运行时间 SPI.
 
 class TankPlugin : public v2::realtime::InstancePlugin {
   public:
     TankPlugin();
     ~TankPlugin() override;
 
-    // InstancePlugin interface
+    // InstancePlugin接口
     void on_instance_created(v2::realtime::InstanceContext& ctx) override;
     void on_player_join(v2::realtime::InstanceContext& ctx,
                         const v2::realtime::PlayerContext& player) override;

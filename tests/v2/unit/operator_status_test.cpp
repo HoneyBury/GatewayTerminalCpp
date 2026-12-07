@@ -69,12 +69,12 @@ TEST(OperatorStatusTest, CrdConditionsHaveReasonAndMessage) {
 TEST(OperatorStatusTest, CrdHasDesiredPrinterColumn) {
     auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
                               "gateway.boost.io_boostgatewayclusters.yaml"));
-    // Check that a printer column references status.desiredReplicas
+    // 检查输出列是否引用status.desiredReplicas
     EXPECT_NE(crd.find("jsonPath: .status.readyReplicas"), std::string::npos)
         << "CRD printer column must reference status.desiredReplicas";
 }
 
-// ─── Helm Chart Probes ───────────────────────────────────────────────────
+// ─── Helm 图表探测器 ───────────────────────────────────────────────────
 
 TEST(OperatorStatusTest, HelmChartHasLivenessProbe) {
     auto values = read_file(path("env/k8s/helm/boost-gateway/values.yaml"));

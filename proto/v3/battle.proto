@@ -1,5 +1,5 @@
 // 对局服务交换实例配置、输入确认及快照。帧编号用于对齐输入与状态推进。
-// v3.0.0: Battle service protocol definition.
+// v3.0.0 战斗服务协议。
 syntax = "proto3";
 package boost.gateway.v3;
 
@@ -19,7 +19,7 @@ message BattleCreateResponse {
 message BattleInputRequest {
   string user_id = 1;
   uint32 request_id = 2;
-  string input_data = 3;       // "move:x,y", "attack:target", "finish:reason"
+  string input_data = 3;       // 输入示例："move:x,y"、"attack:target"、"finish:reason"。
   int64 score = 4;
   uint32 submitted_frame = 5;
 }
@@ -35,7 +35,7 @@ message BattleInputResponse {
 message BattleStatePush {
   string battle_id = 1;
   string room_id = 2;
-  string kind = 3;             // "started", "frame", "settlement", "finished"
+  string kind = 3;             // 事件类型："started"、"frame"、"settlement"、"finished"。
   uint32 frame_number = 4;
   string reason = 5;
   string triggering_user_id = 6;
@@ -53,7 +53,7 @@ message BattleStateResponse {
 message BattleFinishRequest {
   string user_id = 1;
   string battle_id = 2;
-  string reason = 3;           // "surrender", "timeout", "finished"
+  string reason = 3;           // 结束原因示例："surrender"、"timeout"、"finished"。
 }
 
 message BattleFinishResponse {

@@ -14,36 +14,36 @@
 
 namespace v2::persistence {
 
-/// Asynchronous replay-data storage that delegates writes to a
-/// WriteBehindEngine and performs synchronous file reads.
+/// 交代写到 WriteBehindEngine 并执行同步文
+/// 件阅读的异步回放数据存储。
 ///
-/// File layout (default):  runtime/data/replays/<instance_id>.json
+/// 文件布局 (默认):运行时/数据/播放/< instance_id >.json
 class ReplayStorage {
   public:
-    /// @param storage_dir  Root directory for replay files.
-    ///                     Created on first write if it does not exist.
+    /// @param storage_dir  复制文件的根目录。
+    ///                     如果它不存在，
     explicit ReplayStorage(std::filesystem::path storage_dir = "runtime/data/replays");
 
     ~ReplayStorage();
 
-    // -- Write ---------------------------------------------------------------
+    // -- 写一下 ---------------------------------------------------------------
 
-    /// Enqueue a replay for async persistence.  Returns false if the
-    /// write-behind engine is under backpressure.
+    /// 如果写回引擎压力下，
+    /// 返回 false.
     bool store_replay(const std::string& instance_id, const nlohmann::json& frames_json);
 
-    // -- Read ----------------------------------------------------------------
+    // -- 阅读 ----------------------------------------------------------------
 
-    /// Synchronously read a previously persisted replay from disk.
-    /// Returns std::nullopt if the file does not exist or is corrupt.
+    /// 在磁盘上同步读取以前持续的回放。
+    /// 如果文件不存在或腐败，则返回 std::nullopt.
     std::optional<nlohmann::json> get_replay(const std::string& instance_id) const;
 
-    // -- Lifecycle -----------------------------------------------------------
+    // -- 生命周期 -----------------------------------------------------------
 
     void flush();
     std::uint64_t drain(std::chrono::milliseconds timeout);
 
-    // -- Introspection -------------------------------------------------------
+    // -- 内部观察 -------------------------------------------------------
 
     WriteBehindMetrics metrics() const;
 

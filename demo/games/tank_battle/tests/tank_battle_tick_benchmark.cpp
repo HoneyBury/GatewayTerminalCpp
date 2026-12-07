@@ -1,9 +1,9 @@
 // 用持续推进样例仿真记录不同规模下的帧耗时。
-// Tank Battle Performance Smoke Test
+// 坦克战斗性能烟雾测试
 //
-// Measures tick throughput for 2/20/100 concurrent instances,
-// each running 300 ticks with random inputs.  Outputs JSON metrics.
-// Thresholds are intentionally conservative for CI/developer machines.
+// 测量为2/20/100 个同步实例的吞吐量，
+// 每个运行300 个随机输入.输出 JSON指标。
+// 对 CI /开发机器的阈值 量是故意保守的。
 
 #include "demo/games/tank_battle/server/tank_simulation/tank_world.h"
 #include "v2/realtime/instance_plugin.h"
@@ -21,7 +21,7 @@
 
 namespace {
 
-// ─── Perf Helper: TankPlugin wrapper ──────────────────────────────────
+// ─── 皮肤辅助器：TankPlugin包装 ──────────────────────────────────
 
 class PerfTankPlugin : public v2::realtime::InstancePlugin {
   public:
@@ -40,11 +40,11 @@ class PerfTankPlugin : public v2::realtime::InstancePlugin {
         ctx.plugin_state = nullptr;
     }
 
-    void on_player_join(v2::realtime::InstanceContext& /*ctx*/,
-                        const v2::realtime::PlayerContext& /*player*/) override {}
+    void on_player_join(v2::realtime::InstanceContext& /*实例上下文*/,
+                        const v2::realtime::PlayerContext& /*玩家*/) override {}
 
-    void on_player_leave(v2::realtime::InstanceContext& /*ctx*/,
-                         const v2::realtime::PlayerContext& /*player*/) override {}
+    void on_player_leave(v2::realtime::InstanceContext& /*实例上下文*/,
+                         const v2::realtime::PlayerContext& /*玩家*/) override {}
 
     v2::realtime::InputResult on_input(v2::realtime::InstanceContext&,
                                        const v2::realtime::InputEnvelope&) override {
@@ -55,7 +55,7 @@ class PerfTankPlugin : public v2::realtime::InstancePlugin {
                                     const v2::realtime::FrameContext& frame_ctx) noexcept override {
         auto* world = static_cast<tank::TankWorld*>(ctx.plugin_state);
         if (world) {
-            // Convert inputs to tank format
+            // 将输入转换为坦克格式
             std::vector<tank::PlayerInput> inputs;
             for (const auto& env : frame_ctx.inputs_this_tick) {
                 tank::PlayerInput pi;
@@ -72,7 +72,7 @@ class PerfTankPlugin : public v2::realtime::InstancePlugin {
     }
 
     v2::realtime::Snapshot build_snapshot(v2::realtime::InstanceContext& ctx,
-                                          bool /*is_resume*/) noexcept override {
+                                          bool /*是否为重连*/) noexcept override {
         auto* world = static_cast<tank::TankWorld*>(ctx.plugin_state);
         v2::realtime::Snapshot snap;
         snap.payload_type = "tank.snapshot";
@@ -85,7 +85,7 @@ class PerfTankPlugin : public v2::realtime::InstancePlugin {
 
     std::string
     build_settlement(v2::realtime::InstanceContext& ctx,
-                     const v2::realtime::SettlementContext& /*sctx*/) noexcept override {
+                     const v2::realtime::SettlementContext& /*结算上下文*/) noexcept override {
         auto* world = static_cast<tank::TankWorld*>(ctx.plugin_state);
         if (world) {
             return world->build_settlement().dump();
@@ -95,7 +95,7 @@ class PerfTankPlugin : public v2::realtime::InstancePlugin {
 
     v2::realtime::Snapshot
     build_resume_snapshot(v2::realtime::InstanceContext& ctx,
-                          const v2::realtime::PlayerContext& /*player*/) noexcept override {
+                          const v2::realtime::PlayerContext& /*玩家*/) noexcept override {
         return build_snapshot(ctx, true);
     }
 };
@@ -104,7 +104,7 @@ std::unique_ptr<v2::realtime::InstancePlugin> create_perf_plugin() {
     return std::make_unique<PerfTankPlugin>();
 }
 
-// ─── Benchmark runner ─────────────────────────────────────────────────
+// ─── 基准运行者 ─────────────────────────────────────────────────
 
 struct PerfResult {
     std::uint32_t num_instances;
@@ -119,7 +119,7 @@ PerfResult run_benchmark(std::uint32_t num_instances, std::uint32_t ticks_per_in
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank", &create_perf_plugin);
 
-    // Create instances
+    // 创建实例
     for (std::uint32_t i = 0; i < num_instances; ++i) {
         std::string inst_id = "perf_" + std::to_string(i);
         std::string room_id = "room_" + std::to_string(i);
@@ -129,7 +129,7 @@ PerfResult run_benchmark(std::uint32_t num_instances, std::uint32_t ticks_per_in
         runtime.create_instance(inst_id, room_id, "tank", players);
     }
 
-    // Pre-generate inputs to avoid RNG overhead skewing timing
+    // 预先生成输入以避免 RNG 上空偏差时间
     std::mt19937 rng{42};
     std::uniform_int_distribution<int> move_dist(-1, 1);
 
@@ -147,14 +147,14 @@ PerfResult run_benchmark(std::uint32_t num_instances, std::uint32_t ticks_per_in
         }
     }
 
-    // Warmup — one tick on all instances
+    // 在所有情况下加热 — 一点
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
                    .count();
     runtime.tick_all(now);
     runtime.tick_all(now + 33);
 
-    // Benchmark ticks
+    // 基准 帧
     auto start = std::chrono::steady_clock::now();
     std::uint64_t total_inputs = 0;
 
@@ -201,7 +201,7 @@ int main() {
     report["suite"] = "tank_battle_perf_smoke";
     std::vector<nlohmann::json> results;
 
-    // Benchmarks: 2 instances x 300 ticks, 20 x 300, 100 x 100
+    // 标准：2 次 x 300 个 帧 , 20 次 x 300 次，100 次 x 100 次
     struct BenchSpec {
         std::uint32_t instances;
         std::uint32_t ticks;
@@ -212,7 +212,7 @@ int main() {
         auto r = run_benchmark(spec.instances, spec.ticks);
         auto j = result_to_json(r);
 
-        // Conservative thresholds for CI/dev machines (~30 Hz tick rate)
+        // CI /dev 机器的保守阈值  (~30 Hz 帧率)
         double min_tps = (spec.instances == 2)     ? 200.0
                          : (spec.instances == 20)  ? 500.0
                          : (spec.instances == 500) ? 100.0

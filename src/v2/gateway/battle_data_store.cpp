@@ -44,7 +44,7 @@ bool JsonFileBattleDataStore::persist(const Runtime::BattleArchive& archive) {
            save_replay(archive.battle_id, archive.replay_payload);
 }
 
-// ─── Replay ────────────────────────────────────────────────────
+// ─── 再播放 ────────────────────────────────────────────────────
 
 bool JsonFileBattleDataStore::save_replay(const std::string& battle_id,
                                           std::string_view replay_json) {
@@ -72,14 +72,14 @@ std::optional<std::string> JsonFileBattleDataStore::load_replay(const std::strin
         return decoded;
     }
 
-    // Backward compat: if versioned decode fails, return raw (may be old bare JSON).
+    // 复制式：如果版本解码失败，返回原始 (可能是旧的裸体 JSON).
     if (!raw.empty()) {
         return raw;
     }
     return std::nullopt;
 }
 
-// ─── Result ────────────────────────────────────────────────────
+// ─── 结果 ────────────────────────────────────────────────────
 
 bool JsonFileBattleDataStore::save_result(const std::string& battle_id,
                                           std::string_view result_json) {
@@ -112,7 +112,7 @@ std::optional<std::string> JsonFileBattleDataStore::load_result(const std::strin
     return std::nullopt;
 }
 
-// ─── Snapshot ──────────────────────────────────────────────────
+// ─── 快照 ──────────────────────────────────────────────────
 
 bool JsonFileBattleDataStore::save_snapshot(const std::string& battle_id,
                                             std::string_view snapshot_json) {

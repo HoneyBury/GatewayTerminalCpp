@@ -1,7 +1,7 @@
 // 查询与提交都通过统一的连接获取入口，可选择直连或连接池。
-// v3.2.0: Redis-backed leaderboard implementation.
-// Uses Redis ZSET for scores and a hash for display names.
-// v3.4.0: Supports RedisConnectionPool for multi-threaded access.
+// 3.2.0: Redis - 支持排行榜的实现。
+// 使用Redis ZSET为分数和显示名称的哈希。
+// 维3.4.0:支持 RedisConnectionPool用于多线程访问。
 
 #include "v3/persistence/redis_leaderboard.h"
 

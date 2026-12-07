@@ -1,7 +1,7 @@
 // RedisClient 封装单连接资源，多线程并发访问由连接池分配独立连接。
 #pragma once
-// v3.1.0: Redis client wrapper around hiredis.
-// RAII connection management with PIMPL for ABI stability.
+// 3.1.0: Redis客户包裹周围hiredis.
+// RAII与PIMPL的连接管理，以确保ABI稳定性。
 
 #include <chrono>
 #include <cstdint>
@@ -32,19 +32,19 @@ class RedisClient {
     bool is_connected() const;
     bool reconnect();
 
-    // String operations
+    // 字符串操作
     std::optional<std::string> get(const std::string& key);
     bool set(const std::string& key, const std::string& value);
     bool del(const std::string& key);
     bool exists(const std::string& key);
     std::int64_t incr(const std::string& key);
 
-    // List operations
+    // 列表操作
     bool lpush(const std::string& key, const std::string& value);
     std::vector<std::string> lrange(const std::string& key, std::int64_t start, std::int64_t stop);
     std::int64_t llen(const std::string& key);
 
-    // Hash operations
+    // 哈什操作
     bool hset(const std::string& key, const std::string& field, const std::string& value);
     std::optional<std::string> hget(const std::string& key, const std::string& field);
     std::int64_t hlen(const std::string& key);
@@ -62,7 +62,7 @@ class RedisClient {
                                           bool keep_highest = false,
                                           const std::string& event_prefix = {});
 
-    // Sorted set operations
+    // 排序集中的运算
     bool zadd(const std::string& key, double score, const std::string& member);
     std::vector<std::pair<std::string, double>>
     zrange_with_scores(const std::string& key, std::int64_t start, std::int64_t stop);

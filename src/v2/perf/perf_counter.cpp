@@ -13,7 +13,7 @@
 namespace v2::perf {
 
 // ============================================================================
-// Global registry (thread-safe)
+// 全球注册表 (线程安全)
 // ============================================================================
 
 namespace {
@@ -111,7 +111,7 @@ PerfSnapshot PerfCounter::snapshot() const noexcept {
     snap.max_us = s.running_max;
     snap.avg_us = s.running_sum / static_cast<double>(snap.count);
 
-    // Compute percentiles from stored samples.
+    // 从存储的样本计算百分比。
     if (s.samples.size() >= 2) {
         auto sorted = s.samples;
         std::sort(sorted.begin(), sorted.end());
@@ -143,7 +143,7 @@ void PerfCounter::reset() noexcept {
 }
 
 // ============================================================================
-// Global registry API
+// 全球注册表 API
 // ============================================================================
 
 void register_perf_counter(PerfCounter* counter) noexcept {

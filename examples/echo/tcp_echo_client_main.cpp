@@ -62,7 +62,7 @@ class EchoClient : public std::enable_shared_from_this<EchoClient> {
             net::packet::encode(net::protocol::kEchoRequest, request_id_, 0, message_);
 
         asio::async_write(socket_, asio::buffer(outbound_packet_),
-                          [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
+                          [self](const error_code& ec, std::size_t /*已传输字节数*/) {
                               if (ec) {
                                   LOG_ERROR("Write failed: {}", ec.message());
                                   return;
@@ -76,7 +76,7 @@ class EchoClient : public std::enable_shared_from_this<EchoClient> {
         auto self = shared_from_this();
 
         asio::async_read(socket_, asio::buffer(read_header_),
-                         [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
+                         [self](const error_code& ec, std::size_t /*已传输字节数*/) {
                              if (ec) {
                                  LOG_ERROR("Read header failed: {}", ec.message());
                                  return;
@@ -93,7 +93,7 @@ class EchoClient : public std::enable_shared_from_this<EchoClient> {
         auto self = shared_from_this();
 
         asio::async_read(socket_, asio::buffer(read_body_),
-                         [self](const error_code& ec, std::size_t /*bytes_transferred*/) {
+                         [self](const error_code& ec, std::size_t /*已传输字节数*/) {
                              if (ec) {
                                  LOG_ERROR("Read body failed: {}", ec.message());
                                  return;

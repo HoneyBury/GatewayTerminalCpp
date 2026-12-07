@@ -78,7 +78,7 @@ void BattleInputSystem::run(v2::ecs::World& world, const v2::ecs::FrameContext& 
     if (simple_world == nullptr)
         return;
 
-    // Apply pending input to game components during tick
+    // 在点击过程中将悬而未决输入应用于游戏组件
     simple_world->for_each<BattleParticipantComponent>(
         [&](v2::ecs::EntityHandle, BattleParticipantComponent& participant) {
             if (!participant.online || participant.pending_input_data.empty())
@@ -129,7 +129,7 @@ void BattleLifecycleSystem::run(v2::ecs::World& world, const v2::ecs::FrameConte
         return;
     }
 
-    // 1. Auto-transition from kCreated to kRunning on first tick
+    // 1.自动从 kCreated过渡到 kRunning在第一次点击时
     if (metadata->lifecycle == BattleLifecycleState::kCreated) {
         metadata->lifecycle = BattleLifecycleState::kRunning;
         idle_frames_ = 0;
@@ -138,7 +138,7 @@ void BattleLifecycleSystem::run(v2::ecs::World& world, const v2::ecs::FrameConte
         return;
     }
 
-    // 2. If kFinished, clean up stale components
+    // 2. 如果kFinished,清理陈旧的组件
     if (metadata->lifecycle == BattleLifecycleState::kFinished) {
         std::vector<v2::ecs::EntityHandle> proj_handles;
         simple_world->for_each<ProjectileComponent>(
@@ -160,12 +160,12 @@ void BattleLifecycleSystem::run(v2::ecs::World& world, const v2::ecs::FrameConte
         return;
     }
 
-    // Only process lifecycle transitions in kRunning state
+    // 只有 kRunning状态的过程生命周期过渡
     if (metadata->lifecycle != BattleLifecycleState::kRunning) {
         return;
     }
 
-    // 3. Track idle frames via next_input_seq comparison
+    // 3. 通过next_input_seq比较的轨道 空闲框架
     const bool has_input = metadata->next_input_seq > last_input_seq_;
     last_input_seq_ = metadata->next_input_seq;
 
@@ -175,13 +175,13 @@ void BattleLifecycleSystem::run(v2::ecs::World& world, const v2::ecs::FrameConte
         idle_frames_++;
     }
 
-    // 4. Idle timeout → kFinished with kTimeout semantics
+    // 4.  空闲时间 → kFinished与kTimeout语义
     if (idle_frames_ >= max_idle_frames_) {
         metadata->lifecycle = BattleLifecycleState::kFinished;
         return;
     }
 
-    // 5. All-players-offline timeout → kFinished with kPlayerDisconnected semantics
+    // 5. 全球玩家离线时限 → kFinished与kPlayerDisconnected语义
     bool all_offline = true;
     bool any_participant = false;
     simple_world->for_each<BattleParticipantComponent>(
@@ -255,18 +255,18 @@ std::unique_ptr<v2::ecs::World> create_battle_world(const std::string& battle_id
                                                     std::uint32_t max_frames) {
     auto world = std::make_unique<v2::ecs::SimpleWorld>();
 
-    // Create executor and register all systems with stage dependencies for
-    // parallel execution.  Systems in the same stage have no dependencies on
-    // each other and can run concurrently.
+    // 创建执行器并注册所有具有阶段依赖
+    // 的系统进行并行执行.同一阶段的系
+    // 统没有相互依赖，并且可以同时运行。
     auto executor = std::make_unique<v2::ecs::ParallelSystemExecutor>();
 
-    // Stage 0: no dependencies
+    // 阶段0:没有依赖性
     executor->add_system(std::make_unique<BattleClockSystem>(),
                          v2::ecs::SystemMetadata{.name = "BattleClockSystem"});
     executor->add_system(std::make_unique<BattleInputSystem>(),
                          v2::ecs::SystemMetadata{.name = "BattleInputSystem"});
 
-    // Stage 1: depend on stage 0 systems
+    // 第一个阶段：依赖于0 级系统
     executor->add_system(
         std::make_unique<MovementSystem>(),
         v2::ecs::SystemMetadata{.name = "MovementSystem", .dependencies = {"BattleInputSystem"}});
@@ -274,7 +274,7 @@ std::unique_ptr<v2::ecs::World> create_battle_world(const std::string& battle_id
                          v2::ecs::SystemMetadata{.name = "BattleLifecycleSystem",
                                                  .dependencies = {"BattleClockSystem"}});
 
-    // Stage 2: depend on stage 1 systems
+    // 第二阶段：依赖第一阶段系统
     executor->add_system(
         std::make_unique<CombatSystem>(),
         v2::ecs::SystemMetadata{.name = "CombatSystem",
@@ -288,7 +288,7 @@ std::unique_ptr<v2::ecs::World> create_battle_world(const std::string& battle_id
         std::make_unique<ProjectileSystem>(),
         v2::ecs::SystemMetadata{.name = "ProjectileSystem", .dependencies = {"CombatSystem"}});
 
-    // Stage 3: depends on stage 2 systems
+    // 第三阶段：取决于第二阶段的系统
     executor->add_system(
         std::make_unique<BattleReplaySystem>(),
         v2::ecs::SystemMetadata{.name = "BattleReplaySystem",
@@ -692,7 +692,7 @@ BattleWorldSnapshot battle_world_snapshot(v2::ecs::World& world) {
                 .last_submitted_frame = participant.last_submitted_frame,
                 .last_acked_frame = participant.last_acked_frame,
             };
-            // Enrich with position and health from the same entity
+            // 从同一个实体的地位和健康丰富
             if (auto* pos = simple_world->get_component<PositionComponent>(handle)) {
                 state.pos_x = pos->x;
                 state.pos_y = pos->y;
@@ -757,7 +757,7 @@ BattleRuntimeState battle_world_runtime_state(v2::ecs::World& world) {
     };
 }
 
-// ─── Authoritative Entry Points ───────────────────────────────
+// ─── 服务端权威处理入口 ───────────────────────────────
 
 namespace {
 

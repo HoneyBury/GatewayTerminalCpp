@@ -1,8 +1,8 @@
 // 令牌验证将签名、时效和声明检查归入统一结果，供登录边界使用。
 #pragma once
-// v2.2.0 JWT Validator.
-// Supports HS256 and RS256 verification, plus optional token generation
-// for tests and local setup flows.
+// 2.2.0 JWT 验证器。
+// 支持HS256和 RS256验证以及测试和
+// 本地设置流的可选代币生成。
 
 #include <nlohmann/json.hpp>
 #include <openssl/bio.h>

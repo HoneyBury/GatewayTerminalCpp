@@ -1,5 +1,5 @@
 // 从 SDK 业务入口覆盖断线、连接失败和多客户端独立状态。
-// v3.0.0 V4: Error path and boundary tests for SDK-server integration
+// 3.0.0 版本 V4 : 错误路径和边界测试 SDK -服务器集成
 
 #include "boost_gateway/sdk/sdk_client.h"
 #include <gtest/gtest.h>
@@ -8,11 +8,11 @@
 namespace sdk = boost_gateway::sdk;
 using namespace std::chrono_literals;
 
-// ─── Connection errors ──────────────────────────────────────────────────
+// ─── 连接错误 ──────────────────────────────────────────────────
 
 TEST(ErrorPathsTest, ConnectToClosedPortReturnsError) {
     sdk::SdkClient client;
-    // Port 0 is reserved, should fail immediately
+    // 端口0 已保留，应立即失效。
     bool ok = client.connect("127.0.0.1", 0, 500ms);
     EXPECT_FALSE(ok);
 }
@@ -31,23 +31,23 @@ TEST(ErrorPathsTest, RoomOpsWithoutConnectionReturnError) {
     EXPECT_FALSE(client.set_ready(true, 100ms).ok);
 }
 
-// ─── Concurrent clients ─────────────────────────────────────────────────
+// ─── 同期客户 ─────────────────────────────────────────────────
 
 TEST(ErrorPathsTest, MultipleClientsIndependentLifecycle) {
     sdk::SdkClient c1, c2, c3;
-    // All should fail to connect independently (no server)
+    // 所有的连接都不能独立 (没有服务器)
     c1.connect("127.0.0.1", 1, 100ms);
     c2.connect("127.0.0.1", 1, 100ms);
     c3.connect("127.0.0.1", 1, 100ms);
 
-    // Disconnect should not crash
+    // 断开连接不能崩溃
     c1.disconnect();
     c2.disconnect();
     c3.disconnect();
     SUCCEED();
 }
 
-// ─── SDK result defaults ────────────────────────────────────────────────
+// ─── SDK 结果默认 ────────────────────────────────────────────────
 
 TEST(ErrorPathsTest, ResultTypesDefaultToFailure) {
     sdk::LoginResult lr;
@@ -67,16 +67,16 @@ TEST(ErrorPathsTest, ResultTypesDefaultToFailure) {
     EXPECT_FALSE(er.ok);
 }
 
-// ─── Callback safety ────────────────────────────────────────────────────
+// ─── 召回安全 ────────────────────────────────────────────────────
 
 TEST(ErrorPathsTest, PushCallbackNotInvokedWithoutConnection) {
     sdk::SdkClient client;
     int invoked = 0;
     client.on_push([&](const sdk::PushMessage&) { ++invoked; });
 
-    // No connection — callback should not be invoked
+    // 没有连接 — 不应调用回调
     EXPECT_EQ(invoked, 0);
 
-    client.disconnect(); // should not crash
+    client.disconnect(); // 应不会崩溃
     EXPECT_EQ(invoked, 0);
 }

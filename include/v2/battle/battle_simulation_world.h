@@ -49,7 +49,7 @@ struct BattleWorldSnapshot {
     std::vector<BattleWorldProjectileState> projectiles;
 };
 
-// ─── Authoritative Entry Points ───────────────────────────────
+// ─── 服务端权威处理入口 ───────────────────────────────
 
 struct BattleWorldInputResult {
     bool accepted = false;
@@ -133,28 +133,28 @@ battle_world_build_result_summary(v2::ecs::World& world, const std::string& batt
 [[nodiscard]] BattleWorldSnapshot battle_world_snapshot(v2::ecs::World& world);
 [[nodiscard]] BattleRuntimeState battle_world_runtime_state(v2::ecs::World& world);
 
-// ─── Authoritative Entry Points ───────────────────────────────
+// ─── 服务端权威处理入口 ───────────────────────────────
 
-// Process an input authoritatively: validate, record, score, replay.
+// 权威处理输入：验证，记录，分数，回放。
 [[nodiscard]] BattleWorldInputResult battle_world_process_input(v2::ecs::World& world,
                                                                 const std::string& user_id,
                                                                 const std::string& input_data,
                                                                 std::int64_t score,
                                                                 std::uint32_t submitted_frame);
 
-// Indexed hot path used by instance plugins that already own a stable
-// user_id -> entity mapping. Invalid or mismatched handles fall back to the
-// compatibility lookup performed by the overload above.
+// 已拥有稳定的 user_id ->实体映射的实例
+// 插件所使用的索引热路.不有效或不匹配
+// 的手柄回到上述过载执行的兼容性查找中。
 [[nodiscard]] BattleWorldInputResult
 battle_world_process_input(v2::ecs::World& world, v2::ecs::EntityHandle player_entity,
                            const std::string& user_id, const std::string& input_data,
                            std::int64_t score, std::uint32_t submitted_frame);
 
-// Advance one frame authoritatively: tick systems, check finish.
+// 一个框架的前进权威：帧推进系统，检查完成。
 [[nodiscard]] BOOST_HOT_PATH BattleWorldFrameResult battle_world_advance_frame(
     v2::ecs::World& world, std::uint32_t next_frame, const std::string& trigger);
 
-// Handle a player disconnect authoritatively.
+// 控制一个被断开的玩家。
 [[nodiscard]] BattleWorldDisconnectResult
 battle_world_handle_disconnect(v2::ecs::World& world, const std::string& user_id);
 

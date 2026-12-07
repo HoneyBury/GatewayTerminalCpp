@@ -25,10 +25,10 @@ TEST(V2CacheLineTest, CacheLinePadHasCorrectAlignment) {
 TEST(V2CacheLineTest, HotColdDefaultConstruction) {
     HotCold<int, double> hc;
     EXPECT_EQ(hc.hot(), 0);
-    EXPECT_EQ(hc.hot(), 0.0); // default double
+    EXPECT_EQ(hc.hot(), 0.0); // 默认的双倍
 }
 
-// Actually test separately:
+// 事实上，单独测试：
 TEST(V2CacheLineTest, HotColdHotAccessor) {
     HotCold<int, double> hc;
     hc.hot() = 42;
@@ -42,7 +42,7 @@ TEST(V2CacheLineTest, HotColdColdAccessor) {
 }
 
 TEST(V2CacheLineTest, HotColdSizeExceedsTwoCacheLines) {
-    // HotStorage(64) + CacheLinePad(64) + ColdStorage(64) = 192 >= 128
+    // 示例：HotStorage(64) + CacheLinePad(64) + ColdStorage(64) = 192 >= 128
     EXPECT_GE(sizeof(HotCold<int, int>), kCacheLineSize * 2);
 }
 
@@ -55,7 +55,7 @@ TEST(V2CacheLineTest, HotColdWithComplexTypes) {
 }
 
 TEST(V2CacheLineTest, AlignAsMacroUsage) {
-    // Verify we can use alignas(kCacheLineSize) on a struct
+    // 检查我们可以使用直线。 kCacheLineSize) 一个结构
     struct alignas(kCacheLineSize) AlignedStruct {
         int x = 0;
     };

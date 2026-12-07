@@ -90,7 +90,7 @@ TEST(V2BattleRuntimeWorldTest, TracksFrameTriggerAndParticipantState) {
     EXPECT_FALSE(by_user_id.at("bob").online);
 }
 
-// ─── Authoritative Entry Points ───────────────────────────────
+// ─── 服务端权威处理入口 ───────────────────────────────
 
 TEST(V2BattleRuntimeWorldTest, ProcessInputAcceptsFirstFrame) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice"}, 10);
@@ -225,7 +225,7 @@ TEST(V2BattleRuntimeWorldTest, IndexedInputPreservesOfflineReconnectState) {
 TEST(V2BattleRuntimeWorldTest, AdvanceFrameReturnsFinishWhenLimitReached) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice"}, 3);
 
-    // Advance to frame 3 (should trigger finish).
+    // 前进到3 框 (应该触发完成).
     const auto result = v2::battle::battle_world_advance_frame(*world, 3, "tick");
 
     EXPECT_EQ(result.frame_number, 3U);
@@ -274,7 +274,7 @@ TEST(V2BattleRuntimeWorldTest, HandleDisconnectWhenFinishedReturnsNoFinish) {
 TEST(V2BattleRuntimeWorldTest, SystemsAreCreatedAndTickable) {
     auto world = v2::battle::create_battle_world("b_01", "r_01", {"alice"}, 10);
 
-    // Advance a few frames — all systems should run without error.
+    // 所有系统都应该无误运行。
     for (std::uint32_t f = 1; f <= 5; ++f) {
         const auto result = v2::battle::battle_world_advance_frame(*world, f, "clock_tick");
         EXPECT_EQ(result.frame_number, f);

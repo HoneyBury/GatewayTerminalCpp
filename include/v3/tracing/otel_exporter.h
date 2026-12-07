@@ -1,7 +1,7 @@
 // Span 可先缓存在本地再批量导出。导出配置与队列指标由调用方管理。
 #pragma once
-// v3.0.0 D8: Lightweight OpenTelemetry exporter.
-// Extends v2 TraceContext to export spans in OTLP-compatible JSON format.
+// D8:轻量级OpenTelemetry出口商。
+// 扩展 v2 TraceContext 进口范围 OTLP - 兼容 JSON 的格式。
 
 #include "v2/tracing/trace_context.h"
 
@@ -28,21 +28,21 @@
 namespace v3::tracing {
 
 struct SpanRecord {
-    std::string trace_id_hex; // 32 hex chars (128-bit W3C)
-    std::string span_id_hex;  // 16 hex chars
+    std::string trace_id_hex; // 32 个六角形字符 (128 位 W3C)
+    std::string span_id_hex;  // 16 六进制字符
     std::string parent_span_id_hex;
     std::string operation_name;
     std::uint64_t start_time_unix_ns = 0;
     std::uint64_t duration_ns = 0;
     std::string status;       // "ok", "error"
-    std::string service_name; // "gateway", "login", etc.
+    std::string service_name; // "gateway","login"等。
 };
 
 class OtlpExporter {
   public:
     struct Config {
         std::string service_name = "boost-gateway";
-        std::string export_endpoint{}; // e.g. "http://jaeger:4318/v1/traces"
+        std::string export_endpoint{}; // 例如 "http://jaeger:4318/v1/traces"
         std::size_t max_batch_size = 256;
         std::chrono::milliseconds export_interval{5000};
     };

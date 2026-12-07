@@ -84,7 +84,7 @@ bool BattleActor::restore_from_snapshot(const std::string& snapshot_data) {
 }
 
 void BattleActor::on_message(v2::actor::Message&& message) {
-    // ── Create ────────────────────────────────────────────────
+    // ── 创建 ────────────────────────────────────────────────
     if (const auto* create = std::get_if<CreateBattleMsg>(&message.payload)) {
         world_ = create_battle_world(create->battle_id, create->room_id, create->player_ids,
                                      create->max_frames);
@@ -97,14 +97,14 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         return;
     }
 
-    // ── Input ─────────────────────────────────────────────────
+    // ── 输入 ─────────────────────────────────────────────────
     const auto* input = std::get_if<SubmitBattleInputMsg>(&message.payload);
     if (input != nullptr) {
         if (world_ == nullptr) {
             return;
         }
 
-        // Anti-cheat: validate input before processing
+        // 防欺骗：在处理前验证输入
         {
             auto snap = battle_world_snapshot(*world_);
             std::int32_t px = 0, py = 0;
@@ -117,7 +117,7 @@ void BattleActor::on_message(v2::actor::Message&& message) {
             }
             auto vresult = input_validator_.validate(input->input_data, px, py);
             if (!vresult.valid) {
-                return; // reject silently — anti-cheat
+                return; // 默默拒绝 — 反欺骗
             }
         }
 
@@ -137,7 +137,7 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         return;
     }
 
-    // ── Tick ──────────────────────────────────────────────────
+    // ── 帧推进 ──────────────────────────────────────────────────
     const auto* tick = std::get_if<TickBattleMsg>(&message.payload);
     if (tick != nullptr) {
         if (world_ == nullptr) {
@@ -157,14 +157,14 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         return;
     }
 
-    // ── End ───────────────────────────────────────────────────
+    // ── 结束 ───────────────────────────────────────────────────
     const auto* end = std::get_if<EndBattleMsg>(&message.payload);
     if (end != nullptr && runtime_state().lifecycle == BattleLifecycleState::kRunning) {
         finish_battle(end->reason, end->triggering_user_id);
         return;
     }
 
-    // ── Ack ───────────────────────────────────────────────────
+    // ── 帧确认 ───────────────────────────────────────────────────
     const auto* ack = std::get_if<FrameAckMsg>(&message.payload);
     if (ack != nullptr) {
         if (world_ != nullptr) {
@@ -174,7 +174,7 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         return;
     }
 
-    // ── Disconnect ────────────────────────────────────────────
+    // ── 断开连接 ────────────────────────────────────────────
     const auto* disconnected = std::get_if<PlayerDisconnectedMsg>(&message.payload);
     if (disconnected != nullptr) {
         if (world_ == nullptr) {
@@ -196,7 +196,7 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         return;
     }
 
-    // ── Reconnect ─────────────────────────────────────────────
+    // ── 再连接 ─────────────────────────────────────────────
     const auto* reconnected = std::get_if<PlayerReconnectedMsg>(&message.payload);
     if (reconnected != nullptr) {
         if (world_ == nullptr) {
@@ -211,7 +211,7 @@ void BattleActor::on_message(v2::actor::Message&& message) {
         return;
     }
 
-    // ── Grace timer expired ────────────────────────────────────
+    // ── 时间已过期。 ────────────────────────────────────
     const auto* grace_expired = std::get_if<DisconnectGraceTimerExpiredMsg>(&message.payload);
     if (grace_expired != nullptr) {
         disconnect_grace_timers_.erase(grace_expired->user_id);

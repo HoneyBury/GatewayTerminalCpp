@@ -1,5 +1,5 @@
 // 覆盖字段缺失、类型、取值约束与有效消息的校验结果。
-// v2.3.0: Schema validator tests
+// 2.3.0:方案验证器测试
 
 #include <gtest/gtest.h>
 
@@ -13,14 +13,14 @@ TEST(SchemaValidatorTest, ValidLoginRequestPasses) {
 
 TEST(SchemaValidatorTest, MissingRequiredFieldRejected) {
     v2::gateway::SchemaValidator validator;
-    auto result = validator.validate("login_request", R"({"user_id":"alice"})"); // missing token
+    auto result = validator.validate("login_request", R"({"user_id":"alice"})"); // 缺失的代币
     EXPECT_FALSE(result.valid);
     EXPECT_EQ(result.error, "missing_required_field:token");
 }
 
 TEST(SchemaValidatorTest, TypeMismatchRejected) {
     v2::gateway::SchemaValidator validator;
-    // user_id should be string, not integer
+    // user_id应该是字符串，而不是整数
     auto result = validator.validate("login_request", R"({"user_id":123,"token":"jwt"})");
     EXPECT_FALSE(result.valid);
     EXPECT_EQ(result.error, "type_mismatch:user_id:expected_string");
@@ -55,7 +55,7 @@ TEST(SchemaValidatorTest, RoomCreateValid) {
 
 TEST(SchemaValidatorTest, RoomReadyBooleanCheck) {
     v2::gateway::SchemaValidator validator;
-    // ready should be boolean, not string
+    // 准备应该是布尔式，而不是字符串
     auto result =
         validator.validate("room_ready", R"({"user_id":"alice","room_id":"r1","ready":"yes"})");
     EXPECT_FALSE(result.valid);

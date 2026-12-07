@@ -1,5 +1,5 @@
 // 验证 C++ 客户端初始状态、连接失败和断开后业务接口的表现。
-// SDK v4.2.1: Client tests
+// SDK v4.2.1:客户测试
 #include "boost_gateway/sdk/protocol/packet_codec.h"
 #include "boost_gateway/sdk/protocol/wire_message_ids.h"
 #include "boost_gateway/sdk/sdk_client.h"
@@ -49,7 +49,7 @@ TEST(ClientV4Test, RoomOpsWithoutConnection) {
 
 TEST(ClientV4Test, DisconnectSafeWhenNotConnected) {
     SdkClient c;
-    c.disconnect(); // no crash
+    c.disconnect(); // 没有事故
     SUCCEED();
 }
 

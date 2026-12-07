@@ -14,18 +14,18 @@
 
 namespace v2::service {
 
-/// Automatic service registration and heartbeat management for ClusterRouter.
+/// ClusterRouter的自动注册服务和心跳管理。
 ///
-/// ServiceRegistrar wraps a local backend service registration with:
-///   - Automatic registration on start()
-///   - Periodic heartbeat updates on a background thread
-///   - Custom health check callbacks
-///   - Graceful draining and deregistration on stop()
+/// ServiceRegistrar将当地后端服务注册包装成：
+///   - 开始时自动注册
+///   - 在背景线程上定期更新心跳
+///   - 定制健康检查回调
+///   - 在停车场上进行了优雅的排空和注册取消)
 ///
-/// Thread-safe: uses std::atomic for control flags and a mutex for
-/// heartbeat time tracking.
+/// 线程安全：用于控制标志std::atomic
+/// 和用于追踪心跳时间的粘液。
 ///
-/// Usage:
+/// 用法：
 /// @code
 ///   auto registrar = std::make_shared<ServiceRegistrar>(
 ///       cluster_router, "login", "127.0.0.1", 9302);
@@ -36,13 +36,13 @@ namespace v2::service {
 /// @endcode
 class ServiceRegistrar {
   public:
-    /// Construct a registrar.
-    /// @param router             The ClusterRouter to register with.
-    /// @param service_name       Service type (e.g. "login", "room").
-    /// @param host               Host address of this service instance.
-    /// @param port               Port of this service instance.
-    /// @param node_name          Unique node name (defaults to "host:port").
-    /// @param heartbeat_interval Interval between heartbeat updates.
+    /// 建立一个登记员。
+    /// @param router             在 ClusterRouter注册。
+    /// @param service_name       服务类型 (e.g. "login", "room").
+    /// @param host               这个服务实例的主机地址。
+    /// @param port               这种服务实例的港口。
+    /// @param node_name          单独的节点名称 (默认为 "host:port").
+    /// @param heartbeat_interval 在心跳更新之间的间隔。
     ServiceRegistrar(v3::cluster::ClusterRouter& router, std::string service_name, std::string host,
                      std::uint16_t port, std::string node_name = "",
                      std::chrono::milliseconds heartbeat_interval = std::chrono::seconds(5));
@@ -54,24 +54,24 @@ class ServiceRegistrar {
     ServiceRegistrar(ServiceRegistrar&&) = delete;
     ServiceRegistrar& operator=(ServiceRegistrar&&) = delete;
 
-    /// Register with ClusterRouter and start the heartbeat thread.
+    /// 在 ClusterRouter 上注册，然后开始心跳线。
     void start();
 
-    /// Mark draining, deregister, and stop the heartbeat thread.
+    /// 标记排空，取消注册，停止心跳线程。
     void stop();
 
-    /// Set a custom health-check callback.
-    /// Called on each heartbeat tick. If it returns false, the heartbeat
-    /// is NOT updated and the ClusterRouter will eventually mark the
-    /// instance unhealthy via its own health check cycle.
+    /// 设置一个定制的健康检查回调。
+    /// 如果它返回false,心跳会更新NOT
+    /// ,并且ClusterRouter最终将通过自己的健
+    /// 康检查周期标记该病例不健康。
     void set_health_check_fn(std::function<bool()> fn);
 
-    /// Returns true if the instance is currently registered.
+    /// 如果实例目前已注册，返回true.
     bool is_registered() const {
         return registered_.load(std::memory_order_acquire);
     }
 
-    /// Returns true if the instance is registered and believed healthy.
+    /// 返回 true 如果实例已注册并被认为是健康的。
     bool is_healthy() const;
 
     const std::string& service_name() const {

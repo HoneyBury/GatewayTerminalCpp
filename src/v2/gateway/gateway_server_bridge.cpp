@@ -75,7 +75,7 @@ bool GatewayServerShadowBridge::should_emit(std::uint16_t message_id,
     return true;
 }
 
-// ─── v2 PacketBridge overrides ───────────────────────────────────────────
+// ─── PacketBridge v2 覆盖 ───────────────────────────────────────────
 
 void GatewayServerShadowBridge::on_packet(SessionHandle session,
                                           const net::Session::PacketMessage& message) {
@@ -100,7 +100,7 @@ void GatewayServerShadowBridge::on_close(SessionHandle session) {
     runtime_.on_session_closed(static_cast<SessionId>(session));
 }
 
-// ─── Write scheduling ────────────────────────────────────────────────────
+// ─── 编写时间表 ────────────────────────────────────────────────────
 
 void GatewayServerShadowBridge::set_write_scheduler(SessionWriteScheduler scheduler) {
     std::scoped_lock lock(scheduler_mutex_);

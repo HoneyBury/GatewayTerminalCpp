@@ -8,19 +8,19 @@ std::int32_t to_client_error(ServiceErrorCode code) {
     case ServiceErrorCode::kOk:
         return 0;
     case ServiceErrorCode::kTimeout:
-        return -2001; // gateway timeout
+        return -2001; // 关门时间
     case ServiceErrorCode::kUnavailable:
-        return -2002; // service unavailable
+        return -2002; // 服务不可提供
     case ServiceErrorCode::kRejected:
-        return -2003; // request rejected
+        return -2003; // 申请被拒绝
     case ServiceErrorCode::kInvalidRequest:
-        return -2004; // bad request
+        return -2004; // 错误的请求
     case ServiceErrorCode::kInternalError:
-        return -2005; // internal server error
+        return -2005; // 内部服务器错误
     case ServiceErrorCode::kNotImplemented:
-        return -2006; // not implemented
+        return -2006; // 没有实施
     case ServiceErrorCode::kCircuitOpen:
-        return -2007; // circuit breaker open
+        return -2007; // 电路切断机打开
     case ServiceErrorCode::kUserAlreadyExists:
         return -2100;
     case ServiceErrorCode::kIllegalUsername:
@@ -44,7 +44,7 @@ std::int32_t to_client_error(ServiceErrorCode code) {
     case ServiceErrorCode::kNotRoomMember:
         return -2205;
     }
-    return -2005; // default to internal error
+    return -2005; // 默认到内部错误
 }
 
 const char* to_string(ServiceErrorCode code) {

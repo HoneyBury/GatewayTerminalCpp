@@ -1,5 +1,5 @@
 // 登录服务协议区分身份认证、会话绑定和令牌更新，便于网关分别处理生命周期事件。
-// v3.0.0: Login service protocol definition.
+// v3.0.0 登录服务协议。
 syntax = "proto3";
 package boost.gateway.v3;
 
@@ -12,9 +12,9 @@ message LoginRequest {
 message LoginResponse {
   string user_id = 1;
   string display_name = 2;
-  string role = 3;             // "player", "admin", "observer"
+  string role = 3;             // 角色："player"、"admin"、"observer"。
   bool is_duplicate = 4;
-  string room_id = 5;          // for session resume
+  string room_id = 5;          // 用于恢复会话。
 }
 
 message RegisterAccountRequest {

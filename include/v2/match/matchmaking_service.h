@@ -1,7 +1,7 @@
 // 匹配服务负责队列和评分配对，Raft 模式下由主节点产生匹配结果。
 #pragma once
-// v2.3.0 G1: MMR-based matchmaking service
-// v3.0.0 B4: Raft consensus for leader election
+// 2.3.0 G1 : MMR -基于交友服务
+// v3.0.0 B4 : Raft 领导人选举的共识
 
 #include <cstdint>
 #include <functional>
@@ -64,10 +64,10 @@ struct MatchResult {
 
 struct MatchmakingConfig {
     MatchMode mode = MatchMode::k1v1;
-    std::int64_t mmr_range_initial = 100;         // initial MMR search range
-    std::int64_t mmr_range_expand_per_sec = 50;   // expand range per second
-    std::uint64_t max_wait_ms = 30'000;           // max queue time (30s)
-    std::uint64_t match_check_interval_ms = 1000; // check every 1s
+    std::int64_t mmr_range_initial = 100;         // 最初的 MMR搜索范围
+    std::int64_t mmr_range_expand_per_sec = 50;   // 每秒扩大范围
+    std::uint64_t max_wait_ms = 30'000;           // 最长排队时间 (30s)
+    std::uint64_t match_check_interval_ms = 1000; // 检查每一个1
 };
 
 class MatchmakingService {
@@ -75,10 +75,10 @@ class MatchmakingService {
     explicit MatchmakingService(std::uint16_t port);
     ~MatchmakingService();
 
-    /// Callback invoked when a match is successfully found and committed.
-    /// The callback receives the full MatchResult (match_id, players, mode, mmr).
-    /// This is called from the matchmaker thread -- implementations MUST NOT
-    /// block and SHOULD dispatch work to their own threads/io_contexts.
+    /// 在成功找到和执行匹配时调用回报。
+    /// 返回调用收到全部 MatchResult (match_id),玩家，模式，mmr.
+    /// 这从 冻结线程中调用 - 实现MUST
+    /// NOT区块和SHOULD发送工作到自己的线程/ io_contexts.
     using MatchFoundCallback = std::function<void(const MatchResult& result)>;
     void set_match_found_callback(MatchFoundCallback cb);
 
@@ -88,7 +88,7 @@ class MatchmakingService {
 
     void set_matchmaking_config(MatchmakingConfig config);
 
-    // v3.0.0: Raft consensus configuration
+    // Raft共识配置
     void set_raft_config(v3::cluster::RaftConfig config);
     [[nodiscard]] bool is_raft_leader() const;
     void set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config);

@@ -8,9 +8,9 @@
 
 namespace net {
 
-// TLS-enabled acceptor wrapper.
-// When TLS is enabled, performs async SSL handshake after accept,
-// then passes the SSL stream to Session.
+// TLS - 允许接受器包装。
+// 当 TLS 启用时，在接受后执行 async SSL握手，
+// 然后将SSL流传到 Session.
 class TlsAcceptor {
   public:
     TlsAcceptor(asio::io_context& io, std::uint16_t port, const TlsConfig& cfg)

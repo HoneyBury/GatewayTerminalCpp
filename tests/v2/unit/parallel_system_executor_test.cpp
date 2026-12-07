@@ -16,9 +16,9 @@
 namespace v2::ecs {
 namespace {
 
-// ─── Test system helpers ───────────────────────────────────────────────
+// ─── 测试系统辅助器 ───────────────────────────────────────────────
 
-// A system that records when it ran and optionally sleeps.
+// 系统可以记录运行时，并可选择地睡眠。
 class TestSystem : public System {
   public:
     explicit TestSystem(std::string id, std::chrono::milliseconds sleep_duration = {})
@@ -44,7 +44,7 @@ class TestSystem : public System {
         return id_;
     }
 
-    // Shared run-order list across systems.
+    // 在系统中共享运行顺序列表。
     static std::vector<std::string> run_order_;
     static std::mutex run_order_mutex_;
     static void reset_run_order() {
@@ -94,8 +94,8 @@ class NestedParallelSystem final : public System {
 std::vector<std::string> TestSystem::run_order_;
 std::mutex TestSystem::run_order_mutex_;
 
-// ─── Test 1: Two independent systems run in parallel ───────────────────
-// Verifies total wall-clock time is less than sequential execution.
+// ─── 试验1:两个独立系统并行运行 ───────────────────
+// 验证整个墙钟时间比顺序执行小。
 
 TEST(ParallelSystemExecutorTest, IndependentSystemsRunInParallel) {
     TestSystem::reset_run_order();
@@ -117,21 +117,21 @@ TEST(ParallelSystemExecutorTest, IndependentSystemsRunInParallel) {
 
     EXPECT_EQ(count, 2U);
 
-    // Two 200ms systems running in parallel should take < 300ms total.
-    // (Sequential would take ~400ms.)
+    // 运行并行的两个200ms 系统总共需要<300ms.
+    // (序列需要400ms)
     auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count();
     EXPECT_LT(elapsed_ms, 300) << "Parallel execution of two 200ms systems "
                                   "should complete in under 300ms";
 }
 
-// ─── Test 2: Systems with dependencies execute in correct order ────────
+// ─── 测试2:有依赖的系统按正确顺序执行 ────────
 
 TEST(ParallelSystemExecutorTest, DependentSystemsRunInOrder) {
     TestSystem::reset_run_order();
 
     ParallelSystemExecutor executor;
 
-    // System "b" depends on "a", system "c" depends on "b".
+    // 系统"b"取决于 "a",系统"c"取决于 "b".
     executor.add_system(std::make_unique<TestSystem>("a"), SystemMetadata{.name = "a"});
 
     executor.add_system(std::make_unique<TestSystem>("b"),
@@ -145,14 +145,14 @@ TEST(ParallelSystemExecutorTest, DependentSystemsRunInOrder) {
 
     executor.execute_all(world, ctx);
 
-    // Verify execution order: a, then b, then c.
+    // 检查执行顺序：a,然后 b,然后 c.
     ASSERT_EQ(TestSystem::run_order_.size(), 3U);
     EXPECT_EQ(TestSystem::run_order_[0], "a");
     EXPECT_EQ(TestSystem::run_order_[1], "b");
     EXPECT_EQ(TestSystem::run_order_[2], "c");
 }
 
-// ─── Test 3: Empty system list does not crash ──────────────────────────
+// ─── 测试 3：空系统列表也能正常处理 ─────────────────────────
 
 TEST(ParallelSystemExecutorTest, EmptyListDoesNotCrash) {
     ParallelSystemExecutor executor;
@@ -166,8 +166,8 @@ TEST(ParallelSystemExecutorTest, EmptyListDoesNotCrash) {
     });
 }
 
-// ─── Test 4: Mixed dependencies and independent systems ────────────────
-// Systems a1, a2 are independent of each other but both precede b.
+// ─── 测试4:混合依赖和独立系统 ────────────────
+// 系统 a1,a2 是独立的，但两者都先于 b.
 
 TEST(ParallelSystemExecutorTest, MixedDependencies) {
     TestSystem::reset_run_order();
@@ -186,7 +186,7 @@ TEST(ParallelSystemExecutorTest, MixedDependencies) {
 
     executor.execute_all(world, ctx);
 
-    // Both a1 and a2 must precede b.
+    // A1 和 a2 都必须先于 b.
     ASSERT_EQ(TestSystem::run_order_.size(), 3U);
     auto pos_a1 = std::distance(
         TestSystem::run_order_.begin(),
@@ -202,7 +202,7 @@ TEST(ParallelSystemExecutorTest, MixedDependencies) {
     EXPECT_LT(pos_a2, pos_b);
 }
 
-// ─── Test 5: Sequential executor compatibility ─────────────────────────
+// ─── 测试5:序列执行器兼容性 ─────────────────────────
 
 TEST(ParallelSystemExecutorTest, SequentialExecutorBaseline) {
     TestSystem::reset_run_order();
@@ -222,14 +222,14 @@ TEST(ParallelSystemExecutorTest, SequentialExecutorBaseline) {
     EXPECT_EQ(TestSystem::run_order_[1], "seq2");
 }
 
-// ─── Test 6: Cycle detection does not crash ────────────────────────────
+// ─── 测试 6：能安全处理依赖环 ───────────────────────────────
 
 TEST(ParallelSystemExecutorTest, CycleDoesNotCrash) {
     TestSystem::reset_run_order();
 
     ParallelSystemExecutor executor;
 
-    // a depends on b, b depends on a → cycle.
+    // a 取决于 b,b 取决于 a →周期。
     executor.add_system(std::make_unique<TestSystem>("a"),
                         SystemMetadata{.name = "a", .dependencies = {"b"}});
 
@@ -241,7 +241,7 @@ TEST(ParallelSystemExecutorTest, CycleDoesNotCrash) {
 
     EXPECT_NO_THROW({
         auto count = executor.execute_all(world, ctx);
-        // Both systems should still execute (cycle fallback).
+        // 两种系统仍然应该执行 (循环倒退).
         EXPECT_EQ(count, 2U);
     });
 }

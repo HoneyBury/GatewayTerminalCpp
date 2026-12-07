@@ -28,7 +28,7 @@
 
 namespace {
 
-// ─── Helpers ────────────────────────────────────────────────────────────
+// ─── 助手 ────────────────────────────────────────────────────────────
 
 v2::service::BackendEnvelope make_error(int code, const std::string& reason) {
     v2::service::BackendEnvelope resp;
@@ -62,8 +62,8 @@ v2::service::BackendEnvelope make_ok(nlohmann::json extra = {}) {
 
 // ─── SyncCapture ────────────────────────────────────────────────────────
 //
-// Captures InstanceEvent snapshots and settlements synchronously so that
-// request-response handlers can consume them after calling tick or finish.
+// 捕捉InstanceEvent快照和结算同步，
+// 以便请求响应处理人员在调用或完成后消耗它们。
 
 class SyncCapture {
   public:
@@ -144,17 +144,17 @@ std::optional<std::string> speed_buff_user_from_snapshot(const nlohmann::json& s
     return std::nullopt;
 }
 
-// ─── Snapshot payload helpers ───────────────────────────────────────────
+// ─── 快速拍摄的负载辅助器 ───────────────────────────────────────────
 
-// Extract participant data from a snapshot payload, handling both
-// BattleInstancePlugin format ("participants") and TankBattlePlugin
-// format ("players").
+// 从快照负载中提取参与者的数据，
+// 处理两者 BattleInstancePlugin 格式 ("participants")
+// 和 TankBattlePlugin 格式 ("players").
 nlohmann::json extract_participants_from_snapshot(const nlohmann::json& j) {
-    // BattleInstancePlugin format
+    // BattleInstancePlugin格式
     if (j.contains("participants"))
         return j["participants"];
 
-    // TankBattlePlugin format: map "players" fields to the common shape
+    // TankBattlePlugin格式：地图 "players" 字段到普通形状
     if (j.contains("players")) {
         nlohmann::json result = nlohmann::json::array();
         for (const auto& p : j["players"]) {
@@ -194,14 +194,14 @@ class BattleBackendService::Impl {
     explicit Impl(std::uint16_t port) : port_(port) {}
 
     void start() {
-        // Register plugin factories
+        // 注册插件工厂
         runtime_.register_plugin("battle", []() -> std::unique_ptr<v2::realtime::InstancePlugin> {
             return std::make_unique<BattleInstancePlugin>();
         });
-        // "tank_battle" plugin is now registered by demo/games/tank_battle/
-        // when BOOST_BUILD_TANK_DEMO=ON. See demo tank_battle_main.cpp.
+        // "tank_battle" 插件现在已被演示/游戏注册 tank_battle
+        // / 当 BOOST_BUILD_TANK_DEMO = ON 查看演示 tank_battle_main.cpp .
 
-        // Capture events for synchronous consumption
+        // 对同步消费的捕捉事件
         (void)runtime_.set_event_callback([this](const v2::realtime::InstanceEvent& event) {
             switch (event.type) {
             case v2::realtime::InstanceEvent::Type::kSnapshotAvailable:
@@ -290,9 +290,9 @@ class BattleBackendService::Impl {
     static constexpr std::size_t kBattleInputLockStripeCount = 256;
     std::array<std::mutex, kBattleInputLockStripeCount> battle_input_mutexes_;
 
-    // Track per-instance frame numbers.  This is needed because
-    // InstanceContext does not expose the current frame; the handler
-    // requires it to pass the correct next_frame into tick_instance().
+    // 追踪每个实例的框架号码.这是因
+    // 为InstanceContext不暴露当前的框架;处理器要
+    // 求它将正确的 next_frame传入tick_instance ().
     std::unordered_map<std::string, std::uint32_t> instance_frames_;
     std::unordered_map<std::string, std::int64_t> instance_last_tick_ms_;
     std::unordered_map<std::string, CachedBattleSnapshot> latest_snapshots_;
@@ -502,7 +502,7 @@ class BattleBackendService::Impl {
         }
     }
 
-    // ─── Handler: battle_create ─────────────────────────────────────
+    // ─── 处理器：battle_create ─────────────────────────────────────
 
     v2::service::BackendEnvelope handle_battle_create(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -534,9 +534,9 @@ class BattleBackendService::Impl {
 
         const bool duplicate_before_create = runtime_.contains_instance(battle_id);
 
-        // Create the instance via InstanceRuntime
+        // 通过 InstanceRuntime创建实例
         auto instance_id = runtime_.create_instance(battle_id, room_id, instance_type_, players,
-                                                    33, // tick_interval_ms (~30 Hz)
+                                                    33, // 示例：tick_interval_ms (~30 Hz)
                                                     max_frames,
                                                     30000); // resume_window_ms
 
@@ -556,7 +556,7 @@ class BattleBackendService::Impl {
 
         set_instance_frame(battle_id, 0);
 
-        // Try to load archive snapshot if archive store is configured
+        // 设置档案存储器，试图加载档案快照
         if (archive_store_) {
             try {
                 auto snapshot = archive_store_->load_snapshot(battle_id);
@@ -588,7 +588,7 @@ class BattleBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kBattleCreateResponse);
     }
 
-    // ─── Handler: battle_input ──────────────────────────────────────
+    // ─── 处理器：battle_input ──────────────────────────────────────
 
     v2::service::BackendEnvelope handle_battle_input(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -606,18 +606,18 @@ class BattleBackendService::Impl {
         const auto submitted_frame = doc.value("submitted_frame", std::uint32_t{0});
         const auto pickup_item_id = parse_pickup_input(input_data);
 
-        // Input and frame advancement must stay ordered within one battle, but
-        // unrelated battles must not queue behind a process-wide mutex.
+        // 在一场战役中，输入和框架进步必须保持顺序，
+        // 但无关的战斗不能排队在整个过程后面。
         auto& input_mutex = battle_input_mutexes_[std::hash<std::string>{}(battle_id) %
                                                   battle_input_mutexes_.size()];
         std::scoped_lock input_lock(input_mutex);
 
-        // Find instance first to check existence
+        // 首先找到实例来检查存在
         if (!runtime_.contains_instance(battle_id)) {
             return make_error(-2003, "battle_not_found");
         }
 
-        // Build and submit input
+        // 构建和提交输入
         v2::realtime::InputEnvelope input;
         input.instance_id = battle_id;
         input.user_id = user_id;
@@ -630,7 +630,7 @@ class BattleBackendService::Impl {
             return make_error(-3002, input_result.reject_reason);
         }
 
-        // Tick the instance by one frame
+        // 通过一个框标记实例
         auto current_frame = get_instance_frame(battle_id);
         auto next_frame = current_frame + 1;
 
@@ -642,7 +642,7 @@ class BattleBackendService::Impl {
 
         set_instance_frame(battle_id, tick_stats.frame_number);
 
-        // Get snapshot from the event callback
+        // 获取事件回调的快照
         auto snapshot = sync_capture_.consume_snapshot(battle_id);
         auto snapshot_json = nlohmann::json::parse(snapshot.payload, nullptr, false);
         if (!snapshot_json.is_discarded()) {
@@ -667,7 +667,7 @@ class BattleBackendService::Impl {
         }
         append_replay_frame(battle_id, tick_stats.frame_number, replay_entry);
 
-        // Build push events
+        // 建立推进活动
         nlohmann::json pushes = nlohmann::json::array();
 
         nlohmann::json frame_push{
@@ -677,7 +677,7 @@ class BattleBackendService::Impl {
             {"trigger", "input:" + user_id + ":" + std::to_string(input_result.ack_seq)},
         };
 
-        // Enrich with participant state from the snapshot payload
+        // 通过快照负载进行参与状态的丰富
         auto participants = snapshot_json.is_discarded()
                                 ? nlohmann::json::array()
                                 : extract_participants_from_snapshot(snapshot_json);
@@ -700,7 +700,7 @@ class BattleBackendService::Impl {
         }
         pushes.push_back(std::move(frame_push));
 
-        // If the tick triggered a finish, include the battle_finished push
+        // 如果 帧触发了终点，请按 battle_finished
         if (tick_stats.should_finish) {
             auto settlement_str = sync_capture_.consume_settlement(battle_id);
 
@@ -728,7 +728,7 @@ class BattleBackendService::Impl {
 
             pushes.push_back(std::move(finish_push));
 
-            // Archive final state if archive store is configured
+            // 如果配置了档案存储器，档案最终状态
             if (archive_store_) {
                 try {
                     archive_store_->save_snapshot(battle_id, snapshot.payload);
@@ -759,7 +759,7 @@ class BattleBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kBattleInputResponse);
     }
 
-    // ─── Handler: battle_state ──────────────────────────────────────
+    // ─── 处理器：battle_state ──────────────────────────────────────
 
     v2::service::BackendEnvelope handle_battle_state(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -870,7 +870,7 @@ class BattleBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kBattleStateResponse);
     }
 
-    // ─── Handler: battle_finish ─────────────────────────────────────
+    // ─── 处理器：battle_finish ─────────────────────────────────────
 
     v2::service::BackendEnvelope handle_battle_finish(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);
@@ -888,18 +888,18 @@ class BattleBackendService::Impl {
                                                   battle_input_mutexes_.size()];
         std::scoped_lock input_lock(input_mutex);
 
-        // Request the runtime to finish the instance
-        // finish_instance() calls build_settlement() and emits the
-        // kInstanceFinished event synchronously, so the settlement
-        // will be available for consumption immediately after.
+        // 要求运行时完成实例
+        // finish_instance () 的调用build_settlement
+        // () 并同步发射kInstanceFinished事件，
+        // 因此结算将立即供消费。
         runtime_.finish_instance(battle_id, v2::realtime::FinishReason::kUserRequested);
 
-        // Consume the settlement captured by the event callback
+        // 消耗事件回调捕获的结算
         auto settlement_str = sync_capture_.consume_settlement(battle_id);
         auto total_frames = get_instance_frame(battle_id);
         release_instance_resources(battle_id);
 
-        // Archive final state if archive store is configured
+        // 如果配置了档案存储器，档案最终状态
         if (archive_store_) {
             try {
                 if (!settlement_str.empty()) {
@@ -946,7 +946,7 @@ class BattleBackendService::Impl {
             v3::proto::EnvelopeMessageKind::kBattleFinishResponse);
     }
 
-    // ─── Handler: replay_load ───────────────────────────────────────
+    // ─── 处理器：replay_load ───────────────────────────────────────
 
     v2::service::BackendEnvelope handle_replay_load(const v2::service::BackendEnvelope& request) {
         auto decoded = v2::service::decode_handler_payload(request);

@@ -1,7 +1,7 @@
 // 远程引用根据节点归属选择本地投递或序列化后转发，消息接口保持一致。
 #pragma once
-// v3.0.0 D2: Remote Actor Transport — cross-node transparent actor messaging.
-// Extends v2 ActorRef with node location awareness for distributed routing.
+// D2:远程Actor运输 — 跨节点透明Actor信息。
+// 扩展 v2 ActorRef 与分布式路由的节点位置意识。
 
 #include "v2/actor/actor.h"
 #include "v2/actor/actor_ref.h"
@@ -16,10 +16,10 @@
 
 namespace v3::cluster {
 
-// Forward declarations
+// 前置声明
 class RemoteActorTransport;
 
-// ── Node-aware ActorRef ────────────────────────────────────────────────
+// ── 节点意识 ActorRef ────────────────────────────────────────────────
 
 class RemoteActorRef {
   public:
@@ -27,7 +27,7 @@ class RemoteActorRef {
     RemoteActorRef(v2::actor::ActorRef local_ref, NodeId node)
         : local_ref_(local_ref), node_(std::move(node)), is_local_(true) {}
 
-    /// Create a remote-only reference (actor lives on another node).
+    /// 创建只远程引用 (Actor住在另一个节点上).
     static RemoteActorRef remote(v2::actor::ActorId actor_id, NodeId node) {
         RemoteActorRef ref;
         ref.remote_actor_id_ = actor_id;
@@ -46,13 +46,13 @@ class RemoteActorRef {
         return remote_actor_id_;
     }
 
-    /// Send a message to this actor (local or remote transparently).
+    /// 发送一个信息给这个参与者 (本地或远程透明).
     void tell(v2::actor::Message msg) const;
 
-    /// Set the default transport used for remote delivery.
+    /// 设置用于远程传输的默认运输。
     static void set_default_transport(RemoteActorTransport* transport);
 
-    /// Get the local ActorRef (only valid if is_local()).
+    /// 获取本地 ActorRef (只有如果is_local () 是有效的).
     [[nodiscard]] std::optional<v2::actor::ActorRef> local_ref() const {
         if (is_local_)
             return local_ref_;
@@ -61,28 +61,28 @@ class RemoteActorRef {
 
   private:
     v2::actor::ActorRef local_ref_;
-    v2::actor::ActorId remote_actor_id_ = 0; // used when !is_local
+    v2::actor::ActorId remote_actor_id_ = 0; // 什么时候使用? is_local
     NodeId node_;
     bool is_local_ = false;
 };
 
-// ── Actor location registry ────────────────────────────────────────────
+// ── 演员位置注册表 ────────────────────────────────────────────
 
 class ActorLocationRegistry {
   public:
-    /// Register an actor's location (called when actor is created).
+    /// 注册一个Actor 的位置 (当Actor创建时被调用).
     void register_actor(v2::actor::ActorId actor_id, const NodeId& node) {
         std::lock_guard lock(mutex_);
         locations_[actor_id] = node;
     }
 
-    /// Unregister an actor (called when actor is destroyed).
+    /// 取消Actor注册 (当Actor被摧毁时调用).
     void unregister_actor(v2::actor::ActorId actor_id) {
         std::lock_guard lock(mutex_);
         locations_.erase(actor_id);
     }
 
-    /// Look up which node hosts an actor.
+    /// 查看哪个节点为Actor提供住宿。
     [[nodiscard]] std::optional<NodeId> locate(v2::actor::ActorId actor_id) const {
         std::lock_guard lock(mutex_);
         auto it = locations_.find(actor_id);
@@ -91,7 +91,7 @@ class ActorLocationRegistry {
         return std::nullopt;
     }
 
-    /// Move an actor to a new node (after migration).
+    /// 移动一个Actor到新的节点 (迁移后).
     void relocate(v2::actor::ActorId actor_id, const NodeId& new_node) {
         std::lock_guard lock(mutex_);
         locations_[actor_id] = new_node;
@@ -117,7 +117,7 @@ class ActorLocationRegistry {
     std::unordered_map<v2::actor::ActorId, NodeId> locations_;
 };
 
-// ── Remote transport ───────────────────────────────────────────────────
+// ── 远程运输 ───────────────────────────────────────────────────
 
 class RemoteActorTransport {
   public:
@@ -128,25 +128,25 @@ class RemoteActorTransport {
                                   std::shared_ptr<ClusterRouter> router)
         : registry_(std::move(registry)), router_(std::move(router)) {}
 
-    /// Route a message to an actor (local if possible, remote if needed).
+    /// 向一个Actor传送消息 (如果可能，在本地，如果需要，远程).
     bool route(v2::actor::ActorId target_actor_id, v2::actor::Message msg);
 
-    /// Set the function that actually sends bytes to a remote node.
+    /// 设置实际向远程节点发送字节的函数。
     void set_sender(MessageSender sender) {
         sender_ = std::move(sender);
     }
 
-    /// Send raw serialized bytes to a specific node via the configured sender.
+    /// 通过配置发送器向特定节点发送原始序列字节。
     bool send_to_node(const NodeId& target, const std::string& serialized_msg) {
         if (!sender_)
             return false;
         return sender_(target, serialized_msg);
     }
 
-    /// Serialize a message for network transport.
+    /// 为网络运输连续化消息。
     [[nodiscard]] static std::string serialize(const v2::actor::Message& msg);
 
-    /// Deserialize a message from network transport.
+    /// 从网络运输中消散信息。
     [[nodiscard]] static std::optional<v2::actor::Message> deserialize(const std::string& data);
 
   private:
@@ -155,7 +155,7 @@ class RemoteActorTransport {
     MessageSender sender_;
 };
 
-// ── Implementation ──────────────────────────────────────────────────────
+// ── 实现 ──────────────────────────────────────────────────────
 
 inline bool RemoteActorTransport::route(v2::actor::ActorId target_actor_id,
                                         v2::actor::Message msg) {
@@ -163,8 +163,8 @@ inline bool RemoteActorTransport::route(v2::actor::ActorId target_actor_id,
     if (!location.has_value())
         return false;
 
-    // Check if target is on this node (local delivery)
-    // For now, assume non-local; local delivery handled by ActorSystem directly
+    // 检查目标是否在这个节点 (本地传输)
+    // 目前，假设非本地;本地交货由 ActorSystem直接处理
     if (!sender_)
         return false;
 
@@ -173,9 +173,9 @@ inline bool RemoteActorTransport::route(v2::actor::ActorId target_actor_id,
 }
 
 inline std::string RemoteActorTransport::serialize(const v2::actor::Message& msg) {
-    // Envelope layout mirrors proto/v3/common.proto at the transport boundary:
+    // 在传输边界，信封采用与 proto/v3/common.proto 一致的字段。
     // correlation_id|source_service|target_service|timeout_ms|error_code|trace_id|span_id|payload
-    // We still keep the implementation self-contained and dependency-free here.
+    // 这里独立实现编解码，无额外依赖。
     std::string result;
     auto append_u32 = [&](std::uint32_t v) {
         result.push_back(static_cast<char>(v >> 24));
@@ -198,7 +198,7 @@ inline std::string RemoteActorTransport::serialize(const v2::actor::Message& msg
     append_u32(0); // timeout_ms
     append_u32(0); // error_code
     append_u64(msg.header.trace_id);
-    append_u64(msg.header.created_at); // reuse created_at as span surrogate for now
+    append_u64(msg.header.created_at); // 暂时再使用created_at作为跨度代孕产品
     append_u32(static_cast<std::uint32_t>(msg.header.kind));
     append_u64(msg.header.source_actor);
     append_u64(msg.header.target_actor);

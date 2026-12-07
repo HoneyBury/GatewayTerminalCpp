@@ -1,5 +1,5 @@
 // 检查节点地址选择、远程信封往返和损坏消息拒绝。
-// v3.0.0 Phase 14: Remote Actor Transport + Consistent Hash tests
+// 远程Actor运输+一致的 Hash 测试
 
 #include <gtest/gtest.h>
 
@@ -109,13 +109,13 @@ TEST(ActorLocationTest, ActorsOnNodeCount) {
     EXPECT_EQ(registry.actors_on_node(n2), 1U);
 }
 
-// ─── Consistent Hash ─────────────────────────────────────────────────────
+// ─── 一致的哈希 ─────────────────────────────────────────────────────
 
 TEST(ConsistentHashTest, SingleNodeAlwaysReturnsSameNode) {
     ConsistentHashRing ring;
     ring.add_node("backend-1");
 
-    // Same key should always return same node
+    // 同样的键应该总是返回同一个节点
     auto n1 = ring.lookup("room_001");
     auto n2 = ring.lookup("room_001");
     EXPECT_EQ(n1, "backend-1");
@@ -128,15 +128,15 @@ TEST(ConsistentHashTest, LookupDistributesKeysAcrossNodes) {
     ring.add_node("backend-2");
     ring.add_node("backend-3");
 
-    // Multiple keys should be distributed
+    // 应分配多个钥匙
     std::map<std::string, int> counts;
     for (int i = 0; i < 1000; ++i) {
         auto node = ring.lookup("room_" + std::to_string(i));
         counts[node]++;
     }
 
-    // Each node should get roughly 1/3 of keys (± reasonable margin)
-    EXPECT_GE(counts.size(), 2U); // at least 2 nodes got keys
+    // 每个节点应该得到大约1/3 的键 (±合理的边缘)
+    EXPECT_GE(counts.size(), 2U); // 至少有2 个节点的钥匙
     for (auto& [node, count] : counts) {
         EXPECT_GT(count, 100) << node << " has too few keys";
         EXPECT_LT(count, 600) << node << " has too many keys";
@@ -146,10 +146,10 @@ TEST(ConsistentHashTest, LookupDistributesKeysAcrossNodes) {
 TEST(ConsistentHashTest, VirtualNodeCount) {
     ConsistentHashRing ring(ConsistentHashRing::Config{.virtual_nodes = 100});
     ring.add_node("node-a");
-    EXPECT_EQ(ring.size(), 100U); // 100 virtual nodes
+    EXPECT_EQ(ring.size(), 100U); // 100 个虚拟节点
 
     ring.add_node("node-b");
-    EXPECT_EQ(ring.size(), 200U); // 200 virtual nodes total
+    EXPECT_EQ(ring.size(), 200U); // 200 个虚拟节点
 }
 
 TEST(ConsistentHashTest, RemoveNodeCleansVirtualNodes) {
@@ -166,7 +166,7 @@ TEST(ConsistentHashTest, RemapFractionIsOneOverN) {
     ring.add_node("a");
     ring.add_node("b");
     ring.add_node("c");
-    // 3 nodes → ~1/3 remap on removal
+    // 3 个节点 → 移除时重绘1/3
     auto fraction = ring.remap_fraction();
     EXPECT_NEAR(fraction, 1.0 / 3.0, 0.1);
 }
@@ -179,7 +179,7 @@ TEST(ConsistentHashTest, LookupNReturnsReplicas) {
 
     auto replicas = ring.lookup_n("battle_0001", 2);
     ASSERT_EQ(replicas.size(), 2U);
-    EXPECT_NE(replicas[0], replicas[1]); // different nodes
+    EXPECT_NE(replicas[0], replicas[1]); // 不同节点
 }
 
 // ─── ShardRouter ─────────────────────────────────────────────────────────
@@ -191,7 +191,7 @@ TEST(ShardRouterTest, RoomAndBattleRouting) {
 
     auto r1 = router.route_room("room_alpha");
     auto r2 = router.route_room("room_alpha");
-    EXPECT_EQ(r1, r2); // same room always same node
+    EXPECT_EQ(r1, r2); // 同一个房间总是同一个节点
 
     auto b1 = router.route_battle("battle_001");
     EXPECT_FALSE(b1.empty());
@@ -201,17 +201,17 @@ TEST(ShardRouterTest, AddRemoveBackend) {
     ShardRouter router;
     router.add_backend("b1");
     router.add_backend("b2");
-    EXPECT_EQ(router.room_ring().size(), 300U); // 2 × 150 virtual nodes
+    EXPECT_EQ(router.room_ring().size(), 300U); // 2 × 150 个虚拟节点
 
     router.remove_backend("b1");
     EXPECT_EQ(router.room_ring().size(), 150U);
 }
 
-// ─── RemoteActorRef::tell() tests ─────────────────────────────────────────
+// ─── RemoteActorRef::tell()测试 ─────────────────────────────────────────
 
 namespace {
 
-/// Test actor that records string payloads from received messages.
+/// 测试Actor记录从收到的消息中带来的实用载荷。
 class TellTestActor final : public v2::actor::Actor {
   public:
     explicit TellTestActor(std::vector<std::string>& received) : received_(received) {}
@@ -254,7 +254,7 @@ TEST(RemoteActorTest, TellRemoteWithoutTransportDoesNotCrash) {
     msg.header.kind = v2::actor::MessageKind::kUser;
     msg.payload = std::string("hello");
 
-    // Should not crash; should log a warning and return.
+    // 不应该崩溃,应该记录一个警告，然后回来。
     ref.tell(std::move(msg));
 }
 
@@ -289,7 +289,7 @@ TEST(RemoteActorTest, TellRemoteWithTransportRoutes) {
     EXPECT_EQ(captured_node.node_name, "node-2");
     EXPECT_FALSE(captured_data.empty());
 
-    // Verify the serialized data can be deserialized and preserves fields.
+    // 验证序列化数据可以被消散并保存字段。
     auto decoded = RemoteActorTransport::deserialize(captured_data);
     ASSERT_TRUE(decoded.has_value());
     EXPECT_EQ(decoded->header.request_id, 99U);
@@ -300,6 +300,6 @@ TEST(RemoteActorTest, TellRemoteWithTransportRoutes) {
     ASSERT_NE(payload, nullptr);
     EXPECT_EQ(*payload, "remote_hello");
 
-    // Clean up global state.
+    // 清理全球状态。
     RemoteActorRef::set_default_transport(nullptr);
 }

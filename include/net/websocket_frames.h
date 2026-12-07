@@ -6,15 +6,15 @@
 
 namespace net::ws {
 
-// Detects if incoming data starts with a WebSocket upgrade request
+// 检测接入数据是否从WebSocket升级请求开始
 inline bool is_upgrade_request(std::string_view data) {
     return data.starts_with("GET ") && data.find("Upgrade: websocket") != std::string_view::npos;
 }
 
-// Generate WebSocket upgrade response
+// 生成WebSocket升级响应
 inline std::string build_handshake_response(std::string_view key) {
-    // Simplified: accept any key with a static accept
-    // Full implementation would compute SHA1 + base64
+    // 简单化：接受任何关键的静态接收
+    // 全面实施将计算 SHA1 + basis64
     return std::string("HTTP/1.1 101 Switching Protocols\r\n"
                        "Upgrade: websocket\r\n"
                        "Connection: Upgrade\r\n"
@@ -22,24 +22,24 @@ inline std::string build_handshake_response(std::string_view key) {
                        "\r\n");
 }
 
-// Minimal WebSocket frame header sizes
+// 最小的WebSocket框架头条大小
 constexpr std::size_t kMinFrameHeader = 2;
 constexpr std::size_t kMaxFrameHeader = 10;
 
-// Frame opcodes
+// 框架代码
 constexpr std::uint8_t kOpText = 0x01;
 constexpr std::uint8_t kOpBinary = 0x02;
 constexpr std::uint8_t kOpClose = 0x08;
 constexpr std::uint8_t kOpPing = 0x09;
 constexpr std::uint8_t kOpPong = 0x0A;
 
-// Build a WebSocket text/binary frame
+// 构建WebSocket文本/二进制框架
 inline std::string build_frame(const std::string& payload, bool binary = true) {
     std::string frame;
     frame.reserve(kMaxFrameHeader + payload.size());
 
     const auto op = binary ? kOpBinary : kOpText;
-    frame.push_back(static_cast<char>(0x80 | op)); // FIN + opcode
+    frame.push_back(static_cast<char>(0x80 | op)); // FIN + 选择码
 
     if (payload.size() <= 125) {
         frame.push_back(static_cast<char>(payload.size()));
@@ -58,7 +58,7 @@ inline std::string build_frame(const std::string& payload, bool binary = true) {
     return frame;
 }
 
-// Extract payload from a WebSocket frame (assumes unmasked server-to-client)
+// 从 WebSocket 框架中提取负载 (假设未掩盖的服务器到客户端)
 inline std::string extract_payload(const std::string& frame) {
     if (frame.size() < kMinFrameHeader)
         return {};

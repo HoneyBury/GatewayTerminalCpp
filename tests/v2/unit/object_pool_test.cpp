@@ -10,7 +10,7 @@
 
 using v2::memory::ObjectPool;
 
-// Test type — larger than a pointer
+// 测试类型大于指针
 struct Widget {
     int x = 0;
     int y = 0;
@@ -34,9 +34,9 @@ TEST(V2ObjectPoolTest, AcquireReusesReleasedObjects) {
     pool.release(a);
 
     Widget* b = pool.acquire();
-    // Same pointer reused, but placement-new reconstructs the object
+    // 同样的指针被重复使用，但新的位置重新构建了对象
     EXPECT_EQ(b, a);
-    EXPECT_EQ(b->x, 0); // default-constructed
+    EXPECT_EQ(b->x, 0); // 默认构建
     EXPECT_TRUE(b->name.empty());
     pool.release(b);
 }
@@ -53,23 +53,23 @@ TEST(V2ObjectPoolTest, TotalAllocatedGrowsInBlocks) {
     ObjectPool<std::uint64_t, 8> pool;
     EXPECT_EQ(pool.total_allocated(), 0U);
 
-    (void)pool.acquire();                  // First acquire triggers block allocation
-    EXPECT_EQ(pool.total_allocated(), 8U); // BlockSize=8
+    (void)pool.acquire();                  // 首先获取触发器区块分配
+    EXPECT_EQ(pool.total_allocated(), 8U); // 示例：BlockSize=8
 
     (void)pool.acquire();
-    EXPECT_EQ(pool.total_allocated(), 8U); // Still same block
+    EXPECT_EQ(pool.total_allocated(), 8U); // 还是同一个街区。
 }
 
 TEST(V2ObjectPoolTest, ReleaseNullIsNoOp) {
     ObjectPool<std::uint64_t, 8> pool;
-    pool.release(nullptr); // Should not crash
+    pool.release(nullptr); // 不应该崩溃.
     EXPECT_EQ(pool.available(), 0U);
 }
 
 TEST(V2ObjectPoolTest, MultipleAcquireReleaseCycles) {
     ObjectPool<std::uint64_t, 4> pool;
 
-    // Acquire 10, release 10, repeat
+    // 获取10,释放10,重复
     for (int cycle = 0; cycle < 5; ++cycle) {
         std::vector<std::uint64_t*> ptrs;
         for (int i = 0; i < 10; ++i) {
@@ -80,8 +80,8 @@ TEST(V2ObjectPoolTest, MultipleAcquireReleaseCycles) {
             pool.release(p);
         }
     }
-    // Total allocated should stay small (just 1-2 blocks)
-    EXPECT_LE(pool.total_allocated(), 12U); // 3 blocks max with BlockSize=4
+    // 分配的总量应保持小 (仅为1-2 块)
+    EXPECT_LE(pool.total_allocated(), 12U); // 在 BlockSize =4 的最大3 个块
     SUCCEED();
 }
 

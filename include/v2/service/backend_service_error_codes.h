@@ -15,14 +15,14 @@ enum class ServiceErrorCode : std::int32_t {
     kInternalError = -1005,
     kNotImplemented = -1006,
 
-    // Identity / Registration (-1100 .. -1199)
+    // 身份 / 注册 (-1100.. -1199)
     kUserAlreadyExists = -1100,
     kIllegalUsername = -1101,
     kWeakCredential = -1102,
     kAccountDisabled = -1103,
     kStorageUnavailable = -1104,
 
-    // Room / Lobby (-1200 .. -1299)
+    // 房间/大厅 (-1200... -1299)
     kRoomNotFound = -1200,
     kRoomFull = -1201,
     kRoomInInstance = -1202,

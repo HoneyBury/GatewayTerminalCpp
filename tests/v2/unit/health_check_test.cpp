@@ -13,7 +13,7 @@ using namespace v2::diagnostics;
 using namespace v2::service;
 using namespace v2::gateway;
 
-// ── Test 1: All pass when healthy backends are registered ──
+// ── 测试1:所有人都通过了健康的后端登记 ──
 
 TEST(HealthCheckTest, AllPassWhenBackendsHealthy) {
     auto metrics = std::make_shared<BackendMetrics>();
@@ -33,21 +33,21 @@ TEST(HealthCheckTest, AllPassWhenBackendsHealthy) {
     EXPECT_EQ(result.status, "pass");
     EXPECT_TRUE(result.is_healthy());
     ASSERT_EQ(result.checks.size(),
-              6U); // login + room + battle + matchmaking + leaderboard + registry
+              6U); // 登录+房间+战斗+匹配+排行榜+注册表
 
-    // All per-backend checks should pass
+    // 所有后端检查都必须通过
     for (const auto& c : result.checks) {
         EXPECT_EQ(c.status, "pass") << "Check '" << c.name << "' is not pass";
     }
 }
 
-// ── Test 2: Fail when backends have no healthy instances ──
+// ── 测试2:如果没有健康的后端，失败 ──
 
 TEST(HealthCheckTest, FailWhenBackendHasNoHealthyInstances) {
     auto metrics = std::make_shared<BackendMetrics>();
     auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
-    // Register but mark unhealthy
+    // 注册，但标记不健康
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
     registry->mark_unhealthy(ServiceId::kLogin, "127.0.0.1", 9001);
 
@@ -59,7 +59,7 @@ TEST(HealthCheckTest, FailWhenBackendHasNoHealthyInstances) {
     EXPECT_EQ(result.status, "fail");
     EXPECT_FALSE(result.is_healthy());
 
-    // Find the login backend check
+    // 找到登录后端检查
     bool found_login = false;
     for (const auto& c : result.checks) {
         if (c.name == "backend:login") {
@@ -72,7 +72,7 @@ TEST(HealthCheckTest, FailWhenBackendHasNoHealthyInstances) {
     EXPECT_TRUE(found_login);
 }
 
-// ── Test 3: Warn when no backends are registered ──
+// ── 测试3:在没有登录后端时警告 ──
 
 TEST(HealthCheckTest, BackendHeartbeatRestoresReadinessAfterUnhealthyMark) {
     auto metrics = std::make_shared<BackendMetrics>();
@@ -107,14 +107,14 @@ TEST(HealthCheckTest, WarnWhenNoBackendRegistered) {
     auto metrics = std::make_shared<BackendMetrics>();
     auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
-    // Don't register any backends at all
+    // 完全不要记录任何后退。
     HealthCheck hc;
     hc.set_backend_metrics(metrics);
     hc.set_service_registry(registry);
 
     auto result = hc.check();
-    // Service registry itself passes (min_total_instances=0 by default, so
-    // no minimum), but all backends should be "warn" since nothing registered
+    // 服务注册表本身通过 (默认情况下 min_total_instances
+    // =0,因此没有最低),但所有后端都应该是"warn",因为没有任何登记
     EXPECT_EQ(result.status, "warn");
 
     for (const auto& c : result.checks) {
@@ -126,7 +126,7 @@ TEST(HealthCheckTest, WarnWhenNoBackendRegistered) {
     }
 }
 
-// ── Test 4: Warn when error rate is high ──
+// ── 测试4:当错误率高时警告 ──
 
 TEST(HealthCheckTest, WarnWhenErrorRateHigh) {
     auto metrics = std::make_shared<BackendMetrics>();
@@ -134,14 +134,14 @@ TEST(HealthCheckTest, WarnWhenErrorRateHigh) {
 
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
 
-    // Record a majority of failures
-    metrics->record_request(ServiceId::kLogin); // first request
+    // 记录大多数失败
+    metrics->record_request(ServiceId::kLogin); // 第一次请求
     metrics->record_timeout(ServiceId::kLogin);
-    metrics->record_request(ServiceId::kLogin); // second request
+    metrics->record_request(ServiceId::kLogin); // 第二次请求
     metrics->record_timeout(ServiceId::kLogin);
-    metrics->record_request(ServiceId::kLogin); // third request
-    metrics->record_success(ServiceId::kLogin); // one success
-    // error rate = 2/3 = 66% > 50% threshold
+    metrics->record_request(ServiceId::kLogin); // 第三项要求
+    metrics->record_success(ServiceId::kLogin); // 一个成功误差率 = 2/3 =
+    // 错误率为 2/3，约 66%，超过 50% 的阈值。
 
     HealthCheck hc(HealthCheckConfig{
         .min_healthy_backends_per_service = 0,
@@ -155,7 +155,7 @@ TEST(HealthCheckTest, WarnWhenErrorRateHigh) {
     auto result = hc.check();
     EXPECT_EQ(result.status, "warn");
 
-    // The login backend should be warn because of high error rate
+    // 由于错误率高，登录后端应该被警告
     bool found_login = false;
     for (const auto& c : result.checks) {
         if (c.name == "backend:login") {
@@ -168,7 +168,7 @@ TEST(HealthCheckTest, WarnWhenErrorRateHigh) {
     EXPECT_TRUE(found_login);
 }
 
-// ── Test 5: HealthStatus::to_json() produces valid JSON ──
+// ── 测试5:HealthStatus::to_json()产生有效的 JSON ──
 
 TEST(HealthCheckTest, HealthStatusToJsonIsValid) {
     auto metrics = std::make_shared<BackendMetrics>();
@@ -185,7 +185,7 @@ TEST(HealthCheckTest, HealthStatusToJsonIsValid) {
     auto status = hc.check();
     auto json = HealthCheck::to_json(status);
 
-    // Validate JSON structure roughly
+    // 验证JSON结构大致
     EXPECT_NE(json.find("\"status\":\"pass\""), std::string::npos);
     EXPECT_NE(json.find("\"checks\""), std::string::npos);
     EXPECT_NE(json.find("\"name\":\"backend:login\""), std::string::npos);
@@ -194,16 +194,16 @@ TEST(HealthCheckTest, HealthStatusToJsonIsValid) {
     EXPECT_NE(json.find("\"name\":\"service_registry\""), std::string::npos);
     EXPECT_NE(json.find("\"status\":\"pass\""), std::string::npos);
 
-    // The JSON should start with `{` and end with `}\n`
+    // JSON应由 `{`开始，并以 `}\n`结束
     EXPECT_EQ(json.front(), '{');
     EXPECT_EQ(json.back(), '\n');
-    // Find the trailing `}` before the newline
+    // 在新线前找到尾行 `}`
     auto close_brace = json.rfind('}');
     EXPECT_NE(close_brace, std::string::npos);
     EXPECT_EQ(close_brace, json.size() - 2);
 }
 
-// ── Test 6: is_healthy() returns false on "fail" status ──
+// ── 测试 6: is_healthy () 将false返回"fail"状态 ──
 
 TEST(HealthCheckTest, IsHealthyReturnsFalseOnFail) {
     HealthStatus fail_status;
@@ -219,31 +219,31 @@ TEST(HealthCheckTest, IsHealthyReturnsFalseOnFail) {
     EXPECT_TRUE(warn_status.is_healthy());
 }
 
-// ── Test 7: Default HealthProvider returns {"status":"ok"} ──
+// ── 测试7:默认 HealthProvider返回 { "status": "ok" } ──
 
 TEST(HealthCheckTest, DefaultHealthProviderReturnsOk) {
-    // Simulate HttpManager's fallback: when no provider is set,
-    // the handler returns {"status":"ok"}
+    // 模拟HttpManager的倒退：当没有提供商设置时，
+    // 处理器返回 { "status": "ok" }
     net::HttpManager::HealthProvider empty_provider;
     std::string body = empty_provider ? empty_provider() : R"({"status":"ok"})";
     EXPECT_EQ(body, R"({"status":"ok"})");
 
-    // Also verify a set provider returns what it should
+    // 也验证一个设置供应商返回它应该
     net::HttpManager::HealthProvider custom_provider = []() -> std::string {
         return R"({"status":"pass","message":"all good"})";
     };
     EXPECT_EQ(custom_provider(), R"({"status":"pass","message":"all good"})");
 }
 
-// ── Additional: verify failure takes priority over warn ──
+// ── 补充：验证故障优先于警告 ──
 
 TEST(HealthCheckTest, FailTakesPriorityOverWarn) {
     auto metrics = std::make_shared<BackendMetrics>();
     auto registry = std::make_shared<ServiceRegistry>(std::chrono::milliseconds(100));
 
-    // One healthy, one missing (warn), one with unhealthy (fail)
+    // 一个健康，一个缺失 (警告),一个不健康 (失败)
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
-    // kRoom not registered -> warn
+    // kRoom未登记 ->警告
     registry->register_instance(ServiceId::kBattle, "127.0.0.1", 9003);
     registry->mark_unhealthy(ServiceId::kBattle, "127.0.0.1", 9003);
 
@@ -256,7 +256,7 @@ TEST(HealthCheckTest, FailTakesPriorityOverWarn) {
     EXPECT_FALSE(result.is_healthy());
 }
 
-// ── Additional: high error rate with min_total_instances ──
+// ── 附加：min_total_instances的错误率很高 ──
 
 TEST(HealthCheckTest, RegistryMinTotalInstancesFail) {
     auto metrics = std::make_shared<BackendMetrics>();
@@ -265,7 +265,7 @@ TEST(HealthCheckTest, RegistryMinTotalInstancesFail) {
     registry->register_instance(ServiceId::kLogin, "127.0.0.1", 9001);
 
     HealthCheckConfig cfg;
-    cfg.min_total_instances = 5; // Require at least 5 total instances
+    cfg.min_total_instances = 5; // 需要至少5 个总案例
     HealthCheck hc(cfg);
     hc.set_backend_metrics(metrics);
     hc.set_service_registry(registry);

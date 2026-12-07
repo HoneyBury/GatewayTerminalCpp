@@ -1,5 +1,5 @@
 // 普通 Redis 命令共用连接生命周期，榜单写入在 Lua 中处理需要原子更新的键。
-// v3.1.0: RedisClient implementation backed by hiredis.
+// 3.1.0: RedisClient 实施由hiredis支持。
 
 #include "v3/persistence/redis_client.h"
 
@@ -90,7 +90,7 @@ class RedisClient::Impl {
         if (!ensure_connected())
             return false;
         auto* reply = cmd("DEL %s", key.c_str());
-        // DEL returns integer count; 0 = key didn't exist (not an error)
+        // DEL返回整数; 0 = 密钥不存在 (不是错误)
         bool ok = reply && reply->type == REDIS_REPLY_INTEGER;
         free_if(reply);
         return ok;
@@ -326,7 +326,7 @@ class RedisClient::Impl {
             free_if(reply);
             return result;
         }
-        // Elements come in pairs: member, score, member, score...
+        // 元素是偶数的：成员，分数，成员，分数...
         for (std::size_t i = 0; i + 1 < reply->elements; i += 2) {
             std::string member(reply->element[i]->str, reply->element[i]->len);
             double score = std::strtod(reply->element[i + 1]->str, nullptr);
@@ -423,7 +423,7 @@ class RedisClient::Impl {
     redisContext* ctx_ = nullptr;
 };
 
-// ── PIMPL forwarding ──────────────────────────────────────────────────────
+// ── PIMPL发送 ──────────────────────────────────────────────────────
 
 RedisClient::RedisClient(Config config) : impl_(std::make_unique<Impl>(std::move(config))) {}
 

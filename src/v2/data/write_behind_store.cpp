@@ -15,9 +15,9 @@ WriteBehindDataStore::WriteBehindDataStore(std::shared_ptr<v2::gateway::BattleAr
 WriteBehindDataStore::~WriteBehindDataStore() {
     flush();
     {
-        // Update the condition-variable predicate while holding its mutex.
-        // Otherwise a worker can observe running_ before the store, miss the
-        // notification, and sleep forever while the destructor joins it.
+        // 持有互斥锁时更新条件变量的等待条件。
+        // 否则工作线程可能在 running_ 更新前读取旧值并错过通知，
+        // 导致析构函数一直等不到工作线程退出。
         std::lock_guard lock(mutex_);
         running_ = false;
     }
@@ -27,7 +27,7 @@ WriteBehindDataStore::~WriteBehindDataStore() {
     }
 }
 
-// ─── Reads (synchronous, delegate only) ──────────────────────────
+// ─── 读取（同步委托给底层存储） ──────────────────────────
 
 std::optional<std::string> WriteBehindDataStore::load_replay(const std::string& battle_id) {
     return delegate_->load_replay(battle_id);
@@ -41,7 +41,7 @@ std::optional<std::string> WriteBehindDataStore::load_snapshot(const std::string
     return delegate_->load_snapshot(battle_id);
 }
 
-// ─── Writes (enqueue, fire-and-forget) ───────────────────────────
+// ─── 写入（入队后立即返回） ──────────────────────────────
 
 bool WriteBehindDataStore::save_replay(const std::string& battle_id, std::string_view replay_json) {
     std::lock_guard lock(mutex_);
@@ -93,7 +93,7 @@ bool WriteBehindDataStore::persist(const v2::gateway::Runtime::BattleArchive& ar
     return true;
 }
 
-// ─── Flush ───────────────────────────────────────────────────────
+// ─── 等待队列写入完成 ────────────────────────────────────
 
 void WriteBehindDataStore::flush() {
     std::unique_lock lock(mutex_);
@@ -111,7 +111,7 @@ WriteBehindDataStore::Stats WriteBehindDataStore::stats() const {
     };
 }
 
-// ─── Worker ──────────────────────────────────────────────────────
+// ─── 后台写入线程 ────────────────────────────────────────
 
 void WriteBehindDataStore::worker_loop() {
     while (true) {

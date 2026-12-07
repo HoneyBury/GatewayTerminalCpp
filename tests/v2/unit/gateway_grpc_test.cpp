@@ -1,10 +1,10 @@
 // 在启用可选 gRPC 构建时验证登录、认证与服务返回结果。
-// gateway_grpc_test.cpp — Unit tests for the gRPC Gateway server
+// gateway_grpc_test.cpp — 对gRPC网关服务器的单元测试
 //
-// Tests the GatewayGrpcServer end-to-end by starting an embedded gRPC
-// server on an OS-assigned port and issuing RPCs through a client stub.
+// 通过启动嵌入式 gRPC服务器，
+// 在分配给OS的端口上测试GatewayGrpcServer端到端，并通过客户端端发行RPCs.
 //
-// Requires BOOST_BUILD_GRPC (gRPC libraries + protoc-generated stubs).
+// 需要 BOOST_BUILD_GRPC (gRPC图书馆 + protoc -生成的插件).
 
 #ifdef BOOST_BUILD_GRPC
 
@@ -198,7 +198,7 @@ struct GatewayGrpcTest : ::testing::Test {
         const auto target = "127.0.0.1:" + std::to_string(server->port());
         auto channel = grpc::CreateChannel(target, grpc::InsecureChannelCredentials());
 
-        // Start CQ polling thread
+        // 启动 CQ投票线
         running_ = true;
         cq_thread_ = std::thread([this] {
             auto* cq = server->completion_queue();
@@ -272,7 +272,7 @@ std::uint64_t GatewayGrpcTest::battle_input_seq;
 std::uint32_t GatewayGrpcTest::battle_frame_number;
 std::uint32_t GatewayGrpcTest::battle_total_frames;
 
-// ─── Login tests ──────────────────────────────────────────────────────
+// ─── 登录测试 ──────────────────────────────────────────────────────
 
 TEST_F(GatewayGrpcTest, LoginSuccess) {
     auto resp = do_login("valid_user", "valid_token", "Valid User");
@@ -314,7 +314,7 @@ TEST_F(GatewayGrpcTest, LoginMultipleSessionsAccumulate) {
     EXPECT_GE(server->active_sessions(), 2U);
 }
 
-// ─── Logout tests ─────────────────────────────────────────────────────
+// ─── 登录测试 ─────────────────────────────────────────────────────
 
 TEST_F(GatewayGrpcTest, LogoutSuccess) {
     do_login("valid_user", "valid_token");
@@ -351,7 +351,7 @@ TEST_F(GatewayGrpcTest, LogoutDecrementsActiveSessions) {
     EXPECT_EQ(server->active_sessions(), 1U);
 }
 
-// ─── Health tests ─────────────────────────────────────────────────────
+// ─── 卫生检查 ─────────────────────────────────────────────────────
 
 TEST_F(GatewayGrpcTest, HealthReturnsServingStatus) {
     grpc::ClientContext ctx;
@@ -370,7 +370,7 @@ TEST_F(GatewayGrpcTest, ActiveSessionsAfterLogin) {
     EXPECT_EQ(server->active_sessions(), 2U);
 }
 
-// ─── Concurrent logins ────────────────────────────────────────────────
+// ─── 同时登录 ────────────────────────────────────────────────
 
 TEST_F(GatewayGrpcTest, ConcurrentLogins) {
     constexpr int kNumClients = 10;
@@ -593,4 +593,4 @@ TEST(GatewayGrpcTest, Skipped) {
     GTEST_SKIP() << "gRPC not enabled (BOOST_BUILD_GRPC not set)";
 }
 
-#endif // BOOST_BUILD_GRPC
+#endif // BOOST_BUILD_GRPC 条件编译结束

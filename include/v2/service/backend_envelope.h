@@ -40,7 +40,7 @@ struct BackendEnvelope {
     std::int32_t error_code = 0;
     std::string payload{};
     std::string message_type{};
-    // v2.2.0: W3C trace context for distributed tracing
+    // 2.2.0: W3C分布式追踪的跟踪环境
     std::uint64_t trace_id = 0;
     std::uint64_t span_id = 0;
 };

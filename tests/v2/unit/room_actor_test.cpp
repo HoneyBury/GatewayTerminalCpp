@@ -304,12 +304,12 @@ TEST(V2RoomActorTest, BattleSettlementWithWrongBattleIdIsIgnored) {
     actor_ref.tell(make_room_message(v2::room::BattleStartedMsg{
         .battle_id = "battle_settle",
     }));
-    // Settlement with wrong battle_id should be ignored
+    // 应忽略与错误 battle_id的结算
     actor_ref.tell(make_room_message(v2::room::BattleSettlementMsg{
         .battle_id = "wrong_battle",
         .reason = "surrender",
     }));
-    // Settlement with correct battle_id should be applied
+    // 应使用正确的 battle_id来结算
     actor_ref.tell(make_room_message(v2::room::BattleSettlementMsg{
         .battle_id = "battle_settle",
         .reason = "victory",

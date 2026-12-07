@@ -15,7 +15,7 @@ using v2::tracing::SpanId;
 using v2::tracing::TraceContext;
 
 // ============================================================
-// ID Generation
+// ID 世代
 // ============================================================
 
 TEST(V2TraceContextTest, GenerateTraceIdIsUnique) {
@@ -35,7 +35,7 @@ TEST(V2TraceContextTest, GenerateSpanIdIsUnique) {
 }
 
 // ============================================================
-// Span Root
+// 块根
 // ============================================================
 
 TEST(V2TraceContextTest, SpanRootCreatesNewTraceId) {
@@ -48,7 +48,7 @@ TEST(V2TraceContextTest, SpanRootCreatesNewTraceId) {
 }
 
 // ============================================================
-// Span Child
+// 斯班儿童
 // ============================================================
 
 TEST(V2TraceContextTest, SpanChildInheritsTraceId) {
@@ -66,7 +66,7 @@ TEST(V2TraceContextTest, SpanChildHasParentSpanId) {
 }
 
 // ============================================================
-// Span FromTrace
+// 跨度 FromTrace
 // ============================================================
 
 TEST(V2TraceContextTest, SpanFromTrace) {
@@ -80,7 +80,7 @@ TEST(V2TraceContextTest, SpanFromTrace) {
 }
 
 // ============================================================
-// Span Duration
+// 持续时间
 // ============================================================
 
 TEST(V2TraceContextTest, SpanDurationIsPositive) {
@@ -92,17 +92,17 @@ TEST(V2TraceContextTest, SpanDurationIsPositive) {
 }
 
 // ============================================================
-// Span Finish Idempotency
+// 跨度完成能力
 // ============================================================
 
 TEST(V2TraceContextTest, SpanFinishIsIdempotent) {
     Span s = Span::root("idempotent");
     std::this_thread::sleep_for(std::chrono::microseconds(50));
-    s.finish(); // first finish — records end_time
+    s.finish(); // 第一次完成 — 记录 end_time
     auto end_first = s.end_time;
     auto dur_first = s.duration_us();
 
-    // second and third finish — should be no-ops
+    // 第二和第三次完成 — 应该是无运行
     s.finish();
     s.finish();
 
@@ -111,7 +111,7 @@ TEST(V2TraceContextTest, SpanFinishIsIdempotent) {
 }
 
 // ============================================================
-// TraceContext from Header
+// TraceContext 来自头条
 // ============================================================
 
 TEST(V2TraceContextTest, TraceContextFromHeader) {
@@ -125,7 +125,7 @@ TEST(V2TraceContextTest, TraceContextFromHeader) {
 }
 
 // ============================================================
-// TraceContext Apply to Header
+// TraceContext 适用于标题
 // ============================================================
 
 TEST(V2TraceContextTest, TraceContextApplyToHeader) {

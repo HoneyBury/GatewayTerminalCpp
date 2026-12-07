@@ -1,5 +1,5 @@
 // 覆盖连接失败、关闭、异步回调与析构时的收尾行为。
-// SDK v4.2.1 C3: Transport abstraction + ConnectionPool tests.
+// SDK v4.2.1 C3:运输抽象+ConnectionPool测试。
 #include "boost_gateway/sdk/transport/client_transport.h"
 #include <gtest/gtest.h>
 
@@ -12,14 +12,14 @@
 using namespace boost_gateway::sdk::transport;
 using namespace std::chrono_literals;
 
-// ── TcpTransport tests ─────────────────────────────────────────────────
+// ── TcpTransport测试 ─────────────────────────────────────────────────
 
 TEST(TransportTest, ConnectFailsGracefully) {
     auto t = make_tcp_transport();
     EXPECT_FALSE(t->is_connected());
     EXPECT_FALSE(t->connect("127.0.0.1", 1, 100ms));
     EXPECT_FALSE(t->is_connected());
-    t->disconnect(); // safe to disconnect unconnected
+    t->disconnect(); // 无连接的安全切断
 }
 
 TEST(TransportTest, SendFailsWhenDisconnected) {
@@ -97,7 +97,7 @@ TEST(TransportTest, DestructionCancelsInflightAsyncConnectWithoutCallback) {
     EXPECT_LT(std::chrono::steady_clock::now() - started, 1s);
 }
 
-// ── ConnectionPool tests ───────────────────────────────────────────────
+// ── ConnectionPool测试 ───────────────────────────────────────────────
 
 TEST(ConnectionPoolTest, InitialState) {
     PoolConfig cfg{.max_connections = 3};
@@ -113,7 +113,7 @@ TEST(ConnectionPoolTest, ConnectAllPreconnects) {
     };
     ConnectionPool pool(cfg, make_tcp_transport);
 
-    // connect_all to an unreachable port should fail gracefully
+    // connect_all到一个难以达到的端口应该优雅地失败
     bool ok = pool.connect_all("127.0.0.1", 1);
     EXPECT_FALSE(ok);
     EXPECT_EQ(pool.total(), 0U);
@@ -128,8 +128,8 @@ TEST(ConnectionPoolTest, AcquireCreatesTransport) {
     };
     ConnectionPool pool(cfg, make_tcp_transport);
 
-    // Acquire should create a transport even without connect_all
-    // (it just won't be connected to anything yet).
+    // 即使没有 connect_all
+    // (它还不会连接到任何东西)
     auto* t = pool.acquire();
     EXPECT_NE(t, nullptr);
     EXPECT_EQ(pool.available(), 0U);
@@ -158,8 +158,8 @@ TEST(ConnectionPoolTest, RespectsMaxConnections) {
     EXPECT_NE(a, b);
     EXPECT_EQ(pool.total(), 2U);
 
-    // Third acquire should block since max is 2 and none released.
-    // Use a separate thread to release one after a short delay.
+    // 第三个收购应该被阻止，因为最大是2,没有任何释放。
+    // 使用单独的线程，在短暂的延迟后释放一个。
     std::thread releaser([&]() {
         std::this_thread::sleep_for(50ms);
         pool.release(a);
@@ -167,7 +167,7 @@ TEST(ConnectionPoolTest, RespectsMaxConnections) {
 
     auto* c = pool.acquire();
     EXPECT_NE(c, nullptr);
-    EXPECT_EQ(c, a); // should get the released transport back
+    EXPECT_EQ(c, a); // 应该得到释放的运输
 
     releaser.join();
     pool.release(c);
@@ -192,7 +192,7 @@ TEST(ConnectionPoolTest, AvailableCount) {
     pool.release(b);
     EXPECT_EQ(pool.available(), 2U);
 
-    // Acquiring again should consume from idle
+    // 收购应该从无效中消耗
     auto* c = pool.acquire();
     EXPECT_EQ(pool.available(), 1U);
 

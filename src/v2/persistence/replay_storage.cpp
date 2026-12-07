@@ -9,7 +9,7 @@
 namespace v2::persistence {
 
 // -----------------------------------------------------------------------
-// Construction / Destruction
+// 建设/破坏
 // -----------------------------------------------------------------------
 
 ReplayStorage::ReplayStorage(std::filesystem::path storage_dir)
@@ -21,7 +21,7 @@ ReplayStorage::ReplayStorage(std::filesystem::path storage_dir)
 ReplayStorage::~ReplayStorage() = default;
 
 // -----------------------------------------------------------------------
-// Write
+// 写一下
 // -----------------------------------------------------------------------
 
 bool ReplayStorage::store_replay(const std::string& instance_id,
@@ -29,7 +29,7 @@ bool ReplayStorage::store_replay(const std::string& instance_id,
     const auto path = replay_path(instance_id);
     const std::string payload = frames_json.dump(2);
 
-    // Capture a copy of the path and payload for the async task.
+    // 捕获路径和负载的副本，用于异步任务。
     return engine_->try_push([path = std::move(path), payload = std::move(payload)]() -> bool {
         try {
             std::filesystem::create_directories(path.parent_path());
@@ -49,7 +49,7 @@ bool ReplayStorage::store_replay(const std::string& instance_id,
 }
 
 // -----------------------------------------------------------------------
-// Read
+// 阅读
 // -----------------------------------------------------------------------
 
 std::optional<nlohmann::json> ReplayStorage::get_replay(const std::string& instance_id) const {
@@ -70,7 +70,7 @@ std::optional<nlohmann::json> ReplayStorage::get_replay(const std::string& insta
 }
 
 // -----------------------------------------------------------------------
-// Lifecycle
+// 生命周期
 // -----------------------------------------------------------------------
 
 void ReplayStorage::flush() {
@@ -82,7 +82,7 @@ std::uint64_t ReplayStorage::drain(std::chrono::milliseconds timeout) {
 }
 
 // -----------------------------------------------------------------------
-// Introspection
+// 内部观察
 // -----------------------------------------------------------------------
 
 WriteBehindMetrics ReplayStorage::metrics() const {
@@ -90,7 +90,7 @@ WriteBehindMetrics ReplayStorage::metrics() const {
 }
 
 // -----------------------------------------------------------------------
-// Internal helpers
+// 内部助理
 // -----------------------------------------------------------------------
 
 std::filesystem::path ReplayStorage::replay_path(const std::string& instance_id) const {

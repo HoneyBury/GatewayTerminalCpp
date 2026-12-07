@@ -1,6 +1,6 @@
 // 节点状态用于筛选可用实例，路由策略从筛选结果中选择实际目标。
 #pragma once
-// v3.0.0 D1: Cluster Router — cross-node service discovery and routing.
+// 3.0.0 D1:集群路由器 — 跨节点服务发现和路由。
 
 #include <chrono>
 #include <cstdint>
@@ -14,12 +14,12 @@
 
 namespace v3::cluster {
 
-// ── Node identity ──────────────────────────────────────────────────────
+// ── 节点身份 ──────────────────────────────────────────────────────
 
 struct NodeId {
     std::string host;
     std::uint16_t port = 0;
-    std::string node_name; // unique per cluster
+    std::string node_name; // 每个集群的独特性
 
     bool operator==(const NodeId& o) const {
         return node_name == o.node_name;
@@ -29,30 +29,30 @@ struct NodeId {
     }
 };
 
-// ── Service instance ───────────────────────────────────────────────────
+// ── 服务实例 ───────────────────────────────────────────────────
 
 enum class ServiceState : std::uint8_t {
     kUnknown = 0,
     kHealthy = 1,
     kUnhealthy = 2,
-    kDraining = 3, // shutting down, don't route new requests
+    kDraining = 3, // 关闭，不要路由新的请求
 };
 
 struct ServiceInstance {
     NodeId node;
-    std::string service_name; // "gateway", "login", "room", "battle", "match", "leaderboard"
+    std::string service_name; // 服务名
     ServiceState state = ServiceState::kUnknown;
     std::chrono::steady_clock::time_point last_heartbeat{};
     std::chrono::steady_clock::time_point registered_at{};
-    std::uint32_t weight = 1; // for weighted round-robin
+    std::uint32_t weight = 1; // 加权圆柱形
 };
 
-// ── Route table entry ─────────────────────────────────────────────────
+// ── 路线表入口 ─────────────────────────────────────────────────
 
 struct RouteEntry {
     std::string service_name;
-    std::vector<ServiceInstance> instances; // healthy instances only
-    std::uint32_t round_robin_index = 0;    // for load balancing
+    std::vector<ServiceInstance> instances; // 只有健康病例
+    std::uint32_t round_robin_index = 0;    // 用于负载平衡
 
     [[nodiscard]] std::optional<ServiceInstance> next() const {
         if (instances.empty())
@@ -61,17 +61,17 @@ struct RouteEntry {
     }
 };
 
-// ─── Health check config ────────────────────────────────────────────────
+// ─── 卫生检查配置 ────────────────────────────────────────────────
 
 struct HealthCheckConfig {
     std::chrono::milliseconds interval{5'000};
     std::chrono::milliseconds timeout{2'000};
-    std::uint32_t failure_threshold = 3;             // consecutive failures → unhealthy
-    std::uint32_t recovery_threshold = 2;            // consecutive successes → healthy
-    std::chrono::milliseconds drain_timeout{30'000}; // max time in draining state
+    std::uint32_t failure_threshold = 3;             // 连续失败 →不健康
+    std::uint32_t recovery_threshold = 2;            // 连续成功 →健康
+    std::chrono::milliseconds drain_timeout{30'000}; // 在排空状态的最大时间
 };
 
-// ── Cluster Router ─────────────────────────────────────────────────────
+// ── 集群路由器 ─────────────────────────────────────────────────────
 
 class ClusterRouter {
   public:
@@ -83,59 +83,59 @@ class ClusterRouter {
     ClusterRouter(const ClusterRouter&) = delete;
     ClusterRouter& operator=(const ClusterRouter&) = delete;
 
-    // ── Registration ──────────────────────────────────────────────────
+    // ── 登记 ──────────────────────────────────────────────────
 
-    /// Register a service instance with the cluster.
+    /// 在集群中注册服务实例。
     void register_service(ServiceInstance instance);
 
-    /// Deregister a service instance.
+    /// 取消服务实例的登记。
     void deregister_service(const std::string& service_name, const NodeId& node);
 
-    // ── Discovery ─────────────────────────────────────────────────────
+    // ── 发现 ─────────────────────────────────────────────────────
 
-    /// Get a healthy instance for a service (round-robin).
+    /// 找一个健康的例子来做服务(圆形罗宾).
     [[nodiscard]] std::optional<ServiceInstance> discover(const std::string& service_name);
 
-    /// Get all healthy instances for a service.
+    /// 给所有健康的例子提供服务。
     [[nodiscard]] std::vector<ServiceInstance> discover_all(const std::string& service_name);
 
-    /// Get the full route table (for diagnostics).
+    /// 获取完整的路线表 (用于诊断).
     [[nodiscard]] std::unordered_map<std::string, RouteEntry> route_table() const;
 
-    // ── Health ────────────────────────────────────────────────────────
+    // ── 卫生 ────────────────────────────────────────────────────────
 
-    /// Set health check function (e.g., TCP connect to node).
+    /// 设置健康检查函数 (e.g., TCP连接到节点).
     void set_health_check(HealthCheckFn fn) {
         health_check_fn_ = std::move(fn);
     }
 
-    /// Run one health check cycle. Should be called periodically.
+    /// 一个健康检查周期，应该定期调用。
     void run_health_checks();
 
-    /// Mark a service instance as healthy/unhealthy.
+    /// 标记服务实例为健康/不健康。
     void mark_healthy(const std::string& service_name, const NodeId& node);
     void mark_unhealthy(const std::string& service_name, const NodeId& node);
 
-    // ── Draining ──────────────────────────────────────────────────────
+    // ── 排空 ──────────────────────────────────────────────────────
 
-    /// Start draining a node (stop routing new requests, wait for existing).
+    /// 开始排泄一个节点 (停止路由新的请求，等待现有的).
     void start_drain(const std::string& service_name, const NodeId& node);
 
-    // ── Remote routing ────────────────────────────────────────────────
+    // ── 远程路由 ────────────────────────────────────────────────
 
-    /// Send a message to an actor on a remote node.
-    /// @param node_id  Target node name (NodeId::node_name)
-    /// @param actor_id Target actor ID as a decimal string
-    /// @param payload  Message content
-    /// @return true if the message was accepted for delivery
+    /// 发送一个远程节点上的Actor 的消息。
+    /// @param node_id  目标节点名称 (NodeId::node_name)
+    /// @param actor_id 目标演员 ID作为十数字符串
+    /// @param payload  信息内容
+    /// @return true如果信息已被接受交付
     bool send_to(const std::string& node_id, const std::string& actor_id,
                  const std::string& payload);
 
-    /// Set the local node ID so the router can distinguish local vs. remote
-    /// nodes for RemoteActorRef creation.
+    /// 设置本地节点 ID,以便路由器能
+    /// 够区分本地与远程节点，以创建RemoteActorRef.
     void set_local_node_id(NodeId node);
 
-    // ── Stats ─────────────────────────────────────────────────────────
+    // ── 统计数据 ─────────────────────────────────────────────────────────
 
     [[nodiscard]] std::size_t total_services() const;
     [[nodiscard]] std::size_t healthy_count(const std::string& service_name) const;

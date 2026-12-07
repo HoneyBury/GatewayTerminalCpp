@@ -71,7 +71,7 @@ TEST(V2BattleDeterminismTest, IdenticalInputSequencesProduceIdenticalReplayLogs)
 TEST(V2BattleDeterminismTest, MovementSystemAppliesMoveAuthoritatively) {
     auto world = v2::battle::create_battle_world("det_03", "r3", {"alice"}, 3);
 
-    // Reset position to origin so the move (42,77) is within kMaxMoveDelta=200
+    // 重新设置原始位置，使移动 (42,77) 在 kMaxMoveDelta =200 内
     auto* sw = dynamic_cast<v2::ecs::SimpleWorld*>(world.get());
     ASSERT_NE(sw, nullptr);
     sw->for_each<v2::battle::PositionComponent>(
@@ -102,7 +102,7 @@ TEST(V2BattleDeterminismTest, MovementSystemAppliesMoveAuthoritatively) {
 TEST(V2BattleDeterminismTest, CombatSystemAppliesDamageInRange) {
     auto world = v2::battle::create_battle_world("det_04", "r4", {"alice", "bob"}, 5);
 
-    // Move alice next to bob (manhattan distance 1)
+    // 将 Alice 移到 Bob(manhattan 距离 1) 旁边
     auto* sw = dynamic_cast<v2::ecs::SimpleWorld*>(world.get());
     ASSERT_NE(sw, nullptr);
     sw->for_each<v2::battle::PositionComponent>(
@@ -111,7 +111,7 @@ TEST(V2BattleDeterminismTest, CombatSystemAppliesDamageInRange) {
             pos.y = 0;
         });
 
-    // Process alice's attack on bob
+    // 处理艾利斯对 Bob的攻击
     (void)v2::battle::battle_world_process_input(*world, "alice", "attack:bob", 0, 1);
     (void)v2::battle::battle_world_advance_frame(*world, 1, "input:alice");
 
@@ -120,7 +120,7 @@ TEST(V2BattleDeterminismTest, CombatSystemAppliesDamageInRange) {
 
     for (const auto& p : snapshot.participants) {
         if (p.user_id == "bob") {
-            EXPECT_EQ(p.hp, 90); // 100 - 10 (default attack damage)
+            EXPECT_EQ(p.hp, 90); // 100 - 10 (默认攻击损害)
         }
     }
 }

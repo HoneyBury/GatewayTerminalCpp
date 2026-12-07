@@ -1,12 +1,12 @@
 # 部署参数由 Helm 渲染到 Pod 和 Service，环境差异可以通过 values 覆盖。
-# GatewayTerminalCpp Helm Chart - Default Values
+# GatewayTerminalCpp Helm Chart 默认值
 
 global:
   imageRegistry: ghcr.io/honeybury
   imageTag: v3.0.0
   pullPolicy: IfNotPresent
 
-# ── Gateway ──────────────────────────────────────────────────────────
+# ── 网关 ────────────────────────────────────────────────────────────
 gateway:
   enabled: true
   replicas: 2
@@ -21,44 +21,44 @@ gateway:
     backpressure_high_watermark: 262144
     metrics_log_interval_ms: 5000
 
-# ── Login Backend ────────────────────────────────────────────────────
+# ── 登录后端 ────────────────────────────────────────────────────────
 login:
   enabled: true
   replicas: 2
   image: boost-backend
   port: 9202
-  jwt_secret: ""  # set via Secret
+  jwt_secret: ""  # 通过 Secret 设置。
   jwt_issuer: boost-gateway
 
-# ── Room Backend ─────────────────────────────────────────────────────
+# ── 房间后端 ────────────────────────────────────────────────────────
 room:
   enabled: true
   replicas: 3
   image: boost-backend
   port: 9302
 
-# ── Battle Backend ───────────────────────────────────────────────────
+# ── 战斗后端 ────────────────────────────────────────────────────────
 battle:
   enabled: true
   replicas: 3
   image: boost-backend
   port: 9303
 
-# ── Match Backend ────────────────────────────────────────────────────
+# ── 匹配后端 ────────────────────────────────────────────────────────
 match:
   enabled: true
   replicas: 1
   image: boost-backend
   port: 9304
 
-# ── Leaderboard Backend ──────────────────────────────────────────────
+# ── 排行榜后端 ──────────────────────────────────────────────────────
 leaderboard:
   enabled: true
   replicas: 1
   image: boost-backend
   port: 9305
 
-# ── Redis ────────────────────────────────────────────────────────────
+# ── Redis 配置 ──────────────────────────────────────────────────────
 redis:
   enabled: true
   image: redis:7-alpine
@@ -66,7 +66,7 @@ redis:
   maxmemory: 256mb
   maxmemoryPolicy: allkeys-lru
 
-# ── Monitoring ───────────────────────────────────────────────────────
+# ── 监控 ────────────────────────────────────────────────────────────
 monitoring:
   prometheus:
     enabled: true
@@ -75,7 +75,7 @@ monitoring:
     enabled: true
     port: 3000
 
-# ── TLS ─────────────────────────────────────────────────────────────
+# ── TLS 配置 ────────────────────────────────────────────────────────
 tls:
   enabled: false
   backend:

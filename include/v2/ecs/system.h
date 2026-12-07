@@ -13,7 +13,7 @@ class World;
 
 struct SystemMetadata {
     std::string name;
-    std::vector<std::string> dependencies{}; // stage dependency names
+    std::vector<std::string> dependencies{}; // 阶段依赖名称
 };
 
 class System {

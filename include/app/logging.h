@@ -23,7 +23,7 @@ std::shared_ptr<spdlog::logger> get_logger();
 #define LOG_ERROR(...) SPDLOG_LOGGER_ERROR(::app::logging::get_logger(), __VA_ARGS__)
 #define LOG_CRITICAL(...) SPDLOG_LOGGER_CRITICAL(::app::logging::get_logger(), __VA_ARGS__)
 
-// Sampled logging: only logs 1 out of every N calls, for high-frequency paths
+// 采样记录：对于高频路径，每次 N 通话中只有1 个记录
 #define LOG_INFO_SAMPLED(N, ...)                                                                   \
     do {                                                                                           \
         static std::atomic<std::size_t> _sample_counter{0};                                        \

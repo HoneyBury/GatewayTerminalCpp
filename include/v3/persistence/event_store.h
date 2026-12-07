@@ -1,8 +1,8 @@
 // 事件类型和聚合 ID 用于查询，可按序号重新读取已写入的记录。
 #pragma once
-// v3.0.0 D10: Event-sourced persistence layer.
-// Immutable append-only event log with file-based storage.
-// Supports battle results, player state, and replay data persistence.
+// D10:事件源的持久性层。
+// 只有附录的事件日志，且基于文件存储。
+// 支持战斗结果，玩家状态和回放数据持久性。
 
 #include <nlohmann/json.hpp>
 
@@ -19,39 +19,39 @@
 
 namespace v3::persistence {
 
-// ── Event record ───────────────────────────────────────────────────────
+// ── 事件记录 ───────────────────────────────────────────────────────
 
 struct EventRecord {
-    std::uint64_t sequence = 0;     // monotonically increasing
+    std::uint64_t sequence = 0;     // 单调增长
     std::string event_type;         // "battle_result", "login", "room_created"
-    std::string aggregate_id;       // e.g., battle_id, user_id
-    std::string payload;            // JSON payload
-    std::uint64_t timestamp_ms = 0; // epoch millis
-    std::uint64_t trace_id = 0;     // W3C trace context
+    std::string aggregate_id;       // 示例：e.g., battle_id, user_id
+    std::string payload;            // JSON负载
+    std::uint64_t timestamp_ms = 0; // 时代米利斯
+    std::uint64_t trace_id = 0;     // W3C追踪环境
 };
 
-// ── EventStore interface ───────────────────────────────────────────────
+// ── EventStore接口 ───────────────────────────────────────────────
 
 class IEventStore {
   public:
     virtual ~IEventStore() = default;
 
-    /// Append an event to the log.
+    /// 将事件添加到日志中。
     virtual bool append(EventRecord event) = 0;
 
-    /// Read events for an aggregate, from a given sequence.
+    /// 从给定的序列中读取事件。
     virtual std::vector<EventRecord> read(const std::string& aggregate_id,
                                           std::uint64_t from_sequence = 0,
                                           std::uint64_t max_count = 100) = 0;
 
-    /// Get the latest sequence number for an aggregate.
+    /// 获取总数的最新序列号。
     [[nodiscard]] virtual std::uint64_t latest_sequence(const std::string& aggregate_id) const = 0;
 
-    /// Get all events of a specific type.
+    /// 获取所有特定类型的事件。
     virtual std::vector<EventRecord> read_by_type(const std::string& event_type,
                                                   std::uint64_t max_count = 100) = 0;
 
-    /// Get total event count.
+    /// 得到事件的总数。
     [[nodiscard]] virtual std::uint64_t total_events() const = 0;
 };
 
@@ -60,9 +60,9 @@ class IEventStore {
 class FileEventStore : public IEventStore {
   public:
     struct Config {
-        std::string data_dir = "data/events"; // storage directory
-        std::size_t max_file_size_mb = 64;    // rotate files at 64MB
-        bool fsync_on_write = true;           // durability guarantee
+        std::string data_dir = "data/events"; // 存储目录
+        std::size_t max_file_size_mb = 64;    // 在 64MB 时旋转文件
+        bool fsync_on_write = true;           // 耐用性保证
     };
 
     explicit FileEventStore(Config config);
@@ -90,7 +90,7 @@ class FileEventStore : public IEventStore {
     std::atomic<std::uint64_t> total_{0};
 };
 
-// ── InMemoryEventStore (for testing) ──────────────────────────────────
+// ── InMemoryEventStore (用于测试) ──────────────────────────────────
 
 class InMemoryEventStore : public IEventStore {
   public:
@@ -147,7 +147,7 @@ class InMemoryEventStore : public IEventStore {
     std::uint64_t next_seq_ = 1;
 };
 
-// ── FileEventStore implementation ──────────────────────────────────────
+// ── FileEventStore实施 ──────────────────────────────────────
 
 inline FileEventStore::FileEventStore(Config config) : config_(std::move(config)) {
     ensure_directory();

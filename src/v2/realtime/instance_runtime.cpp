@@ -16,11 +16,11 @@
 
 namespace v2::realtime {
 
-// ─── Internal instance data ─────────────────────────────────────────
+// ─── 内部实例数据 ─────────────────────────────────────────
 
 struct InternalInstance {
-    // Per-instance state must remain ordered, but unrelated battles should
-    // not contend on the runtime's instance-table mutex.
+    // 同一实例的状态更新必须保持顺序。
+    // 不同对局使用各自的锁，避免争用实例表的互斥锁。
     std::mutex mutex;
     InstanceContext ctx;
     InstanceState state = InstanceState::kCreating;
@@ -31,7 +31,7 @@ struct InternalInstance {
     std::uint32_t ack_seq_counter = 0;
     std::atomic<bool> registered{true};
 
-    // Per-player input tracking
+    // 按玩家跟踪输入。
     struct PlayerInputState {
         std::uint64_t last_seq = 0;
         std::uint32_t last_acked_frame = 0;
@@ -46,7 +46,7 @@ struct InternalInstance {
     }
 };
 
-// ─── Runtime implementation ─────────────────────────────────────────
+// ─── 实例运行时实现 ──────────────────────────────────────
 
 class InstanceRuntime::Impl {
   public:
@@ -297,20 +297,20 @@ class InstanceRuntime::Impl {
             return InputResult{.accepted = false, .reject_reason = "instance_not_active"};
         }
 
-        // Check input seq for ordering
+        // 检查输入序列号是否按顺序递增。
         auto& player_state = inst->player_input_state[input.user_id];
         if (input.seq > 0 && input.seq <= player_state.last_seq) {
             return InputResult{.accepted = false, .reject_reason = "duplicate_seq"};
         }
 
-        // Check input queue limit
+        // 检查输入队列容量。
         if (inst->input_queue.size() >= inst->ctx.input_queue_limit) {
             return InputResult{.accepted = false, .reject_reason = "input_queue_full"};
         }
 
         player_state.last_seq = input.seq;
 
-        // Enqueue input
+        // 将输入加入队列。
         inst->input_queue.push(input);
         inst->ack_seq_counter++;
 
@@ -407,9 +407,9 @@ class InstanceRuntime::Impl {
         if (player == nullptr)
             return {};
 
-        // Build resume snapshot with error isolation
-        // Note: build_resume_snapshot is noexcept by contract, but we
-        // wrap it for defence-in-depth.
+        // 生成重连快照并隔离异常。
+        // build_resume_snapshot 按约定不抛出异常。
+        // 保留外层异常处理作为防护。
         try {
             return inst->plugin->build_resume_snapshot(inst->ctx, *player);
         } catch (const std::exception& e) {
@@ -454,7 +454,7 @@ class InstanceRuntime::Impl {
             return TickStats{.frame_number = frame_number};
         }
 
-        // Transition to running on first tick after players are ready
+        // 玩家准备完成后，在下一帧开始运行。
         if (inst->state == InstanceState::kWaitingPlayers) {
             inst->state = InstanceState::kRunning;
             inst->running_since_ms = tick_start_ms;
@@ -462,7 +462,7 @@ class InstanceRuntime::Impl {
 
         inst->current_frame = frame_number;
 
-        // Drain inputs from queue
+        // 取出队列中所有待处理的输入。
         FrameContext frame_ctx;
         frame_ctx.frame_number = frame_number;
         frame_ctx.tick_start_ms = tick_start_ms;
@@ -471,33 +471,33 @@ class InstanceRuntime::Impl {
         while (!inst->input_queue.empty()) {
             auto& input = inst->input_queue.front();
 
-            // Error isolation for on_input
+            // 隔离 on_input 中的异常。
             try {
                 auto result = inst->plugin->on_input(inst->ctx, input);
                 if (result.accepted) {
                     auto& ps = inst->player_input_state[input.user_id];
                     ps.last_acked_frame = frame_number;
 
-                    input.seq = result.ack_seq; // update to ack seq
+                    input.seq = result.ack_seq; // 更新为已确认的序列号。
                     frame_ctx.inputs_this_tick.push_back(std::move(input));
                 }
             } catch (const std::exception& e) {
                 AUDIT_LOG("plugin_on_input_exception",
                           "instance_id=" + instance_id + " user_id=" + input.user_id + " seq=" +
                               std::to_string(input.seq) + " what=" + std::string(e.what()));
-                // Input is rejected, not added to inputs_this_tick
+                // 输入被拒绝，没有添加到 inputs_this_tick
             } catch (...) {
                 AUDIT_LOG("plugin_on_input_unknown_exception",
                           "instance_id=" + instance_id + " user_id=" + input.user_id +
                               " seq=" + std::to_string(input.seq));
-                // Input is rejected, not added to inputs_this_tick
+                // 输入被拒绝，没有添加到 inputs_this_tick
             }
 
             inst->input_queue.pop();
         }
 
-        // Forward tick to plugin
-        // Note: on_tick is noexcept by contract; try-catch is defence-in-depth.
+        // 由插件推进一帧。
+        // on_tick 按约定不抛出异常，这里保留外层异常处理。
         TickStats tick_result;
         try {
             tick_result = inst->plugin->on_tick(inst->ctx, frame_ctx);
@@ -520,15 +520,15 @@ class InstanceRuntime::Impl {
             };
         }
 
-        // Check frame limit
+        // 检查是否达到帧数上限。
         if (inst->ctx.max_frames > 0 && frame_number >= inst->ctx.max_frames &&
             !tick_result.should_finish) {
             tick_result.should_finish = true;
             tick_result.finish_reason = FinishReason::kFrameLimit;
         }
 
-        // Build and emit snapshot
-        // Note: build_snapshot is noexcept by contract; try-catch is defence-in-depth.
+        // 生成并发布快照。
+        // build_snapshot 按约定不抛出异常，这里保留外层异常处理。
         Snapshot snapshot;
         try {
             snapshot = inst->plugin->build_snapshot(inst->ctx);
@@ -569,8 +569,8 @@ class InstanceRuntime::Impl {
     std::vector<TickStats> tick_all(std::int64_t tick_start_ms) {
         std::vector<TickStats> results;
 
-        // Hold table references briefly, then inspect/tick instances under
-        // their own locks so separate battles can run concurrently.
+        // 短暂持有表锁以获取实例引用，然后在各自的锁下
+        // 检查并推进实例，使不同对局能够并行运行。
         std::vector<std::pair<std::shared_ptr<InternalInstance>, std::uint32_t>> to_tick;
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -687,7 +687,7 @@ class InstanceRuntime::Impl {
     }
 };
 
-// ─── Public API ─────────────────────────────────────────────────────
+// ─── 公开接口 ─────────────────────────────────────────────────────
 
 InstanceRuntime::InstanceRuntime(RuntimeConfig config)
     : impl_(std::make_unique<Impl>(std::move(config))) {}

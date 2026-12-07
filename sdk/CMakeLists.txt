@@ -1,4 +1,4 @@
-# GatewayTerminalCpp Client SDK v4.2.1 — standalone or subdirectory
+# GatewayTerminalCpp 客户端 SDK v4.2.1，支持独立或作为子目录构建。
 option(BOOST_GATEWAY_SDK_STANDALONE "Build as standalone project" OFF)
 
 # SDK 版本独立于服务端。以子目录方式构建时，显式提供 version.h 模板所需变量。
@@ -14,7 +14,7 @@ if(BOOST_GATEWAY_SDK_STANDALONE)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
 else()
-    # Mirror the project()-level generator variables for configure_file().
+    # 为 configure_file() 提供与 project() 相同的版本变量。
     set(BoostGatewaySdk_VERSION_MAJOR ${BOOST_GATEWAY_SDK_VERSION_MAJOR})
     set(BoostGatewaySdk_VERSION_MINOR ${BOOST_GATEWAY_SDK_VERSION_MINOR})
     set(BoostGatewaySdk_VERSION_PATCH ${BOOST_GATEWAY_SDK_VERSION_PATCH})
@@ -34,7 +34,7 @@ else()
         "Unsupported BOOST_DEPENDENCY_PROVIDER=${BOOST_DEPENDENCY_PROVIDER}; expected conan or fetchcontent")
 endif()
 
-# ── Dependencies ────────────────────────────────────────────────────
+# ── 依赖 ────────────────────────────────────────────────────────────
 if(BOOST_GATEWAY_SDK_STANDALONE AND BOOST_DEPENDENCY_PROVIDER STREQUAL "conan")
     find_package(nlohmann_json CONFIG REQUIRED)
     find_package(Boost CONFIG REQUIRED)
@@ -81,22 +81,22 @@ if(NOT DEFINED boost_SOURCE_DIR AND NOT TARGET boost::headers AND
     endif()
 endif()
 
-# ── Version header ───────────────────────────────────────────────────
+# ── 版本头文件 ──────────────────────────────────────────────────────
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/include/boost_gateway/sdk/version.h.in
     ${CMAKE_CURRENT_BINARY_DIR}/include/boost_gateway/sdk/version.h
 )
 
-# ── Core library (static, linked by C++ clients) ─────────────────────
+# ── 核心库（供 C++ 客户端静态链接） ─────────────────────────────────
 add_library(boost_gateway_sdk STATIC
     src/sdk_client.cpp
     src/transport/tcp_transport.cpp
     src/transport/connection_pool.cpp
 )
 
-# ── C API shared library (for native ABI consumers) ────────
-# Compile sdk_client.cpp directly here (not linked from static lib) so
-# -fPIC is applied correctly on Linux for shared library compatibility.
+# ── C 接口共享库（供原生 ABI 调用方使用） ────────────────────────────
+# 直接编译 sdk_client.cpp。在 Linux 上使用 -fPIC 生成位置无关代码，
+# 满足共享库的链接要求。
 add_library(boost_gateway_sdk_dll SHARED
     src/sdk_client.cpp
     src/c_api.cpp
@@ -179,7 +179,7 @@ if(BOOST_BUILD_GRPC)
     endif()
 endif()
 
-# ── Install ──────────────────────────────────────────────────────────
+# ── 安装 ────────────────────────────────────────────────────────────
 include(CMakePackageConfigHelpers)
 include(GNUInstallDirs)
 
@@ -191,7 +191,7 @@ else()
     message(WARNING "Could not resolve nlohmann_json include root for SDK install packaging")
 endif()
 
-# Library
+# 库文件
 install(TARGETS boost_gateway_sdk EXPORT boost_gateway_sdk-targets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
@@ -208,7 +208,7 @@ install(TARGETS boost_gateway_sdk_dll
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
-# Headers
+# 头文件
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     PATTERN grpc_client.h EXCLUDE)
 if(BOOST_BUILD_GRPC)
@@ -223,7 +223,7 @@ endif()
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/include/boost_gateway/sdk/version.h
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/boost_gateway/sdk)
 
-# CMake package config
+# CMake 包配置
 install(EXPORT boost_gateway_sdk-targets
     FILE boost_gateway_sdk-targets.cmake
     NAMESPACE boost_gateway::
@@ -245,10 +245,10 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/boost_gateway_sdk-config-version.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/boost_gateway_sdk)
 
-# ── Tests ────────────────────────────────────────────────────────────
+# ── 测试 ────────────────────────────────────────────────────────────
 if(ENABLE_TESTING OR BOOST_GATEWAY_SDK_STANDALONE)
     add_subdirectory(tests)
 endif()
 
-# ── Examples ─────────────────────────────────────────────────────────
+# ── 示例 ────────────────────────────────────────────────────────────
 add_subdirectory(examples)

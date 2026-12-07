@@ -1,6 +1,6 @@
 // 日志按任期复制，提交后才由状态机应用。换主与重启共用已提交进度。
-// v3.0.0 D4: RaftNode implementation.
-// v3.4.0: Adds in-memory log replication and commit tracking.
+// D4:RaftNode的实施。
+// 3.4.0:添加内存日志复制和执行跟踪。
 
 #include "v3/cluster/raft_node.h"
 
@@ -712,7 +712,7 @@ void RaftNode::refresh_peer_capabilities() {
                 peer_protocol_versions_[peer.id] = 1U;
             }
         } catch (const std::exception&) {
-            // A missing, malformed, or legacy-only response leaves the peer unadvertised.
+            // 一个缺失，错误的反应或仅仅是遗产的反应会让同龄人不受公告。
         }
     }
 }
@@ -933,7 +933,7 @@ void RaftNode::mark_unhealthy_locked(std::string reason) {
     }
 }
 
-RequestVoteReply handle_request_vote_internal(const RaftNodeId& /*peer*/,
+RequestVoteReply handle_request_vote_internal(const RaftNodeId& /*对端*/,
                                               const RequestVoteArgs& args) {
     return RequestVoteReply{.term = args.term, .vote_granted = true};
 }

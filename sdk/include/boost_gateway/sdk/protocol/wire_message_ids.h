@@ -1,6 +1,6 @@
 // SDK 单独提供消息号与错误码声明，外部工程无需包含服务端头文件。
 #pragma once
-// SDK v4.2.1: Protocol message IDs and error codes — standalone, zero deps.
+// SDK v4.2.1:协议消息 IDs 和错误码 — 独立，零 deps.
 
 #include <cstdint>
 
@@ -8,7 +8,7 @@ namespace boost_gateway {
 namespace sdk {
 namespace protocol {
 
-// ── Message IDs ─────────────────────────────────────────────────────────
+// ── 信息 IDs ─────────────────────────────────────────────────────────
 
 constexpr std::uint16_t kHeartbeatRequest = 1;
 constexpr std::uint16_t kHeartbeatResponse = 2;
@@ -75,7 +75,7 @@ constexpr std::uint16_t kLeaderboardRankResponse = 7006;
 
 constexpr std::uint16_t kErrorResponse = 9001;
 
-// ── Error codes ─────────────────────────────────────────────────────────
+// ── 错误代码 ─────────────────────────────────────────────────────────
 
 enum class ErrorCode : std::int32_t {
     kOk = 0,

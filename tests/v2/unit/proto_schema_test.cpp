@@ -1,6 +1,6 @@
 // 分别核对各业务域的协议文件和公共信封字段，覆盖独立 schema 的约定。
-// v3.0.0 Phase 12: Proto schema validation tests.
-// Validates that the .proto definitions are complete and consistent.
+// 第3 阶段：原始方案验证测试。
+// 验证.proto 定义是完整和一致的。
 
 #include <fstream>
 #include <gtest/gtest.h>
@@ -37,7 +37,7 @@ bool proto_has_field(const std::string& content, const std::string& field_name) 
 
 } // namespace
 
-// ─── Proto file existence ────────────────────────────────────────────────
+// ─── 原始文件存在 ────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, AllProtoFilesExist) {
     std::vector<std::string> files = {
@@ -50,7 +50,7 @@ TEST(ProtoSchemaTest, AllProtoFilesExist) {
     }
 }
 
-// ─── Common.proto schema ─────────────────────────────────────────────────
+// ─── Common.proto方案 ─────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, CommonProtoHasServiceEnvelope) {
     auto c = read_file(proto_path("proto/v3/common.proto"));
@@ -65,7 +65,7 @@ TEST(ProtoSchemaTest, CommonProtoHasServiceEnvelope) {
     EXPECT_TRUE(proto_has_field(c, "leaderboard"));
 }
 
-// ─── Login.proto schema ──────────────────────────────────────────────────
+// ─── Login.proto方案 ──────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, LoginProtoHasAllMessages) {
     auto c = read_file(proto_path("proto/v3/login.proto"));
@@ -95,7 +95,7 @@ TEST(ProtoSchemaTest, CommonProtoCarriesExtendedLoginTransportFields) {
     EXPECT_TRUE(proto_has_field(c, "guest_login_response"));
 }
 
-// ─── Room.proto schema ───────────────────────────────────────────────────
+// ─── Room.proto方案 ───────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, RoomProtoHasAllMessages) {
     auto c = read_file(proto_path("proto/v3/room.proto"));
@@ -118,7 +118,7 @@ TEST(ProtoSchemaTest, RoomProtoHasAllMessages) {
     EXPECT_TRUE(proto_has_message(c, "RoomBattleFinishedResponse"));
 }
 
-// ─── Battle.proto schema ─────────────────────────────────────────────────
+// ─── Battle.proto方案 ─────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, BattleProtoHasAllMessages) {
     auto c = read_file(proto_path("proto/v3/battle.proto"));
@@ -136,7 +136,7 @@ TEST(ProtoSchemaTest, BattleProtoHasAllMessages) {
     EXPECT_TRUE(proto_has_field(c, "frame_number"));
 }
 
-// ─── Match.proto schema ──────────────────────────────────────────────────
+// ─── Match.proto方案 ──────────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, MatchProtoHasAllMessages) {
     auto c = read_file(proto_path("proto/v3/match.proto"));
@@ -147,7 +147,7 @@ TEST(ProtoSchemaTest, MatchProtoHasAllMessages) {
     EXPECT_TRUE(proto_has_field(c, "player_ids"));
 }
 
-// ─── Leaderboard.proto schema ────────────────────────────────────────────
+// ─── Leaderboard.proto方案 ────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, LeaderboardProtoHasAllMessages) {
     auto c = read_file(proto_path("proto/v3/leaderboard.proto"));
@@ -158,7 +158,7 @@ TEST(ProtoSchemaTest, LeaderboardProtoHasAllMessages) {
     EXPECT_TRUE(proto_has_field(c, "rank"));
 }
 
-// ─── Cross-file consistency ──────────────────────────────────────────────
+// ─── 交叉文件一致性 ──────────────────────────────────────────────
 
 TEST(ProtoSchemaTest, AllProtosUseProto3) {
     std::vector<std::string> files = {

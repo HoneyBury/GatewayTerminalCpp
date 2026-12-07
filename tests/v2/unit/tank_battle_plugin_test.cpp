@@ -16,13 +16,13 @@ namespace {
 
 using nlohmann::json;
 
-// ─── Factory function ─────────────────────────────────────────────────
+// ─── 工厂功能 ─────────────────────────────────────────────────
 
 std::unique_ptr<v2::realtime::InstancePlugin> create_tank_battle_plugin() {
     return std::make_unique<v2::battle::TankBattlePlugin>();
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────
+// ─── 助手 ──────────────────────────────────────────────────────────
 
 std::int64_t now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -52,7 +52,7 @@ v2::realtime::InputEnvelope make_input(const std::string& instance_id, const std
 
 } // namespace
 
-// ─── Tests ────────────────────────────────────────────────────────────
+// ─── 测试 ────────────────────────────────────────────────────────────
 
 TEST(TankBattlePluginTest, CreateInstanceWithTwoPlayers) {
     v2::realtime::InstanceRuntime runtime;
@@ -79,22 +79,22 @@ TEST(TankBattlePluginTest, MoveInputUpdatesPosition) {
     auto player = make_player("alice");
     runtime.create_instance("battle_001", "room_001", "tank_battle", {player}, 33, 100, 30000);
 
-    // Submit a move input within MovementSystem speed limit (max Manhattan 200)
+    // 在 MovementSystem 速度限制内提交移动输入 (最大曼哈顿 200)
     auto input = make_input("battle_001", "alice", 1, R"({"action":"move","x":50,"y":30})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick to process input
+    // 标记处理输入
     auto stats = runtime.tick_instance("battle_001", 1, now_ms());
     EXPECT_EQ(stats.frame_number, 1);
     EXPECT_EQ(stats.inputs_processed, 1);
 
-    // Verify snapshot contains updated position
+    // 验证快照包含更新的位置
     ASSERT_TRUE(runtime.contains_instance("battle_001"));
 
-    // Build snapshot through the plugin via the runtime
-    // We can't directly call build_snapshot, but get_resume_snapshot
-    // also calls build_resume_snapshot which includes position state
+    // 通过运行时创建插件的快照
+    // 我们不能直接调用
+    // build_snapshot,但get_resume_snapshot也调用build_resume_snapshot,其中包括位置状态
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
@@ -115,27 +115,27 @@ TEST(TankBattlePluginTest, AttackReducesHealth) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // alice attacks bob
+    // 艾利斯袭击了 Bob
     auto input =
         make_input("battle_001", "alice", 1, R"({"action":"attack","target_user_id":"bob"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick
+    // 帧推进
     runtime.tick_instance("battle_001", 1, now_ms());
 
-    // Check bob's health in the snapshot
+    // 查看 Bob 的健康状况。
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
     auto parsed = json::parse(snap.payload);
     ASSERT_TRUE(parsed["players"].is_array());
 
-    // Find bob's entry
+    // 找到 Bob 的入口
     bool found_bob = false;
     for (const auto& player : parsed["players"]) {
         if (player["user_id"] == "bob") {
-            EXPECT_EQ(player["hp"].get<int>(), 90); // 100 - 10 damage
+            EXPECT_EQ(player["hp"].get<int>(), 90); // 100 - 10 损害
             EXPECT_EQ(player["max_hp"].get<int>(), 100);
             found_bob = true;
             break;
@@ -151,7 +151,7 @@ TEST(TankBattlePluginTest, SnapshotContainsPlayerState) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // Tick once without inputs to advance frame
+    // 一次没有输入点击前进框架
     runtime.tick_instance("battle_001", 1, now_ms());
 
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
@@ -163,7 +163,7 @@ TEST(TankBattlePluginTest, SnapshotContainsPlayerState) {
     EXPECT_TRUE(parsed["players"].is_array());
     EXPECT_EQ(parsed["players"].size(), 2);
 
-    // Each player should have required fields
+    // 每个玩家都应该需要一个字段。
     for (const auto& player : parsed["players"]) {
         EXPECT_TRUE(player.contains("user_id"));
         EXPECT_TRUE(player.contains("x"));
@@ -183,17 +183,17 @@ TEST(TankBattlePluginTest, SettlementReturnsScores) {
                             {make_player("alice"), make_player("bob")}, 33, 5,
                             30000); // max_frames = 5
 
-    // Tick to frame limit (runtime handles frame-limit check)
+    // 标记到框架限度 (运行时处理器的框架限制检查)
     for (std::uint32_t frame = 1; frame <= 5; ++frame) {
         runtime.tick_instance("battle_001", frame, now_ms());
     }
 
-    // After frame limit, the runtime should have triggered finish
+    // 经过框架限制，运行时应该触发完成
     auto state = runtime.get_instance_state("battle_001");
     EXPECT_EQ(state, v2::realtime::InstanceState::kFinished);
 
-    // Check that the settlement was built by getting the instance state
-    // The settlement is emitted via callback; we verify the instance finished
+    // 检查解决方案是通过获得实例状态构建的
+    // 通过回调发出结算;我们验证实例完成
     auto snapshots = runtime.list_instances();
     ASSERT_GE(snapshots.size(), 1);
     EXPECT_EQ(snapshots[0].state, v2::realtime::InstanceState::kFinished);
@@ -203,7 +203,7 @@ TEST(TankBattlePluginTest, SettlementResultPayload) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
-    // Capture settlement via event callback
+    // 通过回调事件捕获结算
     std::string captured_settlement_payload;
     (void)runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
         if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
@@ -214,12 +214,12 @@ TEST(TankBattlePluginTest, SettlementResultPayload) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 3, 30000);
 
-    // Tick to frame limit
+    // 推进到帧数上限
     for (std::uint32_t frame = 1; frame <= 3; ++frame) {
         runtime.tick_instance("battle_001", frame, now_ms());
     }
 
-    // Verify settlement payload
+    // 验证结算负载
     ASSERT_FALSE(captured_settlement_payload.empty());
     auto parsed = json::parse(captured_settlement_payload);
     EXPECT_EQ(parsed["type"], "tank.settlement");
@@ -227,7 +227,7 @@ TEST(TankBattlePluginTest, SettlementResultPayload) {
     ASSERT_TRUE(parsed["players"].is_array());
     EXPECT_EQ(parsed["players"].size(), 2);
 
-    // Check player entries
+    // 检查玩家的输入
     for (const auto& player : parsed["players"]) {
         EXPECT_TRUE(player.contains("user_id"));
         EXPECT_TRUE(player.contains("score"));
@@ -242,23 +242,23 @@ TEST(TankBattlePluginTest, PlayerDeathTriggersFinish) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // Alice attacks bob repeatedly. With 10 damage per hit and 100 HP,
-    // bob dies after 10 ticks. Bob also attacks alice.
-    // Since cooldown_frames is 0, one attack is allowed per frame.
+    // Alice反复攻击 Bob.每次损伤10 个，
+    // Bob 在第 10 帧耗尽生命值，期间也会攻击 Alice。
+    // 由于cooldown_frames是0,每一个框架可以进行一次攻击。
     for (std::uint32_t frame = 1; frame <= 12; ++frame) {
-        // Submit attack from alice to bob
+        // 从Alice发送到 Bob的攻击
         auto input_a = make_input("battle_001", "alice", frame * 2,
                                   R"({"action":"attack","target_user_id":"bob"})");
         runtime.submit_input(input_a);
 
-        // Submit attack from bob to alice
+        // 提交攻击从 Bob到Alice
         auto input_b = make_input("battle_001", "bob", frame * 2 + 1,
                                   R"({"action":"attack","target_user_id":"alice"})");
         runtime.submit_input(input_b);
 
         auto stats = runtime.tick_instance("battle_001", frame, now_ms());
 
-        // After ~10 ticks, both players should be dead and finish triggered
+        // 在10 个点击之后，两个玩家都应该死去。
         if (stats.should_finish) {
             break;
         }
@@ -275,16 +275,16 @@ TEST(TankBattlePluginTest, RejectInvalidMoveInput) {
     auto player = make_player("alice");
     runtime.create_instance("battle_001", "room_001", "tank_battle", {player}, 33, 100, 30000);
 
-    // Submit move with missing fields — should still be accepted by runtime
-    // but rejected at the ECS level (position unchanged)
+    // 输入没有字段的移动应在运行时仍然被接受
+    // 但在 ECS级别被拒绝 (位置不变)
     auto input = make_input("battle_001", "alice", 1,
-                            R"({"action":"move"})"); // no x,y fields
+                            R"({"action":"move"})"); // 没有 x,y 字段
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
     runtime.tick_instance("battle_001", 1, now_ms());
 
-    // Position should still be (0,0) since ECS couldn't process the move
+    // 位置仍然应该是 (0,0) 因为 ECS无法处理移动
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
@@ -301,10 +301,10 @@ TEST(TankBattlePluginTest, ResumeSnapshotContainsPlayerState) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // Tick to advance state
+    // 执行一次帧推进以更新状态
     runtime.tick_instance("battle_001", 1, now_ms());
 
-    // Get resume snapshot for alice
+    // 给Alice一个简历的快照
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     EXPECT_TRUE(snap.is_resume);
     EXPECT_EQ(snap.payload_type, "tank.snapshot");
@@ -316,7 +316,7 @@ TEST(TankBattlePluginTest, ResumeSnapshotContainsPlayerState) {
     ASSERT_TRUE(parsed["players"].is_array());
     EXPECT_GE(parsed["players"].size(), 2);
 
-    // Verify alice's state is present
+    // 检查Alice的状态是否存在
     bool found_alice = false;
     for (const auto& player : parsed["players"]) {
         if (player["user_id"] == "alice") {
@@ -336,7 +336,7 @@ TEST(TankBattlePluginTest, FinishInputTriggersSettlement) {
     v2::realtime::InstanceRuntime runtime;
     runtime.register_plugin("tank_battle", &create_tank_battle_plugin);
 
-    // Capture settlement events
+    // 捕捉结算事件
     std::string captured_payload;
     (void)runtime.set_event_callback([&](const v2::realtime::InstanceEvent& event) {
         if (event.type == v2::realtime::InstanceEvent::Type::kInstanceFinished) {
@@ -347,18 +347,18 @@ TEST(TankBattlePluginTest, FinishInputTriggersSettlement) {
     runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
                             100, 30000);
 
-    // Submit finish action
+    // 提交完成行动
     auto input =
         make_input("battle_001", "alice", 1, R"({"action":"finish","reason":"surrender"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick — should process finish and end the instance
+    // 标签 — 应该处理完成和结束实例
     auto stats = runtime.tick_instance("battle_001", 1, now_ms());
     EXPECT_TRUE(stats.should_finish);
     EXPECT_EQ(stats.finish_reason, v2::realtime::FinishReason::kUserRequested);
 
-    // Verify settlement was built
+    // 验证结算建立
     ASSERT_FALSE(captured_payload.empty());
     auto parsed = json::parse(captured_payload);
     EXPECT_EQ(parsed["type"], "tank.settlement");
@@ -373,10 +373,10 @@ TEST(TankBattlePluginTest, PlayerLeaveMarksOffline) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // Destroy (simulating all players leaving) — this destroys the instance
-    // We test offline marking via the snapshot instead
+    // 摧毁 (模拟所有玩家离开)
+    // 我们通过快照来测试离线标记
 
-    // Tick to get into running state
+    // 为了进入运行状态
     runtime.tick_instance("battle_001", 1, now_ms());
 
     ASSERT_TRUE(runtime.detach_player("battle_001", "alice").applied);
@@ -401,12 +401,12 @@ TEST(TankBattlePluginTest, UnknownInputActionIsAccepted) {
     runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
                             100, 30000);
 
-    // Submit an unknown action
+    // 提交未知行动
     auto input = make_input("battle_001", "alice", 1, R"({"action":"dance","style":"tango"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick — should not crash or cause issues
+    // 帧推进记不应发生故障或导致问题
     EXPECT_NO_THROW(runtime.tick_instance("battle_001", 1, now_ms()));
 }
 
@@ -417,12 +417,12 @@ TEST(TankBattlePluginTest, InvalidJsonPayloadIsHandled) {
     runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
                             100, 30000);
 
-    // Submit invalid JSON
+    // 提交无效 JSON
     auto input = make_input("battle_001", "alice", 1, "not valid json");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick — should not crash
+    // — 不应该崩溃
     EXPECT_NO_THROW(runtime.tick_instance("battle_001", 1, now_ms()));
 }
 
@@ -433,23 +433,23 @@ TEST(TankBattlePluginTest, InputRejectedForNonExistentPlayer) {
     runtime.create_instance("battle_001", "room_001", "tank_battle", {make_player("alice")}, 33,
                             100, 30000);
 
-    // Submit input for a player that doesn't exist in the instance
+    // 在实例中不存在的玩家中提交输入
     auto input = make_input("battle_001", "nonexistent", 1, R"({"action":"move","x":10,"y":20})");
     auto result = runtime.submit_input(input);
-    // The runtime accepts the input (it goes into the queue)
-    // But the plugin rejects it during on_input processing
-    // The runtime doesn't expose on_input rejection status to submit_input
-    // So we verify the input was accepted at the queue level,
-    // but the tick processes 0 inputs
+    // 运行时接受输入 (它进入队列)
+    // 但插件在 on_input 处理过程中拒绝它
+    // 运行时不暴露on_input拒绝状态到 submit_input
+    // 所以我们验证输入在队列水平上被接受，
+    // 但 tick 处理0 输入
     EXPECT_TRUE(result.accepted);
 
     auto stats = runtime.tick_instance("battle_001", 1, now_ms());
-    // The input was dequeued but rejected by the plugin,
-    // so it's NOT in inputs_this_tick
+    // 插件拒绝了输入，
+    // 所以它是 NOT 在 inputs_this_tick
     EXPECT_EQ(stats.inputs_processed, 0);
 }
 
-// --- Shoot action tests ------------------------------------------------
+// --- 射击行动测试 ------------------------------------------------
 
 TEST(TankBattlePluginTest, ShootProjectileSpawned) {
     v2::realtime::InstanceRuntime runtime;
@@ -458,18 +458,18 @@ TEST(TankBattlePluginTest, ShootProjectileSpawned) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // alice shoots bob (same position = instant arrival)
+    // 甲壳虫射击波布(相同位置=即时到达)
     auto input =
         make_input("battle_001", "alice", 1, R"({"action":"shoot","target_user_id":"bob"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick to process
+    // 标记处理
     auto stats = runtime.tick_instance("battle_001", 1, now_ms());
     EXPECT_EQ(stats.frame_number, 1);
     EXPECT_EQ(stats.inputs_processed, 1);
 
-    // Verify snapshot is valid
+    // 检查即时快照是否有效
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
@@ -478,7 +478,7 @@ TEST(TankBattlePluginTest, ShootProjectileSpawned) {
     ASSERT_TRUE(parsed["players"].is_array());
     ASSERT_EQ(parsed["players"].size(), 2);
 
-    // Both players should have valid state
+    // 两个玩家都应该有有效状态
     for (const auto& player : parsed["players"]) {
         EXPECT_TRUE(player.contains("user_id"));
         EXPECT_TRUE(player.contains("x"));
@@ -497,7 +497,7 @@ TEST(TankBattlePluginTest, ShootReducesHealthOnImpact) {
 
     std::uint32_t frame = 1;
 
-    // Frame 1: Move alice to (50, 0) so she's at range
+    // 图1:将Alice移动到 (50,0),所以她在距离
     {
         auto input = make_input("battle_001", "alice", frame, R"({"action":"move","x":50,"y":0})");
         auto result = runtime.submit_input(input);
@@ -506,7 +506,7 @@ TEST(TankBattlePluginTest, ShootReducesHealthOnImpact) {
         frame++;
     }
 
-    // Frame 2: alice shoots bob. Distance=50, speed=50 -> arrives in 1 tick
+    // 距离=50,速度=50 -> 到达1 点
     {
         auto input = make_input("battle_001", "alice", frame,
                                 R"({"action":"shoot","target_user_id":"bob"})");
@@ -516,10 +516,10 @@ TEST(TankBattlePluginTest, ShootReducesHealthOnImpact) {
         frame++;
     }
 
-    // Frame 3: Projectile arrives
+    // 快照3:投射器到达
     runtime.tick_instance("battle_001", frame, now_ms());
 
-    // Verify bob's health was reduced
+    // 检查 Bob的健康状况。
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
@@ -529,7 +529,7 @@ TEST(TankBattlePluginTest, ShootReducesHealthOnImpact) {
     bool found_bob = false;
     for (const auto& player : parsed["players"]) {
         if (player["user_id"] == "bob") {
-            EXPECT_EQ(player["hp"].get<int>(), 90); // 100 - 10 damage
+            EXPECT_EQ(player["hp"].get<int>(), 90); // 100 - 10 损害
             EXPECT_EQ(player["max_hp"].get<int>(), 100);
             found_bob = true;
             break;
@@ -548,7 +548,7 @@ TEST(TankBattlePluginTest, ShootWithAoeRadius) {
 
     std::uint32_t frame = 1;
 
-    // Frame 1: Move alice away so projectile has travel time
+    // 图1:把 帧移开，使弹头有旅行时间。
     {
         auto input = make_input("battle_001", "alice", frame, R"({"action":"move","x":50,"y":0})");
         runtime.submit_input(input);
@@ -556,8 +556,8 @@ TEST(TankBattlePluginTest, ShootWithAoeRadius) {
         frame++;
     }
 
-    // Frame 2: alice shoots bob with aoe_radius=10
-    // Both bob and charlie at (0,0) so both are in AoE range
+    // 框架2:甲壳虫用aoe_radius=10 拍 Bob
+    // Bob和Charlie都在 (0,0) 中，所以它们都在 AoE 范围内。
     {
         auto input = make_input("battle_001", "alice", frame,
                                 R"({"action":"shoot","target_user_id":"bob",)"
@@ -567,10 +567,10 @@ TEST(TankBattlePluginTest, ShootWithAoeRadius) {
         frame++;
     }
 
-    // Frame 3: Projectile arrives
+    // 快照3:投射器到达
     runtime.tick_instance("battle_001", frame, now_ms());
 
-    // Verify both bob and charlie took AoE damage
+    // 检查，Bob和Charlie都受到了 AOE 损伤。
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
@@ -582,7 +582,7 @@ TEST(TankBattlePluginTest, ShootWithAoeRadius) {
         if (uid == "alice") {
             EXPECT_EQ(player["hp"].get<int>(), 100);
         } else {
-            // bob and charlie at (0,0) both within AoE radius of impact (0,0)
+            // bob 和 charlie 在 (0,0) 中，都在 AoE 射线 (0,0) 内
             EXPECT_EQ(player["hp"].get<int>(), 90) << "user_id=" << uid;
         }
     }
@@ -597,8 +597,8 @@ TEST(TankBattlePluginTest, ShootWithDamageOverTime) {
 
     std::uint32_t frame = 1;
 
-    // Frame 1: alice shoots bob with duration_frames=2 (DoT for 2 ticks)
-    // Both at (0,0) -> instant projectile arrival
+    // 图1:Alice用 duration_frames =2 (对2 个 帧进行 DoT)
+    // 在 (0,0) -> 即时射击到达
     {
         auto input = make_input("battle_001", "alice", frame,
                                 R"({"action":"shoot","target_user_id":"bob",)"
@@ -609,18 +609,18 @@ TEST(TankBattlePluginTest, ShootWithDamageOverTime) {
         frame++;
     }
 
-    // Frame 2: DoT tick 1
+    // 框架2:DoT 标签1
     runtime.tick_instance("battle_001", frame, now_ms());
     frame++;
 
-    // Frame 3: DoT tick 2 (last tick)
+    // 框架3:DoT 点2 (最后一个点)
     runtime.tick_instance("battle_001", frame, now_ms());
 
-    // Bob should have taken:
-    //   direct damage: 10 (frame 1 impact)
-    //   DoT tick 1:    10 (frame 2)
-    //   DoT tick 2:    10 (frame 3)
-    // Total: 30 damage, HP = 70
+    // Bob应该说：
+    //   直接损害：10(框架1 撞击)
+    //   排行第 1: 10 (二段)
+    //   没有点 2: 10 (图3)
+    // 总数：30 损害，HP =70
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 
@@ -645,15 +645,15 @@ TEST(TankBattlePluginTest, ShootWithoutTargetReturnsAccepted) {
     runtime.create_instance("battle_001", "room_001", "tank_battle",
                             {make_player("alice"), make_player("bob")}, 33, 100, 30000);
 
-    // Shoot without target_user_id - should be accepted but no-op
+    // 射击没有 target_user_id -应接受，但无操作
     auto input = make_input("battle_001", "alice", 1, R"({"action":"shoot"})");
     auto result = runtime.submit_input(input);
     EXPECT_TRUE(result.accepted);
 
-    // Tick
+    // 帧推进
     runtime.tick_instance("battle_001", 1, now_ms());
 
-    // Verify no damage was done (HP still 100)
+    // 验证没有损害 (HP仍100)
     auto snap = runtime.get_resume_snapshot("battle_001", "alice");
     ASSERT_FALSE(snap.payload.empty());
 

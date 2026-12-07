@@ -23,7 +23,7 @@ void unset_test_env(const char* name) {
 
 } // namespace
 
-// ─── Unregistered Flag Returns False ─────────────────────────────
+// ─── 没有登记的国旗返回虚假 ─────────────────────────────
 
 TEST(V2FeatureFlagsTest, UnregisteredFlagReturnsFalse) {
     v2::config::FeatureFlags flags;
@@ -34,7 +34,7 @@ TEST(V2FeatureFlagsTest, UnregisteredFlagReturnsFalse) {
     EXPECT_FALSE(flags.is_enabled("never_registered", "any_user"));
 }
 
-// ─── Disabled Flag Returns False ─────────────────────────────────
+// ─── 失效的国旗返回虚假 ─────────────────────────────────
 
 TEST(V2FeatureFlagsTest, DisabledFlagReturnsFalse) {
     v2::config::FeatureFlags flags;
@@ -52,7 +52,7 @@ TEST(V2FeatureFlagsTest, DisabledFlagReturnsFalse) {
     EXPECT_FALSE(flags.is_enabled("test_feature", "user_a"));
 }
 
-// ─── Zero Percent Returns False ──────────────────────────────────
+// ─── 零百分比返回错误 ──────────────────────────────────
 
 TEST(V2FeatureFlagsTest, ZeroPercentReturnsFalse) {
     v2::config::FeatureFlags flags;
@@ -65,7 +65,7 @@ TEST(V2FeatureFlagsTest, ZeroPercentReturnsFalse) {
     EXPECT_FALSE(flags.is_enabled("zero_rollout", std::uint64_t{999999}));
 }
 
-// ─── Full Rollout Returns True ───────────────────────────────────
+// ─── 全面部署回归真实 ───────────────────────────────────
 
 TEST(V2FeatureFlagsTest, FullRolloutReturnsTrue) {
     v2::config::FeatureFlags flags;
@@ -78,7 +78,7 @@ TEST(V2FeatureFlagsTest, FullRolloutReturnsTrue) {
     EXPECT_TRUE(flags.is_enabled("full_rollout", std::uint64_t{999999}));
 }
 
-// ─── Consistent Hash For Same User ───────────────────────────────
+// ─── 同一个用户一致的 Hash ───────────────────────────────
 
 TEST(V2FeatureFlagsTest, ConsistentHashForSameUser) {
     v2::config::FeatureFlags flags;
@@ -102,7 +102,7 @@ TEST(V2FeatureFlagsTest, ConsistentHashForSameUser) {
     }
 }
 
-// ─── Percentage Distribution ─────────────────────────────────────
+// ─── 百分比分布 ─────────────────────────────────────
 
 TEST(V2FeatureFlagsTest, PercentageDistribution) {
     v2::config::FeatureFlags flags;
@@ -127,7 +127,7 @@ TEST(V2FeatureFlagsTest, PercentageDistribution) {
     EXPECT_LE(enabled_count, 350);
 }
 
-// ─── Set Rollout Percentage Takes Effect ─────────────────────────
+// ─── 设定部署百分比起作用 ─────────────────────────
 
 TEST(V2FeatureFlagsTest, SetRolloutPercentageTakesEffect) {
     v2::config::FeatureFlags flags;
@@ -151,7 +151,7 @@ TEST(V2FeatureFlagsTest, SetRolloutPercentageTakesEffect) {
     EXPECT_FALSE(flags.is_enabled("dynamic_pct", "bucketed_user"));
 }
 
-// ─── Thread Safety Smoke ─────────────────────────────────────────
+// ─── 线程安全烟雾 ─────────────────────────────────────────
 
 TEST(V2FeatureFlagsTest, ThreadSafetySmoke) {
     v2::config::FeatureFlags flags;
@@ -216,7 +216,7 @@ TEST(V2FeatureFlagsTest, ThreadSafetySmoke) {
     EXPECT_FALSE(flags.is_enabled("thread_flag_d", "final_check"));
 }
 
-// ─── Load From JSON ───────────────────────────────────────────────
+// ─── 从 JSON ───────────────────────────────────────────────
 
 TEST(V2FeatureFlagsTest, LoadFromJsonPopulatesFlags) {
     v2::config::FeatureFlags flags;
@@ -271,7 +271,7 @@ TEST(V2FeatureFlagsTest, LoadFromJsonClampsRolloutTo100) {
     EXPECT_EQ(flag->rollout_percentage, 100U);
 }
 
-// ─── Env Override ──────────────────────────────────────────────────
+// ─── 排放量 ──────────────────────────────────────────────────
 
 TEST(V2FeatureFlagsTest, EnvOverrideEnabledTrue) {
     v2::config::FeatureFlags flags;
@@ -316,7 +316,7 @@ TEST(V2FeatureFlagsTest, EnvOverrideMissingVarLeavesFlagUnchanged) {
     v2::config::FeatureFlags flags;
     flags.register_flag("test_env4", 50, true);
 
-    // Ensure no env var is set
+    // 确保没有设置环境
     unset_test_env("BOOST_TEST_ENV4");
     flags.apply_env_overrides();
 

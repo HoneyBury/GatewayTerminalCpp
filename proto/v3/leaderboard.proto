@@ -1,5 +1,5 @@
 // 排行榜协议分离成绩提交、榜单与单人排名查询，响应字段由调用方按操作解析。
-// v3.0.0: Leaderboard service protocol definition.
+// v3.0.0 排行榜服务协议。
 syntax = "proto3";
 package boost.gateway.v3;
 
@@ -15,7 +15,7 @@ message LeaderboardSubmitResponse {
 }
 
 message LeaderboardTopRequest {
-  int32 k = 1;                 // top K (max 100)
+  int32 k = 1;                 // 返回前 K 名，最多 100 名。
 }
 
 message LeaderboardEntry {

@@ -10,7 +10,7 @@ namespace v2::gateway {
 namespace {
 
 // ============================================================================
-// TokenBucket unit tests
+// TokenBucket单位测试
 // ============================================================================
 
 TEST(TokenBucketTest, InitialStateHasFullCapacity) {
@@ -29,38 +29,38 @@ TEST(TokenBucketTest, TryConsumeDrainsTokens) {
     EXPECT_TRUE(bucket.try_consume(7));
     EXPECT_NEAR(bucket.current, 0.0, 0.01);
 
-    // Should fail — no tokens left
+    // 如果失败 — 没有代币剩下
     EXPECT_FALSE(bucket.try_consume(1));
 }
 
 TEST(TokenBucketTest, RefillsOverTime) {
     TokenBucket bucket(100, 100);
 
-    // Drain completely
+    // 完全排空
     EXPECT_TRUE(bucket.try_consume(100));
     EXPECT_DOUBLE_EQ(bucket.current, 0.0);
 
-    // Wait ~500 ms → should accumulate ~50 tokens
+    // 等待~500ms →应该积累 ~50 个代币
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
     bucket.refill();
 
-    // Allow generous tolerance (15) to avoid flakiness on busy CI runners
+    // 允许慷慨宽容(15),避免繁忙的跑者出现故障CI
     EXPECT_NEAR(bucket.current, 50.0, 15.0);
 }
 
 TEST(TokenBucketTest, NeverExceedsCapacity) {
     TokenBucket bucket(50, 50);
 
-    // Wait well past the time needed to fully refill
+    // 等待需要的时间过去了。
     std::this_thread::sleep_for(std::chrono::seconds(2));
     bucket.refill();
 
-    // Must not exceed capacity
+    // 不应超过容量
     EXPECT_DOUBLE_EQ(bucket.current, 50.0);
 }
 
 // ============================================================================
-// RateLimiter integration tests
+// RateLimiter集成测试
 // ============================================================================
 
 TEST(RateLimiterTest, AllowsFirstRequest) {
@@ -73,7 +73,7 @@ TEST(RateLimiterTest, AllowsFirstRequest) {
 
     ClientEnvelope env;
     env.session_id = 1;
-    env.protocol_message_id = 1001; // non-login
+    env.protocol_message_id = 1001; // 不登录
 
     const auto result = limiter.check(env, 1, "1.2.3.4");
     EXPECT_TRUE(result.allowed);
@@ -93,12 +93,12 @@ TEST(RateLimiterTest, BlocksAfterExhaustingConnectionLimit) {
     env.session_id = 42;
     env.protocol_message_id = 1001;
 
-    // First 3 requests should be allowed
+    // 首先应该允许3 项申请
     EXPECT_TRUE(limiter.check(env, 42, "ip1").allowed);
     EXPECT_TRUE(limiter.check(env, 42, "ip1").allowed);
     EXPECT_TRUE(limiter.check(env, 42, "ip1").allowed);
 
-    // 4th request should be blocked
+    // 第四请求应被阻止
     const auto result = limiter.check(env, 42, "ip1");
     EXPECT_FALSE(result.allowed);
     EXPECT_EQ(result.reason, "connection_rate_limited");
@@ -117,12 +117,12 @@ TEST(RateLimiterTest, BlocksAfterExhaustingUserLimit) {
     env.session_id = 1;
     env.protocol_message_id = 1001;
 
-    // First 3 requests for "alice" should be allowed
+    // 应允许第3 项 "alice"申请
     EXPECT_TRUE(limiter.check(env, 1, "ip_a", "alice").allowed);
     EXPECT_TRUE(limiter.check(env, 1, "ip_a", "alice").allowed);
     EXPECT_TRUE(limiter.check(env, 1, "ip_a", "alice").allowed);
 
-    // 4th request for "alice" should be blocked
+    // 第4 项 "alice"请求应被阻止
     const auto result = limiter.check(env, 1, "ip_a", "alice");
     EXPECT_FALSE(result.allowed);
     EXPECT_EQ(result.reason, "user_rate_limited");
@@ -213,14 +213,14 @@ TEST(RateLimiterTest, AllowsDifferentUsersIndependently) {
     ClientEnvelope env;
     env.protocol_message_id = 1001;
 
-    // Exhaust alice's limit
+    // 排气极限
     env.session_id = 10;
     EXPECT_TRUE(limiter.check(env, 10, "ip_a", "alice").allowed);
     EXPECT_TRUE(limiter.check(env, 10, "ip_a", "alice").allowed);
     EXPECT_TRUE(limiter.check(env, 10, "ip_a", "alice").allowed);
     EXPECT_FALSE(limiter.check(env, 10, "ip_a", "alice").allowed);
 
-    // Bob (different session, different IP) should still be allowed
+    // Bob(不同会话，不同的IP)仍应允许。
     env.session_id = 20;
     EXPECT_TRUE(limiter.check(env, 20, "ip_b", "bob").allowed);
     EXPECT_TRUE(limiter.check(env, 20, "ip_b", "bob").allowed);
@@ -240,18 +240,18 @@ TEST(RateLimiterTest, RateLimitsLoginAggressively) {
     env.session_id = 1;
     env.protocol_message_id = 2001; // kLoginRequest
 
-    // First 3 logins should be allowed
+    // 第3 次登录应被允许
     EXPECT_TRUE(limiter.check(env, 1, "ip1").allowed);
     EXPECT_TRUE(limiter.check(env, 1, "ip1").allowed);
     EXPECT_TRUE(limiter.check(env, 1, "ip1").allowed);
 
-    // 4th login should be blocked by the aggressive login limit
+    // 第四次登录应被攻击性登录限制阻止
     const auto login_result = limiter.check(env, 1, "ip1");
     EXPECT_FALSE(login_result.allowed);
     EXPECT_EQ(login_result.reason, "login_rate_limited");
     EXPECT_GT(login_result.retry_after_ms, 0);
 
-    // Non-login messages from the same session should still be allowed
+    // 同一个会议的非登录消息仍然应该被允许
     env.protocol_message_id = 3001;
     EXPECT_TRUE(limiter.check(env, 1, "ip1").allowed);
 }

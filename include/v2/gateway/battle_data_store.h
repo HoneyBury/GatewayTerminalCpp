@@ -13,10 +13,10 @@ class BattleArchiveSink {
   public:
     virtual ~BattleArchiveSink() = default;
 
-    // High-level: persist full archive (legacy, delegates to individual methods).
+    // 高级：保持完整的档案 (遗产，代表单个方法).
     virtual bool persist(const Runtime::BattleArchive& archive) = 0;
 
-    // Low-level: individual artifact persistence with versioned formatting.
+    // 低级别：单个文物持久性与版本格式化。
     virtual bool save_replay(const std::string& battle_id, std::string_view replay_json) = 0;
     virtual std::optional<std::string> load_replay(const std::string& battle_id) = 0;
     virtual bool save_result(const std::string& battle_id, std::string_view result_json) = 0;

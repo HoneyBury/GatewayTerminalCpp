@@ -1,13 +1,13 @@
 // 核对 SDK 与服务端的包格式，正文长度和特殊字符应能往返。
-// v3.0.0 V2: SDK protocol encoding validation
-// Verifies protocol encoding/decoding consistency across SDK languages.
+// V2:SDK协议编码验证
+// 在 SDK 语言中验证协议编码/解码一致性。
 
 #include "net/client_protocol_ids.h"
 #include "net/packet_codec.h"
 #include <cstring>
 #include <gtest/gtest.h>
 
-// ─── C++ encode → decode round-trip ────────────────────────────────────
+// ─── C++编码 →解码回路 ────────────────────────────────────
 
 TEST(SdkProtocolTest, CppEncodeDecodeRoundTrip) {
     std::string body = "alice|token:alice_token|Alice";
@@ -89,15 +89,15 @@ TEST(SdkProtocolTest, ErrorResponseEncoding) {
 }
 
 TEST(SdkProtocolTest, AllMessageIdsEncodeCorrectly) {
-    // Verify all protocol message IDs encode/decode correctly
+    // 检查所有协议消息 IDs编码/解码正确
     std::vector<std::uint16_t> ids = {
-        1,    2,                                              // heartbeat
-        1001, 1002,                                           // echo
-        2001, 2002,                                           // login
-        3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, // room
-        4001, 4002, 4003, 4004, 4005, 4006,                   // battle
-        5001, 5005,                                           // admin
-        9001,                                                 // error
+        1,    2,                                              // 心跳
+        1001, 1002,                                           // 语音
+        2001, 2002,                                           // 登录
+        3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, // 房间
+        4001, 4002, 4003, 4004, 4005, 4006,                   // 战斗
+        5001, 5005,                                           // 管理员
+        9001,                                                 // 错误
     };
 
     for (auto id : ids) {

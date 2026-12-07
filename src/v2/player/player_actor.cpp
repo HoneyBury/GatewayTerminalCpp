@@ -78,7 +78,7 @@ void PlayerActor::handle_login_request(const LoginRequestMsg& message) {
         });
     }
 
-    // Cancel reconnect timer if one is active (player reconnected in window)
+    // 关闭重新连接定时器如果一个是活跃的 (在窗口中重新连接的玩家)
     if (reconnect_timer_id_.has_value()) {
         cancel_schedule(*reconnect_timer_id_);
         reconnect_timer_id_.reset();
@@ -174,7 +174,7 @@ void PlayerActor::handle_session_closed(const SessionClosedMsg& message) {
     }
 }
 
-void PlayerActor::handle_reconnect_timeout(const ReconnectTimerExpiredMsg& /*message*/) {
+void PlayerActor::handle_reconnect_timeout(const ReconnectTimerExpiredMsg& /*消息*/) {
     reconnect_timer_id_.reset();
     resume_meta_.reset();
     if (state_.lifecycle == PlayerLifecycleState::kSuspended) {
@@ -196,8 +196,8 @@ void PlayerActor::handle_token_refresh(const TokenRefreshMsg& message) {
         return;
     }
 
-    // Credentials are issued only by the configured identity provider. This
-    // actor has no signing authority and must never fabricate a refresh token.
+    // 凭证仅由配置身份提供商发行.
+    // 这位参与者没有签署权威，也不应制造更新代币。
     (void)message;
 }
 

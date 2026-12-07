@@ -64,7 +64,7 @@ inline std::string decompress_body(std::string_view body) {
 
 #else
 
-// Fallback: length-prefixed passthrough (no compression)
+// 无压缩后端时，添加长度前缀并透传正文。
 inline std::string compress_body(std::string_view body) {
     if (body.size() < kCompressionThreshold)
         return std::string(body);
@@ -96,11 +96,11 @@ inline bool should_compress(std::size_t body_size) {
     return body_size >= kCompressionThreshold;
 }
 
-// True iff the build links a real compression backend (currently zlib).
-// See docs/development-optimization.md §6.3 / §8.3 (T04): when this is
-// false, callers MUST NOT set packet::flags::kCompressed, otherwise the
-// flag's meaning across builds becomes ambiguous (the fallback
-// compress_body() is a length-prefixed passthrough, not real compression).
+// 仅当构建链接了实际的压缩后端（目前为 zlib）时返回 true。
+// 参见 docs/development-optimization.md §6.3 / §8.3（T04）。
+// 返回 false 时，调用方不得设置 packet::flags::kCompressed，
+// 以保证不同构建对标志位的解释一致。
+// 回退版 compress_body() 只添加长度前缀并透传正文。
 inline constexpr bool is_compression_available() noexcept {
 #ifdef HAS_ZLIB
     return true;

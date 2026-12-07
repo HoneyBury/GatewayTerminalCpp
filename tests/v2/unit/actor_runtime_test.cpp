@@ -857,7 +857,7 @@ TEST(V2ActorRuntimeTest, ShutdownDropsQueuedCrossCoreMailboxMessagesSafely) {
     EXPECT_EQ(actor_system.dispatch_owner_core(), std::nullopt);
 }
 
-// ─── R3: Cross-core multi-actor stress ─────────────────────────────────
+// ─── R3:跨核多因素压力 ─────────────────────────────────
 
 TEST(V2ActorRuntimeTest, CrossCoreMultiActorStress) {
     constexpr std::size_t kNumActors = 8;
@@ -880,7 +880,7 @@ TEST(V2ActorRuntimeTest, CrossCoreMultiActorStress) {
         actors.push_back(actor);
     }
 
-    // Simulate each core sending to every actor (including same-core targets).
+    // 模拟每个核心向每个参与者发送 (包括相同核心目标).
     for (std::uint32_t core = 0; core < kNumCores; ++core) {
         io_engine.current_core_id_ = core;
         for (auto& target : actors) {
@@ -893,7 +893,7 @@ TEST(V2ActorRuntimeTest, CrossCoreMultiActorStress) {
         }
     }
 
-    // Drain and dispatch across all cores.
+    // 在所有核心中进行排空。
     for (std::uint32_t core = 0; core < kNumCores; ++core) {
         io_engine.current_core_id_ = core;
         actor_system.dispatch_all();
@@ -907,7 +907,7 @@ TEST(V2ActorRuntimeTest, CrossCoreMultiActorStress) {
     }
 }
 
-// ─── R3: Shutdown race tests ──────────────────────────────────────────
+// ─── R3:关闭赛车测试 ──────────────────────────────────────────
 
 TEST(V2ActorRuntimeTest, ShutdownRaceWithPendingSchedules) {
     v2::runtime::ActorSystem actor_system;
@@ -919,7 +919,7 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithPendingSchedules) {
     auto actor =
         actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
 
-    // Schedule many wall-clock timers.
+    // 设定许多壁表定时器。
     for (int i = 0; i < 100; ++i) {
         v2::actor::Message msg;
         msg.header.kind = v2::actor::MessageKind::kUser;
@@ -928,8 +928,8 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithPendingSchedules) {
         ASSERT_NE(actor_system.schedule_after(std::move(msg), std::chrono::milliseconds(1)), 0U);
     }
 
-    // Shutdown immediately — all pending schedules must be cleared without
-    // delivering any messages.
+    // 立即关闭 — 所有待定时间表必须清除
+    // 传递任何信息。
     actor_system.shutdown();
     EXPECT_EQ(actor_system.dispatch_all(), 0U);
     EXPECT_EQ(delivered, 0U);
@@ -945,7 +945,7 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithConcurrentCreateAndSend) {
     auto actor =
         actor_system.create_actor(std::make_unique<ExternalCountingActor>(delivered), {}, 1U);
 
-    // Queue a direct message and a scheduled message.
+    // 排队一个直接消息和一个计划的消息。
     {
         v2::actor::Message msg;
         msg.header.kind = v2::actor::MessageKind::kUser;
@@ -961,13 +961,13 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithConcurrentCreateAndSend) {
         ASSERT_NE(actor_system.schedule_after(std::move(msg), std::chrono::milliseconds(5)), 0U);
     }
 
-    // Shutdown — dispatches after this must be no-ops.
+    // 关闭后的发送必须是没有行动。
     actor_system.shutdown();
 
     EXPECT_EQ(actor_system.dispatch_all(), 0U);
     EXPECT_EQ(delivered, 0U);
 
-    // create_actor after shutdown must return invalid ref.
+    // create_actor关闭后必须返回无效的裁判。
     bool started_after = false;
     bool stopped_after = false;
     auto after_shutdown = actor_system.create_actor(
@@ -976,13 +976,13 @@ TEST(V2ActorRuntimeTest, ShutdownRaceWithConcurrentCreateAndSend) {
     EXPECT_FALSE(started_after);
 }
 
-// ─── R3: SPSC full-queue behavior ─────────────────────────────────────
+// ─── R3: SPSC全队排的行为 ─────────────────────────────────────
 
 TEST(V2ActorRuntimeTest, SpscQueueFullBehaviorDropsMessages) {
     v2::io::SpscQueue<v2::actor::Message> queue(4);
     ASSERT_EQ(queue.capacity(), 4U);
 
-    // Fill the queue.
+    // 填充排队。
     for (std::size_t i = 0; i < 4; ++i) {
         v2::actor::Message msg;
         msg.header.kind = v2::actor::MessageKind::kUser;
@@ -991,14 +991,14 @@ TEST(V2ActorRuntimeTest, SpscQueueFullBehaviorDropsMessages) {
     }
     EXPECT_EQ(queue.size(), 4U);
 
-    // Next enqueue fails — queue is full.
+    // 下一个排队失败 — 排队满。
     v2::actor::Message overflow;
     overflow.header.kind = v2::actor::MessageKind::kUser;
     overflow.payload = std::string("overflow");
     EXPECT_FALSE(queue.try_enqueue(std::move(overflow)));
     EXPECT_EQ(queue.size(), 4U);
 
-    // Drain — only the original 4 messages are recovered.
+    // 排空 — 只有原始4 个消息被恢复。
     auto drained = queue.drain();
     EXPECT_EQ(drained.size(), 4U);
     for (std::size_t i = 0; i < 4; ++i) {
@@ -1007,9 +1007,9 @@ TEST(V2ActorRuntimeTest, SpscQueueFullBehaviorDropsMessages) {
         EXPECT_EQ(*text, "msg-" + std::to_string(i));
     }
 
-    // After drain, enqueue works again.  Recreate overflow since the first
-    // try_enqueue move-constructed from overflow (then returned false),
-    // leaving overflow in a moved-from state.
+    // 在排空后，排空再次工作.从第一次
+    // try_enqueue 移动开始重建
+    // (然后返回false),使溢出处于移动状态。
     v2::actor::Message overflow2;
     overflow2.header.kind = v2::actor::MessageKind::kUser;
     overflow2.payload = std::string("overflow");

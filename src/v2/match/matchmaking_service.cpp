@@ -1,7 +1,7 @@
 ﻿// 匹配结果由主节点决定。复制的队列状态便于换主后继续处理玩家。
-// v2.3.0 G1: MMR-based matchmaking backend service.
-// v3.0.0 B4: Integrated Raft consensus for leader election.
-// Only the Raft leader performs matchmaking to prevent duplicate matches.
+// G1:基于MMR的匹配后端服务。
+// 3.0.0 版本 B4 : 集成 Raft 领导人选举的共识。
+// 只有Raft领导人进行匹配，以防止重复匹配。
 
 #include "v2/match/matchmaking_service.h"
 #include "v2/service/backend_connection.h"
@@ -161,7 +161,7 @@ class MatchQueue {
   public:
     void add(MatchPlayer player) {
         std::lock_guard lock(mutex_);
-        // Remove existing entry for same user
+        // 删除相同用户的现有条目
         players_.erase(
             std::remove_if(players_.begin(), players_.end(),
                            [&](const MatchPlayer& p) { return p.user_id == player.user_id; }),
@@ -179,7 +179,7 @@ class MatchQueue {
         return true;
     }
 
-    // Get players eligible for matching within mmr_range, sorted by queue time
+    // 在 mmr_range 中获得符合条件的玩家，按队列时间进行排序
     std::vector<MatchPlayer> get_eligible(std::int64_t mmr_center, std::int64_t mmr_range) const {
         std::lock_guard lock(mutex_);
         std::vector<MatchPlayer> eligible;
@@ -235,7 +235,7 @@ class MatchQueue {
     std::vector<MatchPlayer> players_;
 };
 
-// Matchmaker
+// 匹配机
 class Matchmaker {
   public:
     explicit Matchmaker(MatchmakingConfig config) : config_(config), running_(false) {}
@@ -274,7 +274,7 @@ class Matchmaker {
         return queues_[static_cast<int>(mode)].size();
     }
 
-    // Callback when a match is found: (MatchResult) -> void
+    // 在找到匹配时回调：(MatchResult) ->无效
     using MatchCallback = std::function<void(MatchResult)>;
     void set_match_callback(MatchCallback cb) {
         on_match_ = std::move(cb);
@@ -342,7 +342,7 @@ class Matchmaker {
     MatchmakingConfig config_;
     std::atomic<bool> running_;
     std::thread thread_;
-    MatchQueue queues_[3]; // indexed by MatchMode
+    MatchQueue queues_[3]; // 由 MatchMode 索引
     MatchCallback on_match_;
     PurgeCallback on_purge_;
 };
@@ -392,7 +392,7 @@ class MatchmakingService::Impl {
             return handle_match_status(req);
         };
 
-        // v3.0.0: Raft RPC handlers for inter-node consensus.
+        // Raft RPC对节点间共识的处理器。
         handlers["raft_request_vote"] = [this](const v2::service::BackendEnvelope& req) {
             return handle_raft_request_vote(req);
         };
@@ -414,7 +414,7 @@ class MatchmakingService::Impl {
                 raft_node_->on_become_leader([this]() { leader_.store(true); });
                 raft_node_->on_step_down([this]() { leader_.store(false); });
                 raft_node_->on_apply(
-                    [this](std::uint64_t /*index*/, const v3::cluster::LogEntry& entry) {
+                    [this](std::uint64_t /*索引*/, const v3::cluster::LogEntry& entry) {
                         return apply_raft_entry(entry.command);
                     });
                 raft_node_->start();
@@ -446,7 +446,7 @@ class MatchmakingService::Impl {
         return server_ ? server_->local_port() : port_;
     }
 
-    // v3.0.0: Configure Raft consensus.
+    // 3.0.0:设置 Raft共识。
     void set_matchmaking_config(MatchmakingConfig config) {
         matchmaker_config_ = std::move(config);
         matchmaker_ = std::make_unique<Matchmaker>(matchmaker_config_);
@@ -460,7 +460,7 @@ class MatchmakingService::Impl {
         return raft_node_ && raft_node_->is_leader();
     }
 
-    // v3.4.0: Non-leader redirect with leader hint.
+    // 3.4.0:带领者提示的非领导重定向。
     std::string get_leader_hint() const {
         if (!raft_node_)
             return {};
@@ -498,7 +498,7 @@ class MatchmakingService::Impl {
     std::unordered_map<std::string, MatchResult> pending_matches_;
     MatchFoundCallback match_found_callback_;
 
-    // v3.0.0: Raft consensus members
+    // 3.0.0: Raft共识成员
     v3::cluster::RaftConfig raft_config_;
     std::unique_ptr<v3::cluster::RaftNode> raft_node_;
     std::atomic<bool> leader_{false};
@@ -529,7 +529,7 @@ class MatchmakingService::Impl {
                                                           response_kind);
     }
 
-    // v3.0.0: Raft RPC handlers for inter-node consensus.
+    // Raft RPC对节点间共识的处理器。
     v2::service::BackendEnvelope handle_raft_request_vote(const v2::service::BackendEnvelope& req) {
         if (!raft_node_) {
             return make_error(-1003, "raft_not_initialized");
@@ -671,7 +671,7 @@ class MatchmakingService::Impl {
 
         const auto mode = parse_mode(mode_str);
 
-        // Check for pending match
+        // 检查正在等待的匹配
         std::lock_guard lock(matches_mutex_);
         for (auto it = pending_matches_.begin(); it != pending_matches_.end(); ++it) {
             for (const auto& pid : it->second.player_ids) {
@@ -716,15 +716,15 @@ class MatchmakingService::Impl {
         std::lock_guard lock(matches_mutex_);
         pending_matches_[result.match_id] = result;
 
-        // Notify the upper-layer callback (e.g. Runtime or test harness)
-        // that a match has been found. The callback receives a copy of the
-        // result and can dispatch room creation / battle start on its own
-        // thread or io_context.
+        // 通知上层回调 (e.g.运行时或测试带)
+        // 一个匹配已经找到.回调接收了结果的副本，
+        // 可以在自己的线程或 io_context
+        // 上发送房间创建/战斗开始。
         if (match_found_callback_) {
             try {
                 match_found_callback_(result);
             } catch (const std::exception& e) {
-                // Callback must not throw; log and continue.
+                // 呼叫回应不得抛出异常;登录并继续。
                 SPDLOG_ERROR("MatchFoundCallback threw: {}", e.what());
             }
         }
@@ -770,7 +770,7 @@ class MatchmakingService::Impl {
     }
 };
 
-// PIMPL
+// 相关配置（PIMPL）
 
 MatchmakingService::MatchmakingService(std::uint16_t port) : impl_(std::make_unique<Impl>(port)) {}
 

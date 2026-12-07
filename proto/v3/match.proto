@@ -1,12 +1,12 @@
 // 匹配请求携带模式与评分，匹配结果推送提供后续建房所需的玩家集合。
-// v3.0.0: Matchmaking service protocol definition.
+// v3.0.0 匹配服务协议。
 syntax = "proto3";
 package boost.gateway.v3;
 
 message MatchJoinRequest {
   string user_id = 1;
-  int64 mmr = 2;               // matchmaking rating
-  string mode = 3;             // "1v1", "2v2", "4v4"
+  int64 mmr = 2;               // 匹配评分
+  string mode = 3;             // 匹配模式："1v1"、"2v2"、"4v4"。
 }
 
 message MatchJoinResponse {

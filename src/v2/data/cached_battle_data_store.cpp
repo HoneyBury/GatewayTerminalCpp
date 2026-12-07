@@ -17,7 +17,7 @@ bool CachedBattleDataStore::persist(const v2::gateway::Runtime::BattleArchive& a
     return write_behind_->persist(archive);
 }
 
-// ─── Replay ───────────────────────────────────────────────────────
+// ─── 再播放 ───────────────────────────────────────────────────────
 
 bool CachedBattleDataStore::save_replay(const std::string& battle_id,
                                         std::string_view replay_json) {
@@ -40,7 +40,7 @@ std::optional<std::string> CachedBattleDataStore::load_replay(const std::string&
     return value;
 }
 
-// ─── Result ───────────────────────────────────────────────────────
+// ─── 结果 ───────────────────────────────────────────────────────
 
 bool CachedBattleDataStore::save_result(const std::string& battle_id,
                                         std::string_view result_json) {
@@ -63,7 +63,7 @@ std::optional<std::string> CachedBattleDataStore::load_result(const std::string&
     return value;
 }
 
-// ─── Snapshot ─────────────────────────────────────────────────────
+// ─── 快照 ─────────────────────────────────────────────────────
 
 bool CachedBattleDataStore::save_snapshot(const std::string& battle_id,
                                           std::string_view snapshot_json) {

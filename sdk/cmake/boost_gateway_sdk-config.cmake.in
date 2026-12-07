@@ -21,8 +21,8 @@ endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/boost_gateway_sdk-targets.cmake")
 
-# Single-config generators export IMPORTED_LOCATION_NOCONFIG. Only apply the
-# compatibility mapping when the installed target actually uses that layout.
+# 单配置生成器导出 IMPORTED_LOCATION_NOCONFIG。
+# 仅在已安装目标使用这种布局时应用兼容映射。
 foreach(_target
     boost_gateway::boost_gateway_sdk
     boost_gateway::boost_gateway_sdk_dll
@@ -45,7 +45,7 @@ set(BoostGatewaySdk_VERSION_MAJOR "@BOOST_GATEWAY_SDK_VERSION_MAJOR@")
 set(BoostGatewaySdk_VERSION_MINOR "@BOOST_GATEWAY_SDK_VERSION_MINOR@")
 set(BoostGatewaySdk_VERSION_PATCH "@BOOST_GATEWAY_SDK_VERSION_PATCH@")
 
-# Re-create the build-tree ALIAS for consumer convenience.
+# 重新创建构建树中的别名，供调用方使用。
 if(NOT TARGET boost_gateway::sdk)
     add_library(boost_gateway::sdk ALIAS boost_gateway::boost_gateway_sdk)
 endif()

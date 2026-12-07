@@ -70,7 +70,7 @@ void SpatialGrid::move(EntityId entity, std::int32_t new_x, std::int32_t new_y) 
         return;
     }
 
-    // Remove from old cell
+    // 从旧细胞中删除
     auto old_idx = cell_index(old_cx, old_cy);
     auto& old_cell = cells_[old_idx];
     auto vec_it = std::find(old_cell.begin(), old_cell.end(), entity);
@@ -79,7 +79,7 @@ void SpatialGrid::move(EntityId entity, std::int32_t new_x, std::int32_t new_y) 
         old_cell.pop_back();
     }
 
-    // Add to new cell
+    // 加入新单元
     auto new_idx = cell_index(new_cx, new_cy);
     cells_[new_idx].push_back(entity);
 

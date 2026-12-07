@@ -1,7 +1,7 @@
 // 排行榜同时支持内存、单机 Redis 和 Raft。启动前的配置决定后端采用的存储路径。
 #pragma once
-// v2.3.0 G2: In-memory sorted-set leaderboard service.
-// v3.2.0: Optional Redis backend via set_redis_leaderboard().
+// G2:内存排序设置领先表服务。
+// 3.2.0:可选的 Redis后端通过 set_redis_leaderboard ().
 
 #include <cstdint>
 #include <memory>
@@ -27,7 +27,7 @@ struct LeaderboardEntry {
     std::string user_id;
     std::string display_name;
     std::int64_t score = 0;
-    std::int64_t rank = 0; // 1-based rank
+    std::int64_t rank = 0; // 基于1 的等级
 };
 
 class LeaderboardService {
@@ -39,13 +39,13 @@ class LeaderboardService {
     void stop();
     [[nodiscard]] std::uint16_t local_port() const;
 
-    // v3.2.0: Set Redis-backed leaderboard. Falls back to in-memory if unset.
+    // 设置Redis支持的排行榜. 如果不设置，则返回内存。
     void set_redis_leaderboard(std::shared_ptr<v3::persistence::RedisLeaderboard> redis_lb);
 
-    // v3.5.0: Set Redis-backed event store for score events. Optional.
+    // 3.5.0:设置Redis - 支持的事件存储器为分数事件.可选。
     void set_redis_event_store(std::shared_ptr<v3::persistence::RedisEventStore> event_store);
 
-    // v3.4.0: Optional Raft configuration for singleton/leadered deployments.
+    // V3.4.0:单机/领先部署的可选 Raft配置。
     void set_raft_config(v3::cluster::RaftConfig config);
     [[nodiscard]] bool is_raft_leader() const;
     void set_tls_config(std::optional<v3::cluster::TlsSessionConfig> tls_config);

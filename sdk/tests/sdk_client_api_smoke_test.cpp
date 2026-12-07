@@ -1,5 +1,5 @@
 // 覆盖 SDK 的连接状态与业务调用边界，连接尚未建立时也检查返回值。
-// BoostGateway SDK unit tests.
+// BoostGateway SDK单位测试。
 
 #include <gtest/gtest.h>
 
@@ -20,9 +20,9 @@ TEST(SdkTest, ClientInitialState) {
 
 TEST(SdkTest, ConnectAndDisconnect) {
     sdk::SdkClient client;
-    // Attempt to connect to a likely-unused port (should fail or succeed gracefully)
+    // 试图连接到可能未使用的端口 (应该失败或成功)
     bool connected = client.connect("127.0.0.1", 19999, 500ms);
-    // Verify disconnect doesn't crash regardless of connect result
+    // 检查连接结果不重要
     client.disconnect();
     SUCCEED();
 }
@@ -78,7 +78,7 @@ TEST(SdkTest, CallbackRegistration) {
     bool disconnected = false;
     client.on_disconnect([&]() { disconnected = true; });
 
-    // Callbacks should be stored but not invoked yet
+    // 返回电话应存储，但尚未调用
     EXPECT_EQ(push_count, 0);
     EXPECT_FALSE(disconnected);
 }

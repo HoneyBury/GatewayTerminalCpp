@@ -55,7 +55,7 @@ template <typename T, std::size_t BlockSize = 256> class ObjectPool {
 };
 
 // -----------------------------------------------------------------------
-// Implementation
+// 实现
 // -----------------------------------------------------------------------
 
 template <typename T, std::size_t BlockSize> ObjectPool<T, BlockSize>::~ObjectPool() {
@@ -113,7 +113,7 @@ std::size_t ObjectPool<T, BlockSize>::total_allocated() const noexcept {
 }
 
 template <typename T, std::size_t BlockSize> void ObjectPool<T, BlockSize>::allocate_block() {
-    // Caller must hold mutex_.
+    // 调用方必须持有 mutex_.
     auto* block = static_cast<T*>(::operator new(sizeof(T) * BlockSize));
     blocks_.push_back(block);
     for (std::size_t i = 0; i < BlockSize; ++i) {

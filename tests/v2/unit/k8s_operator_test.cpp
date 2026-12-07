@@ -27,7 +27,7 @@ std::string read_file(const std::string& p) {
 
 } // namespace
 
-// ─── K8s Operator ────────────────────────────────────────────────────────
+// ─── K8s运营商 ────────────────────────────────────────────────────────
 
 TEST(K8sOperatorTest, CrdExistsAndValid) {
     auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
@@ -54,7 +54,7 @@ TEST(K8sOperatorTest, HelmChartExists) {
     EXPECT_NE(values.find("monitoring:"), std::string::npos);
 }
 
-// ─── New Operator Status Field Tests ─────────────────────────────────────
+// ─── 新运营商状态现场测试 ─────────────────────────────────────
 
 TEST(K8sOperatorTest, CrdHasDesiredReplicasInStatus) {
     auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
@@ -68,8 +68,8 @@ TEST(K8sOperatorTest, CrdHasDesiredReplicasInStatus) {
 TEST(K8sOperatorTest, CrdHasEnhancedConditions) {
     auto crd = read_file(path("operator/boostgateway-operator/config/crd/bases/"
                               "gateway.boost.io_boostgatewayclusters.yaml"));
-    // CRD uses x-kubernetes-preserve-unknown-fields: true for conditions,
-    // which allows reason/message without explicit schema fields.
+    // CRD使用 x-kubernetes-preserve-unknown-field:true为条件，
+    // 允许没有明确的方案字段的理由/消息。
     EXPECT_TRUE(crd.find("reason") != std::string::npos ||
                 crd.find("x-kubernetes-preserve-unknown-fields") != std::string::npos)
         << "CRD conditions must include 'reason' field or use preserve-unknown-fields";
@@ -78,13 +78,13 @@ TEST(K8sOperatorTest, CrdHasEnhancedConditions) {
         << "CRD conditions must include 'message' field or use preserve-unknown-fields";
 }
 
-// ─── SDK Multi-language ──────────────────────────────────────────────────
+// ─── SDK 多语言 ──────────────────────────────────────────────────
 
 TEST(SdkMultiLanguageTest, CsharpSdkExists) {
     auto cs = read_file(path("sdk/csharp/SdkClient.cs"));
     EXPECT_FALSE(cs.empty()) << "C# SDK missing";
     EXPECT_NE(cs.find("class SdkClient"), std::string::npos);
-    EXPECT_NE(cs.find("DllImport"), std::string::npos); // v4.1: C API via P/Invoke
+    EXPECT_NE(cs.find("DllImport"), std::string::npos); // V4.1:C API通过 P/Invoke
     EXPECT_NE(cs.find("gsdk_create"), std::string::npos);
     EXPECT_NE(cs.find("gsdk_login"), std::string::npos);
 }

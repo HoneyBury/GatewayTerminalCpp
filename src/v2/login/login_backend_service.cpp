@@ -22,12 +22,12 @@
 
 namespace {
 
-// ─── Account Storage (would be a database in production) ────────────
+// 账户存储，生产环境可使用数据库。
 
 struct AccountRecord {
     std::string user_id;
     std::string display_name;
-    std::string status = "active"; // active, disabled, banned
+    std::string status = "active"; // 账户状态取值：active、disabled、banned。
     std::int64_t created_at_ms = 0;
 };
 
@@ -46,10 +46,10 @@ struct AccountStore {
     }
 };
 
-// Per-backend login state (would be a database in production)
+// 各后端实例的登录状态，生产环境可使用数据库。
 struct BackendPlayerState {
-    std::unordered_map<std::string, std::string> active_sessions_; // user_id -> session_id
-    std::unordered_map<std::string, std::string> user_tokens_;     // user_id -> token
+    std::unordered_map<std::string, std::string> active_sessions_; // 用户关联的会话 ID
+    std::unordered_map<std::string, std::string> user_tokens_;     // 用户关联的令牌
 
     std::mutex mutex_;
 };
@@ -187,7 +187,7 @@ class LoginBackendService::Impl {
     void start() {
         v2::service::BackendServer::HandlerMap handlers;
 
-        // Wrap handlers with diagnostics tracking.
+        // 包装处理函数，采集诊断数据。
         auto diag_wrap =
             [this](const std::string& name,
                    std::function<v2::service::BackendEnvelope(const v2::service::BackendEnvelope&)>
@@ -293,7 +293,7 @@ class LoginBackendService::Impl {
     std::shared_ptr<v2::auth::JwtKeyResolver> key_resolver_;
     bool production_auth_required_ = false;
 
-    // v2.2.0: Diagnostics integration — snapshot collector for health /metrics
+    // v2.2.0：接入诊断快照采集，供健康检查和 /metrics 使用。
     v2::diagnostics::DiagnosticsManager diagnostics_;
 
     v2::service::BackendEnvelope
@@ -312,7 +312,7 @@ class LoginBackendService::Impl {
         std::string credential = doc["credential"].get<std::string>();
         std::string display_name = doc.value("display_name", user_id);
 
-        // Validate username
+        // 校验用户名。
         if (!is_valid_username(user_id)) {
             AUDIT_LOG("register_failure", "user_id=" + user_id + " reason=illegal_username");
             return make_error_response(
@@ -320,7 +320,7 @@ class LoginBackendService::Impl {
                 "illegal_username");
         }
 
-        // Validate credential
+        // 校验凭据。
         if (!is_credential_acceptable(credential, production_auth_required_)) {
             AUDIT_LOG("register_failure", "user_id=" + user_id + " reason=weak_credential");
             return make_error_response(
@@ -328,14 +328,14 @@ class LoginBackendService::Impl {
                 "weak_credential");
         }
 
-        // In production mode, reject dev-format credentials
+        // 生产模式拒绝开发格式的凭据。
         if (production_auth_required_ && credential.find(':') != std::string::npos) {
             AUDIT_LOG("register_failure",
                       "user_id=" + user_id + " reason=dev_credential_in_production");
             return make_error_response(-1003, "dev_credential_not_allowed_in_production");
         }
 
-        // Check for existing account
+        // 检查账户是否已存在。
         {
             std::lock_guard<std::mutex> lock(account_store_.mutex_);
             if (account_store_.find(user_id) != nullptr) {
@@ -387,7 +387,7 @@ class LoginBackendService::Impl {
             return make_error_response(-1004, "empty_user_id");
         }
 
-        // Token validation: JWT if configured, else dev-mode
+        // 已配置 JWT 时用 JWT 校验，否则按开发模式校验。
         if (token.empty()) {
             AUDIT_LOG("login_failure", "user_id=" + user_id + " reason=empty_token");
             return make_error_response(-1004, "empty_token");
@@ -409,7 +409,7 @@ class LoginBackendService::Impl {
                 return make_error_response(-1003, result.error);
             }
         } else if (!production_auth_required_) {
-            // Dev mode: "token:user_id" format — any non-empty token is accepted
+            // 开发模式使用 "token:user_id" 格式，接受非空令牌。
             auto colon_pos = token.find(':');
             std::string token_user_id =
                 (colon_pos != std::string::npos) ? token.substr(colon_pos + 1) : token;
@@ -422,7 +422,7 @@ class LoginBackendService::Impl {
             return make_error_response(-1003, "jwt_required");
         }
 
-        // Check account status
+        // 检查账户状态。
         {
             std::lock_guard<std::mutex> lock(account_store_.mutex_);
             auto* record = account_store_.find(user_id);
@@ -442,7 +442,7 @@ class LoginBackendService::Impl {
             }
         }
 
-        // Accept the token
+        // 接受令牌。
         std::lock_guard<std::mutex> lock(state_.mutex_);
 
         bool is_duplicate = false;
@@ -451,7 +451,7 @@ class LoginBackendService::Impl {
             is_duplicate = true;
         }
 
-        // Record the active session and token
+        // 记录活动会话及其令牌。
         state_.active_sessions_[user_id] = user_id;
         state_.user_tokens_[user_id] = token;
 
@@ -473,7 +473,7 @@ class LoginBackendService::Impl {
 
         std::string token = doc["token"].get<std::string>();
 
-        // Check account status if user_id is provided
+        // 提供 user_id 时检查账户状态。
         if (doc.contains("user_id")) {
             std::string user_id = doc["user_id"].get<std::string>();
             std::lock_guard<std::mutex> lock(account_store_.mutex_);
@@ -522,7 +522,7 @@ class LoginBackendService::Impl {
 
         std::string user_id = doc["user_id"].get<std::string>();
 
-        // Check account status
+        // 检查账户状态。
         {
             std::lock_guard<std::mutex> lock(account_store_.mutex_);
             auto* record = account_store_.find(user_id);
@@ -587,7 +587,7 @@ class LoginBackendService::Impl {
         std::string user_id = doc["user_id"].get<std::string>();
         std::string token = doc["token"].get<std::string>();
 
-        // Check account status
+        // 检查账户状态。
         {
             std::lock_guard<std::mutex> lock(account_store_.mutex_);
             auto* record = account_store_.find(user_id);
@@ -609,12 +609,12 @@ class LoginBackendService::Impl {
             }
         }
 
-        // Validate existing token first
+        // 先校验现有令牌。
         bool token_valid = false;
         if (jwt_validator_.has_value()) {
             token_valid = jwt_validator_->validate(token).valid;
         } else if (!production_auth_required_) {
-            // Dev mode: accept if user_id matches
+            // 开发模式下，user_id 匹配即接受。
             std::string token_user_id = token;
             auto colon_pos = token.find(':');
             if (colon_pos != std::string::npos) {
@@ -628,8 +628,8 @@ class LoginBackendService::Impl {
             return make_error_response(-1003, "invalid_token");
         }
 
-        // JWT refresh is always owned by the external identity provider. The
-        // local development token format below is retained only for demos.
+        // JWT 的刷新由外部身份服务负责。
+        // 下面的本地开发令牌格式仅供演示。
         if (jwt_validator_.has_value()) {
             AUDIT_LOG("token_refresh_failure",
                       "user_id=" + user_id + " reason=external_identity_provider_required");
@@ -638,7 +638,7 @@ class LoginBackendService::Impl {
                 "external_identity_provider_required");
         }
 
-        // Issue a development-only token refresh.
+        // 签发仅用于开发环境的刷新令牌。
         std::string new_token;
         std::string refresh_token;
         std::uint64_t expires_at = 0;
@@ -646,7 +646,7 @@ class LoginBackendService::Impl {
         new_token = "refreshed:" + user_id;
         refresh_token = user_id + "_dev_rt";
 
-        // Update stored token
+        // 更新已保存的令牌。
         {
             std::lock_guard<std::mutex> lock(state_.mutex_);
             state_.user_tokens_[user_id] = new_token;
@@ -679,11 +679,11 @@ class LoginBackendService::Impl {
             display_name = decoded->payload.value("display_name", "");
         }
 
-        // Generate a unique guest user_id
+        // 为访客生成唯一的 user_id。
         std::string user_id;
         {
             std::lock_guard<std::mutex> lock(account_store_.mutex_);
-            // Retry up to 3 times on the extremely unlikely event of an ID collision
+            // 若极少见的 ID 冲突发生，最多重试三次。
             for (int attempt = 0; attempt < 3; ++attempt) {
                 user_id = generate_guest_user_id();
                 if (account_store_.find(user_id) == nullptr) {

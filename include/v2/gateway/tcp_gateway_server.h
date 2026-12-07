@@ -109,7 +109,7 @@ class DemoServer final : public DownstreamSessionWriteSink {
     [[nodiscard]] DemoServerDiagnostics diagnostics() const;
     [[nodiscard]] std::string diagnostics_json() const;
 
-    // Health check (v2.2.0: wiring HealthCheck to HTTP endpoints)
+    // 健康检查。v2.2.0 将 HealthCheck 接入 HTTP 端点。
     [[nodiscard]] std::string health_json() const;
     [[nodiscard]] std::string ready_json() const;
     [[nodiscard]] net::HttpMetricsSnapshot metrics_snapshot() const;
@@ -155,19 +155,19 @@ class DemoServer final : public DownstreamSessionWriteSink {
     SessionWriteScheduler write_scheduler_;
     std::atomic<SessionId> next_session_id_{1};
 
-    // Config hot-reload
+    // 配置热重载
     std::unique_ptr<v2::config::ConfigWatcher> config_watcher_;
 
-    // HTTP management (optional, created when http_management_port is set)
+    // 管理 HTTP 服务。设置 http_management_port 时创建。
     std::unique_ptr<boost::asio::io_context> management_io_;
     std::unique_ptr<net::HttpManager> http_manager_;
     std::unique_ptr<std::thread> management_thread_;
 
-    // v3.1.0: Feature flags and security policy
+    // v3.1.0：功能开关与安全策略
     std::shared_ptr<v2::config::FeatureFlags> feature_flags_;
     std::optional<v3::cluster::SecurityPolicy> security_policy_;
 
-    // v3.0.0: Cluster router integration — health check thread and registrars
+    // v3.0.0：集群路由器、健康检查线程与服务注册器
     std::shared_ptr<v3::cluster::ClusterRouter> cluster_router_;
     std::unique_ptr<std::thread> health_check_thread_;
     std::atomic<bool> health_check_running_{false};
@@ -176,8 +176,8 @@ class DemoServer final : public DownstreamSessionWriteSink {
     std::vector<std::shared_ptr<v2::service::ServiceRegistrar>> service_registrars_;
     std::mutex gateway_queue_mutex_;
     std::condition_variable gateway_queue_cv_;
-    // Runtime and ActorSystem state are owned exclusively by gateway_worker_.
-    // I/O callbacks enqueue both packets and close notifications here.
+    // 只有 gateway_worker_ 线程拥有 Runtime 和 ActorSystem 的状态。
+    // I/O 回调在此将数据包和关闭通知入队。
     std::deque<GatewayQueueItem> gateway_queue_;
     std::size_t gateway_queued_packets_ = 0;
     std::size_t gateway_queued_body_bytes_ = 0;

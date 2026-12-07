@@ -1,8 +1,8 @@
 // 哈希环使用虚拟节点分布分片路由，成员变化时只迁移相邻分片。
 #pragma once
-// v3.0.0 D3: Consistent Hash Ring for sharded data distribution.
-// Used to distribute rooms and battles across backend nodes.
-// Virtual nodes ensure even distribution and minimal migration on scale.
+// D3:用于碎片化数据分布的一致哈希环。
+// 在后端节点中分配房间和战斗。
+// 虚拟节点可确保均匀 的分布和规模最小的迁移。
 
 #include <algorithm>
 #include <cstdint>
@@ -14,7 +14,7 @@
 
 namespace v3::cluster {
 
-// ── FNV-1a hash (fast, good distribution) ──────────────────────────────
+// ── FNV -1a 哈希 (快速，良好分布) ──────────────────────────────
 
 inline std::uint32_t fnv1a_hash(const std::string& key) {
     constexpr std::uint32_t kFnvPrime = 16777619u;
@@ -27,18 +27,18 @@ inline std::uint32_t fnv1a_hash(const std::string& key) {
     return hash;
 }
 
-// ── Consistent Hash Ring ───────────────────────────────────────────────
+// ── 一致的哈希戒指 ───────────────────────────────────────────────
 
 class ConsistentHashRing {
   public:
     struct Config {
-        std::uint32_t virtual_nodes = 150; // virtual nodes per physical node
+        std::uint32_t virtual_nodes = 150; // 每个物理节点的虚拟节点
     };
 
     ConsistentHashRing() : config_{} {}
     explicit ConsistentHashRing(Config config) : config_(std::move(config)) {}
 
-    /// Add a physical node to the ring.
+    /// 加入一个物理节点。
     void add_node(const std::string& node_name) {
         std::lock_guard lock(mutex_);
         for (std::uint32_t i = 0; i < config_.virtual_nodes; ++i) {
@@ -49,7 +49,7 @@ class ConsistentHashRing {
         physical_nodes_.push_back(node_name);
     }
 
-    /// Remove a physical node from the ring.
+    /// 移除一个物理节点。
     void remove_node(const std::string& node_name) {
         std::lock_guard lock(mutex_);
         for (std::uint32_t i = 0; i < config_.virtual_nodes; ++i) {
@@ -62,7 +62,7 @@ class ConsistentHashRing {
             physical_nodes_.end());
     }
 
-    /// Look up which node owns a key.
+    /// 找哪个节点拥有钥匙。
     [[nodiscard]] std::string lookup(const std::string& key) const {
         std::lock_guard lock(mutex_);
         if (ring_.empty())
@@ -71,12 +71,12 @@ class ConsistentHashRing {
         auto hash = fnv1a_hash(key);
         auto it = ring_.lower_bound(hash);
         if (it == ring_.end()) {
-            return ring_.begin()->second; // wrap around
+            return ring_.begin()->second; // 包围
         }
         return it->second;
     }
 
-    /// Get N successor nodes for a key (for replication).
+    /// 获取一个关键 (用于复制) 的 N 继任节点。
     [[nodiscard]] std::vector<std::string> lookup_n(const std::string& key, std::size_t n) const {
         std::lock_guard lock(mutex_);
         std::vector<std::string> result;
@@ -100,20 +100,20 @@ class ConsistentHashRing {
         return result;
     }
 
-    /// Get all physical nodes.
+    /// 接收所有物理节点。
     [[nodiscard]] std::vector<std::string> nodes() const {
         std::lock_guard lock(mutex_);
         return physical_nodes_;
     }
 
-    /// Number of virtual nodes in the ring.
+    /// 环中的虚拟节点数量。
     [[nodiscard]] std::size_t size() const {
         std::lock_guard lock(mutex_);
         return ring_.size();
     }
 
-    /// Estimated fraction of keys that would be remapped if a node is removed.
-    /// With 150 virtual nodes, this should be approximately 1/N.
+    /// 如果删除节点，将重新映射的关键的估计分数。
+    /// 对于150 个虚拟节点，这应该是1/N 左右。
     [[nodiscard]] double remap_fraction() const {
         std::lock_guard lock(mutex_);
         auto n = physical_nodes_.size();
@@ -125,20 +125,20 @@ class ConsistentHashRing {
   private:
     Config config_;
     mutable std::mutex mutex_;
-    std::map<std::uint32_t, std::string> ring_; // hash → node_name
+    std::map<std::uint32_t, std::string> ring_; // 哈希 → node_name
     std::vector<std::string> physical_nodes_;
 };
 
-// ── Shard Router ────────────────────────────────────────────────────────
+// ── 碎片路由器 ────────────────────────────────────────────────────────
 
-/// Routes room_id and battle_id to backend nodes using consistent hashing.
+/// 使用一致的哈希方式向后端节点的路线room_id和 battle_id.
 class ShardRouter {
   public:
     ShardRouter()
         : room_ring_(ConsistentHashRing::Config{.virtual_nodes = 150}),
           battle_ring_(ConsistentHashRing::Config{.virtual_nodes = 100}) {}
 
-    /// Add a backend node to both rings.
+    /// 添加一个后端节点到两个环。
     void add_backend(const std::string& node_name) {
         room_ring_.add_node(node_name);
         battle_ring_.add_node(node_name);
@@ -149,17 +149,17 @@ class ShardRouter {
         battle_ring_.remove_node(node_name);
     }
 
-    /// Route a room to its owning backend.
+    /// 引导一个房间到其拥有者后端。
     [[nodiscard]] std::string route_room(const std::string& room_id) const {
         return room_ring_.lookup(room_id);
     }
 
-    /// Route a battle to its owning backend.
+    /// 将战斗推向其拥有者后端。
     [[nodiscard]] std::string route_battle(const std::string& battle_id) const {
         return battle_ring_.lookup(battle_id);
     }
 
-    /// Get the room ring (for diagnostics).
+    /// 拿房间戒指来诊断。
     [[nodiscard]] const ConsistentHashRing& room_ring() const {
         return room_ring_;
     }

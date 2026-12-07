@@ -79,7 +79,7 @@ v2::actor::ActorRef ActorSystem::create_actor(std::unique_ptr<v2::actor::Actor> 
 #ifndef NDEBUG
 bool ActorSystem::is_on_owner_core() const noexcept {
     if (!io_engine_ || !dispatch_owner_core_.has_value()) {
-        // No io_engine or not in a dispatch context — cannot verify, assume OK.
+        // 没有 io_engine或不在发送环境中 — 不能验证，假设OK.
         return true;
     }
     const auto current = io_engine_->current_core_id();
@@ -252,8 +252,8 @@ std::size_t ActorSystem::dispatch_ready(std::optional<std::uint32_t> owner_core)
     }
 
 #ifndef NDEBUG
-    // If already in a dispatch context, verify we haven't migrated cores
-    // (reentrant dispatch from a different IO thread).
+    // 如果已经在发送文本中，请验证我们没有迁移核心
+    // (从不同的 IO线程返回发送).
     assert(is_on_owner_core());
 #endif
 

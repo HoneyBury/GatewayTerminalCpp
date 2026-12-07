@@ -18,8 +18,8 @@ struct ThroughputSnapshot {
 
 class ThroughputTracker {
   public:
-    // window_seconds: sliding window duration
-    // buckets: number of sub-buckets within the window (controls granularity)
+    // window_seconds:滑动窗口持续时间桶：
+    // 窗口内的子桶数量 (控制颗粒度)
     explicit ThroughputTracker(std::uint64_t window_seconds = 5, std::size_t buckets = 10)
         : window_seconds_(window_seconds), bucket_count_(buckets > 0 ? buckets : 1),
           interval_per_bucket_(std::chrono::milliseconds(window_seconds * 1000) / bucket_count_) {

@@ -165,7 +165,7 @@ bool write_frame(asio::ip::tcp::socket& socket, const BackendEnvelope& envelope,
     return write_exactly_with_timeout(socket, frame.data(), frame.size(), timeout, cancelled);
 }
 
-// ── SSL stream overloads ──────────────────────────────────────────────
+// ── SSL流量过载 ──────────────────────────────────────────────
 
 std::optional<BackendEnvelope> read_frame(asio::ssl::stream<asio::ip::tcp::socket&>& stream,
                                           std::chrono::milliseconds timeout,

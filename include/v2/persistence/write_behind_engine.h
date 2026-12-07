@@ -14,38 +14,38 @@
 
 namespace v2::persistence {
 
-/// Snapshot of write-behind engine health and throughput.
+/// 发动机健康和吞吐量。
 struct WriteBehindMetrics {
-    std::uint64_t pending_count = 0; ///< Tasks currently in the queue
-    std::uint64_t dropped_count = 0; ///< Tasks dropped due to retry exhaustion
-    std::uint64_t retry_count = 0;   ///< Total retry attempts made
-    std::uint64_t success_count = 0; ///< Tasks completed successfully
-    std::uint64_t fail_count = 0;    ///< Tasks that ultimately failed
-    double avg_latency_ms = 0.0;     ///< Average execution latency per task
-    bool degraded = false;           ///< Engine is in graceful-degradation mode
+    std::uint64_t pending_count = 0; ///< 目前排队中的任务
+    std::uint64_t dropped_count = 0; ///由于重新尝试的疲劳，任务下降
+    std::uint64_t retry_count = 0;   ///< 完成的全部重试尝试
+    std::uint64_t success_count = 0; ///任务成功完成
+    std::uint64_t fail_count = 0;    ///最终失败的任务
+    double avg_latency_ms = 0.0;     ///< 每个任务的平均执行延迟
+    bool degraded = false;           ///< 发动机处于优雅降解模式
 };
 
-/// A general-purpose write-behind engine with exponential backoff retry,
-/// backpressure signalling, graceful degradation, and a drain-with-timeout
-/// shutdown path.
+/// 一台通用写回发动机，
+/// 具有指数级反弹试验，背压信号，
+/// 优雅的降解和排空时间关闭路径。
 ///
-/// Thread-safe: all public methods may be called from any thread.
+/// 线程安全：可以从任何线程调用所有公共方法。
 class WriteBehindEngine {
   public:
     struct Options {
-        /// Maximum queue depth before try_push() refuses new work.
+        /// 在 try_push () 拒绝新工作之前的最大队列深度。
         std::size_t max_queue_size = 10000;
 
-        /// Queue depth that triggers graceful-degradation mode.
+        /// 排队深度会触发优雅降级模式。
         std::size_t degradation_threshold = 5000;
 
-        /// Initial retry delay (doubled after each failure).
+        /// 初始重试延迟 (每次失败后增加一倍).
         std::chrono::milliseconds base_retry_delay{100};
 
-        /// Upper bound on retry delay.
+        /// 试验延误的上限。
         std::chrono::milliseconds max_retry_delay{5000};
 
-        /// Maximum retry attempts per task before it is dropped.
+        /// 在任务被丢弃之前，每项任务进行最大重试。
         int max_retries = 3;
     };
 
@@ -53,28 +53,28 @@ class WriteBehindEngine {
     WriteBehindEngine();
     ~WriteBehindEngine();
 
-    // -- Push ----------------------------------------------------------------
+    // -- 推进 ----------------------------------------------------------------
 
-    /// Try to enqueue a task. Returns false when the queue is at capacity
-    /// (backpressure); the caller should degrade its own behaviour.
+    /// 试图排列一个任务. 当队列达到容量时返回
+    /// false;调用者应该降低自己的行为。
     bool try_push(std::function<bool()> task);
 
-    /// Enqueue a task, blocking if the queue is at capacity.
+    /// 排队在容量时，阻止任务。
     void push(std::function<bool()> task);
 
-    // -- Lifecycle -----------------------------------------------------------
+    // -- 生命周期 -----------------------------------------------------------
 
-    /// Block until all enqueued tasks have been processed (or have exhausted
-    /// their retries and been dropped).
+    /// 阻止到所有排队任务都完成了处理
+    /// (或已经耗尽了重复尝试，然后被放弃).
     void flush();
 
-    /// Wait up to @p timeout for completion, then discard any remaining
-    /// tasks. Returns the number of discarded tasks.
+    /// 等到 @p 截止时间完成，
+    /// 然后丢弃剩余任务.返回丢弃的任务数量。
     std::uint64_t drain(std::chrono::milliseconds timeout);
 
-    // -- Introspection -------------------------------------------------------
+    // -- 内部观察 -------------------------------------------------------
 
-    /// Atomic snapshot of internal metrics.
+    /// 内部指标的原子快照。
     WriteBehindMetrics get_metrics() const;
 
   private:
@@ -96,7 +96,7 @@ class WriteBehindEngine {
     std::thread worker_;
     std::atomic<bool> running_{true};
 
-    // Metrics (accessed under mutex_)
+    // 参数 (访问 mutex_)
     std::uint64_t dropped_count_ = 0;
     std::uint64_t retry_count_ = 0;
     std::uint64_t success_count_ = 0;

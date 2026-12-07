@@ -62,7 +62,7 @@ class InMemoryStore final : public v2::gateway::BattleArchiveSink {
 
 } // namespace
 
-// ─── Save + Load (write-through cache) ──────────────────────────────
+// ─── 保存+加载 (通过输入缓存) ──────────────────────────────
 
 TEST(V2CachedDataStoreTest, SaveReplayLoadsFromCache) {
     auto delegate = std::make_shared<InMemoryStore>();
@@ -71,7 +71,7 @@ TEST(V2CachedDataStoreTest, SaveReplayLoadsFromCache) {
     store.save_replay("b001", R"({"r":1})");
     store.flush();
 
-    // Should load from cache — verify delegate was only called via flush.
+    // 应从缓存中加载 — 验证代表只通过 flush 调用。
     auto val = store.load_replay("b001");
     ASSERT_TRUE(val.has_value());
     EXPECT_EQ(*val, R"({"r":1})");
@@ -101,7 +101,7 @@ TEST(V2CachedDataStoreTest, SaveSnapshotLoadsFromCache) {
     EXPECT_EQ(*val, R"({"frame":42})");
 }
 
-// ─── Read from delegate on cache miss ──────────────────────────────
+// ─── 在缓存错误中读取 ──────────────────────────────
 
 TEST(V2CachedDataStoreTest, LoadFallsBackToDelegateOnCacheMiss) {
     auto delegate = std::make_shared<InMemoryStore>();
@@ -124,29 +124,29 @@ TEST(V2CachedDataStoreTest, LoadFallsBackToDelegateOnCacheMiss) {
     EXPECT_EQ(*snap, R"({"disk":"snap"})");
 }
 
-// ─── Cache hit avoids delegate ─────────────────────────────────────
+// ─── 缓存击中避免委托 ─────────────────────────────────────
 
 TEST(V2CachedDataStoreTest, CacheHitAvoidsDelegateRead) {
     auto delegate = std::make_shared<InMemoryStore>();
     v2::data::CachedBattleDataStore store(delegate);
 
-    // Pre-populate the delegate; don't put in cache directly.
+    // 预先填充代表，不要直接将其置于缓存中。
     delegate->replays["b020"] = R"({"v":1})";
 
-    // First load misses cache, hits delegate, caches result.
+    // 首次加载失去了缓存，击中 Delete,缓存结果。
     auto v1 = store.load_replay("b020");
     ASSERT_TRUE(v1.has_value());
     EXPECT_EQ(*v1, R"({"v":1})");
 
-    // Modify delegate content — second load should still hit cache.
+    // 修改委托内容 — 第二次加载仍然应该按缓存。
     delegate->replays["b020"] = R"({"v":999})";
 
     auto v2 = store.load_replay("b020");
     ASSERT_TRUE(v2.has_value());
-    EXPECT_EQ(*v2, R"({"v":1})"); // cached value, not v:999
+    EXPECT_EQ(*v2, R"({"v":1})"); // 缓存值，而不是 v:999
 }
 
-// ─── Missing key on both cache and delegate ────────────────────────
+// ─── 缺失缓存和委托密钥 ────────────────────────
 
 TEST(V2CachedDataStoreTest, LoadMissingReturnsNullopt) {
     auto delegate = std::make_shared<InMemoryStore>();
@@ -157,7 +157,7 @@ TEST(V2CachedDataStoreTest, LoadMissingReturnsNullopt) {
     EXPECT_FALSE(store.load_snapshot("no_such_battle").has_value());
 }
 
-// ─── Persist delegates to write-behind (save_result + save_replay) ──
+// ─── 持久代表后退 (save_result + save_replay) ──
 
 TEST(V2CachedDataStoreTest, PersistDelegatesToWriteBehind) {
     auto delegate = std::make_shared<InMemoryStore>();
@@ -174,13 +174,13 @@ TEST(V2CachedDataStoreTest, PersistDelegatesToWriteBehind) {
     store.persist(archive);
     store.flush();
 
-    // WriteBehind decompose persist into save_result + save_replay on delegate.
+    // WriteBehind分解保持在 save_result + save_replay上代表。
     ASSERT_TRUE(delegate->results.contains("b100"));
     ASSERT_TRUE(delegate->replays.contains("b100"));
     EXPECT_EQ(delegate->replays["b100"], R"({"replay":true})");
 }
 
-// ─── Flush ensures all writes land in delegate ─────────────────────
+// ─── 刷新后所有写入都会交给委托存储 ─────────────────────────
 
 TEST(V2CachedDataStoreTest, FlushWritesAllPendingToDelegate) {
     auto delegate = std::make_shared<InMemoryStore>();
@@ -199,7 +199,7 @@ TEST(V2CachedDataStoreTest, FlushWritesAllPendingToDelegate) {
     EXPECT_EQ(delegate->snapshots["b200"], R"({"flush":"snap"})");
 }
 
-// ─── Multiple saves across different battle IDs ────────────────────
+// ─── 在不同的战斗中进行多次拯救 IDs ────────────────────
 
 TEST(V2CachedDataStoreTest, MultipleBattleIdsAllCached) {
     auto delegate = std::make_shared<InMemoryStore>();
